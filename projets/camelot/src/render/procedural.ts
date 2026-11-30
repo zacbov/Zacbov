@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { BuildingId } from '../game/camelot-rules'
+import { fabBuilding } from './fabBuildings'
 import { applySurface } from './surface'
 import { bevelBox, hexToRgb, mergeMeshes, placeMesh, seededRandom, tintMesh, type Mesh3 } from './shapes'
 
@@ -37,6 +38,8 @@ function geometryOf(mesh: Mesh3): THREE.BufferGeometry {
  * par volume), toit, tours et accessoires à part. Aucun fichier externe : tout est généré à partir de `seed`.
  */
 export function proceduralModel(kind: BuildingId, seed = 1): THREE.Group {
+  const fabModel = fabBuilding(kind, seed)
+  if (fabModel) return fabModel
   const look = LOOKS[kind] ?? LOOKS.farm!
   const random = seededRandom(seed * 7919 + kind.length * 104729)
   const group = new THREE.Group()

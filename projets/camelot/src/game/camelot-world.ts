@@ -8,6 +8,7 @@ import { stepExposure, targetExposure } from '../engine/exposure'
 import { flags } from '../render/flags'
 import { skyColors } from '../render/palette'
 import { SkyRig } from '../render/sky'
+import { UNITS_PER_METER, fabObject, getFab } from '../render/fabrique'
 import { applySurface } from '../render/surface'
 import { readData } from '../engine/data'
 import { proceduralModel } from '../render/procedural'
@@ -117,6 +118,8 @@ export class CamelotCity {
   private bakedLight = -1
   private blobGeometry: THREE.PlaneGeometry | null = null
   private blobMaterial: THREE.MeshBasicMaterial | null = null
+  private treeVariants: THREE.Group[] | null = null
+  private rockVariants: THREE.Group[] | null = null
   private readonly scratch = new THREE.Vector3()
   private readonly prototypes = new Map<BuildingId, THREE.Group>()
   private readonly placedMeshes = new Map<number, THREE.Group>()
@@ -643,7 +646,7 @@ export class CamelotCity {
       seed = (seed * 16807) % 2147483647
       return (seed - 1) / 2147483646
     }
-    const placeTree = (x: number, z: number, size: number) => {
+    const placeTreeBasic = (x: number, z: number, size: number) => {
       const tree = new THREE.Group()
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.7, 7), trunkMaterial)
       trunk.position.y = 0.35
@@ -668,6 +671,7 @@ export class CamelotCity {
       this.scene.add(tree)
       return tree
     }
+    const placeTree = (x: number, z: number, size: number) => this.fabTree(x, z, size) ?? placeTreeBasic(x, z, size)
     const rockMaterial = applySurface(new THREE.MeshStandardMaterial({ color: '#8b8a84', roughness: 1, flatShading: true }), 'stone')
     for (let z = 0; z < GRID_HEIGHT; z += 1) {
       for (let x = 0; x < GRID_WIDTH; x += 1) {
@@ -678,10 +682,11 @@ export class CamelotCity {
           const size = 0.75 + random() * 0.5
           this.depositMeshes.set(`${x},${z}`, { object: placeTree(px + (random() - 0.5) * 0.4, pz + (random() - 0.5) * 0.4, size), base: size, max: DEPOSITS.forest.max })
         } else if (terrain === 'rock') {
-          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34 + random() * 0.2), rockMaterial)
-          rock.position.set(px, 0.2, pz)
-          rock.rotation.set(random() * 3, random() * 3, 0)
-          rock.castShadow = true
+          const fabRock = this.fabRock(random)
+          const rock = fabRock ?? new THREE.Mesh(new THREE.DodecahedronGeometry(0.34 + random() * 0.2), rockMaterial)
+          rock.position.set(px, fabRock ? 0 : 0.2, pz)
+          rock.rotation.set(fabRock ? 0 : random() * 3, random() * 3, 0)
+          if (!fabRock) (rock as THREE.Mesh).castShadow = true
           this.scene.add(rock)
           this.depositMeshes.set(`${x},${z}`, { object: rock, base: 1, max: DEPOSITS.rock.max })
         }
@@ -736,6 +741,7 @@ export class CamelotCity {
 
   private updateAtmosphere(dt: number): void {
     this.clock += dt
+    getFab()?.maj?.(this.clock)
     this.waterMaterial?.color.setHSL(0.55, 0.38, 0.52 + 0.04 * Math.sin(this.clock * 1.4))
     stepSmoke(this.smoke, this.smokeSources, dt, 0.22 + 0.08 * Math.sin(this.clock * 0.3))
     this.smoke.forEach((puff, index) => {
@@ -791,6 +797,7 @@ export class CamelotCity {
     table.castShadow = true
     table.receiveShadow = true
     this.scene.add(table)
+    this.addAmbience()
     this.lockRings = [[4.5, 7.5], [7.5, 9.5]].map(([inner, outer]) => {
       const veil = new THREE.Mesh(new THREE.RingGeometry(inner * CELL, outer * CELL, 72), new THREE.MeshBasicMaterial({ color: '#1d2a22', transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }))
       veil.rotation.x = -Math.PI / 2
@@ -798,6 +805,64 @@ export class CamelotCity {
       this.scene.add(veil)
       return veil
     })
+  }
+
+  /** Arbre de la Fabrique (8 variantes clonées, hauteur ramenée à 1,6 unité pour la taille 1) ; null si indisponible. */
+  private fabTree(x: number, z: number, size: number): THREE.Group | null {
+    if (!flags.fab) return null
+    this.treeVariants ??= Array.from({ length: 8 }, (_, index) => fabObject('arbre', { graine: this.seed + index, espece: index % 4 === 3 ? 'sapin' : 'feuillu' }))
+      .filter((tree): tree is THREE.Group => tree !== null)
+      .map(tree => {
+        tree.userData.unit = 1.6 / Math.max(new THREE.Box3().setFromObject(tree).getSize(new THREE.Vector3()).y, 0.01)
+        tree.traverse(object => { const mesh = object as THREE.Mesh; if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true } })
+        return tree
+      })
+    if (!this.treeVariants.length) return null
+    const hash = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1
+    const source = this.treeVariants[Math.floor(hash * this.treeVariants.length)]
+    const child = source.clone(true)
+    child.scale.setScalar(source.userData.unit)
+    child.rotation.y = hash * Math.PI * 2
+    const tree = new THREE.Group()
+    tree.add(child)
+    tree.position.set(x, 0, z)
+    tree.scale.setScalar(size)
+    if (this.blobMaterial && this.blobGeometry) {
+      const blob = new THREE.Mesh(this.blobGeometry, this.blobMaterial)
+      blob.rotation.x = -Math.PI / 2
+      blob.scale.setScalar(1.3)
+      blob.position.y = 0.03
+      tree.add(blob)
+    }
+    this.scene.add(tree)
+    return tree
+  }
+
+  /** Rocher de la Fabrique (5 variantes, largeur ramenée à 0,7 unité) ; null si indisponible. */
+  private fabRock(random: () => number): THREE.Group | null {
+    if (!flags.fab) return null
+    this.rockVariants ??= Array.from({ length: 5 }, (_, index) => fabObject('rocher', { graine: this.seed + index, taille: 2 })).filter((rock): rock is THREE.Group => rock !== null)
+    if (!this.rockVariants.length) return null
+    const child = this.rockVariants[Math.floor(random() * this.rockVariants.length)].clone(true)
+    const size = new THREE.Box3().setFromObject(child).getSize(new THREE.Vector3())
+    child.scale.setScalar(0.7 / Math.max(size.x, size.z, 0.01))
+    child.traverse(object => { const mesh = object as THREE.Mesh; if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true } })
+    const rock = new THREE.Group()
+    rock.add(child)
+    this.scene.add(rock)
+    return rock
+  }
+
+  /** Quatre braseros de la Fabrique aux coins de la Table Ronde (flammes animées par `fab.maj`). */
+  private addAmbience(): void {
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const brazier = fabObject('brasero', { graine: 1 })
+      if (!brazier) return
+      brazier.scale.setScalar(UNITS_PER_METER * 1.8)
+      brazier.position.set(sx * 1.26, 0.12, sz * 1.26)
+      brazier.traverse(object => { const mesh = object as THREE.Mesh; if (mesh.isMesh) mesh.castShadow = true })
+      this.scene.add(brazier)
+    }
   }
 
   /** Construit le groupe 3D d'un bâtiment, mis à l'échelle de sa parcelle. */
@@ -808,7 +873,8 @@ export class CamelotCity {
     const root = new THREE.Group()
     const model = prototype.clone(true)
     const dimensions = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3())
-    model.scale.multiplyScalar((size * CELL * (kind === 'road' ? 0.99 : 0.76)) / Math.max(dimensions.x, dimensions.z, 0.01))
+    const fit = (size * CELL * (kind === 'road' ? 0.99 : 0.76)) / Math.max(dimensions.x, dimensions.z, 0.01)
+    model.scale.multiplyScalar(prototype.userData.natural ? Math.min(1, fit) : fit)
     model.updateMatrixWorld(true)
     model.position.y -= new THREE.Box3().setFromObject(model).min.y
     root.add(model)
@@ -986,7 +1052,7 @@ export class CamelotCity {
     const wanted = Math.min(24, population(this.state))
     const hub = this.cellCenter(CENTER + 2, CENTER, 1)
     while (this.villagers.length < wanted) {
-      const mesh = makeVillager()
+      const mesh = makeVillager(this.villagers.length)
       mesh.position.set(hub.x, 0.05, hub.z)
       this.scene.add(mesh)
       this.villagers.push({ mesh, path: [], wait: Math.random() * 3, phase: 'back', role: 'worker', cell: [CENTER + 2, CENTER], dest: [CENTER + 2, CENTER] })
@@ -997,7 +1063,7 @@ export class CamelotCity {
   /** Les villageois partent bâtir ou travailler par les routes, puis rapportent leur charge au stock. */
   private assignVillager(villager: Villager): void {
     const hub: [number, number] = [CENTER + 2, CENTER]
-    const { body, load } = villager.mesh.userData as { body: THREE.Mesh; load: THREE.Object3D }
+    const { body, load } = villager.mesh.userData as { body: THREE.Mesh | null; load: THREE.Object3D }
     let dest = hub
     if (villager.phase === 'back') {
       const index = this.villagers.indexOf(villager)
@@ -1022,20 +1088,27 @@ export class CamelotCity {
     villager.path = cells.slice(1).map(([x, z]) => this.cellCenter(x, z, 1).setY(0.05))
     villager.dest = dest
     villager.phase = villager.phase === 'back' ? 'out' : 'back'
-    ;(body.material as THREE.MeshStandardMaterial).color.set(VILLAGER_COLORS[villager.role])
+    if (body) (body.material as THREE.MeshStandardMaterial).color.set(VILLAGER_COLORS[villager.role])
     load.visible = villager.phase === 'back' && villager.role === 'worker'
     if (!villager.path.length) villager.wait = 1.5
+  }
+
+  private animate(villager: Villager, move: string): void {
+    const person = villager.mesh.userData.person as THREE.Object3D | undefined
+    if (person) getFab()?.animer?.(person, move, this.clock)
   }
 
   private moveVillagers(dt: number): void {
     for (const villager of this.villagers) {
       if (villager.wait > 0) {
         villager.wait -= dt
+        this.animate(villager, 'repos')
         villager.mesh.position.y = 0.05 + (villager.phase === 'out' && villager.role === 'builder' ? Math.abs(Math.sin(performance.now() / 130)) * 0.07 : 0)
         continue
       }
       const next = villager.path[0]
       if (!next) { this.assignVillager(villager); continue }
+      this.animate(villager, 'marche')
       const delta = this.scratch.copy(next).sub(villager.mesh.position)
       delta.y = 0
       const step = 1.1 * dt
@@ -1267,16 +1340,25 @@ function safeRead(key: string): string | null {
   try { return localStorage.getItem(key) } catch { return null }
 }
 
-function makeVillager(): THREE.Group {
+/** Villageois : personnage animé de la Fabrique (hauteur 0,4 unité), ou silhouette simple en repli. */
+function makeVillager(index: number): THREE.Group {
   const paint = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 1 })
   const group = new THREE.Group()
+  const load = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.16), paint('#8a5a2b'))
+  load.position.set(0, 0.3, -0.12)
+  load.visible = false
+  const person = fabObject(index % 2 ? 'villageoise' : 'villageois', { graine: index + 1 })
+  if (person) {
+    person.scale.setScalar(0.4 / Math.max(new THREE.Box3().setFromObject(person).getSize(new THREE.Vector3()).y, 0.01))
+    person.traverse(object => { object.frustumCulled = false; const mesh = object as THREE.Mesh; if (mesh.isMesh) mesh.castShadow = true })
+    group.add(person, load)
+    group.userData = { body: null, load, person }
+    return group
+  }
   const body = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.34, 8), paint('#5f8a56'))
   body.position.y = 0.17
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), paint('#e0b98f'))
   head.position.y = 0.4
-  const load = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.16), paint('#8a5a2b'))
-  load.position.set(0, 0.3, -0.12)
-  load.visible = false
   body.castShadow = true
   group.add(body, head, load)
   group.userData = { body, load }

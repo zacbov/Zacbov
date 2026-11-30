@@ -62,9 +62,7 @@ export async function creerReactions(R) {
   // turbulence de surface quand on agite
   let agitation = 0;
   // barreau aimanté : son origine n'est pas en son centre ; on le recentre dans le bécher et on le fait tourner autour d'un pivot vertical
-  const barreau = (() => { let b = null; O.agit.traverse((o) => { if (/StirBar/.test(o.name)) b = o; }); if (!b) return null;
-    const c = new THREE.Box3().setFromObject(b).getCenter(V3(0, 0, 0)); const pivot = new THREE.Group(); pivot.position.set(BC.x, c.y, BC.z); scene.add(pivot); pivot.updateMatrixWorld(true);
-    pivot.attach(b); b.position.sub(V3(c.x - BC.x, 0, c.z - BC.z)); return pivot; })();
+  const barreau = O.barreau;   // pivot centré, créé par la paillasse
 
   /* ---------- électrode de pH : celle du pH-mètre est remplacée par une électrode qui plonge dans le bécher ---------- */
   O.phm.traverse((o) => { if (/^Electrode/.test(o.name)) o.visible = false; });
@@ -160,7 +158,7 @@ export async function creerReactions(R) {
   P.vue.tick = (dt, t) => {
     tick0 && tick0(dt, t);
     for (const d of gouttes) { if (!d.g.visible) continue; d.t += dt; const k = Math.min(1, d.t / 0.35); d.g.position.lerpVectors(d.de, d.a, k * k); if (k >= 1) d.g.visible = false; }
-    if (barreau && agitation) barreau.rotation.y += dt * agitation * 0.12;
+
   };
 
   /* ---------- vues ---------- */
@@ -177,10 +175,10 @@ export async function creerReactions(R) {
   return {
     vue: P.vue, regarder: P.regarder, ecran: P.ecran, cliquer: P.cliquer,
     liquide, buretteNiveau, gouttePointe, plongerElectrode, pipetter, tube, verserGouttes, auBain, flaconCG, flacons,
-    agiter: (v) => { agitation = v; P.ecran('agit', v ? v + ' tr/min' : '0 tr/min'); },
+    agiter: (v) => { agitation = v; P.vitesse(v); },
     bain: (T) => P.ecran('bain', T.toFixed(1) + ' °C'),
     tubesObjets: () => tubes.map((T) => T.g),
     rangerFlacons: (ids) => { for (const id in flacons) flacons[id].visible = false; ids.forEach((id, k) => { const F = flacons[id]; if (!F) return; F.visible = true; F.position.set(RX + 0.135 + k * 0.05, H, RZ + 0.01); }); },
-    _dbg: () => ({ bb: [bb.min.toArray(), bb.max.toArray()], pointeY, fondB, BC: BC.toArray(), bur: [new THREE.Box3().setFromObject(burette).min.toArray(), new THREE.Box3().setFromObject(burette).max.toArray()], pip: [new THREE.Box3().setFromObject(pip).min.toArray(), new THREE.Box3().setFromObject(pip).max.toArray()], pipPos: pip.position.toArray(), rB,  beaker: beaker && beaker.name }),
+    _dbg: () => ({ bb: [bb.min.toArray(), bb.max.toArray()], pointeY, fondB, BC: BC.toArray(), bur: [new THREE.Box3().setFromObject(burette).min.toArray(), new THREE.Box3().setFromObject(burette).max.toArray()], pip: [new THREE.Box3().setFromObject(pip).min.toArray(), new THREE.Box3().setFromObject(pip).max.toArray()], pipPos: pip.position.toArray(), rB, rot: barreau && barreau.rotation.y, agitation,  beaker: beaker && beaker.name }),
   };
 }

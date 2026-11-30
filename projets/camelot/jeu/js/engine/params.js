@@ -27,6 +27,7 @@ export function parseParams(search) {
         grade: query.get('grade') !== '0',
         exposure: query.get('exposure') !== '0',
         soft: query.get('soft') !== '0',
+        fab: query.get('fab') !== '0',
         vue: query.get('vue'),
         heure: number(query.get('heure'), 0, 1),
         saison: number(query.get('saison'), 0, 3, true),

@@ -19,7 +19,7 @@ const dateFr = (d) => d.toLocaleDateString('fr-FR');
 
 const BAREME = { analyse: 2, calculs: 4, pesees: 4, preparation: 4, controles: 3, etiquette: 3 };
 const NOMS_SECTION = { analyse: 'Analyse de l\'ordonnance', calculs: 'Calculs', pesees: 'Pesées et mesures', preparation: 'Mode opératoire', controles: 'Contrôles', etiquette: 'Étiquetage' };
-const VUES = { ensemble: ['Paillasse', 'préparatoire'], balance: ['Balance', 'pesées'], mortier: ['Mortier', 'trituration, incorporation'], ph: ['Agitateur · pH-mètre', 'dissolution, mesure du pH'], bainmarie: ['Bain-marie', 'fusion des corps gras'], conditionnement: ['Conditionnement', 'pots, flacons'], gelulier: ['Gélulier', 'remplissage des gélules'] };
+const VUES = { ensemble: ['Paillasse', 'préparatoire'], balance: ['Balance', 'pesées'], mortier: ['Mortier', 'trituration, incorporation'], agitateur: ['Agitateur magnétique', 'dissolution'], ph: ['pH-mètre', 'mesure du pH'], bainmarie: ['Bain-marie', 'fusion des corps gras'], conditionnement: ['Conditionnement', 'pots, flacons'], gelulier: ['Gélulier', 'remplissage des gélules'] };
 
 let R, P, E;
 const guide = () => $('#guide').checked;
@@ -320,14 +320,15 @@ async function gesteTamiser(e) {
 async function gesteAgiter(e) {
   const H = hud('Agitation magnétique', 'Réglez la vitesse de l’agitateur, puis lancez : les cristaux se dissolvent.', '');
   const zone = H.extra('<label class="curseur">Vitesse : <b id="agV">0</b> tr/min<input type="range" id="agC" min="0" max="1200" step="50" value="0"></label>');
-  const c = zone.querySelector('#agC'); c.oninput = () => { zone.querySelector('#agV').textContent = c.value; p3('ecran', 'agit', c.value + ' tr/min'); };
+  vueCourante = null; vue('agitateur');
+  const c = zone.querySelector('#agC'); c.oninput = () => { zone.querySelector('#agV').textContent = c.value; p3('vitesse', Number(c.value)); };
   await new Promise((ok) => H.boutons([{ t: 'Lancer l’agitation', cls: 'principal', f: ok }]));
   const v = Number(c.value);
   if (v > 900) { erreur('preparation', `Agitation à ${v} tr/min`, 'Trop vive : vortex, projections et mousse. On agite à vitesse modérée (300 à 800 tr/min).'); annonce('Trop vite : projections et mousse.', 'erreur'); }
   else if (v < 150) { erreur('preparation', `Agitation à ${v} tr/min`, 'Trop lente : les cristaux restent au fond. On agite à vitesse modérée (300 à 800 tr/min).'); annonce('Trop lent : les cristaux ne se dissolvent pas.', 'erreur'); }
   const coul = e.teinte || '#e8f2f6'; p3('teinte', coul);
-  if (R) await R.tween(2.2, (k) => { p3('dissoudre', v < 150 ? k * 0.3 : k, '#ffffff'); P && P.agiter && 0; });
-  p3('dissoudre', 1); p3('ecran', 'agit', '0 tr/min'); H.fermer();
+  p3('vitesse', v); if (R) await R.tween(2.2, (k) => { p3('dissoudre', v < 150 ? k * 0.3 : k, '#ffffff'); });
+  p3('dissoudre', 1); p3('vitesse', 0); H.fermer();
 }
 async function gestePH(e) {
   const f = E.f; const comp = [];
@@ -548,11 +549,12 @@ function bilan() {
     <button class="principal" id="autre">Faire une autre préparation</button>`;
   $('#autre').onclick = () => { const i = FORMULES.indexOf(f); const s = $('#choixFormule'); s.selectedIndex = (i + 1) % FORMULES.length; charger(FORMULES[s.selectedIndex]); };
   window.__magResultat = { id: f.id, note, erreurs: E.erreurs.length };
+  if (window.laboScorm && !E.scormEnvoye) { E.scormEnvoye = true; window.laboScorm({ id: f.id, titre: f.nom, note }); }
 }
 
 /* ---------- lancement ---------- */
 function charger(f) {
-  nouvelEtat(f);
+  nouvelEtat(f); window.laboScormDebut && window.laboScormDebut();
   $$('.onglets button').forEach((b) => { b.disabled = b.dataset.ong !== 'ordonnance'; });
   $('#pesees').innerHTML = ''; $('#retourPesee').innerHTML = ''; $('#etapes').innerHTML = ''; $('#journalPrep').innerHTML = ''; $('#controles').innerHTML = ''; $('#bilan').innerHTML = '';
   const b = $('#versControles'); if (b) b.remove();
@@ -568,7 +570,8 @@ function init() {
   $$('.onglets button').forEach((b) => b.onclick = () => { if (!b.disabled) ouvrir(b.dataset.ong); });
   $$('.outils-scene button').forEach((b) => b.onclick = () => vue(b.dataset.vue));
   $('#guide').onchange = () => { if (E && E.cartes) suggerer(); };
-  const q = new URLSearchParams(location.search).get('prep'); const i = Math.max(0, FORMULES.findIndex((f) => f.id === q));
+  const exo = window.laboScormExo || ''; const q = exo || new URLSearchParams(location.search).get('prep'); const i = Math.max(0, FORMULES.findIndex((f) => f.id === q));
+  if (exo && FORMULES.some((f) => f.id === exo)) { s.disabled = true; $('#formuleHasard').hidden = true; }   // préparation imposée par la séance SCORM
   s.value = i; charger(FORMULES[i]);
   window.__mag = { charger, FORMULES, get E() { return E; }, get P() { return P; } };
 }

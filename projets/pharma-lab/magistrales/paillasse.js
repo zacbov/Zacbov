@@ -268,7 +268,14 @@ export async function creerPaillasse(R) {
   camera.position.set(0.05, H + 0.75, 1.35); controls.target.set(0.05, H + 0.08, -0.12); controls.update();
   controls.minDistance = 0.35; controls.maxDistance = 3; controls.maxPolarAngle = Math.PI * 0.48;
   const vers = (p, t, d = 1) => { const p0 = camera.position.clone(), t0 = controls.target.clone(); return R.tween(d, (e) => { camera.position.lerpVectors(p0, p, e); controls.target.lerpVectors(t0, t, e); }); };
+  /* barreau aimanté : son origine n'est pas en son centre ; recentré dans le bécher, il tourne autour d'un pivot vertical */
+  let vitesseAg = 0; const barreau = (() => { let bk = null, b = null; agit.updateMatrixWorld(true); agit.traverse((o) => { if (/^Beaker/.test(o.name)) bk = o; if (/StirBar/.test(o.name)) b = o; }); if (!b) return null;
+    const cb = new THREE.Box3().setFromObject(bk || agit).getCenter(V3(0, 0, 0)), c = new THREE.Box3().setFromObject(b).getCenter(V3(0, 0, 0));
+    const pivot = new THREE.Group(); pivot.position.set(cb.x, c.y, cb.z); scene.add(pivot); pivot.updateMatrixWorld(true); pivot.attach(b); b.position.sub(V3(c.x - cb.x, 0, c.z - cb.z)); return pivot; })();
+  // vitesse affichée ralentie (0,3 à 1,5 tour/s) : à la vraie vitesse, un barreau symétrique paraît immobile à l'écran (effet stroboscopique)
+  { const t0 = v.tick; v.tick = (dt, t) => { t0 && t0(dt, t); if (barreau && vitesseAg) barreau.rotation.y += dt * (2 + 7.5 * Math.min(1, vitesseAg / 1200)); }; }
   const VUES = {
+    agitateur: [V3(0.3, H + 0.45, 0.5), V3(0.25, H + 0.1, -0.12)],
     ensemble: [V3(0.05, H + 0.75, 1.35), V3(0.05, H + 0.08, -0.12)],
     balance: [V3(-0.5, H + 0.42, 0.45), V3(-0.55, H + 0.08, -0.1)],
     mortier: [V3(-0.05, H + 0.4, 0.5), V3(-0.1, H + 0.04, 0.08)],
@@ -279,9 +286,10 @@ export async function creerPaillasse(R) {
   };
   return {
     vue: v, H, VUES, vers, verreGLB, becherModele, tubeModele, tubesScene, verreR, eauM,
-    objets: { mortier, pilon, pate, gelulier, pot, flacon, verrerie, pissette, entonnoir, pipette, centri, support, burette, becherB, agit, phm, bain, balance, tubeG, solution, bandelette },
+    objets: { barreau, mortier, pilon, pate, gelulier, pot, flacon, verrerie, pissette, entonnoir, pipette, centri, support, burette, becherB, agit, phm, bain, balance, tubeG, solution, bandelette },
     regarder: (k) => vers(...VUES[k]),
     ecran: (k, txt, petit) => ecrans[k] && ecrans[k].set(txt, petit),
+    vitesse: (tr) => { vitesseAg = tr; ecrans.agit && ecrans.agit.set((tr || 0) + ' tr/min'); },
     plateau, grains, pilonA, pilonRepos, dissoudre, cliquer, tourner, secouer,
     centreMortier: () => MC.clone().setY(H + 0.03),
     tamis: (on, x = 0) => { tamis.visible = on; tamis.position.x = MC.x + x; },

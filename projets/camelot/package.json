@@ -10,7 +10,8 @@
     "captures": "node tools/captures.mjs",
     "fumee": "node --import ./tools/fumee/register.mjs tools/fumee/smoke.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:rapide": "node tools/construire.mjs && node tools/tests-sans-vitest.mjs"
   },
   "dependencies": {
     "three": "^0.180.0"

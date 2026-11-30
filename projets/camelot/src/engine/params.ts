@@ -18,6 +18,8 @@ export type DebugParams = {
   grade: boolean
   exposure: boolean
   soft: boolean
+  /** ?fab=0 remplace les objets de la Fabrique par les modèles de base. */
+  fab: boolean
   /** ?vue=plan|table|foret|lac|remparts|batiments, ?heure=0..1, ?saison=0..3, ?key=0.32 : vues et réglages reproductibles pour les captures. */
   vue: string | null
   heure: number | null
@@ -51,6 +53,7 @@ export function parseParams(search: string): DebugParams {
     grade: query.get('grade') !== '0',
     exposure: query.get('exposure') !== '0',
     soft: query.get('soft') !== '0',
+    fab: query.get('fab') !== '0',
     vue: query.get('vue'),
     heure: number(query.get('heure'), 0, 1),
     saison: number(query.get('saison'), 0, 3, true),

@@ -45,7 +45,7 @@ async function boot(): Promise<void> {
   if (firstRun && !params.quality) save.update({ quality: suggestQuality() })
   let level = params.quality ?? save.data.quality
 
-  setFlags({ light: params.light, ao: params.ao, tex: params.tex && level !== 'low', grade: params.grade, exposure: params.exposure, soft: params.soft })
+  setFlags({ light: params.light, ao: params.ao, tex: params.tex && level !== 'low', grade: params.grade, exposure: params.exposure, soft: params.soft, fab: params.fab })
   const renderer = new Renderer(canvas, level, { bloom: params.bloom })
   const input = new Input(canvas)
   await loadGameData()

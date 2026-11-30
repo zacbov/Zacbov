@@ -30,6 +30,12 @@ bassin à étang, 10 plantes générées (Fabrique : achillée, aconits, actée,
 
 - **Habitat compact (version actuelle)** : tout tient dans ~14 unités autour du bosquet. `PARTERRES` (garden.js) place chaque espèce dans un massif ordonné vu depuis la caméra par défaut : plantes hautes au fond, prairie fleurie à gauche, bordure basse à droite, petites plantes sur les côtés, couloir central dégagé. Bassin en (9,5 ; −5,5). La mousse est la même petite mousse que sous le bosquet, sur tout l’habitat (`MOSS_QUALITY` dans `forest.js`), avec petites plantes violettes et feuilles tombées étendues. L’eau est une surface opaque (le matériau transparent ne s’affichait pas ; les rides animées sont retirées). Le bouton « Encre » est en haut à droite.
 
+- **Série emblématique** (vegetal.js) : digitale pourpre, lavande, coquelicot, bleuet, tournesol, angélique, fenouil, prêle, fougère mâle, bourrache, échinacée, molène, pissenlit, chardon-Marie, roseau commun (au bord du bassin). Placées dans `PARTERRES` (garden.js).
+
+- **Jardinet (disposition actuelle)** : `layout.js` définit huit carrés de culture thématiques (Renonculacées, Composées, Aromatiques, Bordure fleurie, Grandes simples, Iris et bulbes, Prairie, Potager) de part et d’autre d’une allée centrale qui mène au bosquet ; bassin au fond ; haie d’arbustes et lianes derrière ; arbres autour. Chaque carré a ses planches, sa terre, un panneau avec son nom et deux rangs de plantes (hautes au fond), plus une rangée de petites plantes devant. Pour changer une plante ou un thème : modifie `items` dans `layout.js`. Boutons de vue : Bosquet, Jardin (vue d’ensemble), Bassin. La mousse, les petites plantes violettes et les feuilles tombées évitent l’intérieur des carrés.
+
+- **Souris** : `souris.js` est une petite souris des champs procédurale (corps, tête, oreilles, moustaches, quatre pattes en trot, queue articulée), sans fichier à télécharger. Elle suit `ROUTE` (layout.js : allées entre les carrés, voie extérieure, derrière le bassin, autour du bosquet), s’arrête pour renifler ou regarder autour d’elle, et porte une petite lumière la nuit. Le bouton « Souris » fait suivre la caméra (elle se replace derrière la souris quand on ne touche plus aux commandes). Pour un vrai modèle animé à la place : charger un GLB avec GLTFLoader, cloner avec `SkeletonUtils.clone`, jouer l’animation « run » avec un `AnimationMixer`, et garder `ROUTE` et `stepMouse` dans main.js.
+
 Lancer : `npm start` puis http://localhost:8016/ dans un navigateur WebGPU.
 
 ---

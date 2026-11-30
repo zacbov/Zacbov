@@ -44,10 +44,10 @@ describe('bus d’événements et gardes', () => {
 
 describe('paramètres d’URL et qualité', () => {
   it('lit les paramètres de débogage et ignore les valeurs invalides', () => {
-    const defaults = { quality: null, dynamicResolution: true, bloom: true, fps: false, seed: null, light: true, ao: true, tex: true, grade: true, exposure: true, soft: true, vue: null, heure: null, saison: null, key: 0.32 }
+    const defaults = { quality: null, dynamicResolution: true, bloom: true, fps: false, seed: null, light: true, ao: true, tex: true, grade: true, exposure: true, soft: true, fab: true, vue: null, heure: null, saison: null, key: 0.32 }
     expect(parseParams('')).toEqual(defaults)
     expect(parseParams('?q=ultra&dyn=0&bloom=0&fps=1&seed=42.9')).toEqual({ ...defaults, quality: 'ultra', dynamicResolution: false, bloom: false, fps: true, seed: 42 })
-    expect(parseParams('?light=0&ao=0&tex=0&grade=0&exposure=0&soft=0')).toMatchObject({ light: false, ao: false, tex: false, grade: false, exposure: false, soft: false })
+    expect(parseParams('?light=0&ao=0&tex=0&grade=0&exposure=0&soft=0&fab=0')).toMatchObject({ light: false, ao: false, tex: false, grade: false, exposure: false, soft: false, fab: false })
     expect(parseParams('?vue=table&heure=0.3&saison=2.9&key=0.4')).toMatchObject({ vue: 'table', heure: 0.3, saison: 2, key: 0.4 })
     expect(parseParams('?heure=7&saison=9&key=abc')).toMatchObject({ heure: 1, saison: 3, key: 0.32 })
     expect(parseParams('?q=extreme&seed=abc').quality).toBe(null)

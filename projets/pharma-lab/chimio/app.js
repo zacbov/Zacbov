@@ -482,6 +482,11 @@ async function fairePSM(gst) {
   const ko = err.length > 0; if (ko) p.erreurs.push({ id: gst.id, nom: gst.nom, txt: err.join(' ') });
   journal('journalPsm', gst.nom + (detail ? ' (' + detail + ')' : ''), ko, ko ? echap(err.join(' ')) : '');
   if (ko) annonce('<b>À revoir.</b> ' + echap(err[0]), 'erreur');
+  if (gst.id === 'liberer' && window.laboScorm && !p.scormEnvoye) {   // séance SCORM : note = moyenne des trois parties (partie non faite = 0)
+    p.scormEnvoye = true; const h = etat.hab, o = etat.ord, nP = note(p.erreurs.length);
+    const nH = h.fini ? note(h.erreurs.length) : 0, nO = o.valide ? note((o.erreurs || []).length) : 0;
+    window.laboScorm({ id: (o.cas && o.cas.id) || 'chimio', titre: 'Habillage + ' + ((o.cas && o.cas.id) || '') + ' + préparation sous PSM', note: Math.round((nH + nO + nP) / 3 * 2) / 2 });
+  }
   if (gst.id === 'liberer') { p.fini = true; const n = p.erreurs.length; annonce(n ? `Préparation libérée avec <b>${n}</b> point${n > 1 ? 's' : ''} à revoir.` : '<b>Préparation sans faute, libérée.</b>', n ? 'erreur' : 'bien'); }
   occupe = false; rendrePSM();
 }
@@ -504,7 +509,7 @@ function rendreBilan() {
 }
 
 /* ================= démarrage ================= */
-remplirChoix(); choisirCas(CAS[0].id); majZone(); rendreChariot();
+remplirChoix(); { const exo = window.laboScormExo || ''; const c0 = CAS.find((c) => c.id === exo); choisirCas(c0 ? c0.id : CAS[0].id); if (c0) $('choixCas').disabled = true; }   /* cas imposé par la séance SCORM */ majZone(); rendreChariot();
 creerHabillage(R).then((h) => { HAB = h; R.activer(h.vue); $('chargement').hidden = true; $('scene').classList.add('miroir'); window.__labo = { R, HAB, etat }; })
   .catch((e) => { $('chargement').querySelector('p').textContent = 'Impossible de charger le modèle 3D : ' + e.message; console.error(e); });
 window.__laboEtat = etat;

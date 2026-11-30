@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fabBuilding } from './fabBuildings.js';
 import { applySurface } from './surface.js';
 import { bevelBox, hexToRgb, mergeMeshes, placeMesh, seededRandom, tintMesh } from './shapes.js';
 const LOOKS = {
@@ -109,6 +110,8 @@ function geometryOf(mesh) {
     return geometry;
 }
 export function proceduralModel(kind, seed = 1) {
+    const fabModel = fabBuilding(kind, seed);
+    if (fabModel) return fabModel;
     const look = LOOKS[kind] ?? LOOKS.farm;
     const random = seededRandom(seed * 7919 + kind.length * 104729);
     const group = new THREE.Group();

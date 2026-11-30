@@ -48,7 +48,8 @@ async function boot() {
         tex: params.tex && level !== 'low',
         grade: params.grade,
         exposure: params.exposure,
-        soft: params.soft
+        soft: params.soft,
+        fab: params.fab
     });
     const renderer = new Renderer(canvas, level, {
         bloom: params.bloom

@@ -7290,6 +7290,26 @@ function phoneUI(){document.body.innerHTML='';document.body.style.cssText='margi
 }
 if(location.hash.indexOf('#phone')===0){phoneUI()}else{
 const T=THREE,cv=document.getElementById('c');
+/* ===== BROUILLARD PAR HAUTEUR : remplace le brouillard exponentiel de three.js (même formule dans les matériaux) ===== */
+function installHeightFog(T,cfg){
+ cfg=Object.assign({D:.085,H:15},cfg||{});const f=n=>(+n).toFixed(5);
+ const C=T.ShaderChunk;
+ C.fog_pars_vertex="#ifdef USE_FOG\n varying float vFogDepth;\n varying vec3 vFogP;\n#endif";
+ C.fog_vertex="#ifdef USE_FOG\n vFogDepth=-mvPosition.z;\n vFogP=mvPosition.xyz*mat3(viewMatrix)+cameraPosition;\n#endif";
+ C.fog_pars_fragment=`#ifdef USE_FOG
+ uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogP;
+ #ifdef FOG_EXP2
+  uniform float fogDensity;
+ #else
+  uniform float fogNear; uniform float fogFar;
+ #endif
+ float fogHF(float y0,float y1){float dy=(y1-y0)*${f(1/cfg.H)};return abs(dy)<1e-3?exp(-y0*${f(1/cfg.H)}):(exp(-y0*${f(1/cfg.H)})-exp(-y1*${f(1/cfg.H)}))/dy;}
+ float fogShareH(float dist,float y0,float y1){float od=${f(cfg.D)}*dist*fogHF(y0,y1);return min(1.0-exp(-od*od),0.985);}
+#endif`;
+ C.fog_fragment="#ifdef USE_FOG\n float fogS=fogShareH(length(vFogP-cameraPosition),cameraPosition.y,vFogP.y);\n gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogS);\n if(gl_FragColor.a>0.999)gl_FragColor.a=1.0-fogS;\n#endif";
+ return cfg}
+
+installHeightFog(T,{D:.085,H:15});
 var FXo=null,frameN=0;
 const flk=(t,s)=>{const a=Math.sin(t*5.1+s*2.3)*.5+Math.sin(t*9.7+s*5.1)*.3+Math.sin(t*19.3+s*1.7)*.2,g=Math.pow(Math.max(0,Math.sin(t*.7+s*3.1)),8)*.5;return Math.min(1,Math.max(0,.5+.5*a-g*.35))};
 const R=new T.WebGLRenderer({canvas:cv,antialias:true});
@@ -7305,7 +7325,7 @@ const DS=m=>{m.side=T.DoubleSide;return m};
 let cnF=null,brideN=0;
 const FSTONE=FABMAT?DS(fab.mat('pierre_sombre',{espace:'monde',mode:'appareil',assise:.3,etat:.55,humide:.15})):null,FFLAG=FABMAT?DS(fab.mat('pierre',{espace:'monde',mode:'appareil',assise:.7,couleur:'#6b665c',couleur2:'#4a463f',etat:.6,humide:.1})):null;
 
-const S=new T.Scene();let PAR=S;S.background=new T.Color(0);S.fog=new T.FogExp2(0x000000,.055);
+const S=new T.Scene();let PAR=S;S.background=new T.Color(0);S.fog=new T.FogExp2(0x080b14,.055);
 const cam=new T.PerspectiveCamera(72,1,.05,120);cam.rotation.order='YXZ';cam.position.set(0,1.7,6.2);
 S.add(new T.HemisphereLight(0x1c2336,0x15100c,.34));
 
@@ -8335,6 +8355,38 @@ function resize(){R.setSize(innerWidth,innerHeight,false);FXo&&FXo.resize(innerW
 addEventListener('resize',resize);resize();
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 
+/* ===== BLOOM NATUREL + DIFFUSION DANS LE BROUILLARD (principe de LanternTown/natbloom, réécrit en GLSL pour three r128 + postprocessing 6.22) ===== */
+function makeNatBloomPass(T,P,opt){
+ opt=Object.assign({N:6,bloom:.2,scatter:.75,w:[.6,.9,1,1,.8,.55],fw:[.1,.25,.45,.6,.5,.4]},opt||{});
+ const VS="varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,1.0,1.0);}";
+ const mkM=(fs,u)=>new T.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:fs,depthTest:false,depthWrite:false,blending:T.NoBlending});
+ const down=mkM("uniform sampler2D t;uniform vec2 px;varying vec2 vUv;void main(){vec3 c=texture2D(t,vUv+px*vec2(-.5,-.5)).rgb+texture2D(t,vUv+px*vec2(.5,-.5)).rgb+texture2D(t,vUv+px*vec2(-.5,.5)).rgb+texture2D(t,vUv+px*vec2(.5,.5)).rgb;gl_FragColor=vec4(min(c*.25,vec3(48.0)),1.0);}",{t:{value:null},px:{value:new T.Vector2()}});
+ const blur=mkM("uniform sampler2D t;uniform vec2 dir;varying vec2 vUv;void main(){vec3 c=texture2D(t,vUv).rgb*.2270270;c+=(texture2D(t,vUv+dir*1.3846154).rgb+texture2D(t,vUv-dir*1.3846154).rgb)*.3162162;c+=(texture2D(t,vUv+dir*3.2307692).rgb+texture2D(t,vUv-dir*3.2307692).rgb)*.0702703;gl_FragColor=vec4(c,1.0);}",{t:{value:null},dir:{value:new T.Vector2()}});
+ let fs="uniform sampler2D tC;"+opt.w.map((_,i)=>"uniform sampler2D L"+i+";").join('')+"uniform float uB,uS;varying vec2 vUv;void main(){vec4 c=texture2D(tC,vUv);float share=clamp(1.0-c.a,0.0,1.0);";
+ const sw=opt.w.reduce((a,b)=>a+b,0),sf=opt.fw.reduce((a,b)=>a+b,0);
+ fs+="vec3 b="+opt.w.map((w,i)=>"texture2D(L"+i+",vUv).rgb*"+(w/sw).toFixed(5)).join('+')+";";
+ fs+="vec3 fb="+opt.fw.map((w,i)=>"texture2D(L"+i+",vUv).rgb*"+(w/sf).toFixed(5)).join('+')+";";
+ fs+="vec3 col=mix(c.rgb,fb,clamp(share*uS,0.0,0.9));col=mix(col,b,uB);gl_FragColor=vec4(col,1.0);}";
+ const U={tC:{value:null},uB:{value:opt.bloom},uS:{value:opt.scatter}};opt.w.forEach((_,i)=>U["L"+i]={value:null});
+ const comp=mkM(fs,U);
+ class NatBloom extends P.Pass{
+  constructor(){super('NatBloom');this.setFullscreenMaterial(comp);this.A=[];this.B=[];this.sz=[];this.opt=opt;this.uniforms=U}
+  setSize(w,h){const o={minFilter:T.LinearFilter,magFilter:T.LinearFilter,type:T.HalfFloatType,format:T.RGBAFormat,depthBuffer:false,stencilBuffer:false};
+   this.A.concat(this.B).forEach(r=>r.dispose());this.A=[];this.B=[];this.sz=[];
+   for(let i=0;i<opt.N;i++){const lw=Math.max(2,Math.floor(w/Math.pow(2,i+1))),lh=Math.max(2,Math.floor(h/Math.pow(2,i+1)));this.A.push(new T.WebGLRenderTarget(lw,lh,o));this.B.push(new T.WebGLRenderTarget(lw,lh,o));this.sz.push([lw,lh])}
+   this.in=[w,h]}
+  render(r,input,output){
+   const sc=this.screen;let src=input.texture,sw=input.width,sh=input.height;
+   for(let i=0;i<opt.N;i++){const [lw,lh]=this.sz[i];
+    down.uniforms.t.value=src;down.uniforms.px.value.set(1/sw,1/sh);sc.material=down;r.setRenderTarget(this.A[i]);r.render(this.scene,this.camera);
+    blur.uniforms.t.value=this.A[i].texture;blur.uniforms.dir.value.set(1/lw,0);sc.material=blur;r.setRenderTarget(this.B[i]);r.render(this.scene,this.camera);
+    blur.uniforms.t.value=this.B[i].texture;blur.uniforms.dir.value.set(0,1/lh);r.setRenderTarget(this.A[i]);r.render(this.scene,this.camera);
+    src=this.A[i].texture;sw=lw;sh=lh}
+   U.tC.value=input.texture;this.A.forEach((a,i)=>U["L"+i].value=a.texture);sc.material=comp;
+   r.setRenderTarget(this.renderToScreen?null:output);r.render(this.scene,this.camera)}
+  dispose(){super.dispose();this.A.concat(this.B).forEach(r=>r.dispose())}}
+ return new NatBloom()}
+
 /* ===== FX : post-traitement (postprocessing 6.22.5) + particules (three.quarks 0.5.0) ===== */
 function makeFX(T,R,S,cam){
  const P=POSTPROCESSING,Q=T.QUARKS||THREE.QUARKS;
@@ -8350,29 +8402,29 @@ function makeFX(T,R,S,cam){
   const mk=(o)=>new Q.ParticleSystem(QR,Object.assign({duration:1,looping:true,worldSpace:true,texture:tex,blending:T.AdditiveBlending,transparent:true,renderMode:Q.RenderMode.BillBoard,startRotation:new Q.IntervalValue(0,6.28)},o));
   fx.flame=(x,y,z,s=1)=>{s=s||1;
    const f=mk({maxParticle:70,startLife:new Q.IntervalValue(.35,.7),startSpeed:new Q.IntervalValue(.25*s,.65*s),startSize:new Q.IntervalValue(.2*s,.36*s),startColor:new Q.ConstantColor(V4(1,1,1,1)),emissionOverTime:new Q.ConstantValue(34),shape:new Q.ConeEmitter({radius:.2*s,angle:.28,thickness:1,arc:Math.PI*2}),renderOrder:3});
-   f.addBehavior(new Q.ColorOverLife(new Q.ColorRange(V4(1,.68,.26,.55),V4(.9,.18,.03,0))));
+   f.addBehavior(new Q.ColorOverLife(new Q.ColorRange(V4(2.3,1.55,.6,.55),V4(2,.4,.07,0))));
    f.addBehavior(new Q.SizeOverLife(new Q.PiecewiseBezier([[new Q.Bezier(1,.95,.7,.1),0]])));
    f.addBehavior(new Q.ApplyForce(new T.Vector3(0,1,0),new Q.ConstantValue(.9*s)));
    place(f,x,y,z);
    const e=mk({maxParticle:24,startLife:new Q.IntervalValue(1.3,2.6),startSpeed:new Q.IntervalValue(.5*s,1.3*s),startSize:new Q.IntervalValue(.035*s,.07*s),startColor:new Q.ConstantColor(V4(1,1,1,1)),emissionOverTime:new Q.ConstantValue(8),shape:new Q.ConeEmitter({radius:.18*s,angle:.55,thickness:1,arc:Math.PI*2}),renderOrder:4});
-   e.addBehavior(new Q.ColorOverLife(new Q.ColorRange(V4(1,.78,.3,1),V4(.85,.2,.02,0))));
+   e.addBehavior(new Q.ColorOverLife(new Q.ColorRange(V4(1.9,1.45,.55,1),V4(1.6,.4,.04,0))));
    e.addBehavior(new Q.ApplyForce(new T.Vector3(0,1,0),new Q.ConstantValue(.35)));
    place(e,x,y,z);return f};
   fx.candle=(x,y,z,s=1)=>{const f=mk({maxParticle:14,startLife:new Q.IntervalValue(.18,.34),startSpeed:new Q.IntervalValue(.06*s,.14*s),startSize:new Q.IntervalValue(.05*s,.085*s),startColor:new Q.ConstantColor(V4(1,1,1,1)),emissionOverTime:new Q.ConstantValue(34),shape:new Q.ConeEmitter({radius:.006*s,angle:.12,thickness:1,arc:Math.PI*2}),renderOrder:3});
-   f.addBehavior(new Q.ColorOverLife(new Q.ColorRange(V4(1,.9,.55,.9),V4(1,.4,.08,0))));f.addBehavior(new Q.SizeOverLife(new Q.PiecewiseBezier([[new Q.Bezier(1,.9,.6,.15),0]])));return place(f,x,y,z)};
+   f.addBehavior(new Q.ColorOverLife(new Q.ColorRange(V4(2,1.8,1.1,.9),V4(2,.8,.16,0))));f.addBehavior(new Q.SizeOverLife(new Q.PiecewiseBezier([[new Q.Bezier(1,.9,.6,.15),0]])));return place(f,x,y,z)};
   fx.ok=true;
  }catch(e){console.warn('[fx] particules indisponibles',e);fx.ok=false}
  /* ---- post-traitement ---- */
  try{
   const comp=new P.EffectComposer(R,{frameBufferType:T.HalfFloatType,multisampling:2,stencilBuffer:true});
   comp.addPass(new P.RenderPass(S,cam));
-  const bloom=new P.BloomEffect({intensity:.32,luminanceThreshold:.88,luminanceSmoothing:.25,kernelSize:P.KernelSize?P.KernelSize.MEDIUM:undefined,resolutionScale:.5});
+  const bloom=makeNatBloomPass(T,P);comp.addPass(bloom);
   const chroma=new P.ChromaticAberrationEffect({offset:new T.Vector2(.0005,.0005)});
   const tone=new P.ToneMappingEffect({mode:P.ToneMappingMode.ACES_FILMIC,resolution:256});
   const hue=new P.HueSaturationEffect({saturation:-.08,hue:0});const bc=new P.BrightnessContrastEffect({brightness:-.015,contrast:.07});
   const vig=new P.VignetteEffect({eskil:false,offset:.28,darkness:.62});
   const noise=new P.NoiseEffect({blendFunction:P.BlendFunction.OVERLAY,premultiply:true});noise.blendMode.opacity.value=.22;
-  comp.addPass(new P.EffectPass(cam,bloom,chroma,tone,hue,bc,vig,noise));
+  comp.addPass(new P.EffectPass(cam,chroma,tone,hue,bc,vig,noise));
   Object.assign(fx,{comp,bloom,chroma,vig,noise,tone});fx.on=true;
  }catch(e){console.warn('[fx] post-traitement indisponible',e);fx.on=false}
  fx.resize=(w,h)=>{if(fx.comp)fx.comp.setSize(w,h,false)};
@@ -8467,6 +8519,7 @@ function makePortals(T,S,V,opt){
  info.ext=nExt;return info}
 
 var PORTALS=null;try{PORTALS=makePortals(T,S,VST)}catch(e){console.warn('[fenêtres] portails indisponibles',e)}
+S.traverse(o=>{if(!o.isMesh||!o.material||o.userData.hot||o.userData.portal)return;const m=o.material;if(Array.isArray(m)||!m.isMeshBasicMaterial||m.fog===false||m.userData._hdr)return;const c=m.color;if(c.r>.85&&c.g>.55&&c.b<.9){c.multiplyScalar(3.5);m.userData._hdr=1}});
 let last=performance.now();
 (function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.1);last=now;const t=now/1000;fab.maj(t);
  if(run){const mvOK=STORY.free||!STORY.on;const f=mvOK?(keys.KeyW||keys.ArrowUp||phF>.3?1:0)-(keys.KeyS||keys.ArrowDown||phF<-.3?1:0):0,s=mvOK?(keys.KeyD||keys.ArrowRight||phS>.3?1:0)-(keys.KeyA||keys.ArrowLeft||phS<-.3?1:0):0;

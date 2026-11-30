@@ -60,7 +60,7 @@ export const MENTIONS = [
 ];
 
 /* catalogue des gestes animés dans la scène */
-// vue : balance | mortier | ph | bainmarie | conditionnement | gelulier | ensemble ; anim : triturer | agiter | conditionner | gelules
+// vue : balance | mortier | agitateur | ph | bainmarie | conditionnement | gelulier | ensemble ; anim : triturer | agiter | conditionner | gelules
 export const FORMULES = [
   {
     id: 'julep', nom: 'Potion gommeuse (julep gommeux)', forme: 'Solution buvable', voie: 'Voie orale', couleur: '#f6efd8',
@@ -109,7 +109,7 @@ export const FORMULES = [
     etapes: [
       { id: 'fondre', txt: 'Faire fondre la cire dans l\'huile d\'amande au bain-marie', vue: 'bainmarie', bain: true },
       { id: 'mortier', txt: 'Transvaser dans un mortier préchauffé, agiter au pilon préchauffé', vue: 'mortier', anim: 'triturer', pate: '#f6e7b4' },
-      { id: 'borax', txt: 'Dissoudre le borax dans l\'eau de rose', vue: 'ph', anim: 'agiter' },
+      { id: 'borax', txt: 'Dissoudre le borax dans l\'eau de rose', vue: 'agitateur', anim: 'agiter' },
       { id: 'incorp', txt: 'Incorporer la solution par petites fractions en agitant énergiquement jusqu\'à masse homogène', vue: 'mortier', anim: 'triturer', pate: '#fbf6ec' },
       { id: 'cond', txt: 'Conditionner en pot ou en tube', vue: 'conditionnement', anim: 'conditionner', cond: 'pot' },
     ],
@@ -176,7 +176,7 @@ export const FORMULES = [
       { id: 'fondre', txt: 'Faire fondre ensemble la lanoline et la vaseline au bain-marie', vue: 'bainmarie', bain: true },
       { id: 'zno', txt: 'Incorporer l\'oxyde de zinc dans la base fondue', vue: 'mortier', anim: 'triturer', pate: '#f3f1e8' },
       { id: 'refroidir', txt: 'Laisser refroidir', vue: 'mortier' },
-      { id: 'sulfates', txt: 'Dissoudre les sulfates de cuivre et de zinc dans l\'eau purifiée', vue: 'ph', anim: 'agiter', teinte: '#8fd0e8' },
+      { id: 'sulfates', txt: 'Dissoudre les sulfates de cuivre et de zinc dans l\'eau purifiée', vue: 'agitateur', anim: 'agiter', teinte: '#8fd0e8' },
       { id: 'ajout', txt: 'Ajouter la solution de sulfates à la base refroidie, triturer', vue: 'mortier', anim: 'triturer', pate: '#e9f1ee' },
       { id: 'cond', txt: 'Conditionner en pot', vue: 'conditionnement', anim: 'conditionner', cond: 'pot' },
     ],
@@ -254,7 +254,7 @@ export const FORMULES = [
     analyse: { ok: 'oui', pourquoi: 'Pas de forme buvable adaptée à cet enfant : préparation à partir des gélules du commerce, dans le bicarbonate à 8,4 %.' },
     temp: null,
     etapes: [
-      { id: 'bicar', txt: 'Dissoudre l\'hydrogénocarbonate de sodium dans environ 40 mL d\'eau purifiée', vue: 'ph', anim: 'agiter', teinte: '#e8f2f6' },
+      { id: 'bicar', txt: 'Dissoudre l\'hydrogénocarbonate de sodium dans environ 40 mL d\'eau purifiée', vue: 'agitateur', anim: 'agiter', teinte: '#e8f2f6' },
       { id: 'ouvrir', txt: 'Ouvrir les 5 gélules et écraser les microgranules au mortier', vue: 'mortier', anim: 'triturer', pate: '#f1e8cf' },
       { id: 'ajout', txt: 'Ajouter progressivement la solution de bicarbonate en triturant', vue: 'mortier', anim: 'triturer', pate: '#f4f0e2' },
       { id: 'qsp', txt: 'Transférer et compléter à 50 mL avec l\'eau purifiée', vue: 'ph', qsp: true },
@@ -283,8 +283,8 @@ export const FORMULES = [
     analyse: { ok: 'oui', pourquoi: 'Soin de bouche simple, sans alcool ni chlorhexidine. Les bains de bouche associant amphotéricine B ou lidocaïne suivent un protocole local du service : ils ne sont pas repris ici.' },
     temp: null,
     etapes: [
-      { id: 'dissoudre', txt: 'Dissoudre le bicarbonate et le chlorure de sodium dans environ 80 mL d\'eau', vue: 'ph', anim: 'agiter', teinte: '#eef6f8' },
-      { id: 'arome', txt: 'Ajouter l\'arôme à la pipette', vue: 'ph', anim: 'agiter' },
+      { id: 'dissoudre', txt: 'Dissoudre le bicarbonate et le chlorure de sodium dans environ 80 mL d\'eau', vue: 'agitateur', anim: 'agiter', teinte: '#eef6f8' },
+      { id: 'arome', txt: 'Ajouter l\'arôme à la pipette', vue: 'agitateur', anim: 'agiter' },
       { id: 'qsp', txt: 'Compléter à 100 mL avec l\'eau distillée', vue: 'ph', qsp: true },
       { id: 'ph', txt: 'Mesurer le pH', vue: 'ph', ph: true },
       { id: 'cond', txt: 'Conditionner en flacon de 100 mL', vue: 'conditionnement', anim: 'conditionner', cond: 'flacon' },
@@ -312,9 +312,9 @@ export const FORMULES = [
     analyse: { ok: 'oui', pourquoi: 'Homme adulte, alopécie androgénétique. La composition suit celle de la spécialité à 5 %.' },
     temp: null,
     etapes: [
-      { id: 'dissoudre', txt: 'Dissoudre le minoxidil dans le propylène glycol et l\'éthanol sous agitation', vue: 'ph', anim: 'agiter', teinte: '#f7fbff' },
+      { id: 'dissoudre', txt: 'Dissoudre le minoxidil dans le propylène glycol et l\'éthanol sous agitation', vue: 'agitateur', anim: 'agiter', teinte: '#f7fbff' },
       { id: 'qsp', txt: 'Transférer en fiole jaugée et compléter à 60 mL avec l\'eau purifiée', vue: 'ph', qsp: true },
-      { id: 'homog', txt: 'Homogénéiser', vue: 'ph', anim: 'agiter' },
+      { id: 'homog', txt: 'Homogénéiser', vue: 'agitateur', anim: 'agiter' },
       { id: 'cond', txt: 'Conditionner en flacon avec pipette doseuse', vue: 'conditionnement', anim: 'conditionner', cond: 'flacon' },
     ],
     pieges: [

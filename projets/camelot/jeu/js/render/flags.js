@@ -4,7 +4,8 @@ export const flags = {
     tex: true,
     grade: true,
     exposure: true,
-    soft: true
+    soft: true,
+    fab: true
 };
 export const setFlags = (partial)=>{
     Object.assign(flags, partial);

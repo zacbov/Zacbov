@@ -21,3 +21,6 @@
 - [ ] Directives : chaîne de lumière, textures procédurales, captures et mesures sur navigateur réel
 - [x] Chaîne de lumière, motifs de surface, vues de capture (à valider sur captures)
 - [ ] Ajuster la lumière d'après les captures (exposition, étalonnage, ombres), puis SSAO et PCSS si utiles
+- [x] Fabrique branchée : bâtiments, arbres, rochers, villageois animés (à valider sur captures)
+- [x] Fabrique : ferme, élevage, quatre braseros à la Table Ronde
+- [ ] Fabrique : matériaux du sol, autres objets d'ambiance (torches, feux), scierie, carrière

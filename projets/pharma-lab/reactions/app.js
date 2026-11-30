@@ -41,7 +41,8 @@ function couleurIndic(id, p) {        // [couleur, opacité]
 
 /* ---------- liste des missions ---------- */
 function listeMissions() {
-  $('#listeMissions').innerHTML = MISSIONS.map((m) => `<button class="mission ${FAITES[m.id] != null ? 'fait' : ''}" data-id="${m.id}"><span class="ic">${m.icone}</span><b>${m.titre}</b><span>${m.resume}</span>${FAITES[m.id] != null ? `<i class="note">Dernière note : ${FAITES[m.id]}/20</i>` : ''}</button>`).join('');
+  const exo = window.laboScormExo && MISSIONS.some((m) => m.id === window.laboScormExo) ? window.laboScormExo : '';   // manipulation imposée par la séance SCORM
+  $('#listeMissions').innerHTML = MISSIONS.filter((m) => !exo || m.id === exo).filter((m) => !window.laboScorm || m.type !== 'libre').map((m) => `<button class="mission ${FAITES[m.id] != null ? 'fait' : ''}" data-id="${m.id}"><span class="ic">${m.icone}</span><b>${m.titre}</b><span>${m.resume}</span>${FAITES[m.id] != null ? `<i class="note">Dernière note : ${FAITES[m.id]}/20</i>` : ''}</button>`).join('');
   $$('#listeMissions .mission').forEach((b) => b.onclick = () => lancer(b.dataset.id));
 }
 
@@ -59,7 +60,7 @@ const boutons = (zone, liste) => { zone.innerHTML = ''; return liste.map((b) => 
 /* ---------- lancement ---------- */
 function lancer(id) {
   const m = MISSIONS.find((x) => x.id === id); const r = alea(hash(id + new Date().toISOString().slice(0, 10) + Math.random()));
-  E = { m, r, erreurs: [], q: {}, debut: Date.now() };
+  E = { m, r, erreurs: [], q: {}, debut: Date.now() }; window.laboScormDebut && window.laboScormDebut();
   window.__rxEtat = E;
   $('#mTitre').textContent = m.titre; $('#mResume').textContent = m.resume; $('#mRappel').innerHTML = guide() && m.rappel ? m.rappel : '';
   $('#journal').innerHTML = ''; $('[data-ong="paillasse"]').disabled = false; ouvrir('paillasse');
@@ -336,6 +337,7 @@ function terminer() {
     <button class="principal" id="autreMission">Autre manipulation</button>`;
   $('#autreMission').onclick = () => ouvrir('missions');
   window.__rxResultat = { id: E.m.id, note, erreurs: E.erreurs.map((e) => e.txt) };
+  if (window.laboScorm && !E.scormEnvoye) { E.scormEnvoye = true; window.laboScorm({ id: E.m.id, titre: E.m.titre, note }); }
   setTimeout(() => ouvrir('bilan'), 900);
 }
 

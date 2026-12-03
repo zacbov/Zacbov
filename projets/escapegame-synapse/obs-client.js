@@ -1,6 +1,6 @@
 /* obs-client.js : relie la page de l'hologramme au worker « obs-synapse ».
    À charger APRÈS voix/voix-locale.js (Piper + Whisper de l'outil patient). Sans eux, repli sur la voix du navigateur.
- 
+
    Utilisation minimale :
      OBS.configurer({ url: 'https://obs-synapse.<compte>.workers.dev/', secret: '…',
                       onTexte: (t) => …,          // texte d'OBS au fil de l'arrivée (sous-titres)
@@ -10,7 +10,9 @@
      OBS.demarrer('Lysosome');                   // lance le chrono de 60 min (après l'intro)
      OBS.envoyer('On pense que le code est 4279'); // ou OBS.micro.basculer() pour parler
      Dans la boucle de rendu de l'hologramme : const a = OBS.amplitude(); // 0 à 1, pour la mâchoire / l'éclat
- 
+     OBS.parole() : { texte, position (0 à 1), amplitude } pendant qu'OBS parle, sinon null (utilisé par obs-visage.js
+     pour former les lèvres syllabe par syllabe, comme l'avatar patient).
+
    L'état de la partie est gardé dans le navigateur : recharger la page ne fait pas perdre la partie.
    OBS.reinitialiser() remet tout à zéro pour l'équipe suivante. */
 (() => {
@@ -28,24 +30,26 @@
   let P = neuf();
   try { const s = JSON.parse(localStorage.getItem(CLE) || 'null'); if (s && s.etat) P = s; } catch {}
   const sauver = () => { try { localStorage.setItem(CLE, JSON.stringify(P)); } catch {} };
- 
+
   let occupe = false, parleur = null, ttsAmp = 0, dernierEchange = Date.now(), tick = null;
+  let enCours = null;   // phrase en train d'être dite : { texte, position() } pour caler les lèvres (comme le patient)
   const silence = async () => { while (occupe || parleur) await new Promise((r) => setTimeout(r, 200)); };   // attend qu'OBS ait fini de parler
- 
+
   const restant = () => {
     if (!P.debut) return C.dureeMinutes * 60;
     const fin = P.fin || Date.now();
     return Math.max(0, Math.round(C.dureeMinutes * 60 - (fin - P.debut) / 1000));
   };
- 
+
   /* ---------- Voix ---------- */
   function dire(texte) {
     texte = texte.trim(); if (!texte) return Promise.resolve();
     C.onParle(true);
-    const fini = () => { parleur = null; ttsAmp = 0; C.onParle(false); dernierEchange = Date.now(); };
+    const fini = () => { parleur = null; enCours = null; ttsAmp = 0; C.onParle(false); dernierEchange = Date.now(); };
     const V = window.VoixLocale;
     if (V && V.active && V.active()) {
       const h = V.parler(texte, { voix: C.voix, sexe: 'F', vitesse: C.vitesse }); parleur = h;
+      enCours = { texte, position: () => (h.position ? h.position() : 0) };
       return h.fin.then(fini, (e) => { C.onErreur(e); fini(); });
     }
     if (!('speechSynthesis' in window)) { fini(); return Promise.resolve(); }
@@ -54,12 +58,17 @@
       const v = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang) && /female|femme|julie|amelie|audrey|denise/i.test(x.name)) || speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang));
       if (v) u.voice = v;
       let iv = setInterval(() => { ttsAmp = 0.25 + Math.random() * 0.6; }, 90);
+      let car = 0, t0 = 0, cps = 14 * C.vitesse;                 // position estimée, recalée sur chaque mot annoncé par le navigateur
+      u.onstart = () => { t0 = performance.now(); };
+      u.onboundary = (e) => { const dt = (performance.now() - t0) / 1000; if (dt > 0.3 && e.charIndex > 0) cps = Math.max(5, Math.min(40, e.charIndex / dt)); car = e.charIndex; };
+      enCours = { texte, position: () => (t0 ? Math.min(1, Math.max(car, (performance.now() - t0) / 1000 * cps) / texte.length) : 0) };
       u.onend = u.onerror = () => { clearInterval(iv); fini(); ok(); };
       parleur = { stop: () => speechSynthesis.cancel() }; speechSynthesis.speak(u);
     });
   }
   const amplitude = () => (parleur && parleur.amp ? Math.min(1, parleur.amp() * 1.4) : parleur ? ttsAmp : 0);
- 
+  const parole = () => (enCours && parleur ? { texte: enCours.texte, position: enCours.position(), amplitude: amplitude() } : null);
+
   /* ---------- Échange avec le worker ---------- */
   async function appel(mode, texte) {
     if (!C.url || !C.secret) throw new Error('OBS.configurer({ url, secret }) manquant');
@@ -80,7 +89,7 @@
     }
     return out.trim();
   }
- 
+
   function appliquer(obs) {
     if (obs.etat) { const t = P.etat.equipe; P.etat = { ...P.etat, ...obs.etat, equipe: obs.etat.equipe || t }; delete P.etat.temps_restant; }
     sauver();
@@ -89,7 +98,7 @@
       if (e.type === 'extraction') setTimeout(() => terminer('victoire'), C.victoireApresSecondes * 1000);
     }
   }
- 
+
   async function echanger(mode, texte) {
     if (occupe) return '';
     occupe = true; dernierEchange = Date.now();
@@ -108,7 +117,7 @@
       return '';
     } finally { occupe = false; }
   }
- 
+
   /* ---------- Chrono, relance, fins ---------- */
   function boucle() {
     clearInterval(tick);
@@ -128,7 +137,7 @@
     C.onEvenement({ type: resultat === 'victoire' ? 'victoire' : 'temps_ecoule', temps_restant: restant() });
     if (C.debriefAuto) { await new Promise((r) => setTimeout(r, C.debriefApresSecondes * 1000)); await OBS.debrief(); }
   }
- 
+
   /* ---------- Micro (Whisper local) : appuyer pour parler ---------- */
   const micro = {
     async disponible() { return !!(window.DicteeLocale && (await window.DicteeLocale.verifier())); },
@@ -137,13 +146,13 @@
     async terminer() { const t = (await window.DicteeLocale.terminer()).trim(); if (t) await echanger('chat', t); return t; },
     async basculer() { return this.enCours ? this.terminer() : this.commencer(); },
   };
- 
+
   const OBS = {
     configurer(o) { Object.assign(C, o || {}); if (window.VoixLocale) window.VoixLocale.activer(true); if (P.debut && !P.fin) boucle(); return OBS; },
     demarrer(equipe) { if (!P.debut) { P.debut = Date.now(); P.etat.equipe = String(equipe || '').slice(0, 40); sauver(); } dernierEchange = Date.now(); boucle(); },
     envoyer: (texte) => echanger('chat', String(texte || '').trim()),
     debrief: async () => { await silence(); const out = await echanger('debrief'); C.onEvenement({ type: 'debrief_fini' }); return out; },
-    dire, amplitude, micro,
+    dire, amplitude, parole, micro,
     terminer,
     reinitialiser() { if (parleur) parleur.stop(); clearInterval(tick); P = neuf(); sauver(); C.onChrono(restant()); },
     get etat() { return { ...P.etat, temps_restant: restant(), en_cours: !!P.debut && !P.fin }; },
@@ -152,4 +161,3 @@
   };
   window.OBS = OBS;
 })();
- 

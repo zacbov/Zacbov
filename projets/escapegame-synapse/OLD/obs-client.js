@@ -1,0 +1,155 @@
+/* obs-client.js : relie la page de l'hologramme au worker « obs-synapse ».
+   À charger APRÈS voix/voix-locale.js (Piper + Whisper de l'outil patient). Sans eux, repli sur la voix du navigateur.
+ 
+   Utilisation minimale :
+     OBS.configurer({ url: 'https://obs-synapse.<compte>.workers.dev/', secret: '…',
+                      onTexte: (t) => …,          // texte d'OBS au fil de l'arrivée (sous-titres)
+                      onEvenement: (e) => …,      // code_valide, indice, extraction, victoire, temps_ecoule, presque, trop_tot
+                      onChrono: (sec) => …,       // chaque seconde
+                      onParle: (oui) => … });     // OBS commence / finit de parler
+     OBS.demarrer('Lysosome');                   // lance le chrono de 60 min (après l'intro)
+     OBS.envoyer('On pense que le code est 4279'); // ou OBS.micro.basculer() pour parler
+     Dans la boucle de rendu de l'hologramme : const a = OBS.amplitude(); // 0 à 1, pour la mâchoire / l'éclat
+ 
+   L'état de la partie est gardé dans le navigateur : recharger la page ne fait pas perdre la partie.
+   OBS.reinitialiser() remet tout à zéro pour l'équipe suivante. */
+(() => {
+  const CLE = 'obs-partie';
+  const C = {
+    url: '', secret: '', voix: 'F-siwis', vitesse: 1,
+    dureeMinutes: 60,
+    relanceMinutes: 6,        // silence de l'équipe avant qu'OBS propose d'elle-même un indice (0 = jamais)
+    victoireApresSecondes: 8, // après « CLEARANCE MAXIMALE », délai du compte « trois, deux, un » avant l'évènement victoire
+    debriefAuto: true,        // OBS fait le débriefing à la victoire et à la fin du temps…
+    debriefApresSecondes: 25, // …après ce délai, pour laisser passer ton audio de fin (victoire ou défaite)
+    onTexte() {}, onEvenement() {}, onChrono() {}, onParle() {}, onErreur(e) { console.warn('OBS :', e); },
+  };
+  const neuf = () => ({ debut: null, fin: null, messages: [], etat: { etape: 1, valides: [], indices: { 1: 0, 2: 0, 3: 0, 4: 0 }, equipe: '', resultat: '' } });
+  let P = neuf();
+  try { const s = JSON.parse(localStorage.getItem(CLE) || 'null'); if (s && s.etat) P = s; } catch {}
+  const sauver = () => { try { localStorage.setItem(CLE, JSON.stringify(P)); } catch {} };
+ 
+  let occupe = false, parleur = null, ttsAmp = 0, dernierEchange = Date.now(), tick = null;
+  const silence = async () => { while (occupe || parleur) await new Promise((r) => setTimeout(r, 200)); };   // attend qu'OBS ait fini de parler
+ 
+  const restant = () => {
+    if (!P.debut) return C.dureeMinutes * 60;
+    const fin = P.fin || Date.now();
+    return Math.max(0, Math.round(C.dureeMinutes * 60 - (fin - P.debut) / 1000));
+  };
+ 
+  /* ---------- Voix ---------- */
+  function dire(texte) {
+    texte = texte.trim(); if (!texte) return Promise.resolve();
+    C.onParle(true);
+    const fini = () => { parleur = null; ttsAmp = 0; C.onParle(false); dernierEchange = Date.now(); };
+    const V = window.VoixLocale;
+    if (V && V.active && V.active()) {
+      const h = V.parler(texte, { voix: C.voix, sexe: 'F', vitesse: C.vitesse }); parleur = h;
+      return h.fin.then(fini, (e) => { C.onErreur(e); fini(); });
+    }
+    if (!('speechSynthesis' in window)) { fini(); return Promise.resolve(); }
+    return new Promise((ok) => {           // repli : voix du navigateur, bouche animée au hasard pendant la parole
+      const u = new SpeechSynthesisUtterance(texte); u.lang = 'fr-FR'; u.rate = C.vitesse;
+      const v = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang) && /female|femme|julie|amelie|audrey|denise/i.test(x.name)) || speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang));
+      if (v) u.voice = v;
+      let iv = setInterval(() => { ttsAmp = 0.25 + Math.random() * 0.6; }, 90);
+      u.onend = u.onerror = () => { clearInterval(iv); fini(); ok(); };
+      parleur = { stop: () => speechSynthesis.cancel() }; speechSynthesis.speak(u);
+    });
+  }
+  const amplitude = () => (parleur && parleur.amp ? Math.min(1, parleur.amp() * 1.4) : parleur ? ttsAmp : 0);
+ 
+  /* ---------- Échange avec le worker ---------- */
+  async function appel(mode, texte) {
+    if (!C.url || !C.secret) throw new Error('OBS.configurer({ url, secret }) manquant');
+    const messages = P.messages.slice(-30);
+    const etat = { ...P.etat, temps_restant: restant() };
+    const r = await fetch(C.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': C.secret }, body: JSON.stringify({ mode, messages, etat }) });
+    let obs = null; try { obs = JSON.parse(decodeURIComponent(r.headers.get('X-Obs') || '')); } catch {}
+    if (!r.ok) { let m = 'Erreur ' + r.status; try { const j = await r.json(); m = j.error + (j.details ? ' (' + j.details.join(', ') + ')' : ''); obs = obs || j.obs; } catch {} if (obs) appliquer(obs); throw new Error(m); }
+    if (obs) appliquer(obs);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', out = '';
+    for (;;) {
+      const { done, value } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream: true }); const L = buf.split('\n'); buf = L.pop();
+      for (const l of L) {
+        if (!l.startsWith('data:')) continue; const d = l.slice(5).trim(); if (d === '[DONE]') continue;
+        try { const t = JSON.parse(d).choices[0].delta.content; if (t) { out += t; C.onTexte(out); } } catch {}
+      }
+    }
+    return out.trim();
+  }
+ 
+  function appliquer(obs) {
+    if (obs.etat) { const t = P.etat.equipe; P.etat = { ...P.etat, ...obs.etat, equipe: obs.etat.equipe || t }; delete P.etat.temps_restant; }
+    sauver();
+    for (const e of obs.evenements || []) {
+      C.onEvenement(e);
+      if (e.type === 'extraction') setTimeout(() => terminer('victoire'), C.victoireApresSecondes * 1000);
+    }
+  }
+ 
+  async function echanger(mode, texte) {
+    if (occupe) return '';
+    occupe = true; dernierEchange = Date.now();
+    if (parleur) { parleur.stop(); parleur = null; }
+    if (texte) { P.messages.push({ role: 'user', content: texte }); sauver(); }
+    try {
+      const out = await appel(mode, texte);
+      if (out && mode !== 'debrief') { P.messages.push({ role: 'assistant', content: out }); sauver(); }
+      occupe = false;
+      await dire(out);
+      return out;
+    } catch (e) {
+      if (texte && mode === 'chat') { P.messages.pop(); sauver(); }
+      C.onErreur(e); occupe = false;
+      await dire("Interférences sur la liaison. Répétez, équipage.");
+      return '';
+    } finally { occupe = false; }
+  }
+ 
+  /* ---------- Chrono, relance, fins ---------- */
+  function boucle() {
+    clearInterval(tick);
+    tick = setInterval(() => {
+      const s = restant(); C.onChrono(s);
+      if (!P.debut || P.fin) return;
+      if (s <= 0) { terminer('defaite'); return; }
+      const silence = (Date.now() - dernierEchange) / 60000;
+      if (C.relanceMinutes > 0 && silence >= C.relanceMinutes && !occupe && !parleur && P.etat.indices[P.etat.etape] < 3) {
+        dernierEchange = Date.now(); echanger('relance');
+      }
+    }, 1000);
+  }
+  async function terminer(resultat) {
+    if (P.fin) return;
+    P.fin = Date.now(); P.etat.resultat = resultat; sauver();
+    C.onEvenement({ type: resultat === 'victoire' ? 'victoire' : 'temps_ecoule', temps_restant: restant() });
+    if (C.debriefAuto) { await new Promise((r) => setTimeout(r, C.debriefApresSecondes * 1000)); await OBS.debrief(); }
+  }
+ 
+  /* ---------- Micro (Whisper local) : appuyer pour parler ---------- */
+  const micro = {
+    async disponible() { return !!(window.DicteeLocale && (await window.DicteeLocale.verifier())); },
+    get enCours() { return !!(window.DicteeLocale && window.DicteeLocale.enCours); },
+    async commencer() { if (parleur) { parleur.stop(); parleur = null; } await window.DicteeLocale.commencer(); },
+    async terminer() { const t = (await window.DicteeLocale.terminer()).trim(); if (t) await echanger('chat', t); return t; },
+    async basculer() { return this.enCours ? this.terminer() : this.commencer(); },
+  };
+ 
+  const OBS = {
+    configurer(o) { Object.assign(C, o || {}); if (window.VoixLocale) window.VoixLocale.activer(true); if (P.debut && !P.fin) boucle(); return OBS; },
+    demarrer(equipe) { if (!P.debut) { P.debut = Date.now(); P.etat.equipe = String(equipe || '').slice(0, 40); sauver(); } dernierEchange = Date.now(); boucle(); },
+    envoyer: (texte) => echanger('chat', String(texte || '').trim()),
+    debrief: async () => { await silence(); const out = await echanger('debrief'); C.onEvenement({ type: 'debrief_fini' }); return out; },
+    dire, amplitude, micro,
+    terminer,
+    reinitialiser() { if (parleur) parleur.stop(); clearInterval(tick); P = neuf(); sauver(); C.onChrono(restant()); },
+    get etat() { return { ...P.etat, temps_restant: restant(), en_cours: !!P.debut && !P.fin }; },
+    get messages() { return P.messages.slice(); },
+    get occupe() { return occupe; },
+  };
+  window.OBS = OBS;
+})();
+ 

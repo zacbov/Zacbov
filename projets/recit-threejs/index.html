@@ -469,6 +469,106 @@ const EASES = [
 ];
 
 /* Effets en boucle, repris des LOOKS de Motionsmith */
+/* ── mouvements de texte en perspective ─────────────────
+   Même code dans Atelier et dans Récit, dans l'éditeur et dans la page
+   exportée. Tout est piloté par t, la progression 0..1 dans la fenêtre
+   du texte : le défilement fait avancer l'effet, rien ne tourne seul.
+   flyStyle renvoie la transformation à poser sur le bloc, son point
+   d'origine et son opacité. W, H : taille de la scène ; cx, cy : centre
+   du bloc dans la scène, avant transformation ; ew, eh : sa taille. */
+var FLY_KINDS = [
+  ['none', 'Aucun'],
+  ['crawl', 'Générique spatial — fuite vers l’horizon'],
+  ['credits', 'Générique de fin — défilement droit'],
+  ['approach', 'Venu du fond, puis traverse la caméra'],
+  ['horizon', 'Lever depuis l’horizon'],
+  ['wallL', 'Mur en fuite — vers la gauche'],
+  ['wallR', 'Mur en fuite — vers la droite'],
+  ['drum', 'Tambour — roule par-dessus'],
+  ['carousel', 'Carrousel — passe de droite à gauche'],
+  ['fall', 'Basculement en arrière']
+];
+function flyStyle(kind, t, k, W, H, cx, cy, ew, eh) {
+  var cl = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
+  var sm = function (v) { v = cl(v); return v * v * (3 - 2 * v); };
+  var out3 = function (v) { v = cl(v); return 1 - Math.pow(1 - v, 3); };
+  var f = function (v) { return Math.round(v * 100) / 100; };
+  t = cl(t); k = (k == null || !isFinite(k)) ? 1 : k;
+  var D = Math.PI / 180;
+  /* Plan incliné vers un point de fuite : la vitesse le long du plan est
+     constante, comme le générique de 1977. axis 'y' : vers le haut ;
+     'x' : sur un mur, dir -1 vers la gauche, +1 vers la droite. */
+  function plane(axis, dir) {
+    var A = Math.max(20, Math.min(75, 55 + 16 * (k - 1))), a = A * D;
+    var S = axis === 'y' ? H : W, E = axis === 'y' ? eh : ew, C = axis === 'y' ? cy : cx;
+    var P = S * 0.7, cot = Math.cos(a) / Math.sin(a);
+    var vp = S * 0.13;
+    /* le pivot se place de sorte que la fuite tombe à 13 % du bord */
+    var piv = axis === 'y' || dir < 0 ? vp + P * cot : S - vp - P * cot;
+    piv = Math.max(S * 0.04, Math.min(S * 0.96, piv));
+    var gap = (axis === 'y' || dir < 0 ? S - piv : piv) + S * 0.06;
+    var near = gap * P / (P * Math.cos(a) + gap * Math.sin(a));
+    var far = 1.3 * P / Math.sin(a);
+    var p0 = E / 2 + near, p1 = -E / 2 - far;
+    var p = p0 + (p1 - p0) * t;
+    var op = cl(t / 0.03) * (1 - sm((t - 0.78) / 0.22));
+    if (axis === 'y')
+      return { tf: 'translate(0px,' + f(piv - C) + 'px) perspective(' + f(P) + 'px) rotateX(' + f(A) + 'deg) translateY(' + f(p) + 'px)',
+               origin: '50% 50%', op: op };
+    var sgn = dir < 0 ? 1 : -1;
+    return { tf: 'translate(' + f(piv - C) + 'px,0px) perspective(' + f(P) + 'px) rotateY(' + f(-A * sgn) + 'deg) translateX(' + f(p * sgn) + 'px)',
+             origin: '50% 50%', op: op };
+  }
+  var P, z, op;
+  switch (kind) {
+    case 'crawl': return plane('y', -1);
+    case 'wallL': return plane('x', -1);
+    case 'wallR': return plane('x', 1);
+    case 'credits': {
+      var y0 = H - cy + eh / 2 + 8, y1 = -cy - eh / 2 - 8;
+      return { tf: 'translateY(' + f(y0 + (y1 - y0) * t) + 'px)', origin: '50% 50%',
+               op: cl(t / 0.02) * (1 - cl((t - 0.98) / 0.02)) };
+    }
+    case 'approach': {
+      P = Math.max(W, H) * 0.9;
+      if (t < 0.42) z = -P * 7 * k * Math.pow(1 - t / 0.42, 3);
+      else if (t < 0.7) z = 0;
+      else z = P * 0.88 * Math.pow((t - 0.7) / 0.3, 1.6);
+      op = cl(t / 0.06) * (1 - sm((t - 0.86) / 0.14));
+      return { tf: 'perspective(' + f(P) + 'px) translateZ(' + f(z) + 'px)', origin: '50% 50%', op: op };
+    }
+    case 'horizon': {
+      P = H * 1.1;
+      var e = out3(t / 0.5);
+      var rx = 84 * (1 - e);
+      z = -P * 3 * k * (1 - e);
+      var lift = -H * 0.08 * sm((t - 0.8) / 0.2);
+      op = cl(t / 0.08) * (1 - sm((t - 0.85) / 0.15));
+      return { tf: 'translateY(' + f(lift) + 'px) perspective(' + f(P) + 'px) translateZ(' + f(z) + 'px) rotateX(' + f(rx) + 'deg)',
+               origin: '50% 100%', op: op };
+    }
+    case 'drum':
+    case 'carousel': {
+      var R = Math.max(kind === 'drum' ? eh * 0.6 : ew * 0.5, (kind === 'drum' ? H : W) * 0.3) * k;
+      P = Math.max(W, H) * 1.1;
+      var th = 75 - 150 * t;
+      var ang = kind === 'drum' ? -th : th;
+      op = cl((Math.cos(th * D) - 0.12) / 0.5);
+      return { tf: 'perspective(' + f(P) + 'px) translateZ(' + f(-R) + 'px) ' +
+                   (kind === 'drum' ? 'rotateX(' : 'rotateY(') + f(ang) + 'deg) translateZ(' + f(R) + 'px)',
+               origin: '50% 50%', op: op };
+    }
+    case 'fall': {
+      P = H * 1.1;
+      var u = sm((t - 0.5) / 0.5);
+      op = cl(t / 0.12) * (1 - sm((t - 0.88) / 0.12));
+      return { tf: 'perspective(' + f(P) + 'px) translateZ(' + f(-P * 0.6 * k * u) + 'px) rotateX(' + f(88 * u) + 'deg)',
+               origin: '50% 100%', op: op };
+    }
+  }
+  return { tf: '', origin: '', op: 1 };
+}
+
 const LOOK_LIST = [
   ['none','Aucun'],['aurora','Borealis — dégradé aurore'],['chrome','Chromia — métal brossé'],
   ['foil','Gold-Foil — feuille d\u2019or'],['neon','Neon-Haus — tube instable'],
@@ -531,7 +631,11 @@ function newChapter(type){
       /* orientation du modèle, réglable au pavé de rotation */
       rotX:0, rotY:0, rotZ:0, mScale:1, mOffY:0,
       /* trajet de caméra interpolé au défilement */
-      camPath:false, camFrom:[0,0.15,3.4], camTo:[0.8,0.4,1.9], camEase:'smooth' });
+      camPath:false, camFrom:[0,0.15,3.4], camTo:[0.8,0.4,1.9], camEase:'smooth',
+      /* effets repris d'Atelier : style de matière, particules, post-traitement */
+      matFx:{ kind:'none', color:'#8FD3E8', power:2.4, opacity:0.85 },
+      fx3d:{ type:'none', count:1200, speed:1, color:'#AECBDA', size:1 },
+      post3d:{ on:false, bloom:0.6, threshold:0.85, vignette:0.4, grain:0.06, ca:0.5 } });
     c.beats=[ newBeat({kind:'title', text:'Le nom de la plante', at:0.1, posY:78}) ];
   }
   if(type==='video'){
@@ -579,7 +683,7 @@ function newBeat(o){
     opacity:1, rotate:0, skew:0, blend:'normal',
     boxOn:false, boxC:'#000000', boxAlpha:0.35, boxPad:0.6, boxRadius:0, boxBlur:0,
     parallax:0, voice:null, voiceText:'', voiceId:'',
-    arc:0, arcFlip:false, look:'none', lookSpeed:1,
+    arc:0, arcFlip:false, look:'none', lookSpeed:1, fly:'none', flyK:1,
     anim:'slideUp', unit:'block', stagger:60, dur:800,
     ease:'cubic-bezier(.33,1,.68,1)', delay:0, distance:28,
     at:0.15, span:0.55, exit:true
@@ -2349,6 +2453,713 @@ addEventListener('click', ev => {
   }, '*');
 }, true);
 
+/* ── mouvements de texte en perspective ─────────────────
+   Même code dans Atelier et dans Récit, dans l'éditeur et dans la page
+   exportée. Tout est piloté par t, la progression 0..1 dans la fenêtre
+   du texte : le défilement fait avancer l'effet, rien ne tourne seul.
+   flyStyle renvoie la transformation à poser sur le bloc, son point
+   d'origine et son opacité. W, H : taille de la scène ; cx, cy : centre
+   du bloc dans la scène, avant transformation ; ew, eh : sa taille. */
+var FLY_KINDS = [
+  ['none', 'Aucun'],
+  ['crawl', 'Générique spatial — fuite vers l’horizon'],
+  ['credits', 'Générique de fin — défilement droit'],
+  ['approach', 'Venu du fond, puis traverse la caméra'],
+  ['horizon', 'Lever depuis l’horizon'],
+  ['wallL', 'Mur en fuite — vers la gauche'],
+  ['wallR', 'Mur en fuite — vers la droite'],
+  ['drum', 'Tambour — roule par-dessus'],
+  ['carousel', 'Carrousel — passe de droite à gauche'],
+  ['fall', 'Basculement en arrière']
+];
+function flyStyle(kind, t, k, W, H, cx, cy, ew, eh) {
+  var cl = function (v) { return v < 0 ? 0 : v > 1 ? 1 : v; };
+  var sm = function (v) { v = cl(v); return v * v * (3 - 2 * v); };
+  var out3 = function (v) { v = cl(v); return 1 - Math.pow(1 - v, 3); };
+  var f = function (v) { return Math.round(v * 100) / 100; };
+  t = cl(t); k = (k == null || !isFinite(k)) ? 1 : k;
+  var D = Math.PI / 180;
+  /* Plan incliné vers un point de fuite : la vitesse le long du plan est
+     constante, comme le générique de 1977. axis 'y' : vers le haut ;
+     'x' : sur un mur, dir -1 vers la gauche, +1 vers la droite. */
+  function plane(axis, dir) {
+    var A = Math.max(20, Math.min(75, 55 + 16 * (k - 1))), a = A * D;
+    var S = axis === 'y' ? H : W, E = axis === 'y' ? eh : ew, C = axis === 'y' ? cy : cx;
+    var P = S * 0.7, cot = Math.cos(a) / Math.sin(a);
+    var vp = S * 0.13;
+    /* le pivot se place de sorte que la fuite tombe à 13 % du bord */
+    var piv = axis === 'y' || dir < 0 ? vp + P * cot : S - vp - P * cot;
+    piv = Math.max(S * 0.04, Math.min(S * 0.96, piv));
+    var gap = (axis === 'y' || dir < 0 ? S - piv : piv) + S * 0.06;
+    var near = gap * P / (P * Math.cos(a) + gap * Math.sin(a));
+    var far = 1.3 * P / Math.sin(a);
+    var p0 = E / 2 + near, p1 = -E / 2 - far;
+    var p = p0 + (p1 - p0) * t;
+    var op = cl(t / 0.03) * (1 - sm((t - 0.78) / 0.22));
+    if (axis === 'y')
+      return { tf: 'translate(0px,' + f(piv - C) + 'px) perspective(' + f(P) + 'px) rotateX(' + f(A) + 'deg) translateY(' + f(p) + 'px)',
+               origin: '50% 50%', op: op };
+    var sgn = dir < 0 ? 1 : -1;
+    return { tf: 'translate(' + f(piv - C) + 'px,0px) perspective(' + f(P) + 'px) rotateY(' + f(-A * sgn) + 'deg) translateX(' + f(p * sgn) + 'px)',
+             origin: '50% 50%', op: op };
+  }
+  var P, z, op;
+  switch (kind) {
+    case 'crawl': return plane('y', -1);
+    case 'wallL': return plane('x', -1);
+    case 'wallR': return plane('x', 1);
+    case 'credits': {
+      var y0 = H - cy + eh / 2 + 8, y1 = -cy - eh / 2 - 8;
+      return { tf: 'translateY(' + f(y0 + (y1 - y0) * t) + 'px)', origin: '50% 50%',
+               op: cl(t / 0.02) * (1 - cl((t - 0.98) / 0.02)) };
+    }
+    case 'approach': {
+      P = Math.max(W, H) * 0.9;
+      if (t < 0.42) z = -P * 7 * k * Math.pow(1 - t / 0.42, 3);
+      else if (t < 0.7) z = 0;
+      else z = P * 0.88 * Math.pow((t - 0.7) / 0.3, 1.6);
+      op = cl(t / 0.06) * (1 - sm((t - 0.86) / 0.14));
+      return { tf: 'perspective(' + f(P) + 'px) translateZ(' + f(z) + 'px)', origin: '50% 50%', op: op };
+    }
+    case 'horizon': {
+      P = H * 1.1;
+      var e = out3(t / 0.5);
+      var rx = 84 * (1 - e);
+      z = -P * 3 * k * (1 - e);
+      var lift = -H * 0.08 * sm((t - 0.8) / 0.2);
+      op = cl(t / 0.08) * (1 - sm((t - 0.85) / 0.15));
+      return { tf: 'translateY(' + f(lift) + 'px) perspective(' + f(P) + 'px) translateZ(' + f(z) + 'px) rotateX(' + f(rx) + 'deg)',
+               origin: '50% 100%', op: op };
+    }
+    case 'drum':
+    case 'carousel': {
+      var R = Math.max(kind === 'drum' ? eh * 0.6 : ew * 0.5, (kind === 'drum' ? H : W) * 0.3) * k;
+      P = Math.max(W, H) * 1.1;
+      var th = 75 - 150 * t;
+      var ang = kind === 'drum' ? -th : th;
+      op = cl((Math.cos(th * D) - 0.12) / 0.5);
+      return { tf: 'perspective(' + f(P) + 'px) translateZ(' + f(-R) + 'px) ' +
+                   (kind === 'drum' ? 'rotateX(' : 'rotateY(') + f(ang) + 'deg) translateZ(' + f(R) + 'px)',
+               origin: '50% 50%', op: op };
+    }
+    case 'fall': {
+      P = H * 1.1;
+      var u = sm((t - 0.5) / 0.5);
+      op = cl(t / 0.12) * (1 - sm((t - 0.88) / 0.12));
+      return { tf: 'perspective(' + f(P) + 'px) translateZ(' + f(-P * 0.6 * k * u) + 'px) rotateX(' + f(88 * u) + 'deg)',
+               origin: '50% 100%', op: op };
+    }
+  }
+  return { tf: '', origin: '', op: 1 };
+}
+
+/* ---------- effets 3D, repris d'Atelier ---------- */
+function makeFX(THREE){
+  const VERT=[
+   'attribute float aSize;','attribute float aSeed;',
+   'uniform float uSize;','uniform float uTime;','uniform float uTwinkle;',
+   'varying float vFade;','varying float vSeed;',
+   'void main(){',
+   '  vec4 mv = modelViewMatrix * vec4(position,1.0);',
+   '  gl_PointSize = uSize * aSize * (320.0 / max(0.001,-mv.z));',
+   '  vFade = uTwinkle > 0.5 ? (0.35 + 0.65*abs(sin(uTime*1.7 + aSeed*6.283))) : 1.0;',
+   '  vSeed = aSeed;',
+   '  gl_Position = projectionMatrix * mv;','}'].join('\n');
+  const FRAG=[
+   'uniform vec3 uColor;','uniform float uOpacity;','uniform float uSoft;','uniform float uRing;',
+   'varying float vFade;','varying float vSeed;',
+   'void main(){',
+   '  vec2 c = gl_PointCoord - 0.5;',
+   '  float d = length(c);',
+   '  if(d > 0.5) discard;',
+   '  float core = smoothstep(0.5, uSoft, d);',
+   '  float halo = smoothstep(0.5, 0.0, d);',
+   '  float a = mix(halo, core, 0.55);',
+   '  if(uRing > 0.5){',
+   '    float shell = smoothstep(0.5,0.44,d) * smoothstep(0.30,0.40,d);',
+   '    float spec  = smoothstep(0.16,0.02,length(c - vec2(-0.13,0.13)));',
+   '    a = shell*0.9 + spec*0.7 + halo*0.10;',
+   '  }',
+   '  gl_FragColor = vec4(uColor, a * uOpacity * vFade);','}'].join('\n');
+
+  function pts(n,color,size,opacity,soft,twinkle,additive,spread,ring){
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));
+    const s=new Float32Array(n),sd=new Float32Array(n);
+    for(let i=0;i<n;i++){ s[i]=0.35+Math.pow(Math.random(),2.2)*spread; sd[i]=Math.random(); }
+    g.setAttribute('aSize',new THREE.BufferAttribute(s,1));
+    g.setAttribute('aSeed',new THREE.BufferAttribute(sd,1));
+    const m=new THREE.ShaderMaterial({
+      uniforms:{uColor:{value:new THREE.Color(color)},uSize:{value:size},uOpacity:{value:opacity},
+                uSoft:{value:soft},uTime:{value:0},uTwinkle:{value:twinkle?1:0},uRing:{value:ring?1:0}},
+      vertexShader:VERT,fragmentShader:FRAG,transparent:true,depthWrite:false,
+      blending: additive?THREE.AdditiveBlending:THREE.NormalBlending });
+    return new THREE.Points(g,m);
+  }
+
+  function fogTexture(){
+    const c=document.createElement('canvas'); c.width=c.height=256;
+    const x=c.getContext('2d');
+    const g=x.createRadialGradient(128,128,10,128,128,128);
+    g.addColorStop(0,'rgba(255,255,255,0.55)');
+    g.addColorStop(0.55,'rgba(255,255,255,0.18)');
+    g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=g; x.fillRect(0,0,256,256);
+    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+  }
+
+  return {
+    group:new THREE.Group(), obj:null, kind:'none', data:null,
+    fog:null, fogPlanes:[], amount:1,
+
+    build(kind,count,color,size){
+      if(this.obj){ this.group.remove(this.obj);
+        if(this.obj.geometry) this.obj.geometry.dispose();
+        if(this.obj.material) this.obj.material.dispose(); this.obj=null; }
+      this.kind=kind; if(kind==='none') return;
+      const R=26,H=22;
+
+      if(kind==='rain'){
+        const n=count,pos=new Float32Array(n*6),len=new Float32Array(n),spd=new Float32Array(n);
+        for(let i=0;i<n;i++){
+          const x=(Math.random()-.5)*R*2,y=Math.random()*H,z=(Math.random()-.5)*R*2,l=.45+Math.random()*.9;
+          len[i]=l; spd[i]=.75+Math.random()*.6;
+          pos[i*6]=x;pos[i*6+1]=y;pos[i*6+2]=z;
+          pos[i*6+3]=x+.06;pos[i*6+4]=y-l;pos[i*6+5]=z;
+        }
+        const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+        this.obj=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:new THREE.Color(color),
+          transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false}));
+        this.data={len,spd,R,H}; this.group.add(this.obj); return;
+      }
+
+      if(kind==='leaves'){
+        const n=Math.min(count,600);
+        const sh=new THREE.Shape();
+        sh.moveTo(0,0);
+        sh.bezierCurveTo(0.09,0.03, 0.13,0.14, 0.0,0.24);
+        sh.bezierCurveTo(-0.13,0.14,-0.09,0.03, 0.0,0.0);
+        const geo=new THREE.ShapeGeometry(sh, 16);
+        geo.translate(0,-0.12,0);
+        geo.scale(0.9,0.9,1);
+        const mat=new THREE.MeshBasicMaterial({color:new THREE.Color(color),side:THREE.DoubleSide,
+          transparent:true,opacity:.8,depthWrite:false});
+        const im=new THREE.InstancedMesh(geo,mat,n);
+        const st=[];
+        for(let i=0;i<n;i++) st.push({
+          x:(Math.random()-.5)*R*2, y:Math.random()*H, z:(Math.random()-.5)*R*2,
+          rx:Math.random()*6.28, ry:Math.random()*6.28, rz:Math.random()*6.28,
+          sx:.6+Math.random()*1.4*size, ph:Math.random()*6.28, fall:.35+Math.random()*.45,
+          sp:.7+Math.random()*1.1, wob:.5+Math.random()*1.2 });
+        this.obj=im; this.data={st,R,H,dummy:new THREE.Object3D()};
+        this.group.add(im); return;
+      }
+
+      const P={
+        snow:{s:.30,o:.90,f:.16,t:0,a:false,sp:1.5,r:false},
+        dust:{s:.09,o:.40,f:.02,t:0,a:false,sp:1.1,r:false},
+        embers:{s:.16,o:.95,f:.05,t:1,a:true,sp:1.8,r:false},
+        fireflies:{s:.22,o:.95,f:.02,t:1,a:true,sp:1.3,r:false},
+        stars:{s:.13,o:.85,f:.03,t:1,a:true,sp:2.2,r:false},
+        bubbles:{s:.34,o:.75,f:.02,t:0,a:false,sp:1.9,r:true}
+      }[kind]||{s:.14,o:.7,f:.1,t:0,a:false,sp:1.4,r:false};
+
+      const n=count, sky=(kind==='stars');
+      this.obj=pts(n,color,P.s*size,P.o,P.f,P.t,P.a,P.sp,P.r);
+      const pos=this.obj.geometry.attributes.position.array;
+      const vel=new Float32Array(n*3), ph=new Float32Array(n);
+      for(let i=0;i<n;i++){
+        pos[i*3]=(Math.random()-.5)*R*2;
+        pos[i*3+1]= sky ? 8+Math.random()*44 : Math.random()*H;
+        pos[i*3+2]=(Math.random()-.5)*R*2;
+        vel[i*3]=(Math.random()-.5)*.3;
+        vel[i*3+1]= kind==='embers' ? .5+Math.random()*.9
+                  : kind==='bubbles'? .55+Math.random()*.7
+                  : kind==='snow'   ? -(.22+Math.random()*.3)
+                  : (Math.random()-.5)*.16;
+        vel[i*3+2]=(Math.random()-.5)*.3; ph[i]=Math.random()*Math.PI*2;
+      }
+      this.obj.geometry.attributes.position.needsUpdate=true;
+      this.data={vel,ph,R,H,sky}; this.group.add(this.obj);
+    },
+
+    setGroundFog(on,opacity,color){
+      this.fogPlanes.forEach(p=>{ this.group.remove(p); p.geometry.dispose(); p.material.dispose(); });
+      this.fogPlanes=[];
+      if(!on) return;
+      const tex=fogTexture();
+      for(let i=0;i<4;i++){
+        const g=new THREE.PlaneGeometry(46,46);
+        const m=new THREE.MeshBasicMaterial({map:tex,color:new THREE.Color(color),transparent:true,
+          opacity:opacity*0.4,depthWrite:false,blending:THREE.NormalBlending});
+        const p=new THREE.Mesh(g,m);
+        p.rotation.x=-Math.PI/2; p.position.y=0.35+i*0.55; p.rotation.z=Math.random()*6.28;
+        p.userData.spin=(Math.random()-.5)*0.05;
+        this.group.add(p); this.fogPlanes.push(p);
+      }
+    },
+
+    update(dt,speed,t){
+      const A=this.amount;
+      this.fogPlanes.forEach(p=>{ p.rotation.z += p.userData.spin*dt; p.material.opacity*=1; });
+      if(!this.obj) return;
+      const d=this.data;
+      if(this.obj.material.uniforms) this.obj.material.uniforms.uTime.value=t;
+
+      if(this.kind==='rain'){
+        const p=this.obj.geometry.attributes.position.array;
+        this.obj.material.opacity=.34*A;
+        for(let i=0;i<d.len.length;i++){
+          const drop=16*speed*dt*d.spd[i];
+          p[i*6+1]-=drop; p[i*6+4]-=drop;
+          if(p[i*6+4]<-1){ const x=(Math.random()-.5)*d.R*2,z=(Math.random()-.5)*d.R*2;
+            p[i*6]=x;p[i*6+1]=d.H;p[i*6+2]=z;p[i*6+3]=x+.06;p[i*6+4]=d.H-d.len[i];p[i*6+5]=z; }
+        }
+        this.obj.geometry.attributes.position.needsUpdate=true; return;
+      }
+
+      if(this.kind==='leaves'){
+        const D=d.dummy;
+        this.obj.material.opacity=.85*A;
+        for(let i=0;i<d.st.length;i++){
+          const s=d.st[i];
+          s.y -= s.fall*speed*dt*1.6;
+          s.x += Math.sin(t*.8+s.ph)*speed*dt*.9;
+          s.z += Math.cos(t*.6+s.ph)*speed*dt*.6;
+          s.rx += dt*speed*1.4*s.sp;
+          s.rz = Math.sin(t*0.9*s.wob + s.ph)*0.8;
+          s.ry += dt*speed*0.35*s.sp;
+          if(s.y < -1){ s.y=d.H; s.x=(Math.random()-.5)*d.R*2; s.z=(Math.random()-.5)*d.R*2; }
+          D.position.set(s.x,s.y,s.z); D.rotation.set(s.rx,s.ry,s.rz);
+          D.scale.setScalar(s.sx); D.updateMatrix();
+          this.obj.setMatrixAt(i,D.matrix);
+        }
+        this.obj.instanceMatrix.needsUpdate=true; return;
+      }
+
+      const u=this.obj.material.uniforms;
+      if(this.kind==='stars'){ this.obj.rotation.y+=dt*.006*speed; return; }
+      const p=this.obj.geometry.attributes.position.array;
+      const sw=this.kind==='snow'?.5:this.kind==='bubbles'?.35:.25;
+      for(let i=0;i<d.ph.length;i++){
+        const j=i*3;
+        p[j]  +=(d.vel[j]  +Math.sin(t*.6+d.ph[i])*sw)*speed*dt;
+        p[j+1]+= d.vel[j+1]*speed*dt;
+        p[j+2]+=(d.vel[j+2]+Math.cos(t*.5+d.ph[i])*sw)*speed*dt;
+        if(p[j+1]>d.H) p[j+1]=0;
+        if(p[j+1]<-1)  p[j+1]=d.H;
+        if(Math.abs(p[j])>d.R)   p[j]  =-Math.sign(p[j])*d.R;
+        if(Math.abs(p[j+2])>d.R) p[j+2]=-Math.sign(p[j+2])*d.R;
+      }
+      this.obj.geometry.attributes.position.needsUpdate=true;
+    }
+  };
+}
+
+/* ── styles de matière appliqués aux objets 3D ───────────── */
+function makeMatFX(THREE){
+
+  const FRESNEL_V = [
+    'varying vec3 vN;','varying vec3 vV;','varying vec3 vW;','varying vec2 vUvF;','varying vec3 vWN;',
+    'void main(){',
+    '  vUvF = uv;',
+    '  vec4 wp = modelMatrix * vec4(position,1.0);',
+    '  vW = wp.xyz;',
+    '  vWN = normalize(mat3(modelMatrix) * normal);',
+    '  vN = normalize(normalMatrix * normal);',
+    '  vec4 mv = viewMatrix * wp;',
+    '  vV = normalize(-mv.xyz);',
+    '  gl_Position = projectionMatrix * mv;','}'].join('\n');
+
+  const XRAY_F = [
+    'uniform vec3 uColor;','uniform float uPower;','uniform float uOpacity;',
+    'varying vec3 vN;','varying vec3 vV;',
+    'void main(){',
+    '  float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), uPower);',
+    '  gl_FragColor = vec4(uColor * f, f * uOpacity);','}'].join('\n');
+
+  const GHOST_F = [
+    'uniform vec3 uColor;','uniform float uPower;','uniform float uOpacity;',
+    'varying vec3 vN;','varying vec3 vV;',
+    'void main(){',
+    '  float d = abs(dot(normalize(vN), normalize(vV)));',
+    '  float rim = pow(1.0 - d, uPower);',
+    '  float body = 0.10 + 0.22 * d;',
+    '  gl_FragColor = vec4(uColor * (body + rim), (body + rim) * uOpacity);','}'].join('\n');
+
+  const HOLO_F = [
+    'uniform vec3 uColor;','uniform float uPower;','uniform float uOpacity;','uniform float uTime;',
+    'varying vec3 vN;','varying vec3 vV;','varying vec3 vW;',
+    'void main(){',
+    '  float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), uPower);',
+    '  float bands = 0.5 + 0.5 * sin(vW.y * 90.0 - uTime * 3.0);',
+    '  bands = smoothstep(0.35, 0.9, bands);',
+    '  float sweep = smoothstep(0.0, 0.06, abs(fract(vW.y * 0.22 - uTime * 0.16) - 0.5) * 2.0 - 0.88);',
+    '  float a = rim * 0.85 + bands * 0.16 + sweep * 0.55;',
+    '  gl_FragColor = vec4(uColor * (a + sweep * 0.9), a * uOpacity);','}'].join('\n');
+
+  const SCAN_F = [
+    'uniform vec3 uColor;','uniform float uPower;','uniform float uOpacity;','uniform float uTime;',
+    'varying vec3 vN;','varying vec3 vV;','varying vec3 vW;',
+    'void main(){',
+    '  float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), uPower * 0.6);',
+    '  float grid = 0.0;',
+    '  vec3 g = abs(fract(vW * 4.0) - 0.5);',
+    '  float line = min(min(g.x, g.y), g.z);',
+    '  grid = 1.0 - smoothstep(0.0, 0.045, line);',
+    '  float pulse = smoothstep(0.0, 0.10, abs(fract(vW.y * 0.16 - uTime * 0.10) - 0.5) * 2.0 - 0.82);',
+    '  float a = grid * 0.55 + rim * 0.45 + pulse * 0.6;',
+    '  gl_FragColor = vec4(uColor * (a + pulse), a * uOpacity);','}'].join('\n');
+
+  const IRID_F = [
+    'uniform vec3 uColor;','uniform float uPower;','uniform float uOpacity;',
+    'varying vec3 vN;','varying vec3 vV;',
+    'vec3 spectrum(float t){',
+    '  return 0.5 + 0.5 * cos(6.28318 * (vec3(0.0,0.33,0.67) + t));','}',
+    'void main(){',
+    '  float d = abs(dot(normalize(vN), normalize(vV)));',
+    '  float f = pow(1.0 - d, uPower * 0.5);',
+    '  vec3 c = spectrum(d * 1.35) * (0.35 + f * 1.4);',
+    '  gl_FragColor = vec4(mix(c, uColor, 0.22), (0.30 + f * 0.8) * uOpacity);','}'].join('\n');
+
+  /* ── encre : tramage, pointillé, trait ─────────────────
+     Densité de traits constante à l'écran par subdivision
+     en octaves, comme une gravure. Quand les traits ne sont
+     plus résolvables, on retombe sur leur couverture moyenne
+     plutôt que de laisser le moiré s'installer. */
+  const INK_LIB = [
+    'float inkStroke(float c, float w){',
+    '  float fw  = max(fwidth(c), 1e-6);',
+    '  float s   = exp2(max(0.0, ceil(log2(fw * 3.0))));',
+    '  float v   = c / s;',
+    '  float fwv = fw / s;',
+    '  float g   = abs(fract(v) - 0.5);',
+    '  float aa  = fwv + 0.0015;',
+    '  float line = 1.0 - smoothstep(w - aa, w + aa, g);',
+    '  float keep = smoothstep(0.52, 0.17, fwv);',
+    '  return mix(2.0 * w, line, keep);',
+    '}',
+    'float inkTri(vec3 p, vec3 bw, vec2 d, float w){',
+    '  float a = inkStroke(dot(p.zy, d), w);',
+    '  float b = inkStroke(dot(p.xz, d), w);',
+    '  float c = inkStroke(dot(p.xy, d), w);',
+    '  return a*bw.x + b*bw.y + c*bw.z;',
+    '}',
+    'float inkHash(vec2 c){ return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }',
+    'float inkDots(vec2 q, float tone){',
+    '  float fw  = max(fwidth(q.x), 1e-6);',
+    '  float s   = exp2(max(0.0, ceil(log2(fw * 3.0))));',
+    '  vec2  v   = q / s;',
+    '  float fwv = fw / s;',
+    '  vec2 cell = floor(v);',
+    '  vec2 f    = fract(v) - 0.5;',
+    '  float h1 = inkHash(cell);',
+    '  float h2 = inkHash(cell + 17.3);',
+    '  f -= (vec2(h1, h2) - 0.5) * 0.5;',
+    '  float r  = (1.0 - tone) * 0.42 * (0.55 + 0.9 * h1);',
+    '  float aa = fwv + 0.004;',
+    '  float dot_ = 1.0 - smoothstep(r - aa, r + aa, length(f));',
+    '  float keep = smoothstep(0.52, 0.17, fwv);',
+    '  return mix(3.14159 * r * r, dot_, keep);',
+    '}',
+    'vec3 inkBlend(vec3 wn){',
+    '  vec3 an = abs(normalize(wn));',
+    '  an = pow(an, vec3(3.0));',
+    '  return an / max(an.x + an.y + an.z, 1e-4);',
+    '}',
+    'float inkTone(vec3 wn, vec3 n, vec3 v, vec3 ld){',
+    '  float lam = dot(normalize(wn), normalize(ld)) * 0.5 + 0.5;',
+    '  float rim = pow(1.0 - abs(dot(normalize(n), normalize(v))), 2.0);',
+    '  return clamp(lam * 1.20 - rim * 0.45, 0.0, 1.0);',
+    '}',
+    /* silhouette d'épaisseur constante à l'écran, quelle que soit la distance */
+    'float inkEdge(vec3 n, vec3 v, float width){',
+    '  float ndv = abs(dot(normalize(n), normalize(v)));',
+    '  float w = fwidth(ndv) * width + 0.0035;',
+    '  return 1.0 - smoothstep(0.0, w, ndv);',
+    '}'
+  ].join('\n');
+
+  const HATCH_F = [
+    'uniform vec3 uColor;','uniform float uPower;','uniform float uOpacity;','uniform vec3 uLight;',
+    'varying vec3 vN;','varying vec3 vV;','varying vec3 vW;','varying vec3 vWN;',
+    INK_LIB,
+    'void main(){',
+    '  vec3 bw = inkBlend(vWN);',
+    '  float tone = inkTone(vWN, vN, vV, uLight);',
+    '  vec3 p = vW * (5.0 * uPower);',
+    '  float w = 0.075;',
+    '  float ink = 0.0;',
+    '  ink = max(ink, inkTri(p,        bw, vec2( 0.7071, 0.7071), w) * smoothstep(0.95, 0.72, tone));',
+    '  ink = max(ink, inkTri(p * 1.90, bw, vec2(-0.7071, 0.7071), w) * smoothstep(0.68, 0.44, tone));',
+    '  ink = max(ink, inkTri(p * 3.30, bw, vec2( 0.0,    1.0   ), w) * smoothstep(0.40, 0.19, tone));',
+    '  ink = max(ink, smoothstep(0.17, 0.04, tone));',
+    '  ink = max(ink, inkEdge(vN, vV, 2.4));',
+    '  ink = clamp(ink * uOpacity * 1.12, 0.0, 1.0);',
+    '  gl_FragColor = vec4(uColor, ink);',
+    '}'
+  ].join('\n');
+
+  const STIPPLE_F = [
+    'uniform vec3 uColor;','uniform float uPower;','uniform float uOpacity;','uniform vec3 uLight;',
+    'varying vec3 vN;','varying vec3 vV;','varying vec3 vW;','varying vec3 vWN;',
+    INK_LIB,
+    'void main(){',
+    '  vec3 bw = inkBlend(vWN);',
+    '  float tone = inkTone(vWN, vN, vV, uLight);',
+    '  vec3 p = vW * (5.5 * uPower);',
+    '  float d = inkDots(p.zy, tone) * bw.x',
+    '          + inkDots(p.xz, tone) * bw.y',
+    '          + inkDots(p.xy, tone) * bw.z;',
+    '  float ink = max(d, inkEdge(vN, vV, 2.0));',
+    '  ink = clamp(ink * uOpacity * 1.12, 0.0, 1.0);',
+    '  gl_FragColor = vec4(uColor, ink);',
+    '}'
+  ].join('\n');
+
+  const LINEART_F = [
+    'uniform vec3 uColor;','uniform float uPower;','uniform float uOpacity;','uniform vec3 uLight;',
+    'varying vec3 vN;','varying vec3 vV;','varying vec3 vW;','varying vec3 vWN;',
+    INK_LIB,
+    'void main(){',
+    '  vec3 bw = inkBlend(vWN);',
+    '  float tone = inkTone(vWN, vN, vV, uLight);',
+    '  float edge = inkEdge(vN, vV, 1.1 + uPower * 0.9);',
+    '  vec3 p = vW * (3.4 * uPower);',
+    '  float form = inkTri(p, bw, vec2(0.7071, 0.7071), 0.06) * smoothstep(0.30, 0.06, tone);',
+    '  float ink = clamp(max(edge, form * 0.85) * uOpacity * 1.2, 0.0, 1.0);',
+    '  gl_FragColor = vec4(uColor, ink);',
+    '}'
+  ].join('\n');
+
+  const shaderFor = {
+    xray: XRAY_F, ghost: GHOST_F, holo: HOLO_F, scan: SCAN_F, irid: IRID_F,
+    hatch: HATCH_F, stipple: STIPPLE_F, lineart: LINEART_F
+  };
+  const INK_KINDS = ['hatch','stipple','lineart'];
+
+  function shaderMat(kind, color, power, opacity, additive, light){
+    const isInk = INK_KINDS.indexOf(kind) >= 0;
+    const ld = light && light.length === 3 ? light : [4, 6, 3];
+    return new THREE.ShaderMaterial({
+      uniforms:{ uColor:{value:new THREE.Color(color)}, uPower:{value:power},
+                 uOpacity:{value:opacity}, uTime:{value:0},
+                 uLight:{value:new THREE.Vector3(ld[0], ld[1], ld[2])} },
+      vertexShader: FRESNEL_V, fragmentShader: shaderFor[kind],
+      transparent:true,
+      /* l'encre écrit la profondeur : l'objet reste opaque,
+         seul le papier entre les traits laisse voir le fond */
+      depthWrite: isInk,
+      side: isInk ? THREE.FrontSide : THREE.DoubleSide,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
+    });
+  }
+
+  function build(kind, o){
+    const color = o.color || '#8FD3E8';
+    const power = o.power === undefined ? 2.4 : o.power;
+    const opac  = o.opacity === undefined ? 0.85 : o.opacity;
+    switch(kind){
+      case 'wire':
+        return new THREE.MeshBasicMaterial({color:new THREE.Color(color), wireframe:true,
+          transparent:true, opacity:opac, depthWrite:false});
+      case 'xray':  return shaderMat('xray',  color, power, opac, true);
+      case 'ghost': return shaderMat('ghost', color, power, opac, false);
+      case 'holo':  return shaderMat('holo',  color, power, opac, true);
+      case 'scan':  return shaderMat('scan',  color, power, opac, true);
+      case 'irid':  return shaderMat('irid',  color, power, opac, false);
+      case 'hatch':   return shaderMat('hatch',   color, power, opac, false, o.light);
+      case 'stipple': return shaderMat('stipple', color, power, opac, false, o.light);
+      case 'lineart': return shaderMat('lineart', color, power, opac, false, o.light);
+      case 'toon': {
+        const n = 4, data = new Uint8Array(n);
+        for(let i=0;i<n;i++) data[i] = Math.round((i/(n-1)) * 255);
+        const grad = new THREE.DataTexture(data, n, 1, THREE.RedFormat);
+        grad.needsUpdate = true;
+        grad.minFilter = grad.magFilter = THREE.NearestFilter;
+        return new THREE.MeshToonMaterial({color:new THREE.Color(color), gradientMap:grad});
+      }
+      case 'normal':
+        return new THREE.MeshNormalMaterial({flatShading:!!o.flat});
+      case 'chrome':
+        return new THREE.MeshStandardMaterial({color:new THREE.Color(color),
+          metalness:1, roughness:Math.max(0.02, 1 - (o.power===undefined?2.4:o.power)/4)});
+      case 'matte':
+        return new THREE.MeshStandardMaterial({color:new THREE.Color(color),
+          metalness:0, roughness:0.95});
+      case 'clay':
+        return new THREE.MeshStandardMaterial({color:new THREE.Color(color),
+          metalness:0, roughness:0.62, flatShading:false});
+      default: return null;
+    }
+  }
+
+  return {
+    live: [],   /* matériaux animés à mettre à jour chaque image */
+
+    apply(root, kind, o){
+      if(!root) return;
+      o = o || {};
+      /* rétablir l'état d'origine */
+      root.traverse(function(m){
+        if(!m.isMesh) return;
+        if(m.userData.__origMat !== undefined){
+          if(m.material && m.material.__fx && m.material.dispose) m.material.dispose();
+          m.material = m.userData.__origMat;
+        }
+      });
+      this.live = this.live.filter(function(x){ return x.root !== root; });
+      const outlineTag = '__fxOutline';
+      /* purge d'un éventuel contour précédent */
+      const dead = [];
+      root.traverse(function(m){ if(m.userData[outlineTag]) dead.push(m); });
+      dead.forEach(function(m){ m.parent && m.parent.remove(m); });
+
+      if(!kind || kind === 'none') return;
+
+      const animated = [];
+      root.traverse(function(m){
+        if(!m.isMesh || m.userData[outlineTag]) return;
+        if(m.userData.__origMat === undefined) m.userData.__origMat = m.material;
+        const mat = build(kind, o);
+        if(!mat) return;
+        mat.__fx = true;
+        m.material = mat;
+        if(mat.uniforms && mat.uniforms.uTime) animated.push(mat);
+      });
+
+      if(kind === 'outline'){
+        /* le contour se dessine en doublant la géométrie, faces arrière poussées */
+        root.traverse(function(m){
+          if(!m.isMesh || m.userData[outlineTag]) return;
+          m.material = m.userData.__origMat;
+          const shell = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({
+            color:new THREE.Color(o.color || '#8FD3E8'), side:THREE.BackSide }));
+          shell.userData[outlineTag] = true;
+          shell.scale.setScalar(1 + (o.power === undefined ? 2.4 : o.power) * 0.006);
+          m.add(shell);
+        });
+      }
+
+      if(animated.length) this.live.push({root:root, mats:animated});
+    },
+
+    update(t){
+      for(let i=0;i<this.live.length;i++){
+        const mats = this.live[i].mats;
+        for(let j=0;j<mats.length;j++) mats[j].uniforms.uTime.value = t;
+      }
+    }
+  };
+}
+
+/* ── grain, vignettage, aberration chromatique ─────── */
+function filmShader(){
+  return {
+    uniforms:{ tDiffuse:{value:null}, tBase:{value:null}, uTime:{value:0},
+               uVig:{value:0.4}, uGrain:{value:0.06}, uCA:{value:0.5} },
+    vertexShader:[
+      'varying vec2 vUv;',
+      'void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }'
+    ].join('\n'),
+    fragmentShader:[
+      'uniform sampler2D tDiffuse;','uniform sampler2D tBase;','uniform float uTime;','uniform float uVig;',
+      'uniform float uGrain;','uniform float uCA;','varying vec2 vUv;',
+      'float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }',
+      'void main(){',
+      '  vec2 d = vUv - 0.5;',
+      '  float k = uCA * 0.006;',
+      '  vec4 src = texture2D(tDiffuse, vUv);',
+      '  vec3 col;',
+      '  col.r = texture2D(tDiffuse, vUv + d*k).r;',
+      '  col.g = src.g;',
+      '  col.b = texture2D(tDiffuse, vUv - d*k).b;',
+      /* la transparence est conservée : une image placée derrière le canvas
+         reste visible. Le halo du bloom compte comme matière, le vignettage
+         assombrit aussi ce qu'il y a derrière. */
+      '  vec4 base = texture2D(tBase, vUv);',
+      '  vec3 glow = max(col - base.rgb, vec3(0.0));',
+      '  float a = max(base.a, clamp(max(glow.r, max(glow.g, glow.b)), 0.0, 1.0));',
+      '  float v = smoothstep(0.95, 0.28, length(d));',
+      '  col *= mix(1.0, v, uVig);',
+      '  a = max(a, (1.0 - v) * uVig);',
+      '  float n = rnd(vUv * (1.0 + fract(uTime)*13.0));',
+      '  col += (n - 0.5) * uGrain * a;',
+      '  gl_FragColor = vec4(col, a);','}'
+    ].join('\n')
+  };
+}
+
+/* Le volume des particules d'Atelier est taillé pour une scène d'une
+   vingtaine d'unités ; ici le modèle mesure 1,6. On le réduit d'autant. */
+const FXK = 0.2;
+function apply3D(st, ch) {
+  const m = ch.matFx || {}, f = ch.fx3d || {}, p = ch.post3d || {};
+  const sM = st.isSplat ? '' : [m.kind, m.color, m.power, m.opacity].join('|');
+  if (sM !== st.sigM) {
+    st.sigM = sM;
+    if (!st.isSplat) st.MATFX.apply(st.orient, m.kind || 'none',
+      { color: m.color, power: m.power, opacity: m.opacity, light: [3, 5, 4] });
+  }
+  const sF = [f.type, f.count, f.color, f.size].join('|');
+  if (sF !== st.sigF) {
+    st.sigF = sF;
+    const t = f.type || 'none';
+    const geo = t === 'leaves' || t === 'rain';     /* ceux-là ont une vraie géométrie ; les points,
+       vus de plus près qu'en Atelier, gardent une taille lisible */
+    st.FX.build(t, Math.max(50, Math.round(f.count || 1200)), f.color || '#AECBDA',
+      (f.size == null ? 1 : f.size) * (geo ? 1 : FXK * 2));
+  }
+  const sP = p.on ? 'on' : 'off';
+  if (sP !== st.sigP) { st.sigP = sP; buildPost3D(st, p); }
+}
+async function buildPost3D(st, p) {
+  const tok = st.postTok = (st.postTok || 0) + 1;
+  if (st.composer) { try { st.composer.dispose(); } catch (e) {} st.composer = null; }
+  if (!p.on) { request(); return; }
+  try {
+    const THREE = st.THREE;
+    const [EC, RP, UB, SP, OP, SV] = await Promise.all([
+      import('three/addons/postprocessing/EffectComposer.js'),
+      import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/UnrealBloomPass.js'),
+      import('three/addons/postprocessing/ShaderPass.js'),
+      import('three/addons/postprocessing/OutputPass.js'),
+      import('three/addons/postprocessing/SavePass.js')]);
+    if (tok !== st.postTok) return;           /* un réglage plus récent est passé entre-temps */
+    const size = st.renderer.getSize(new THREE.Vector2());
+    const composer = new EC.EffectComposer(st.renderer);
+    composer.addPass(new RP.RenderPass(st.scene, st.cam));
+    /* le bloom écrit une alpha de 1 partout : la copie d'avant lui rend
+       la transparence, et le fond du chapitre reste visible */
+    const save = new SV.SavePass(); composer.addPass(save);
+    const bloom = new UB.UnrealBloomPass(new THREE.Vector2(size.x, size.y), p.bloom, 0.6, p.threshold);
+    composer.addPass(bloom);
+    const film = new SP.ShaderPass(filmShader());
+    film.uniforms.tBase.value = save.renderTarget.texture;
+    composer.addPass(film);
+    composer.addPass(new OP.OutputPass());
+    composer.setPixelRatio(st.renderer.getPixelRatio());
+    composer.setSize(size.x, size.y);
+    st.composer = composer; st.bloom = bloom; st.film = film;
+    request();
+  } catch (e) { console.error('[Récit] post-traitement indisponible', e); }
+}
+function render3D(st, ch, dt) {
+  apply3D(st, ch);
+  const f = ch.fx3d || {}, p = ch.post3d || {};
+  if (st.FX.kind !== 'none' && !still) { st.FX.amount = 1; st.FX.update(dt, f.speed == null ? 1 : f.speed, clock); }
+  st.MATFX.update(clock);
+  if (st.composer && p.on) {
+    st.bloom.strength = p.bloom; st.bloom.threshold = p.threshold;
+    const u = st.film.uniforms;
+    u.uVig.value = p.vignette; u.uGrain.value = p.grain; u.uCA.value = p.ca; u.uTime.value = clock;
+    st.composer.render();
+  } else st.renderer.render(st.scene, st.cam);
+  /* tant que quelque chose bouge de lui-même, l'image suivante est demandée */
+  return !still && (st.FX.kind !== 'none' || st.MATFX.live.length > 0 || !!(st.composer && p.on && p.grain > 0));
+}
+
 /* ---------- 3D ---------- */
 async function ensure3D(el) {
   if (gl.has(el)) return gl.get(el);
@@ -2422,7 +3233,12 @@ async function ensure3D(el) {
       orient.add(viewer);
     }
     const st = { THREE, renderer, scene, cam, pivot, orient, v: new THREE.Vector3(),
-                 ux:0, uy:0, tx:0, ty:0, dz:0, tdz:0 };
+                 ux:0, uy:0, tx:0, ty:0, dz:0, tdz:0,
+                 isSplat: !(ch.assetKind === 'gltf' || ch.assetKind === 'obj'),
+                 MATFX: makeMatFX(THREE), FX: makeFX(THREE), composer: null };
+    st.FX.group.scale.setScalar(FXK);
+    st.FX.group.position.y = -2;
+    scene.add(st.FX.group);
     if (ch.orbit !== false) attachOrbit(el, st);
     gl.set(el, st);
     return st;
@@ -2445,6 +3261,7 @@ function resize3D() {
     st.renderer.setSize(b.width, b.height, false);
     st.cam.aspect = b.width / b.height;
     st.cam.updateProjectionMatrix();
+    if (st.composer) st.composer.setSize(b.width, b.height);
   }
 }
 addEventListener('resize', resize3D);
@@ -2741,7 +3558,7 @@ function frame(now) {
       }
       st.cam.position.z = Math.max(0.4, st.cam.position.z + st.dz);
       st.cam.lookAt(0, 0, 0);
-      st.renderer.render(st.scene, st.cam);
+      if (render3D(st, ch, dt)) request();
 
       /* les traits suivent le modèle pendant sa rotation */
       const rect = el.getBoundingClientRect();
@@ -2766,6 +3583,24 @@ function frame(now) {
       /* parallaxe : le bloc dérive à sa propre vitesse pendant le défilement */
       if (b.parallax) node.style.setProperty('--par', (-(q - 0.5) * b.parallax * vh * 0.35) + 'px');
       else node.style.setProperty('--par', '0px');
+
+      /* mouvement en perspective : la position dans la fenêtre du texte
+         (début et durée sur la frise) fait avancer l'effet */
+      if (b.fly && b.fly !== 'none') {
+        const tt = Math.max(0, Math.min(1, (q - b.at) / (b.span || 1)));
+        const fx = b.align === 'left' ? 0 : b.align === 'right' ? 1 : 0.5;
+        const w = node.offsetWidth, hh = node.offsetHeight;
+        const r = flyStyle(b.fly, tt, b.flyK, el.clientWidth || innerWidth, el.clientHeight || vh,
+          node.offsetLeft + w * (0.5 - fx), node.offsetTop, w, hh);
+        node.style.transformOrigin = r.origin;
+        node.style.transform = (fx === 0 ? 'translate(0,-50%) ' : fx === 1 ? 'translate(-100%,-50%) ' : 'translate(-50%,-50%) ') + r.tf;
+        node.style.opacity = ((b.opacity == null ? 1 : b.opacity) * r.op).toFixed(3);
+        node._fly = true;
+      } else if (node._fly) {
+        node._fly = false;
+        node.style.transform = ''; node.style.transformOrigin = '';
+        node.style.opacity = b.opacity;
+      }
 
       const on = b.exit === false ? (q >= b.at) : (q >= b.at && q <= b.at + b.span);
       if (on !== (node.dataset.on === '1')) {
@@ -3750,15 +4585,98 @@ function buildMediaTab(ch){
         [['smooth','Freinage à l\u2019arrivée'],['inOut','Doux aux deux bouts'],['linear','Régulier']]),
         'La caméra vise toujours le centre du modèle.');
     }
-    if(a&&a.kind==='gltf')
+    if(a&&(a.kind==='gltf'||a.kind==='obj'))
       field(inspBody,'Intensité de la lumière',range(ch,'env',0.2,2,0.1,v=>v.toFixed(1)+' ×'));
-    if(a&&a.kind!=='gltf')
+    if(a&&a.kind!=='gltf'&&a.kind!=='obj')
       field(inspBody,'Seuil de transparence des splats',range(ch,'splatAlpha',1,60,1,v=>v),
         'Écarte les gaussiennes les plus translucides. Monter la valeur allège l\u2019affichage.');
+    buildModelFx(inspBody,ch,a);
   }
   if(ch.type!=='video') field(inspBody,'Fond du chapitre',color(ch,'bg'));
   buildTreatment(inspBody,ch);
   buildChapterSound(inspBody,ch);
+}
+
+/* ---- effets du modèle : les mêmes qu'Atelier ---- */
+const MAT_KINDS=[['none','Aucun — matière d\u2019origine'],['wire','Fil de fer'],['xray','Radiographie'],
+  ['ghost','Fantôme'],['holo','Hologramme'],['scan','Scanner — grille lumineuse'],['irid','Irisé — nacre'],
+  ['hatch','Encre — tramage gravé'],['stipple','Encre — pointillé'],['lineart','Encre — trait seul'],
+  ['outline','Contour dessiné'],['toon','Cellulo — aplats'],['normal','Nuancier de normales'],
+  ['chrome','Chrome poli'],['clay','Argile'],['matte','Plâtre mat']];
+const FX3D_KINDS=[['none','Aucunes'],['rain','Pluie'],['snow','Neige'],['dust','Poussière en suspension'],
+  ['embers','Braises montantes'],['fireflies','Lucioles'],['stars','Ciel étoilé'],
+  ['leaves','Pétales qui tombent'],['bubbles','Bulles sous-marines']];
+const INK_KINDS=['hatch','stipple','lineart'];
+function buildModelFx(parent,ch,a){
+  ch.matFx=ch.matFx||{kind:'none',color:'#8FD3E8',power:2.4,opacity:0.85};
+  ch.fx3d=ch.fx3d||{type:'none',count:1200,speed:1,color:'#AECBDA',size:1};
+  ch.post3d=ch.post3d||{on:false,bloom:0.6,threshold:0.85,vignette:0.4,grain:0.06,ca:0.5};
+  const M=ch.matFx, F=ch.fx3d, P=ch.post3d;
+  const splat=a&&a.kind!=='gltf'&&a.kind!=='obj';
+
+  let g=group(parent,'Style de matière');
+  if(splat){
+    const hh=document.createElement('div'); hh.className='hint';
+    hh.textContent='Un nuage gaussien n\u2019a pas de matière : les styles ne s\u2019appliquent qu\u2019aux GLB, glTF et OBJ. Les particules et le post-traitement, eux, fonctionnent.';
+    g.appendChild(hh);
+  }else{
+    const s=document.createElement('select'); s.className='in';
+    MAT_KINDS.forEach(k=>{ const o=document.createElement('option'); o.value=k[0]; o.textContent=k[1];
+      if(M.kind===k[0]) o.selected=true; s.appendChild(o); });
+    s.addEventListener('change',()=>{
+      const was=M.kind; M.kind=s.value;
+      /* une encre claire sur fond sombre se lit mal : on propose le noir et un fond papier */
+      if(INK_KINDS.indexOf(M.kind)>=0 && INK_KINDS.indexOf(was)<0 && M.color.toLowerCase()==='#8fd3e8'){
+        M.color='#141A1E';
+        toast('Encre passée au noir — éclaircis le fond du chapitre (blanc cassé) pour un rendu gravure');
+      }
+      renderAll();
+    });
+    g.appendChild(labelled('Style',s));
+    if(M.kind!=='none'){
+      const r=document.createElement('div'); r.className='two';
+      r.appendChild(labelled('Couleur',color(M,'color')));
+      r.appendChild(labelled('Opacité',range(M,'opacity',0.05,1,0.01,v=>Math.round(v*100)+' %')));
+      g.appendChild(r);
+      g.appendChild(labelled(INK_KINDS.indexOf(M.kind)>=0?'Densité des traits':M.kind==='chrome'?'Poli':'Intensité',
+        range(M,'power',0.2,6,0.1,v=>v.toFixed(1))));
+      if(INK_KINDS.indexOf(M.kind)>=0){
+        const hh=document.createElement('div'); hh.className='hint';
+        hh.textContent='Dessin à l\u2019encre : un fond de chapitre clair (blanc cassé) et pas de bloom donnent l\u2019effet gravure. L\u2019éclairage suit la lumière principale.';
+        g.appendChild(hh);
+      }
+    }
+  }
+
+  g=group(parent,'Particules d\u2019ambiance');
+  g.appendChild(labelled('Type',select(F,'type',FX3D_KINDS)));
+  if(F.type!=='none'){
+    const r=document.createElement('div'); r.className='two';
+    r.appendChild(labelled('Densité',range(F,'count',100,5000,100,v=>v)));
+    r.appendChild(labelled('Vitesse',range(F,'speed',0.1,3,0.05,v=>v.toFixed(2)+' ×')));
+    g.appendChild(r);
+    const r2=document.createElement('div'); r2.className='two';
+    r2.appendChild(labelled('Couleur',color(F,'color')));
+    r2.appendChild(labelled('Taille',range(F,'size',0.1,4,0.05,v=>v.toFixed(2)+' ×')));
+    g.appendChild(r2);
+  }
+
+  g=group(parent,'Post-traitement');
+  g.appendChild(check(P,'on','Activer bloom, grain et vignettage'));
+  if(P.on){
+    const r=document.createElement('div'); r.className='two';
+    r.appendChild(labelled('Bloom',range(P,'bloom',0,3,0.05,v=>v.toFixed(2))));
+    r.appendChild(labelled('Seuil du bloom',range(P,'threshold',0,1,0.01,v=>v.toFixed(2))));
+    g.appendChild(r);
+    const r2=document.createElement('div'); r2.className='three';
+    r2.appendChild(labelled('Vignettage',range(P,'vignette',0,1,0.01,v=>v.toFixed(2))));
+    r2.appendChild(labelled('Grain',range(P,'grain',0,0.4,0.01,v=>v.toFixed(2))));
+    r2.appendChild(labelled('Aberration',range(P,'ca',0,3,0.05,v=>v.toFixed(2))));
+    g.appendChild(r2);
+    const hh=document.createElement('div'); hh.className='hint';
+    hh.textContent='Le bloom fait briller braises, lucioles et hologrammes. Le fond du chapitre reste visible derrière le modèle.';
+    g.appendChild(hh);
+  }
 }
 
 function buildAsset(parent,ch){
@@ -4593,6 +5511,28 @@ function buildBeatPanel(parent,ch){
     g.appendChild(labelled('Interligne',range(b,'leading',0.75,2.6,0.02,v=>v.toFixed(2))));
     g.appendChild(labelled('Couleur',colorOpt(b,'color')));
     g.appendChild(check(b,'italic','Italique'));
+
+    g=group(body,'Mouvement en perspective');
+    const fsel=document.createElement('select'); fsel.className='in';
+    FLY_KINDS.forEach(k=>{ const o=document.createElement('option'); o.value=k[0]; o.textContent=k[1];
+      if((b.fly||'none')===k[0]) o.selected=true; fsel.appendChild(o); });
+    fsel.addEventListener('change',()=>{
+      b.fly=fsel.value;
+      /* un générique se lit : sa fenêtre court jusqu'au bout du chapitre,
+         et un chapitre trop court est allongé */
+      if(/^(crawl|credits|wallL|wallR)$/.test(b.fly)){
+        b.span=Math.max(b.span,Math.min(0.98,1-b.at));
+        if(ch.len<300){ ch.len=360; toast('Chapitre allongé à 360 vh, le temps de lire'); }
+      }
+      renderAll();
+    });
+    g.appendChild(labelled('Effet',fsel));
+    if(b.fly&&b.fly!=='none'){
+      g.appendChild(labelled('Intensité',range(b,'flyK',0.3,2,0.05,v=>v.toFixed(2))));
+      const fh=document.createElement('div'); fh.className='hint';
+      fh.textContent='Le défilement fait avancer le texte du début à la fin de son bandeau sur la frise : plus le bandeau est long, plus le mouvement est lent. Pour le générique spatial, un texte centré et long, en bloc, rend le mieux.';
+      g.appendChild(fh);
+    }
 
     g=group(body,'Effets');
     g.appendChild(labelled('Remplissage',select(b,'fill',

@@ -26,11 +26,17 @@ aside{display:flex;flex-direction:column;gap:22px;min-height:0}
 .etapes li.cours{color:var(--texte)} .etapes li.cours::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:auto;align-self:center;box-shadow:0 0 10px var(--accent)}
 #journal{flex:1;overflow:auto;font-size:12px;color:var(--doux);border-top:1px solid var(--ligne);padding-top:12px;min-height:80px}
 #journal div{margin-bottom:6px} #journal i{color:var(--or);font-style:normal}
-main{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:28px}
-.holo{position:relative;width:min(34vh,300px);aspect-ratio:1}
-.holo i{position:absolute;inset:0;border-radius:50%;border:1px solid var(--accent);opacity:.35;transition:border-color .6s}
-.holo i:nth-child(2){inset:12%;opacity:.55} .holo i:nth-child(3){inset:26%;background:radial-gradient(circle,var(--accent) 0,transparent 70%);opacity:.25;border:0}
-.holo span{position:absolute;right:-8%;top:8%;font:500 10px Inter;letter-spacing:.28em;color:var(--or);border-bottom:1px solid var(--or);padding:0 0 4px 30px}
+main{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:18px}
+.holo{position:relative;width:100%;flex:1;min-height:260px;max-height:64vh}
+.holo canvas{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent 98%);mask-image:linear-gradient(to bottom,#000 72%,transparent 98%)}
+.anneaux{position:absolute;left:50%;top:50%;width:min(34vh,300px);aspect-ratio:1;translate:-50% -50%;display:none}
+.sans3d .anneaux{display:block}
+.anneaux i{position:absolute;inset:0;border-radius:50%;border:1px solid var(--accent);opacity:.35;transition:border-color .6s}
+.anneaux i:nth-child(2){inset:12%;opacity:.55} .anneaux i:nth-child(3){inset:26%;background:radial-gradient(circle,var(--accent) 0,transparent 70%);opacity:.25;border:0}
+.holo span{position:absolute;left:calc(50% + min(15vh,140px));top:14%;font:500 10px Inter;letter-spacing:.28em;color:var(--or);border-bottom:1px solid var(--or);padding:0 0 4px 30px;white-space:nowrap}
+.holo span::before{content:"";position:absolute;left:0;bottom:-1px;width:26px;border-bottom:1px solid var(--or);transform-origin:left;rotate:35deg}
+#chargement{position:absolute;left:50%;top:50%;translate:-50% -50%;font:500 10px Inter;letter-spacing:.28em;text-transform:uppercase;color:var(--doux);transition:opacity .8s}
+#chargement.fini{opacity:0;pointer-events:none}
 #soustitre{max-width:760px;min-height:3.2em;text-align:center;font:300 clamp(20px,2.1vw,28px)/1.35 "Cormorant Garamond",serif}
 footer{grid-column:1/3;display:flex;gap:12px;align-items:center;border-top:1px solid var(--ligne);padding-top:16px}
 input{flex:1;background:transparent;border:0;border-bottom:1px solid var(--ligne);color:var(--texte);font:300 17px Inter;padding:10px 2px;outline:none}
@@ -53,12 +59,12 @@ details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100
     <ol class="etapes" id="etapes"></ol>
     <div id="journal"></div>
     <details><summary>Réglages du worker</summary>
-      <label>Adresse<input id="url" placeholder="https://obs-synapse.alterpaces1.workers.dev/"></label>
+      <label>Adresse<input id="url" placeholder="https://obs-synapse.xxx.workers.dev/"></label>
       <label>Secret<input id="secret" type="password"></label>
     </details>
   </aside>
   <main>
-    <div class="holo" id="holo"><i></i><i></i><i></i><span>I.A. OBS</span></div>
+    <div class="holo" id="holo"><div class="anneaux" id="anneaux"><i></i><i></i><i></i></div><span>I.A. OBS</span><div id="chargement">Initialisation de l'hologramme</div></div>
     <div id="soustitre">Je reste connectée à vos fréquences, équipage.</div>
   </main>
   <footer>
@@ -86,6 +92,7 @@ OBS.configurer({
   onTexte: (t) => { $('soustitre').textContent = t; },
   onChrono: (s) => { $('chrono').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); document.body.classList.toggle('final', s <= 300 && OBS.etat.en_cours); },
   onEvenement: (e) => {
+    if (window.OBSScene && (e.type === 'code_valide' || e.type === 'victoire')) OBSScene.sourire(e.type === 'victoire' ? 8 : 3);
     const T = { code_valide: `Code validé · étape ${e.etape}`, indice: `Indice ${e.niveau}/3 · étape ${e.etape}${e.spontane ? ' (spontané)' : ''}`, extraction: 'Extraction lancée', victoire: 'Victoire', temps_ecoule: 'Temps écoulé', presque: 'Dose juste, code incomplet', trop_tot: 'Extraction demandée trop tôt', debrief_fini: 'Débriefing terminé' };
     log(`<i>${new Date().toLocaleTimeString('fr-FR')}</i> ${T[e.type] || e.type}`); majEtapes();
   },
@@ -103,13 +110,75 @@ async function micro(on) {
 $('mic').onclick = () => micro(!OBS.micro.enCours);
 addEventListener('keydown', (e) => { if (e.code === 'Space' && document.activeElement !== $('msg') && !e.repeat) { e.preventDefault(); micro(true); } });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && document.activeElement !== $('msg')) { e.preventDefault(); micro(false); } });
-/* l'anneau central réagit à la voix, comme la mâchoire de l'hologramme */
-(function anim() { const a = OBS.amplitude(); $('holo').style.transform = `scale(${1 + a * 0.08})`; $('holo').style.filter = `brightness(${1 + a * 0.9})`; requestAnimationFrame(anim); })();
+/* sans 3D (modèle introuvable, page ouverte en double-clic…) : les anneaux réagissent à la voix */
+(function anim() { if (document.body.classList.contains('sans3d')) { const a = OBS.amplitude(); $('anneaux').style.transform = `scale(${1 + a * 0.08})`; $('anneaux').style.filter = `brightness(${1 + a * 0.9})`; } requestAnimationFrame(anim); })();
 /* champ d'étoiles discret */
 (() => { const c = $('etoiles'), g = c.getContext('2d'); let S = [];
   const fit = () => { c.width = innerWidth; c.height = innerHeight; S = Array.from({ length: 160 }, () => ({ x: Math.random() * c.width, y: Math.random() * c.height, r: Math.random() * 1.2, v: 0.02 + Math.random() * 0.08 })); };
   fit(); addEventListener('resize', fit);
   (function f() { g.clearRect(0, 0, c.width, c.height); for (const s of S) { s.x -= s.v; if (s.x < 0) s.x = c.width; g.fillStyle = `rgba(200,230,255,${0.25 + s.r / 2})`; g.fillRect(s.x, s.y, s.r, s.r); } requestAnimationFrame(f); })(); })();
+</script>
+<script src="obs-visage.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+/* Hologramme d'OBS : le visage riggé chargé une fois, puis doublé à la même place
+   (modèle normal + copie « hologramme » par-dessus). Les deux bouches suivent la voix Piper.
+   Autre modèle : obs-test.html?visage=fredi_rig.glb */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const zone = document.getElementById('holo'), info = document.getElementById('chargement');
+const sans3d = (m) => { document.body.classList.add('sans3d'); info.textContent = m; console.warn('Hologramme :', m); };
+let r;
+try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); }
+catch (e) { sans3d('WebGL indisponible'); throw e; }
+r.setPixelRatio(Math.min(2, devicePixelRatio)); r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0);
+zone.prepend(r.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, 0.01, 50);
+scene.add(new THREE.HemisphereLight(0xf2f6ff, 0x1a2633, 1.5));
+const cle = new THREE.DirectionalLight(0xfff3e6, 2.2); cle.position.set(-1, 1.6, 2.2); scene.add(cle);
+const contre = new THREE.DirectionalLight(0x7fe3ff, 2.4); contre.position.set(1.2, 1.2, -1.6); scene.add(contre);
+const groupe = new THREE.Group(); scene.add(groupe);
+const cible = new THREE.Vector3(0, 0.6, 0);
+let dist = 2;
+const ajuster = () => { const w = zone.clientWidth || 300, h = zone.clientHeight || 300; r.setSize(w, h, false); cam.aspect = w / h;
+  const d = dist / Math.min(1, cam.aspect * 0.9); cam.position.set(cible.x, cible.y + 0.03, cible.z + d); cam.lookAt(cible); cam.updateProjectionMatrix(); };
+new ResizeObserver(ajuster).observe(zone); ajuster();
+
+const fichier = new URLSearchParams(location.search).get('visage') || 'obs_visage_rig.glb';
+let visage = null, holo = null, halo = null, sourireJusque = 0;
+const couleur = new THREE.Color('#7fe3ff'), voulue = new THREE.Color();
+new GLTFLoader().load(fichier, (g) => {
+  const base = g.scene;
+  const b = new THREE.Box3().setFromObject(base), t = b.getSize(new THREE.Vector3());
+  // tête centrée et cadrée du menton au sommet du crâne, quelle que soit l'échelle du modèle
+  base.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+  holo = OBSVisage.hologramme(THREE, base, { couleur: '#' + couleur.getHexString() });
+  groupe.add(base, holo.objet);
+  groupe.scale.setScalar(1 / t.y);                       // hauteur ramenée à 1
+  cible.set(0, 0.58, 0); dist = 2.7; ajuster();
+  // anneau du projecteur sous la tête
+  halo = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.205, 128), new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.02; scene.add(halo);
+  visage = OBSVisage.brancher([base, holo.objet], { tete: true, noeudTete: groupe });
+  window.OBSScene = { visage, holo, scene, camera: cam, sourire: (s = 3) => { sourireJusque = performance.now() / 1000 + s; } };
+  info.classList.add('fini');
+}, (p) => { if (p.total) info.textContent = 'Initialisation de l\'hologramme · ' + Math.round(p.loaded / p.total * 100) + ' %'; },
+(e) => sans3d(location.protocol === 'file:' ? 'Ouvrir la page via un petit serveur local pour voir le visage' : 'Visage 3D introuvable : ' + fichier));
+
+const horloge = new THREE.Clock(); let teinte = 0;
+r.setAnimationLoop(() => {
+  const dt = horloge.getDelta(), now = performance.now() / 1000;
+  if (visage) {
+    const amp = window.OBS ? OBS.amplitude() : 0;
+    visage.expression('sourire', now < sourireJusque ? 0.45 : 0);
+    visage.maj(dt); holo.maj(dt, amp);
+    holo.scintiller(window.OBS && OBS.occupe ? 0.6 : 0.15);   // OBS « réfléchit » : l'image grésille un peu
+    if ((teinte -= dt) <= 0) { teinte = 0.25; voulue.set(getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#7fe3ff'); }
+    couleur.lerp(voulue, 1 - Math.exp(-dt * 3)); holo.uniforms.uCouleur.value.copy(couleur);
+    halo.material.color.copy(couleur); halo.material.opacity = 0.35 + amp * 0.5; halo.scale.setScalar(1 + amp * 0.06);
+  }
+  r.render(scene, cam);
+});
 </script>
 </body>
 </html>

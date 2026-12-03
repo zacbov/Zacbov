@@ -1,0 +1,36 @@
+CONSOLE I.A. OBS · CYNTHIA · Protocole SYNAPSE-2144
+====================================================
+Dossier autonome pour l'escape game : il ne dépend PAS de l'outil patient.
+Tout est dedans : la page, Cynthia (avatar/), ses gestes, three.js (lib/three/), le moteur de voix (voix/).
+
+Mise en place (une seule fois, sur l'ordinateur de la salle)
+  1. Décompresser le dossier où tu veux.
+  2. Voix de Cynthia : lancer outils/telecharger_voix.ps1 (Windows : clic droit > Exécuter avec PowerShell)
+     ou outils/telecharger_voix.sh (Mac / Linux). Il télécharge la voix Piper Siwis (≈ 60 Mo) et la dictée
+     Whisper (≈ 80 Mo) dans voix/. Si tu les as déjà dans l'outil patient, tu peux simplement copier
+     voix/piper/fr_FR-siwis-medium.onnx et .onnx.json, et le dossier voix/whisper-base/, au même endroit ici.
+     Sans ces fichiers, la page marche quand même avec la voix du navigateur, et le micro est masqué.
+  3. Double-cliquer lancer_console.bat (petit serveur local, Python nécessaire) : la console s'ouvre sur
+     http://localhost:8000/. Sur Mac / Linux : python3 -m http.server 8000 dans ce dossier.
+     Une page ouverte en double-clic (file://) ne peut pas charger le modèle 3D.
+  4. Dans « Réglages du worker », coller l'adresse de ton worker Cloudflare et le secret (gardés ensuite).
+
+Ce que fait Cynthia
+  - Quand OBS répond, Cynthia parle : voix Piper, lèvres, gestes de parole capturés.
+  - Code validé : sourire + remerciement. Victoire : joie. Indice : air pensif. « Presque » / trop tôt : surprise.
+    Temps écoulé : tristesse. Pendant que le worker réfléchit : geste « Thinking ».
+  - Hologramme par-dessus le corps et anneau sous les pieds ; la couleur passe au rouge en alerte (étape 2)
+    et à l'ambre dans les 5 dernières minutes.
+
+Réglages dans l'adresse
+  ?vue=visage ou ?vue=corps (cadrage, buste par défaut)   ?holo=0 (sans hologramme)   ?modele=avatar/autre.glb
+  Ex. : http://localhost:8000/?vue=corps
+
+Fichiers
+  index.html            la console (chrono, étapes, journal, saisie, micro)
+  obs-client.js         dialogue avec le worker, chrono, indices, partie gardée si on recharge la page
+  obs-visage.js         rendu hologramme
+  avatar/               avatar.js (animation), patient_cynthia.glb (Cynthia en combinaison), gestes.json/.bin
+  lib/three/            three.js r160 en local (pas besoin du CDN)
+  voix/                 moteur Piper + Whisper ; les modèles s'ajoutent avec outils/telecharger_voix
+  Le worker Cloudflare (obs-worker.js, wrangler.toml) n'a pas changé : il reste dans le dossier obs/.

@@ -24,6 +24,7 @@
     victoireApresSecondes: 8, // après « CLEARANCE MAXIMALE », délai du compte « trois, deux, un » avant l'évènement victoire
     debriefAuto: true,        // OBS fait le débriefing à la victoire et à la fin du temps…
     debriefApresSecondes: 25, // …après ce délai, pour laisser passer ton audio de fin (victoire ou défaite)
+    parler: null, arreter: null,   // facultatif : (texte) => Promise, () => void — confie la parole à un avatar 3D
     onTexte() {}, onEvenement() {}, onChrono() {}, onParle() {}, onErreur(e) { console.warn('OBS :', e); },
   };
   const neuf = () => ({ debut: null, fin: null, messages: [], etat: { etape: 1, valides: [], indices: { 1: 0, 2: 0, 3: 0, 4: 0 }, equipe: '', resultat: '' } });
@@ -46,6 +47,11 @@
     texte = texte.trim(); if (!texte) return Promise.resolve();
     C.onParle(true);
     const fini = () => { parleur = null; enCours = null; ttsAmp = 0; C.onParle(false); dernierEchange = Date.now(); };
+    if (C.parler) {                        // un avatar 3D parle à la place d'OBS (ex. Cynthia avec avatar.js : voix, lèvres et gestes)
+      let iv = setInterval(() => { ttsAmp = 0.3 + Math.random() * 0.5; }, 90);
+      parleur = { stop: () => { try { C.arreter && C.arreter(); } catch {} } };
+      return Promise.resolve(C.parler(texte)).catch((e) => C.onErreur(e)).finally(() => { clearInterval(iv); fini(); });
+    }
     const V = window.VoixLocale;
     if (V && V.active && V.active()) {
       const h = V.parler(texte, { voix: C.voix, sexe: 'F', vitesse: C.vitesse }); parleur = h;

@@ -52,7 +52,7 @@ details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100
 <canvas id="etoiles"></canvas>
 <div class="cadre">
   <header>
-    <div><div class="surtitre">Protocole SYNAPSE-2144 · console d'essai</div><h1>Odyssée Intracérébrale</h1></div>
+    <div><div class="surtitre">Protocole SYNAPSE-2144 · console</div><h1>Odyssée Intracérébrale</h1></div>
     <div id="chrono">60:00</div>
   </header>
   <aside>
@@ -92,7 +92,7 @@ OBS.configurer({
   onTexte: (t) => { $('soustitre').textContent = t; },
   onChrono: (s) => { $('chrono').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); document.body.classList.toggle('final', s <= 300 && OBS.etat.en_cours); },
   onEvenement: (e) => {
-    if (window.OBSScene && (e.type === 'code_valide' || e.type === 'victoire')) OBSScene.sourire(e.type === 'victoire' ? 8 : 3);
+    dispatchEvent(new CustomEvent('obs-evenement', { detail: e }));   // Cynthia réagit (sourire, pensive, triste…)
     const T = { code_valide: `Code validé · étape ${e.etape}`, indice: `Indice ${e.niveau}/3 · étape ${e.etape}${e.spontane ? ' (spontané)' : ''}`, extraction: 'Extraction lancée', victoire: 'Victoire', temps_ecoule: 'Temps écoulé', presque: 'Dose juste, code incomplet', trop_tot: 'Extraction demandée trop tôt', debrief_fini: 'Débriefing terminé' };
     log(`<i>${new Date().toLocaleTimeString('fr-FR')}</i> ${T[e.type] || e.type}`); majEtapes();
   },
@@ -119,66 +119,87 @@ addEventListener('keyup', (e) => { if (e.code === 'Space' && document.activeElem
   (function f() { g.clearRect(0, 0, c.width, c.height); for (const s of S) { s.x -= s.v; if (s.x < 0) s.x = c.width; g.fillStyle = `rgba(200,230,255,${0.25 + s.r / 2})`; g.fillRect(s.x, s.y, s.r, s.r); } requestAnimationFrame(f); })(); })();
 </script>
 <script src="obs-visage.js"></script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
 <script type="module">
-/* Hologramme d'OBS : le visage riggé chargé une fois, puis doublé à la même place
-   (modèle normal + copie « hologramme » par-dessus). Les deux bouches suivent la voix Piper.
-   Autre modèle : obs-test.html?visage=fredi_rig.glb */
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+/* Cynthia : le corps en combinaison + la tête d'OBS (avatar/patient_cynthia.glb), animée par avatar.js comme les patients :
+   voix Piper, lèvres, émotions, gestes des bras et mouvements capturés (avatar/gestes).
+   Par-dessus, une copie « hologramme » du modèle à la même place (même rendu que l'ancienne tête).
+   Dossier autonome de l'escape game : tout est ici (avatar/, voix/, lib/three/), rien ne dépend de l'outil patient.
+   Réglages dans l'adresse : ?vue=visage | buste | corps   ?holo=0 (sans hologramme)   ?modele=avatar/autre.glb
+   */
 const zone = document.getElementById('holo'), info = document.getElementById('chargement');
-const sans3d = (m) => { document.body.classList.add('sans3d'); info.textContent = m; console.warn('Hologramme :', m); };
-let r;
-try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }); }
-catch (e) { sans3d('WebGL indisponible'); throw e; }
-r.setPixelRatio(Math.min(2, devicePixelRatio)); r.outputColorSpace = THREE.SRGBColorSpace; r.setClearColor(0x000000, 0);
-zone.prepend(r.domElement);
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, 0.01, 50);
-scene.add(new THREE.HemisphereLight(0xf2f6ff, 0x1a2633, 1.5));
-const cle = new THREE.DirectionalLight(0xfff3e6, 2.2); cle.position.set(-1, 1.6, 2.2); scene.add(cle);
-const contre = new THREE.DirectionalLight(0x7fe3ff, 2.4); contre.position.set(1.2, 1.2, -1.6); scene.add(contre);
-const groupe = new THREE.Group(); scene.add(groupe);
-const cible = new THREE.Vector3(0, 0.6, 0);
-let dist = 2;
-const ajuster = () => { const w = zone.clientWidth || 300, h = zone.clientHeight || 300; r.setSize(w, h, false); cam.aspect = w / h;
-  const d = dist / Math.min(1, cam.aspect * 0.9); cam.position.set(cible.x, cible.y + 0.03, cible.z + d); cam.lookAt(cible); cam.updateProjectionMatrix(); };
-new ResizeObserver(ajuster).observe(zone); ajuster();
+const q = new URLSearchParams(location.search);
+const sans3d = (m) => { document.body.classList.add('sans3d'); info.textContent = m; console.warn('Cynthia :', m); };
+if (location.protocol === 'file:') sans3d('Ouvrir la page via un petit serveur local pour voir Cynthia');
+else try {
+  info.textContent = 'Initialisation de Cynthia';
+  const { createAvatar } = await import('./avatar/avatar.js');
+  const A = await createAvatar(zone, { glb: q.get('modele') || 'avatar/patient_cynthia.glb', background: null, interactive: false, view: 'buste', draco: 'lib/three/addons/libs/draco/' });
+  const THREE = A.THREE, scene = A.scene, corps = A.root;
+  window.Cynthia = A;
+  for (const s of A.sol || []) s.visible = false;                         // pas de carrelage : elle flotte dans la console
+  A.voixSexe = 'Femme';
+  if (window.VoixLocale) { A.voixExterne = VoixLocale; VoixLocale.forcer && VoixLocale.forcer('F-siwis'); }
 
-const fichier = new URLSearchParams(location.search).get('visage') || 'obs_visage_rig.glb';
-let visage = null, holo = null, halo = null, sourireJusque = 0;
-const couleur = new THREE.Color('#7fe3ff'), voulue = new THREE.Color();
-new GLTFLoader().load(fichier, (g) => {
-  const base = g.scene;
-  const b = new THREE.Box3().setFromObject(base), t = b.getSize(new THREE.Vector3());
-  // tête centrée et cadrée du menton au sommet du crâne, quelle que soit l'échelle du modèle
-  base.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
-  holo = OBSVisage.hologramme(THREE, base, { couleur: '#' + couleur.getHexString() });
-  groupe.add(base, holo.objet);
-  groupe.scale.setScalar(1 / t.y);                       // hauteur ramenée à 1
-  cible.set(0, 0.58, 0); dist = 2.7; ajuster();
-  // anneau du projecteur sous la tête
-  halo = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.205, 128), new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.02; scene.add(halo);
-  visage = OBSVisage.brancher([base, holo.objet], { tete: true, noeudTete: groupe });
-  window.OBSScene = { visage, holo, scene, camera: cam, sourire: (s = 3) => { sourireJusque = performance.now() / 1000 + s; } };
-  info.classList.add('fini');
-}, (p) => { if (p.total) info.textContent = 'Initialisation de l\'hologramme · ' + Math.round(p.loaded / p.total * 100) + ' %'; },
-(e) => sans3d(location.protocol === 'file:' ? 'Ouvrir la page via un petit serveur local pour voir le visage' : 'Visage 3D introuvable : ' + fichier));
+  /* lumière de console : contre-jour cyan et halo de projecteur sous les pieds */
+  const couleur = new THREE.Color('#7fe3ff'), voulue = new THREE.Color();
+  const contre = new THREE.DirectionalLight(0x7fe3ff, 1.6); contre.position.set(1.4, 2.2, -2); scene.add(contre);
+  const piedY = new THREE.Box3().setFromObject(corps).min.y;
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.35, 128), new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  halo.rotation.x = -Math.PI / 2; halo.position.y = piedY + 0.005; scene.add(halo);
 
-const horloge = new THREE.Clock(); let teinte = 0;
-r.setAnimationLoop(() => {
-  const dt = horloge.getDelta(), now = performance.now() / 1000;
-  if (visage) {
-    const amp = window.OBS ? OBS.amplitude() : 0;
-    visage.expression('sourire', now < sourireJusque ? 0.45 : 0);
-    visage.maj(dt); holo.maj(dt, amp);
-    holo.scintiller(window.OBS && OBS.occupe ? 0.6 : 0.15);   // OBS « réfléchit » : l'image grésille un peu
-    if ((teinte -= dt) <= 0) { teinte = 0.25; voulue.set(getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#7fe3ff'); }
-    couleur.lerp(voulue, 1 - Math.exp(-dt * 3)); holo.uniforms.uCouleur.value.copy(couleur);
-    halo.material.color.copy(couleur); halo.material.opacity = 0.35 + amp * 0.5; halo.scale.setScalar(1 + amp * 0.06);
+  /* double modèle : copie hologramme à la même place ; elle suit le squelette, et ses formes (bouche, émotions) sont recopiées à chaque image */
+  let holo = null;
+  if (q.get('holo') !== '0' && window.OBSVisage) {
+    holo = OBSVisage.hologramme(THREE, corps, { couleur: '#7fe3ff', force: 0.55, lignes: 90, bas: piedY + 0.35 });
+    const orig = []; corps.traverse((n) => { if (n.isMesh) orig.push(n); });
+    const copies = []; holo.objet.traverse((n) => { if (n.isMesh) copies.push(n); });
+    copies.forEach((c, i) => { const o = orig[i]; if (!o) return; c.onBeforeRender = () => { c.visible = o.visible; const a = o.morphTargetInfluences, b = c.morphTargetInfluences; if (a && b) for (let k = 0; k < a.length; k++) b[k] = a[k]; }; });
+    holo.objet.position.set(0, 0, 0); holo.objet.rotation.set(0, 0, 0); holo.objet.scale.set(1, 1, 1);
+    corps.add(holo.objet);   // enfant du modèle : même place, se retourne avec lui
   }
-  r.render(scene, cam);
-});
+
+  /* cadrage : buste (par défaut), visage, ou corps entier */
+  const vue = q.get('vue') || 'buste';
+  if (vue === 'corps') { const b = new THREE.Box3().setFromObject(corps), c = b.getCenter(new THREE.Vector3()); A.camera.position.set(c.x, c.y + 0.05, c.z + 3.6); A.camera.lookAt(c); }
+  else A.view(vue);
+
+  /* gestes capturés (Mixamo) : réactions automatiques aux émotions, mouvements de parole et de repos */
+  const clips = await A.gestes('avatar/gestes');
+
+  /* OBS parle avec la voix et la bouche de Cynthia */
+  OBS.configurer({ parler: (t) => A.say(t), arreter: () => A.stop() });
+
+  /* émotions sur les évènements de la partie */
+  let retour = null;
+  const ressentir = (e, sec) => { A.emotion = e; clearTimeout(retour); if (sec) retour = setTimeout(() => { A.emotion = 'neutre'; }, sec * 1000); };
+  window.OBSScene = { avatar: A, holo, scene, camera: A.camera, ressentir, sourire: (s = 3) => ressentir('joie', s), jouer: (c) => A.jouer(c), clips: Object.keys(clips || {}) };
+  addEventListener('obs-evenement', (ev) => {
+    const t = ev.detail.type;
+    if (t === 'code_valide') ressentir('joie', 4);
+    else if (t === 'victoire') ressentir('joie', 10);
+    else if (t === 'temps_ecoule') ressentir('tristesse', 8);
+    else if (t === 'indice') ressentir('doute', 3);
+    else if (t === 'presque' || t === 'trop_tot') ressentir('surprise', 2.5);
+  });
+
+  /* OBS réfléchit (requête au worker) : Cynthia prend un air pensif */
+  let pensait = false;
+  (function boucle(t0) {
+    requestAnimationFrame(boucle);
+    const now = performance.now() / 1000, dt = Math.min(0.1, now - (boucle.t || now)); boucle.t = now;
+    const occ = !!OBS.occupe && !A.speaking;
+    if (occ && !pensait && A.emotion === 'neutre') { clips && clips.Thinking && A.jouer('Thinking'); }
+    pensait = occ;
+    const amp = OBS.amplitude();
+    if ((boucle.k = (boucle.k || 0) - dt) <= 0) { boucle.k = 0.25; voulue.set(getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#7fe3ff'); }
+    couleur.lerp(voulue, 1 - Math.exp(-dt * 3));
+    halo.material.color.copy(couleur); halo.material.opacity = 0.35 + amp * 0.5; halo.scale.setScalar(1 + amp * 0.05);
+    contre.color.copy(couleur);
+    if (holo) { holo.maj(dt, amp); holo.uniforms.uCouleur.value.copy(couleur); holo.scintiller(OBS.occupe ? 0.6 : 0.15); }
+  })();
+  info.classList.add('fini');
+} catch (e) { console.error(e); sans3d('Cynthia introuvable : vérifier avatar/avatar.js et avatar/patient_cynthia.glb'); }
 </script>
 </body>
 </html>

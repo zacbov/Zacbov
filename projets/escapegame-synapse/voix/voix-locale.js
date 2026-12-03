@@ -86,12 +86,15 @@
     demarrer(k).then(() => synth('Bonjour.', v, 1)).catch(() => chauds.delete(k));
   }
   const synth = (texte, v, vitesse) => envoyer({ type: 'dire', texte, modele: v.modele, sid: v.loc ? (locuteurs[v.modele] || {})[v.loc] ?? 0 : 0, vitesse });
+  /* Découpage en morceaux synthétisés l'un après l'autre. Piper (VITS) prononce mal un morceau très court ou coupé au milieu
+     d'une phrase : « Bonjour, » seul sortait marmonné (voix mls surtout : 1,4 s de syllabes inventées pour un mot). On garde donc
+     des morceaux d'au moins 40 caractères, coupés à une ponctuation ; la première phrase n'est coupée (à une virgule) que si elle est longue. */
   const phrases0 = (t) => (t.match(/[^.!?…;:]+[.!?…;:]*["»)]*\s*|[.!?…;:]+\s*/g) || [t]).reduce((a, p) => {   // regroupe les fragments trop courts
-    if (a.length && (a[a.length - 1].length < 25 || p.trim().length < 6)) a[a.length - 1] += p; else a.push(p); return a; }, []);
-  const phrases = (t) => {                     // le premier morceau court part vite : on coupe la première phrase à la virgule, sinon après quelques mots
-    const P = phrases0(t); if (!P.length || P[0].length <= 38) return P;
-    const m = /^(.{6,40}?,\s+)(.{12,})$/s.exec(P[0]) || /^((?:\S+\s+){4,6}?)(\S.{14,})$/s.exec(P[0]);
-    return m && m[1].length <= 42 ? [m[1], m[2], ...P.slice(1)] : P;
+    if (a.length && (a[a.length - 1].trim().length < 40 || p.trim().length < 12)) a[a.length - 1] += p; else a.push(p); return a; }, []);
+  const phrases = (t) => {
+    const P = phrases0(t); if (!P.length || P[0].length <= 110) return P;
+    const m = /^(.{40,90}?,\s+)(.{30,})$/s.exec(P[0]);
+    return m ? [m[1], m[2], ...P.slice(1)] : P;
   };
 
   function enveloppe(pcm, sr) {               // volume par tranches de 20 ms, normalisé

@@ -22,6 +22,28 @@ Ce que fait Cynthia
   - Hologramme par-dessus le corps et anneau sous les pieds ; la couleur passe au rouge en alerte (étape 2)
     et à l'ambre dans les 5 dernières minutes.
 
+Voix enregistrées d'OBS (dossier audio/, réglages et textes dans audio/audio-obs.js)
+  - Ouverture de la page : l'intro se joue (Alerte → Bienvenue → miniaturisés → Commandant → mission → « pour sauver… »
+    → premièrement/deuxièmement/troisièmement → protocoles), Cynthia bouge les lèvres sur ta voix, sous-titres à l'écran.
+    Si le navigateur bloque le son sans clic, un écran « Établir la liaison avec I.A. OBS » s'affiche : un toucher suffit.
+    Pour éviter même ce clic (ordinateur de la salle) : lancer Chrome avec --autoplay-policy=no-user-gesture-required.
+  - Ensuite OBS demande d'inscrire le nom de l'unité et d'appuyer sur Démarrer. Cette phrase n'est pas enregistrée :
+    elle est dite par la voix Piper. Pour ta propre voix, enregistre-la en audio/demarrer.mp3 (elle sera utilisée).
+  - « Démarrer » lance le chrono et la fin de l'intro : « Initialisation du compte à rebours… Soixante minutes… Bonne
+    chance, équipage. » (découpée de protocoles.mp3, à partir de 17,45 s).
+  - Indices 1, 2, 3 : quand OBS donne le 1er indice de l'étape 1, 2 ou 3 (demande de l'équipe ou relance au bout de
+    6 min de silence), ton effet puis ta réplique remplacent le texte du worker. Les indices suivants restent générés
+    par le worker. Pour remplacer un autre niveau : niveauIndice dans audio-obs.js.
+  - Fins : victoire (après l'extraction) → effet + fin A ; chrono à 00:00 → effet + fin B. Le débriefing d'OBS suit
+    6 s après la fin du son.
+  - « Nouvelle équipe » remet tout à zéro et rejoue l'intro. Un mp3 manquant : la réplique est dite par Piper.
+
+Rendu réaliste (avatar/cynthia-rendu.js, le .glb n'est pas modifié)
+  Combinaison en vrai tissu (reflet textile, fin tissage), liserés turquoise et rouges légèrement lumineux, peau au reflet
+  chaud, éclairage de studio léger (lumière chaude de trois quarts, débouchage froid, deux contre-jours cyan, lueur du
+  projecteur sous les pieds), rendu filmique. Hologramme par-dessus plus discret. ?rendu=0 = ancien rendu.
+  Les contre-jours prennent la couleur de la console (rouge en alerte, ambre à la fin).
+
 Réglages dans l'adresse
   ?vue=visage ou ?vue=corps (cadrage, buste par défaut)   ?holo=0 (sans hologramme)   ?modele=avatar/autre.glb
   Ex. : http://localhost:8000/?vue=corps

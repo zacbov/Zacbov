@@ -23,8 +23,9 @@
     relanceMinutes: 6,        // silence de l'équipe avant qu'OBS propose d'elle-même un indice (0 = jamais)
     victoireApresSecondes: 8, // après « CLEARANCE MAXIMALE », délai du compte « trois, deux, un » avant l'évènement victoire
     debriefAuto: true,        // OBS fait le débriefing à la victoire et à la fin du temps…
-    debriefApresSecondes: 25, // …après ce délai, pour laisser passer ton audio de fin (victoire ou défaite)
+    debriefApresSecondes: 6,  // …ce délai après la fin de l'audio de fin (victoire ou défaite) joué par la page
     parler: null, arreter: null,   // facultatif : (texte) => Promise, () => void — confie la parole à un avatar 3D
+    parlerSpecial: null,           // facultatif : (evenements, texteDuWorker) => null | { texte, jouer: () => Promise, stop, amp } — ex. indice enregistré en mp3
     onTexte() {}, onEvenement() {}, onChrono() {}, onParle() {}, onErreur(e) { console.warn('OBS :', e); },
   };
   const neuf = () => ({ debut: null, fin: null, messages: [], etat: { etape: 1, valides: [], indices: { 1: 0, 2: 0, 3: 0, 4: 0 }, equipe: '', resultat: '' } });
@@ -96,11 +97,12 @@
     return out.trim();
   }
 
+  let derniersEvts = [];
   function appliquer(obs) {
     if (obs.etat) { const t = P.etat.equipe; P.etat = { ...P.etat, ...obs.etat, equipe: obs.etat.equipe || t }; delete P.etat.temps_restant; }
     sauver();
     for (const e of obs.evenements || []) {
-      C.onEvenement(e);
+      derniersEvts.push(e); C.onEvenement(e);
       if (e.type === 'extraction') setTimeout(() => terminer('victoire'), C.victoireApresSecondes * 1000);
     }
   }
@@ -111,10 +113,13 @@
     if (parleur) { parleur.stop(); parleur = null; }
     if (texte) { P.messages.push({ role: 'user', content: texte }); sauver(); }
     try {
-      const out = await appel(mode, texte);
+      derniersEvts = [];
+      let out = await appel(mode, texte);
+      const sp = C.parlerSpecial && mode !== 'debrief' ? C.parlerSpecial(derniersEvts, out) : null;   // réplique enregistrée à la place du texte du worker
+      if (sp) { out = sp.texte; C.onTexte(out); }
       if (out && mode !== 'debrief') { P.messages.push({ role: 'assistant', content: out }); sauver(); }
       occupe = false;
-      await dire(out);
+      if (sp) await externe(sp.jouer(), sp.stop, sp.amp); else await dire(out);
       return out;
     } catch (e) {
       if (texte && mode === 'chat') { P.messages.pop(); sauver(); }
@@ -122,6 +127,14 @@
       await dire("Interférences sur la liaison. Répétez, équipage.");
       return '';
     } finally { occupe = false; }
+  }
+
+  /* Son joué par la page (intro, indice ou fin enregistrés) : OBS est « en train de parler » pendant ce temps
+     (pas de relance, le débriefing attend la fin, parler à OBS coupe le son). */
+  function externe(promesse, stop, amp) {
+    if (parleur) parleur.stop();
+    C.onParle(true); const p = { stop: () => { try { stop && stop(); } catch {} }, amp: amp || (() => 0.5) }; parleur = p;
+    return Promise.resolve(promesse).catch((e) => C.onErreur(e)).finally(() => { if (parleur === p) { parleur = null; C.onParle(false); } dernierEchange = Date.now(); });
   }
 
   /* ---------- Chrono, relance, fins ---------- */
@@ -141,7 +154,7 @@
     if (P.fin) return;
     P.fin = Date.now(); P.etat.resultat = resultat; sauver();
     C.onEvenement({ type: resultat === 'victoire' ? 'victoire' : 'temps_ecoule', temps_restant: restant() });
-    if (C.debriefAuto) { await new Promise((r) => setTimeout(r, C.debriefApresSecondes * 1000)); await OBS.debrief(); }
+    if (C.debriefAuto) { await new Promise((r) => setTimeout(r, 500)); await silence(); await new Promise((r) => setTimeout(r, C.debriefApresSecondes * 1000)); await OBS.debrief(); }
   }
 
   /* ---------- Micro (Whisper local) : appuyer pour parler ---------- */
@@ -158,7 +171,8 @@
     demarrer(equipe) { if (!P.debut) { P.debut = Date.now(); P.etat.equipe = String(equipe || '').slice(0, 40); sauver(); } dernierEchange = Date.now(); boucle(); },
     envoyer: (texte) => echanger('chat', String(texte || '').trim()),
     debrief: async () => { await silence(); const out = await echanger('debrief'); C.onEvenement({ type: 'debrief_fini' }); return out; },
-    dire, amplitude, parole, micro,
+    dire, externe, amplitude, parole, micro,
+    arreterParole() { if (parleur) { parleur.stop(); parleur = null; C.onParle(false); } },
     terminer,
     reinitialiser() { if (parleur) parleur.stop(); clearInterval(tick); P = neuf(); sauver(); C.onChrono(restant()); },
     get etat() { return { ...P.etat, temps_restant: restant(), en_cours: !!P.debut && !P.fin }; },

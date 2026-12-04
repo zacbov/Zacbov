@@ -1,0 +1,32 @@
+PAQUETS SCORM DES TP DU LABO VIRTUEL (un paquet par TP)
+=========================================================
+
+1. Mettre le site à jour
+   Le paquet SCORM ne contient pas le TP : il l'ouvre EN LIGNE dans un cadre.
+   Copier tout le dossier « labo » (avec labo/scorm.js) sur le site, à l'adresse indiquée dans le paquet
+   (par défaut : https://zacbov.github.io/Zacbov/projets/pharma-rxtalkcase/labo/).
+   Si le dossier est ailleurs : recréer les paquets avec --base, ou modifier « app » dans config.js du zip.
+
+2. Déposer dans Moodle
+   Ajouter une activité > Paquetage SCORM > déposer scorm_tp_<tp>.zip.
+   Réglages conseillés : Note > Méthode d'évaluation « Note la plus haute » ; Affichage « Nouvelle fenêtre »
+   ou « Intégré » (les deux marchent) ; tentatives à votre choix.
+   Le score transmis est sur 100 (moyenne des notes /20 × 5) ; statut réussi/échoué selon le seuil.
+
+3. Ce qui est noté
+   - chimio      : un « cas » = habillage + validation de l'ordonnance + préparation sous PSM jusqu'à
+                   « Libérer la préparation ». Note = moyenne des trois parties (partie non faite = 0).
+   - magistrales : une préparation, jusqu'à « Voir le bilan ».
+   - reactions   : une manipulation notée (titrages, alcaloïdes, Fehling, permanganate) jusqu'au bilan.
+                   La paillasse libre n'apparaît pas en mode SCORM.
+   Après n exercices notés (--n), la séance se termine et la note part dans le carnet de notes.
+
+4. Créer d'autres paquets (Python 3, sans dépendance)
+   python3 creer_scorm.py --tp magistrales --n 2 --seuil 12
+   python3 creer_scorm.py --tp reactions --exo phmetrie            (manipulation imposée)
+   python3 creer_scorm.py --tp chimio --exo K03                     (cas imposé)
+   python3 creer_scorm.py --tp magistrales --exo omeprazole --titre "TP 2 — suspension d'oméprazole"
+   Exercices imposables : voir l'en-tête de creer_scorm.py.
+
+5. Si la bande du haut affiche « L'outil ne répond pas au mode SCORM »
+   La version en ligne n'a pas encore labo/scorm.js : mettre le site à jour (étape 1).

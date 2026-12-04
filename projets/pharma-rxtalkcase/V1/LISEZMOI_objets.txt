@@ -143,3 +143,309 @@ v15
   vêtements), bras et jambes segment par segment sur ses articulations ; les organes suivent toutes ses postures.
 - La page choisit interieur_femme.glb ou interieur_homme.glb selon le sexe de l'avatar ; « Expliquer au patient » montre
   aussi l'intérieur chez l'homme.
+
+v16
+- Fenêtre du patient : 50 % de la largeur de la page ; cadrage debout un peu plus large (tête entière).
+- Sol carrelé sous les pieds (se fond dans le décor) avec ombre de contact.
+- Performances :
+  - classeur lu dans un worker (cas-xlsx-worker.js) : la page ne se fige plus ~2 s au démarrage ; les cas analysés sont
+    gardés dans IndexedDB et réutilisés tant que le classeur n'a pas changé (≈ 0,2 s au lieu de 3,5 s) ;
+  - SheetJS n'est plus chargé par la page (seulement par le worker, ou en secours) ;
+  - voix locale : préchargement différé (après la page et le classeur) ; modèle gardé dans le cache du navigateur ;
+  - worker IA (à redéployer) : délai de 12 s (15 s pour la liste des informations clés) avant de passer au modèle suivant,
+    et la liste des informations clés se replie sur Gemini/Ministral quand les modèles Gemma sont saturés (erreur 503 vue
+    dans l'enregistrement réseau).
+
+v17
+- Voix sur GitHub : le dépôt contient bien les modèles, mais avatar/avatar.js en ligne est une ancienne version (sans le
+  lien vers la voix locale) : remplacer TOUT le dossier avatar/ (avatar.js, equip.js, objets.js, reserve.js…).
+  Testé ici avec le vrai modèle Piper tiré du dépôt : la voix est produite. Le premier morceau de phrase est désormais
+  coupé à la virgule pour que le son démarre plus tôt.
+- IA : retour à reasoning_effort « low » (comme avant la v14) ; « minimal » ralentissait. Redéployer cas-worker.js.
+- Réserve : les objets 3D se chargent ~6 s après la page (ou dès la première ouverture).
+- Gestes : l'antiseptique, la compresse, la seringue du vaccin et le tire-tique s'effacent 2 à 3 s après usage ;
+  le pansement et la bande de gaze se remplacent l'un l'autre. Ils restent comptés comme gestes faits.
+
+v18 — gestes plus naturels
+- Les gestes forts sont des réactions : surprise, mains protectrices, poings, paumes ouvertes, main sous le menton,
+  montre, main sur le ventre durent 2 à 5 s, puis le patient revient à une attitude d'attente (bras détendus ; mains
+  jointes devant le bas-ventre s'il est anxieux, a peur, est gêné ou dans le doute). Chaque nouvelle réplique relance
+  brièvement le geste. Le visage garde ensuite une version atténuée de l'émotion (surprise 25 %, peur 50 %…).
+- Surprise plus mesurée : mains à hauteur du ventre, poignets dans l'axe des avant-bras.
+- Le coude ne rentre plus dans le tronc (main sur la gorge, le menton, la poitrine) : il est écarté vers l'extérieur et
+  l'avant, et l'IK est refaite.
+- Manches du sweat (patient) : au-delà du coude, la manche suit l'avant-bras ; elle ne s'écrase plus quand le coude est
+  très plié (avant-bras nu qui sortait du tronc).
+- Main sur le front : coude écarté sur le côté, paume sur le front (et non devant les yeux).
+- Rotation de l'avant-bras réduite (moins de torsion de la manche), butées du poignet élargies quand la main est posée.
+- Respiration et léger balancement du tronc en permanence.
+
+v19 — mouvements capturés (Mixamo)
+- avatar/gestes.json + gestes.bin (1,1 Mo) : vos 13 animations Mixamo, converties par outils/export_anim.py (Blender)
+  et reciblées dans la page sur le patient et la patiente (les deux squelettes Mixamo sont en T au repos).
+- Debout, le corps entier suit ces mouvements :
+    attente : Idle (fatigue ou douleur : Dizzy_Idle) ;
+    parole : Talking, Talking_1, _2 ou _3, tiré au hasard à chaque réplique (colère : moitié Standing_Arguing) ;
+    réactions à une nouvelle émotion : surprise → Reacting, joie → Thankful, doute → Thinking, gêne → Shrugging.
+- Toux : quand la réplique parle de toux (« je tousse », « toux », « kof »), une quinte tirée de Laying_Severe_Cough
+  secoue le haut du corps, debout comme allongé (amplitude réduite).
+- Les gestes précis restent calculés (IK) et prennent la main bras par bras : toucher une zone, mains jointes de
+  l'anxieux, objets de la réserve, tension ; assis, allongé, à table : mouvements capturés coupés.
+- Kick_To_The_Groin n'est pas déclenché automatiquement (trop violent pour une douleur ordinaire) :
+  disponible par A.jouer('Kick_To_The_Groin').
+- Ajouter une animation : déposer le FBX dans un dossier, relancer outils/export_anim.py (Blender), puis l'associer
+  dans avatar.js (REACTION, FOND ou PAROLE).
+
+v20 — cas PARHAF, lot 1 : sortie d'hospitalisation à l'officine
+- Source : PARHAF v1.0 (Health Data Hub, projet PARTAGES), comptes rendus de patients fictifs rédigés et relus par des
+  médecins, licence CC BY 4.0 / Etalab 2.0 — mention à conserver (onglet « À propos » ou pied de page).
+- 1 506 cas PO0001 à PO1506 (parcours Officine), actifs : patient qui sort de l'hôpital avec son ordonnance de sortie
+  (2 médicaments ou plus reconnus dans la BDPM) et sa lettre de sortie. Documents remis d'emblée : ordonnance de sortie
+  + compte rendu complet. 5 questions : comparaison entrée/sortie (conciliation), interactions (thésaurus ANSM,
+  version structurée 2019 — scossin/pddiansm), terrain (âge, biologie citée, allergies, antécédents), conseils par
+  classe de médicament, suivi prévu (conclusion du compte rendu).
+- Thèmes : rattachés aux thèmes existants selon le service (pneumologie -> Pneumologie et ORL, etc.).
+- Outils : outils/parhaf.py (conversion), outils/ajout_cas.py (ajout au classeur).
+
+v21 — cas PARHAF, lots 2 et 3 : pharmacie hospitalière et médecine
+- Classeur complet : 6 119 cas (1 860 d'origine + 70 Synthea + 1 506 PO + 1 860 PH + 893 PM), tous actifs. Les 1 860 cas
+  d'origine sont relus à l'identique (0 écart). Le classeur passe à ~20 Mo : le premier chargement est plus long, les
+  suivants viennent du cache du navigateur (IndexedDB).
+- Lot 2, PH0001 à PH1860 (parcours Hospitalier) : cancérologie, hématologie, réanimation, chirurgie, anatomopathologie…
+  Dossier consultable d'emblée (compte rendu + ordonnance de sortie s'il y en a une + documents annexes : anapath,
+  biologie moléculaire, compte rendu opératoire). Questions selon le dossier : situation, recensement des médicaments
+  cités (avec la phrase du compte rendu), interactions (thésaurus ANSM), vigilance anticancéreux (protocoles FOLFOX,
+  FOLFIRINOX, R-CHOP, ABVD… développés molécule par molécule ; DPD avant fluoropyrimidine, FEVG avant anthracycline ou
+  anti-HER2, VHB avant anti-CD20, toxicités des immunothérapies et inhibiteurs de kinase), biomarqueurs (RAS, BRAF,
+  HER2, EGFR, PD-L1, MSI…) ou suites d'un résultat d'anatomopathologie (RCP, bilans préalables), prise en charge
+  péri-opératoire (antibioprophylaxie, anticoagulation préventive, antalgie, antithrombotiques au long cours),
+  conseils au patient, suivi.
+- Lot 3, PM0001 à PM0893 (parcours Médecine) : diagnostic masqué. Le patient ouvre la consultation avec une plainte à
+  la première personne tirée de l'histoire de la maladie (« j'ai mal au ventre depuis plusieurs jours » ; les signes
+  niés dans le compte rendu sont écartés). Les documents ne sont pas remis d'emblée. Questions : diagnostic et
+  éléments, examens et résultats, prise en charge, traitements prescrits et vigilance.
+- Comptes rendus très longs (tableaux de biologie moléculaire) : espaces resserrés pour tenir dans une cellule Excel
+  (32 767 caractères au plus) ; au-delà, documents annexes abrégés avec la mention « […] abrégés pour l'outil ».
+- Mention de la source à conserver : « PARHAF v1.0 (Health Data Hub), CC BY 4.0 ».
+- Régénérer : python3 outils/parhaf.py patients.json DOSSIER_TXT bdpm.json THESAURUS LOT sortie.json
+  (LOT = officine, hospitalier ou medecine), puis python3 outils/ajout_cas.py classeur.xlsx sortie.json classeur.xlsx.
+
+v22–v23 — voix et parole
+- 20 voix Piper choisies selon le sexe et l'âge du patient (voir LISEZMOI_voix.txt) ; Outils > « Voix des patients ».
+- La bouche et les gestes de parole attendent que le son démarre réellement (plus d'avance sur la voix).
+
+v24 — imagerie des tumeurs (scanner, IRM)
+- Dossier imagerie/ : visionneuse.js (visionneuse intégrée, sans service extérieur), tumeurs.json (38 séries, contours),
+  une planche JPEG par série (26 Mo en tout), SOURCES.txt (crédits et licences, CC BY).
+- 15 types de tumeurs : poumon (adénocarcinome, épidermoïde, cancer bronchique), rein (dont cellules claires), carcinome
+  hépatocellulaire, métastases hépatiques, sein (IRM), prostate (IRM T2), glioblastome (IRM T1 injectée), pancréas,
+  endomètre (IRM), sarcome des tissus mous (IRM), corticosurrénalome, adénopathies médiastinales (lymphomes).
+  Images de vrais patients anonymisés (TCIA, via NCI Imaging Data Commons) ; contour d'expert ou automatique (IA BAMF),
+  indiqué sous l'image.
+- 496 cas reçoivent un document « imagerie » (scanner ou IRM) d'après le type de tumeur cité dans le cas :
+  hospitalier 436 (dossier consultable d'emblée, légende « Illustration : … ») ; médecine 60 (à demander au patient,
+  légende neutre pour ne pas livrer le diagnostic). Officine : aucun. Antécédents familiaux et diagnostics seulement
+  évoqués dans les réponses ne comptent pas.
+- Visionneuse : molette, glisser vertical, flèches ou curseur pour changer de coupe ; la série s'ouvre au-dessus de la
+  lésion : à l'étudiant de la trouver. « Montrer la lésion » dessine le contour (rouge ; œdème en pointillés jaunes pour
+  le glioblastome) et va à la coupe où elle est la plus grande, avec son plus grand diamètre. Barre d'échelle 1 cm.
+- Mention sous chaque image : image d'un autre patient, choisie pour illustrer le même type de tumeur (ni les mesures ni
+  le côté du compte rendu).
+- Écartés à la relecture : col de l'utérus (contour ambigu : utérus entier ?), une lésion de 7 mm, un foie contouré en
+  entier, une IRM prostatique oblique.
+- Régénérer : outils/imagerie/ (choix, téléchargement IDC, rendu, catalogue) puis
+  python3 outils/ajout_imagerie.py classeur.xlsx imagerie/tumeurs.json classeur.xlsx.
+
+v25 — parcours Industrie et recherche (63 cas, IR001 à IR063)
+- Cas rédigés d'après les cours IR3-IR5 (qualité, CAPA, vigilances et PGR, accès au marché, accès dérogatoires, MTI,
+  médico-économie, recherche clinique, dispositifs médicaux) et les études de cas UEIR5, sans reprendre les sujets.
+  Un collègue (joué par l'IA) sollicite le pharmacien du laboratoire ; pas de patient en 3D (mode « appel »).
+- 8 thèmes : contrôle qualité (8), stabilité et galénique (7), assurance qualité et CAPA (7), pharmacovigilance (7),
+  essais cliniques (6, protocoles réels de ClinicalTrials.gov : DAPA-ICU, CARD-AXA, INAVO123, HARMONi-7, JOURNEY),
+  accès au marché et médico-économie (6), dispositifs médicaux (2), projets de développement (20 : 4 projets fictifs
+  — thérapie génique AAV dans la CMT1A, ADC anti-B7-H3 dans le cancer de la prostate, CAR-NK anti-CD19 dans le lupus,
+  vésicules de cellules stromales dans la dysplasie bronchopulmonaire — vus par les 5 « business units » :
+  non clinique, pharmaceutique, clinique, réglementaire, médico-économie).
+- Réponses calculées par programme (exactes) : uniformité de teneur (Ph. Eur. 2.9.40, stades 1 et 2), dissolution
+  (S1/S2/S3), durée de conservation (ICH Q1E, borne à 95 %), Arrhenius, f2, PRR (critères d'Evans), RDCR, MACO, AMDEC.
+- Statut : actifs pour être testés, mais « à valider » (a_valider = VRAI) : relecture par un enseignant à prévoir.
+  Les noms de médicaments des cas de qualité sont fictifs.
+- Nouveau type de document pris en charge : « tableau » remis d'emblée (colonne unite_ou_duree = « libre: oui »).
+- Régénérer : python3 outils/industrie.py lot.json puis python3 outils/ajout_cas.py classeur.xlsx lot.json classeur.xlsx.
+
+v26 — notation SCORM, imagerie complétée, lames d'anatomopathologie
+- Notation SCORM (Moodle) : scorm.js (côté outil, inactif sans ?scorm=1 dans l'adresse) et outils/scorm/ (paquet à
+  déposer dans Moodle, script creer_scorm.py, mode d'emploi LISEZMOI_scorm.txt). Paquet prêt : seance_tous_3cas.zip.
+  Score = moyenne des notes /20 de l'évaluateur, ramenée sur 100 ; statut réussi/échoué selon le seuil ; un cas = une
+  interaction ; reprise de séance. Testé sur une plateforme simulée (SCORM 1.2 et 2004), pas encore dans Moodle.
+- Imagerie : 52 séries, 21 types (avant : 38 et 15). Nouveaux : ovaire, côlon-rectum, estomac, vessie, ORL, lésion
+  vertébrale (sert aussi pour le myélome, à titre d'illustration), et 3 IRM du sein de plus (diffusion, ACRIN 6698).
+  Les nouvelles séries viennent de l'essai NCI-MATCH : lésion contourée par les radiologues, histologie non fournie
+  (indiqué sous l'image). 811 cas ont un document d'imagerie (hospitalier 736, médecine 75). Les intitulés CIM-10
+  (« Tumeur maligne du… ») sont maintenant reconnus.
+- Lames d'anatomopathologie : imagerie/lames.json (84 lames HES de diagnostic, TCGA, 3 par type, 28 types) et
+  imagerie/lames/ (une vue d'ensemble JPEG par lame, 11 Mo). 324 cas hospitaliers avec compte rendu d'anatomopathologie
+  reçoivent un document « Lame histologique (HES) », remis d'emblée. Le type est choisi d'après l'intitulé du cas (site)
+  et le compte rendu (histologie) ; pour une métastase, la lame montre la tumeur primitive citée (légende « tumeur
+  primitive »). Sans lame : hémopathies (leucémies, myélome, lymphomes autres que B diffus à grandes cellules), in situ,
+  tumeurs à évolution incertaine, cancers cutanés non mélanocytaires, poumon neuroendocrine ou sans type, métastases
+  d'origine non précisée (111 cas).
+- Visualiseur des lames : zoom en tuiles par le serveur public d'IDC, comme dans CorpoAtlas ; si ce serveur ne répond
+  pas (15 s) ou refuse, la vue d'ensemble locale s'affiche avec la mention « zoom indisponible ».
+- Correction : le débriefing plantait quand les traitements de la fiche étaient une liste.
+- Régénérer les lames : outils/lames/choix_lames.py et vignettes.py, puis
+  python3 outils/ajout_lames.py classeur.xlsx imagerie/lames.json classeur.xlsx (--essai pour voir sans écrire).
+
+v27 — corrections après essai local, patiente MetaHuman (Amanda)
+- Postures : au repos, les bras restent sur la pose calculée (bras détendus, mains contre les cuisses) au lieu du
+  clip Mixamo « Idle » qui les portait en arrière ; les cibles des mains suivent le bassin et le haut du tronc
+  (fini les mains figées pendant que le corps se balance) ; balancement d'attente réduit de moitié ; mains jointes
+  plus hautes, coudes vers l'extérieur. La capture garde la parole et les réactions.
+- Voix : les didascalies entre astérisques (*soupire…*) ne sont plus lues ; affichées en italique dans la bulle.
+- « Regarder de près » : second clic = vue normale (bouton « Vue normale »).
+- Peau (peau.js) : lecture des poids compatible avec les attributs entrelacés ; « Regarder de près » et la peinture
+  des lésions échouaient sur ces modèles.
+- Lames : message explicite si la vue d'ensemble (imagerie/lames/) est introuvable.
+- SCORM : le paquet signale au bout de 20 s si l'outil en ligne ne répond pas (version sans scorm.js).
+  seance_tous_3cas.zip régénéré.
+- Patiente MetaHuman « Amanda » : avatar/patient_amanda.glb (5,1 Mo), activée par ?patiente=amanda dans l'adresse
+  (mémorisé ; ?patiente=v5 pour revenir). Construite depuis l'export DCC (head.dna, body.dna) : visage et corps
+  MetaHuman, 36 expressions calculées par RigLogic, squelette compatible (gestes, capture, matériel médical),
+  vêtements et matériel recalculés, cheveux de la patiente v5 recalés. Chaîne : outils/metahuman/.
+  Licence MetaHuman (Epic Games) : usage autorisé hors Unreal.
+- Deuxième patiente MetaHuman : avatar/patient_crowd84.glb (5,2 Mo, MHC_Crowd84 : femme d'âge moyen, cheveux auburn,
+  yeux bleus), ?patiente=crowd84. Même chaîne, sans retouche ; cheveux de la v5 teints (MH_HAIR).
+
+v28 — corrections après deuxième essai
+- Peau : la détection des lésions dans le texte ignorait les négations (« aucune allergie médicamenteuse », « pas
+  d'escarre ») ; 429 cas recevaient une lésion, dont PO0516 (bras rouge foncé). Négations, « risque »,
+  « prévention », antécédents écartés ; l'allergie médicamenteuse n'est plus devinée d'après le texte. 244 cas
+  gardent une lésion réellement décrite.
+- Gestes : le patient montre l'endroit douloureux brièvement (2,4 s) quand la voix démarre, puis reprend sa pose.
+  Toucher du bras : avant-bras devant la poitrine (coude en avant). Mains jointes : cible gardée à portée du bras
+  (coude plié, quelle que soit la morphologie : Amanda). Attente : balancement à 30 % et clip ralenti (× 0,6).
+- Éclairage : ambiance réduite, plafonnier chaud de trois quarts, appoint froid, contre-jour, reflets d'une pièce
+  (RoomEnvironment, intensité 0,35) : modelé plus naturel, pas plus de lumière.
+- Voix : modèle mls (15 voix) toujours gardé en mémoire, deux autres modèles au plus ; un modèle n'est libéré
+  qu'après la fin des synthèses en cours ; en cas d'échec, mémoire libérée et nouvel essai. Le panneau Voix indique
+  « préparation de la voix… » puis l'erreur éventuelle. Première phrase coupée plus court (virgule, sinon quelques
+  mots) et modèle préchauffé à l'arrivée du patient : la voix part plus vite. Trois échecs de suite seulement font
+  passer à la voix du navigateur (avant : dès le premier).
+- Worker : ministral en dernier dans les deux chaînes (si la variable MODELS est définie dans Cloudflare, c'est elle
+  qui fixe l'ordre).
+- Amanda : iris noisette (l'ambre très saturé faisait peu naturel).
+
+v29 — Gemma gratuit sur Cloudflare (en essai) et version hors ligne
+- Worker : fournisseur « cloudflare » (Gemma 4 26B de Workers AI, gratuit jusqu'à 10 000 neurons/jour, environ
+  13 cas). Rien ne change tant que la liaison Workers AI « AI » n'est pas ajoutée au worker. Une fois ajoutée :
+  essai avec ?ia=cloudflare dans l'adresse (mémorisé ; ?ia=auto pour revenir) : Gemma Cloudflare passe en premier,
+  la chaîne Google reste derrière en secours (quota épuisé, lenteur > 12 s). Sans ?ia : Google d'abord, Gemma
+  Cloudflare ensuite en secours, ministral en dernier. La ligne du modèle (sous le titre) affiche qui a répondu.
+- Version hors ligne : index_hors_ligne.html + lib\ (three.js, SheetJS, police Atkinson Hyperlegible) +
+  outils/hors_ligne/ (lancer_hors_ligne.bat, telecharger_modele.ps1, preparer_hors_ligne.py, LISEZMOI_hors_ligne.txt).
+  llama-server (llama.cpp) sert le site et Gemma 4 (26B-A4B ou 12B) sur le PC ; le worker tourne dans la page.
+  Testé ici sans aucune connexion avec un faux llama-server : patient, débriefing, avatar, police ; aucune requête
+  vers Internet. Pas testé avec le vrai llama-server ni la GTX 1080.
+
+v30 (24/11/2026)
+- Patientes MetaHuman habillées avec les vêtements fournis : jean « mom », t-shirt (bleu-gris pour Amanda, vert sauge
+  pour Crowd84). Coiffures : ponytail fourni (Amanda, noir) et carré dégradé du hair pack (Crowd84, auburn). Iris
+  d'Amanda brun foncé. Chaîne : outils/metahuman/vet.py (voir LISEZMOI_metahuman.txt).
+- Écran de préchargement (precharge.js, chargé en premier dans index.html) : patients 3D, décor, tensiomètre, gestes,
+  lésions de peau, classeur des cas, décodeur Draco, avec progression. Gardés dans le navigateur (Cache Storage) ;
+  à la visite suivante, une requête HEAD vérifie que le fichier n'a pas changé (ETag / date). « Entrer sans attendre »
+  laisse finir en arrière-plan ; les requêtes de l'application vers ces fichiers sont servies par le préchargement.
+- Homme âgé (scans fournis) : pas encore intégré (scans bruts de 1,2 à 1,6 M de sommets, sans squelette ni expressions).
+
+v31 (24/11/2026)
+- Patient homme : corps complet (scan fourni, recalé sur son squelette, t-shirt de compression repeint en peau,
+  cuissard gardé comme sous-vêtement). Buste ou jambes découverts : on voit le vrai corps (fini les bras et le torse
+  reconstitués à partir des manches). Chaîne : outils/homme_corps/.
+- Posture : le déhanché capturé s'accumulait d'une image à l'autre (bassin et jambes jamais remis au repos) et
+  atteignait 6° d'inclinaison ; corrigé, et amplitude réduite (attente 30 %, parole 50 %). Inclinaison mesurée ≤ 1°.
+- Vêtements : soutien-gorge et culotte rentrés sous le t-shirt et le jean (tache rose au centre de la poitrine).
+
+v32 (25/11/2026) — retours de Tice
+- Décor : la photo de la pharmacie suit la caméra (parallaxe d'un mur placé 3 m derrière le patient) : en regardant
+  les pieds (pesée), on voit le bas des étagères ; en s'approchant, la photo grandit.
+- Bouton « Prendre la tension » retiré : le tensiomètre se prend dans la réserve, comme les autres objets.
+- Plaie : seulement si le cas en décrit une (plaie, coupure, écorchure, morsure…, hors négations, « brûlures »
+  urinaires ou d'estomac, antécédents), peinte dans la peau à l'endroit décrit (avant-bras, poignet, coude, dos de la
+  main, genou, jambe ; gauche/droite), dès l'arrivée du patient. Le pansement vise ce point ; plaie au genou ou à la
+  jambe : il faut d'abord faire retirer le pantalon. Endroits non montrés (pied, visage, dos…) : pas de plaie peinte.
+- Stomie : il faut d'abord l'accord du patient pour découvrir le ventre ; il demande l'espace de confidentialité
+  (règle ajoutée au worker : à redéployer).
+- Culotte de la patiente de la couleur du soutien-gorge (bleue comme le pantalon, elle passait pour un reste).
+- Abaisse-langue à l'horizontale (bout appuyé sur la langue), bouche un peu moins ouverte (moins de déchirure).
+- Glycémie : autopiqueur seul contre le côté de la pulpe (lancette), puis lecteur et bandelette ; lancettes de
+  rechange posées sur la table.
+- Orthèse de pouce retournée (coque dorsale, pouce dans le fourreau) ; semelles et plaque du releveur posées sous
+  la plante réelle du pied (lancers de rayons), suivant l'inclinaison du pied.
+- « Expliquer au patient » : carte d'explication en début d'exercice (but, étapes, ce qui est analysé, conseils).
+- Voix : texte préparé avant la synthèse (unités, abréviations, sigles épelés, symboles et émojis retirés) et bruit
+  de synthèse réduit (moins de syllabes inventées, surtout avec les voix mls).
+
+v33 (25/11/2026)
+- Patient âgé : tête du scan fourni (homme âgé) posée sur le patient homme à corps complet, avec ses expressions et
+  le mouvement des lèvres. Choisi automatiquement pour un homme de 65 ans et plus (avatar/patient_homme_age.glb).
+  Chaîne : outils/homme_corps/ (tete.py, rlm.py, det_reperes.py).
+
+v34 (25/11/2026)
+- Visages peints par Tice recalés sur la disposition UV MetaHuman (outils/visages) : avatar/visages/v_*.jpg.
+  Patiente MetaHuman (Amanda, Crowd84) de 65 ans et plus : visage âgé et cheveux gris, automatiquement.
+
+v35 (25/11/2026)
+- Visages : nouvelles textures UV de Tice. Patiente : f_vieille (65 ans et plus, teinte corrigée et 20 % du visage
+  d'origine pour ne plus avoir un visage foncé ou rouge), f_jeune (une fois sur deux sinon).
+  Patient : la tête du scan (v33) est abandonnée ; les visages « homme âgé » et « homme jeune » sont posés sur
+  l'atlas du patient homme (barbe d'origine retirée, cheveux gris pour l'âgé) : avatar/visages/homme_*.jpg.
+  Outils : outils/visages (homme_visage.py, teinte.py). Le visage est posé avant les lésions de peau.
+- Hygiène : réserve « Solution hydroalcoolique et gants » (friction, puis gants). Un soin sans friction des mains,
+  ou un soin au contact du sang / d'une muqueuse / d'une plaie sans gants : le patient le remarque et c'est noté.
+- Stéthoscope (auscultation du thorax, torse découvert avec accord) et otoscope (oreille) : résultat tiré du cas
+  (sifflements, crépitants ; otite moyenne, externe, bouchon) et rappel d'orienter vers le médecin.
+- Pansement : ciseaux à bande (après la bande de gaze).
+- Fauteuil roulant : patient décrit en fauteuil (paraplégie, « ne marche plus »…) assis dans le fauteuil ; il sert
+  aussi de siège pour les gestes faits assis.
+- Objets montrés au patient (conseil) : tire-lait, culotte absorbante, poche à urine, sonde nasogastrique,
+  bracelet d'identification (cas hospitaliers). Bas de contention : vrai modèle dans la réserve.
+- Fichiers ajoutés dans avatar/equip : sha, gants_boite, gant, stethoscope, otoscope, ciseaux, fauteuil_roulant,
+  tire_lait, change_complet, poche_urine, sonde_ng, bracelet_id, bas_produit (.glb, Draco).
+- Crédits (CC-BY-4.0, Sketchfab) : Nitrile Glove Box V2 (johnny3D) ; Rubber Med Gloves (KOMODOZ) ; Manual breast
+  pump (lia._.alia) ; Tactical scissors (Medicz) ; Doctor's stethoscope (Vera4Art) ; otoscope (sinapashami) ;
+  Wheelchair (imnuts000). Achetés par Tice : Purell Hand Sanitizer, Urine Bag, Sonda nasogástrica de Levin,
+  Pediatric Pullup, Infant Hospital Wristband, Achill Compression Socks (tous les objets fournis sont achetés).
+  Non utilisé : Test Tube (licence Sketchfab Standard, pas de redistribution).
+
+v36 (25/11/2026)
+- Voix Piper : le travailleur ne se chargeait plus (parenthèse avalée par un commentaire dans piper-worker.js, v32).
+- Visage UV : seulement sur les patientes MetaHuman (Amanda, Crowd84) et le patient homme ; la patiente v5 garde son
+  visage (son dépliage UV est différent) et ses cheveux (texture partagée avec la peau : la main devenait grise).
+- Sous-vêtements cachés sous un jean / un t-shirt visibles (la culotte traversait le jean). Patient homme : peau
+  rendue des deux côtés (bord coupé de l'avant-bras sous la manche : plus de dents sombres).
+- Caméra : le fond ne suit plus le balancement du patient (impression de caméra qui tremble).
+- Réserve : meuble recalculé (5 rangées, 8 colonnes) ; familles Hygiène, Examen, Conseil.
+- Gestes posés sur le patient : bracelet d'identification au poignet (ajusté par lancer de rayons), sonde
+  nasogastrique en place (narine, sparadrap sur la joue, embout sur la poitrine ; vérification et fixation), tire-lait
+  sur le sein (par-dessus le vêtement, pour l'explication), poche à urine au mollet (jamais au-dessus de la vessie),
+  culotte absorbante présentée au bassin (taille). Mains du patient sur la table pour les scènes assises.
+- Tire-lait moins compressé (90 000 faces, tétine de rechange retirée).
+- Objets dessinés (oxymètre, chambre, nébuliseur, PPC) : plus de requête vers des fichiers absents (404).
+- cas-worker.js : plus de reasoning_effort pour Gemma chez Google (400 puis renvoi : temps perdu). À redéployer.
+
+v37 (25/11/2026)
+- Bas de contention porté : le vrai modèle (Achill) ajusté sur les jambes des trois patientes (v5, Amanda, Crowd84) :
+  repère jambe et repère pied transportés du bas vers la patiente, rayons lancés depuis l'axe de la jambe et du pied,
+  tissu à 3 mm de la peau, poids de peau repris du corps. Talon bouché et sous-couche unie dessous (pas de peau visible
+  par les trous du modèle). Il se déroule toujours du pied vers le genou. Script : outils/bas_contention/fit_bas.py.
+- Bouche de la patiente v5 refaite : poche buccale d'origine retirée (elle s'étirait en voiles roses), cavité sombre,
+  ouverture recalculée (lèvre supérieure retroussée = haut, d'après la distance le long de la peau), ponts de peau
+  entre les lèvres retirés. La parole ouvre vraiment la bouche (dents, langue). Scripts : outils/bouche_v5/.
+- Cas PARHAF hospitaliers (PH…) : le pharmacien parle au patient dans sa chambre : patient couché sur le lit et
+  interlocuteur = le patient (cadre « hospitalier_lit » du worker). Les appels d'un service restent sans patient
+  (le modèle est maintenant vraiment caché). cas-worker.js à redéployer.
+
+v38 (26/11/2026) — objets achetés par Tice (droits acquis) :
+- lunettes_o2.glb (canule nasale à oxygène) : scène « Lunettes à oxygène » (réserve, famille Hôpital).
+- picc.glb (PICC) : scène « PICC » (réserve, famille Hôpital, cas hospitaliers).
+- catheter_court.glb (cathéter veineux périphérique court) et catheter_ombilical.glb (connecteur seul) : convertis, pas encore utilisés.

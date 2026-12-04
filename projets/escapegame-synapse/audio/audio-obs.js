@@ -2,10 +2,13 @@
    - Intro à l'ouverture de la page, puis demande du nom d'équipe ; « Démarrer » lance la fin du compte à rebours.
    - Indices enregistrés : joués à la place du texte du worker quand OBS donne le 1er indice des étapes 1, 2 et 3.
    - Fins : victoire (extraction réussie) et défaite (chrono à 00:00) ; le débriefing d'OBS suit.
+   Mode 4 salles (?salle=N) : pas d'intro à l'ouverture ; elle se joue quand une NOUVELLE équipe donne son nom
+   (sans la phrase « Démarrer »), puis le compte à rebours. Une équipe qui revient dans une autre salle n'a pas l'intro.
    Pour changer un texte ou un fichier, modifier AUDIO ci-dessous. Un fichier absent : la réplique est dite par la voix Piper.
    Les textes servent aux sous-titres et au mouvement des lèvres (garder le texte réellement prononcé). */
 window.AUDIO_OBS = {
   dossier: 'audio/',
+  levres: 1.5,   // ouverture de la bouche de Cynthia sur la voix (1 = normal, plus = bouche plus ouverte)
   intro: [
     { voix: 'intro1-alerte.mp3', texte: 'Alerte critique. Niveau de confinement maximal activé sur la station orbitale Observatoire-Quatre.' },
     { voix: 'intro2-bienvenue.mp3', texte: "Bienvenue à bord du nano submersible Synapse-Un, équipage de l'unité onze-quarante-quatre." },
@@ -17,6 +20,20 @@ window.AUDIO_OBS = {
     { voix: 'intro8-protocoles.mp3', texte: 'Attention : les protocoles de sécurité du Commandant sont cryptés selon les lois de la pharmacocinétique et de la toxicologie. Fouillez le module, analysez les données biologiques et coopérez. Je reste connectée à vos fréquences pour vous assister en cas de blocage.' },
     { voix: 'demarrer.mp3', texte: "Équipage, inscrivez le nom de votre unité dans la console, puis appuyez sur « Démarrer » pour lancer le compte à rebours." },
   ],
+  /* mode 4 salles : transmissions générales dites par OBS (voix Piper, car le nom de l'équipe change à chaque partie).
+     {equipe} est remplacé par le nom de l'équipe. annonceVfx : petit signal joué avant (facultatif, à enregistrer). */
+  annonceVfx: 'annonce-vfx.mp3',
+  annonces: {
+    depart: "Transmission générale. L'unité {equipe} vient d'être injectée dans l'organisme du Commandant.",
+    etape1: "Transmission générale. L'unité {equipe} a stabilisé sa trajectoire dans le flux sanguin.",
+    etape2: "Transmission générale. L'unité {equipe} vient de franchir la barrière hémato-encéphalique.",
+    etape3: "Transmission générale. L'unité {equipe} a stabilisé le réacteur au Lithium-Sept.",
+    etape4: "Transmission générale. L'unité {equipe} a déclenché l'extraction par voie métabolique.",
+    dix_minutes: "Alerte générale. Il ne reste plus que dix minutes à l'unité {equipe}.",
+    victoire: "Transmission générale. L'unité {equipe} a sauvé le Commandant Declèves. Les autres unités, il est encore temps.",
+    defaite: "Transmission générale. Nous avons perdu le contact avec l'unité {equipe}.",
+  },
+  accueil: [{ voix: 'accueil-salle.mp3', texte: 'Équipage, identifiez-vous : donnez-moi le nom de votre unité.' }],   // mode salles, console libre
   lancement: [{ voix: 'lancement-compte-a-rebours.mp3', texte: 'Initialisation du compte à rebours… Soixante minutes… Bonne chance, équipage.' }],
   niveauIndice: 1,   // l'indice enregistré remplace ce niveau de l'échelle d'indices du worker (1, 2 ou 3)
   indices: {
@@ -35,6 +52,14 @@ window.AUDIO_OBS = {
   const existe = {};
   const verifier = (f) => existe[f] ?? (existe[f] = fetch(CFG.dossier + f, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok).catch(() => false));
 
+  /* gain automatique des lèvres : l'enveloppe brute d'une voix enregistrée est faible (≈ 0,05) et varie d'un fichier à
+     l'autre ; on la ramène à 0–1 par rapport au pic récent, pour que la bouche s'ouvre franchement sur chaque syllabe */
+  function agc(h, gain = CFG.levres || 1.5) {
+    let pic = 0.02, lisse = 0;
+    const brut = h.amp.bind(h);
+    h.amp = () => { const a = brut(); pic = Math.max(pic * 0.997, a, 0.02); const x = Math.min(1, Math.max(0, (a / pic - 0.12) / 0.88) * gain); lisse += (x - lisse) * (x > lisse ? 0.6 : 0.35); return lisse; };
+    return h;
+  }
   /* un fichier joué dans la page, avec son enveloppe (amplitude) pour les lèvres et le halo */
   function lecteur(f) {
     const el = new Audio(CFG.dossier + f); el.preload = 'auto';
@@ -45,9 +70,9 @@ window.AUDIO_OBS = {
       stop() { el.pause(); el.onended && el.onended(); },
       demarre: () => !el.paused && el.currentTime > 0.02,
       position: () => (el.duration ? Math.min(1, el.currentTime / el.duration) : 0),
-      amp() { if (!an) return el.paused ? 0 : 0.5; an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.min(1, Math.sqrt(s / buf.length) * 5); },
+      amp() { if (!an) return el.paused ? 0 : 0.5; an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); },
     };
-    return h;
+    return agc(h);
   }
   /* réplique : Cynthia parle (lèvres sur le son) ; sans avatar, le son seul */
   async function replique(it, id) {
@@ -73,7 +98,10 @@ window.AUDIO_OBS = {
   /* passe par OBS : pendant le son, OBS « parle » (pas de relance, le débriefing attend, parler à OBS coupe le son) */
   const viaOBS = (liste) => { OBS.arreterParole(); const j = jouer(liste); return OBS.externe(j.p, arreter, ampli); };
 
-  window.AudioOBS = { jouer: viaOBS, arreter, amplitude: ampli, intro: () => viaOBS(CFG.intro), lancement: () => viaOBS(CFG.lancement) };
+  const SALLE = Number(new URLSearchParams(location.search).get('salle')) || 0;
+  window.AudioOBS = { agc, jouer: viaOBS, arreter, amplitude: ampli, intro: () => viaOBS(CFG.intro), lancement: () => viaOBS(CFG.lancement),
+    introSalle: () => viaOBS(CFG.intro.filter((x) => x.voix !== 'demarrer.mp3')), accueil: () => viaOBS(CFG.accueil || []),
+    debloquer: async () => { try { await contexte().resume(); } catch {} } };
 
   /* indices enregistrés : à la place du texte du worker */
   OBS.configurer({
@@ -88,16 +116,18 @@ window.AUDIO_OBS = {
     const t = ev.detail.type;
     if (t === 'victoire') viaOBS(CFG.victoire); else if (t === 'temps_ecoule') viaOBS(CFG.defaite);
   });
-  addEventListener('obs-demarre', () => { viaOBS(CFG.lancement); });
-  addEventListener('obs-raz', () => { viaOBS(CFG.intro); });
+  if (!SALLE) {
+    addEventListener('obs-demarre', () => { viaOBS(CFG.lancement); });
+    addEventListener('obs-raz', () => { viaOBS(CFG.intro); });
+  }
 
   /* intro à l'ouverture : attend Cynthia (ou son absence), puis joue si le navigateur l'autorise ; sinon un clic sur l'écran */
   async function ouverture() {
     const t0 = Date.now(); while (!window.Cynthia && !document.body.classList.contains('sans3d') && Date.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 250));
     if (OBS.etat.en_cours || OBS.etat.resultat) return;   // partie déjà lancée (page rechargée) : pas d'intro
     const c = contexte(); try { await c.resume(); } catch {}
-    const go = () => { $('liaison') && $('liaison').remove(); c.resume().catch(() => {}); viaOBS(CFG.intro); };
-    if (c.state === 'running') return go();
+    const go = () => { $('liaison') && $('liaison').remove(); c.resume().catch(() => {}); viaOBS(SALLE ? CFG.accueil || [] : CFG.intro); };
+    if (c.state === 'running') return SALLE ? undefined : go();   // mode salles : rien à dire tant que personne n'est là
     const d = document.createElement('div'); d.id = 'liaison'; d.innerHTML = '<div><div class="surtitre">Protocole SYNAPSE-2144</div><b>Établir la liaison avec I.A. OBS</b><small>Toucher l\'écran</small></div>';
     d.onclick = go; document.body.appendChild(d);
   }

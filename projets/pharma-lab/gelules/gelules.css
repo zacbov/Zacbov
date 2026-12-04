@@ -1,0 +1,17 @@
+/* TP 4 — gélules (complète chimio.css, magistrales.css et reactions.css) */
+.pastille-vert { background: var(--vert, #2f6f5e); }
+.petit { font-size: .85rem; color: var(--doux); line-height: 1.4; margin: .2rem 0 .45rem; }
+.mono { font-family: var(--mono); font-size: .78rem; color: var(--sarcelle, #2f6f6f); min-height: 1em; margin: .2rem 0; }
+.etape .question { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .3rem 0; border-bottom: 1px dotted var(--trait); font-size: .85rem; }
+.etape .question input, .etape .question select { border: 1.5px solid var(--encre); background: #fffaf0; border-radius: 3px; padding: .3rem .45rem; font-family: var(--mono); font-size: .84rem; max-width: 11rem; }
+.etape .actions button.principal { width: 100%; margin-top: .4rem; background: var(--encre); color: var(--papier); border-color: var(--encre); }
+.etape .actions button.principal:hover { background: var(--corail); }
+.etape > .actions > .actions { width: 100%; }
+.jauge { height: 10px; border: 1.5px solid var(--encre); border-radius: 6px; background: #fffdf7; overflow: hidden; margin: .4rem 0; }
+.jauge span { display: block; height: 100%; width: 0; background: var(--vert, #2f6f5e); transition: width .2s; }
+.seq { margin: .2rem 0 .5rem; padding-left: 1.2rem; font-size: .85rem; }
+.seq li { margin: .2rem 0; color: var(--doux); }
+.seq li.courant { color: var(--encre); font-weight: 600; }
+.seq li.fait { text-decoration: line-through; color: var(--vert, #2f6f5e); }
+.masses td { font-family: var(--mono); text-align: right; }
+#mRappel .ordonnance { margin: .4rem 0 .6rem; }

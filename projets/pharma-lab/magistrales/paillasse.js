@@ -68,7 +68,7 @@ export async function creerPaillasse(R) {
     if (s.z <= s.x && s.z <= s.y) { geo = new THREE.PlaneGeometry(s.x * 0.96, s.y * 0.9); pos.z = ecran.max.z + 0.0012; }          // écran vertical face à +z
     else if (s.y <= s.x) { geo = new THREE.PlaneGeometry(s.x * 0.96, s.z * 0.9); pos.y = ecran.max.y + 0.0012; rot.x = -Math.PI / 2; } // écran horizontal
     else { geo = new THREE.PlaneGeometry(s.z * 0.96, s.y * 0.9); pos.x = ecran.max.x + 0.0012; rot.y = Math.PI / 2; }
-    const m = new THREE.Mesh(geo, mat); m.position.copy(pos); m.rotation.copy(rot); scene.add(m);
+    const m = new THREE.Mesh(geo, mat); m.position.copy(pos); m.rotation.copy(rot); scene.add(m); grp.attach(m);   // suit l'appareil (masqué avec lui)
     const set = (txt, petit = '') => {
       g.fillStyle = '#0d1512'; g.fillRect(0, 0, 512, 160); g.fillStyle = couleur; g.textAlign = 'right'; g.textBaseline = 'middle';
       let fs = 92; do { g.font = '600 ' + fs + 'px "IBM Plex Mono", monospace'; fs -= 4; } while (g.measureText(txt).width > 470 && fs > 30); g.fillText(txt, 492, petit ? 70 : 82);

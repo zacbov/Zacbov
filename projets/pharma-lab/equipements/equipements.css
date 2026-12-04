@@ -1,0 +1,28 @@
+/* Explorateur d'équipements (complète chimio.css) */
+.pastille-bleu { background: #2f5f9e; }
+.scene { position: relative; }
+#pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#pins.cache .pin { display: none !important; }
+.pin { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: var(--encre, #1d1b18); color: #fff; font: 600 .78rem var(--mono, monospace); cursor: pointer; box-shadow: 0 2px 6px #0006; padding: 0; }
+.pin:hover, .pin.actif { background: var(--corail, #e0623a); transform: translate(-50%, -50%) scale(1.15); }
+.liste-app { display: flex; flex-direction: column; gap: .35rem; margin: .4rem 0 .8rem; }
+.liste-app button { text-align: left; border: 1.5px solid var(--encre); background: #fffaf0; border-radius: 3px; padding: .45rem .6rem; cursor: pointer; font: inherit; font-size: .9rem; }
+.liste-app button.actif { background: var(--encre); color: var(--papier); }
+.bloc-app { border: 1.5px solid var(--encre); border-radius: 3px; background: #fffdf7; padding: .6rem .7rem; margin-bottom: .7rem; }
+.bloc-app h3 { margin: 0 0 .35rem; font-size: 1rem; display: flex; align-items: center; gap: .4rem; }
+.bloc-app p { margin: .2rem 0; font-size: .86rem; line-height: 1.45; }
+.petit { color: var(--doux); font-size: .84rem; }
+.num { display: inline-grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--encre); color: #fff; font: 600 .72rem var(--mono, monospace); flex: none; }
+#parties { list-style: none; padding: 0; margin: .3rem 0; display: flex; flex-direction: column; gap: .2rem; }
+#parties li { display: flex; gap: .45rem; align-items: center; cursor: pointer; padding: .2rem .3rem; border-radius: 3px; font-size: .87rem; }
+#parties li:hover, #parties li.actif { background: #ffe6da; }
+#parties li.actif .num { background: var(--corail, #e0623a); }
+#etapesAnim { margin: .3rem 0 .5rem; padding-left: 1.2rem; font-size: .86rem; }
+#etapesAnim li { margin: .15rem 0; color: var(--doux); }
+#etapesAnim li.courant { color: var(--encre); font-weight: 600; }
+.boutons-app { display: flex; gap: .4rem; flex-wrap: wrap; }
+.boutons-app button { border: 1.5px solid var(--encre); background: var(--encre); color: var(--papier); border-radius: 3px; padding: .45rem .8rem; cursor: pointer; font: inherit; font-size: .88rem; }
+.boutons-app button.second { background: #fffaf0; color: var(--encre); }
+.boutons-app button:disabled { opacity: .5; cursor: wait; }
+#legende { position: absolute; left: 50%; bottom: 3.4rem; transform: translateX(-50%); background: #1d1b18e6; color: #fff; padding: .45rem .8rem; border-radius: 4px; font-size: .92rem; max-width: 90%; text-align: center; }
+#spectre { width: 100%; height: 150px; border: 1.5px solid var(--encre); border-radius: 3px; background: #fffdf7; margin-top: .4rem; }

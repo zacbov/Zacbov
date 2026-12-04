@@ -189,7 +189,7 @@ export class Rig {
     this.aim(A, F, E.clone().sub(S)); this.aim(F, H, W.clone().sub(E));
     if (!fingModel || !palmModel) return;
     const ax = W.clone().sub(E).normalize(); let Fw = fingModel.clone().transformDirection(M);
-    if (suit > 0) { const up = V3(0, 1, 0).transformDirection(M), prol = plat ? ax.clone().sub(up.clone().multiplyScalar(ax.dot(up) + 0.04)).normalize() : ax.clone(); Fw.lerp(prol, suit).normalize(); }   // prolonge l'avant-bras, à plat (la main repose sur le plan où est le poignet)
+    if (suit > 0) { const up = V3(0, 1, 0).transformDirection(M), prol = plat ? ax.clone().sub(up.clone().multiplyScalar(ax.dot(up) - 0.03)).normalize() : ax.clone();   /* plat : doigts à l'horizontale, à peine relevés (la flexion des doigts ramène le bout sur la table) */ Fw.lerp(prol, suit).normalize(); }   // prolonge l'avant-bras, à plat (la main repose sur le plan où est le poignet)
     {                                                                                   // butées du poignet : flexion 70°, extension 60°, inclinaisons 25°
       const n0 = palmModel.clone().transformDirection(M); n0.sub(ax.clone().multiplyScalar(n0.dot(ax)));
       if (n0.lengthSq() > 1e-6) {
@@ -331,6 +331,19 @@ export async function createAvatar(el, opts = {}) {
   API.stop = () => { if (hasTTS) speechSynthesis.cancel(); if (ext) { ext.stop(); ext = null; } API.speaking = false; touchState = null; };
   API.gestes = (url) => chargerGestes(url).catch((e) => { console.warn('Gestes capturés indisponibles :', e); return null; });
   API.jouer = (nom, o) => jouer(nom, o);
+  API._mc = () => ({ MC, echantillon });   // essais : couche de capture
+  /* arrivée au comptoir : le patient attend hors champ (à droite, un peu en retrait), puis marche jusqu'au comptoir et se tourne vers le pharmacien.
+     A.arriver({ attendre: true }) le place hors champ ; A.arriver() le fait venir ; A.arriver(false) l'installe directement. */
+  let ARR = null; const ARR_DE = V3(1.2, 0, -0.45);
+  API.arriver = (o = {}) => {
+    if (o === false) { if (ARR) ARR.fin = true; return; }
+    o = o || {};
+    const base = ARR && ARR.p0 ? { p0: ARR.p0, ry0: ARR.ry0 } : {};            // position de comptoir gardée d'un appel à l'autre
+    if (o.attendre) { ARR = { attente: true, ph: 0, ...base }; return; }
+    ARR = { t0: null, dur: o.duree || 2.4, ph: ARR ? ARR.ph : 0, ...base };
+  };
+  Object.defineProperty(API, 'arrive', { get: () => !ARR });
+  API._arrEtat = () => (ARR ? (ARR.attente ? 'attente' : 'marche') : 'arrive');
   API.tousser = () => { MC.toux = { t0: last || performance.now() / 1000 }; };
   API.view = view; API.canvas = canvas; API.root = gltf.scene; API.renderer = renderer; API.flip = () => { gltf.scene.rotation.y += Math.PI; }; API.resize = fit;
   API.dispose = () => { renderer.setAnimationLoop(null); ro.disconnect(); API.stop(); renderer.dispose(); canvas.remove(); };
@@ -348,7 +361,7 @@ export async function createAvatar(el, opts = {}) {
   };
   const SEATED = (D, s, o) => s === 'Left'
     ? { w: P(o, 0.2, D.hipsY + 0.19, 0.37), pole: P(o, 0.35, -1, -0.45), fing: V3(0, -0.05, 1), palm: V3(0, 1, 0), curl: 0.3, thumb: 0.1 }       // avant-bras posé sur la table, paume vers le haut
-    : { w: P(o, 0.13, D.hipsY + 0.185, 0.36), pole: P(o, 0.6, -1, -0.3), fing: P(o, -0.4, -0.1, 1), palm: V3(0, -1, 0), curl: 0.3 };
+    : { w: P(o, 0.13, D.hipsY + 0.19, 0.36), pole: P(o, 0.6, -1, -0.3), fing: P(o, -0.4, 0, 1), palm: V3(0, -1, 0), curl: 0.2 };
   API.tension = async (vals = {}) => {                                  // entre dans la scène de mesure ; vals = { sys, dia, pul } du cas
     if (!T) {
       const { loadTensio } = await import('./tensio.js'); T = await loadTensio(o.tensio, o.draco);
@@ -402,7 +415,7 @@ export async function createAvatar(el, opts = {}) {
     if (API.base === 'lit' && lit) {                                     // ou retour au lit
       const y = lit.userData.matelas + 0.01 - (D.zb(D.chestY) || -0.1);
       API.stage = { seat: 0, lie: 1, bedY: y, headPitch: 0.3, headLock: true, arms: (D_, s_, o_) => ({ ...hang(D_, o_), w: P(o_, D_.hx(D_.hipsY) + 0.08, D_.hipsY + 0.02, D_.zb(D_.hipsY) + 0.06), pole: P(o_, 1, 0, 0.15), fing: V3(0, -1, 0), palm: V3(0, 0, -1), curl: 0.25 }),   // bras posés sur le matelas
-        cam: { pos: V3(1.15, y + 0.85, -0.25), look: V3(0, y + 0.1, -1.2) } };
+        cam: (() => { const hz = -(rig.local('Head').y - 0.12); return { pos: V3(0.62, y + 1.05, hz + 0.95), look: V3(0.06, y + 0.12, hz) }; })() };   // visage et buste du patient couché (la tête est à z = −hauteur de la tête)
       API.posture = 'couche'; return;
     }
     if (API.base === 'fauteuil' && fauteuil) {                           // ou retour dans le fauteuil roulant
@@ -501,7 +514,7 @@ export async function createAvatar(el, opts = {}) {
   const CALME = { anxieux: 'jointes', peur: 'jointes', gene: 'jointes', doute: 'jointes' };
   const VIF = { surprise: [2.5, 0.25], peur: [4, 0.5], colere: [4, 0.45], douleur: [6, 0.6], anxieux: [5, 0.7], joie: [4, 0.55] };   // durée pleine, puis part gardée
   const lisse = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
-  renderer.setAnimationLoop((ms) => {
+  const boucle = (ms) => {
     const t = ms / 1000, dt = Math.min(0.1, t - last || 0.016); last = t; const E = EMOTIONS[API.emotion] || EMOTIONS.neutre, neg = NEG.has(API.emotion);
     if (API.emotion !== ePrev || API._relance) { ePrev = API.emotion; eT0 = t; gT0 = t; API._relance = false; }
     const vif = VIF[API.emotion], fI = vif ? 1 - (1 - vif[1]) * lisse(vif[0], vif[0] + 1.5, t - eT0) : 1;
@@ -525,7 +538,20 @@ export async function createAvatar(el, opts = {}) {
         for (const mm of rig.morphs) { const ix = mm.morphTargetDictionary[n]; if (ix !== undefined) mm.morphTargetInfluences[ix] = val; }   // un visage à plusieurs matériaux = plusieurs maillages
       }
     }
-    let g0 = API.gesture || E.gesture; if (g0 !== gPrev) { gPrev = g0; gT0 = t; }
+    let g0 = ARR ? 'repos' : (API.gesture || E.gesture); if (g0 !== gPrev) { gPrev = g0; gT0 = t; }
+    /* arrivée : position et orientation du corps, amplitude de la marche */
+    let marche = 0;
+    if (ARR) {
+      if (!ARR.p0) { ARR.p0 = gltf.scene.position.clone(); ARR.ry0 = gltf.scene.rotation.y; }
+      let u = 0;
+      if (ARR.fin) u = 1; else if (!ARR.attente) { if (ARR.t0 === null) ARR.t0 = t; u = clamp((t - ARR.t0) / ARR.dur, 0, 1); }
+      const sP = u * u * (3 - 2 * u), v = 6 * u * (1 - u);                             // trajet adouci au départ et à l'arrivée ; vitesse relative
+      marche = ARR.attente || ARR.fin ? 0 : clamp(v * 0.75, 0, 1) * (1 - lisse(0.88, 1, u));
+      const yw = Math.atan2(-ARR_DE.x, -ARR_DE.z) * (1 - lisse(0.55, 0.92, u));        // face au chemin, puis se tourne vers le comptoir
+      gltf.scene.position.x = ARR.p0.x + ARR_DE.x * (1 - sP); gltf.scene.position.z = ARR.p0.z + ARR_DE.z * (1 - sP); gltf.scene.rotation.y = ARR.ry0 + yw;
+      ARR.ph += dt * Math.PI * 2 * 0.95 * Math.min(1, 0.35 + marche);
+      if (u >= 1) { gltf.scene.position.x = ARR.p0.x; gltf.scene.position.z = ARR.p0.z; gltf.scene.rotation.y = ARR.ry0; ARR = null; }
+    }
     /* capture de mouvement : fond (attente / parole) + réaction en cours, fondus */
     let MP = null;
     {
@@ -587,7 +613,18 @@ export async function createAvatar(el, opts = {}) {
     const enF = API.base === 'fauteuil' && fauteuil; if (fauteuil) fauteuil.visible = !!enF && seat > 0.5;
     gltf.scene.position.y = -(enF ? fdrop : SG.drop ?? 0.43) * seat + (SG.bedY ?? 0.15) * lie; gltf.scene.rotation.x = -Math.PI / 2 * lie;            // posture assise ; allongé sur le dos (réanimation)            // posture assise
     for (const s of ['Left', 'Right']) { rig.turn(s + 'UpLeg', AX.x, -1.45 * seat); rig.turn(s + 'Leg', AX.x, (SG.knee ?? 1.5) * seat); rig.turn(s + 'Foot', AX.x, (SG.ankle || 0) * seat); }
+    const pas = marche > 0.01 && ARR ? ARR.ph : null;
     if (MP) for (const k of MC_TRONC.slice(6)) if (MP[k] && rig.bones[k]) { if (MC.debout && rig.tpose[k]) rig.bones[k].quaternion.copy(rig.tpose[k]); rig.bones[k].quaternion.slerp(MP[k], MC.w * Math.min(1, MC.amp + 0.1)); }   // jambes capturées (debout seulement), même amplitude que le bassin
+    if (pas !== null) {                                                                // marche (arrivée) : hanche, genou et cheville de chaque jambe, en opposition ; le corps monte et descend à chaque pas
+      gltf.scene.updateMatrixWorld(true); const lat = V3(1, 0, 0).transformDirection(gltf.scene.matrixWorld);
+      for (const [s, d] of [['Left', 0], ['Right', Math.PI]]) {
+        const f = pas + d, sw = Math.sin(f);
+        rig.turn(s + 'UpLeg', lat, -0.42 * sw * marche, true); rig.root.updateMatrixWorld(true);
+        rig.turn(s + 'Leg', lat, (0.08 + 0.72 * Math.max(0, Math.sin(f + 0.5))) * marche, true); rig.root.updateMatrixWorld(true);
+        rig.turn(s + 'Foot', lat, -0.18 * Math.max(0, -Math.sin(f + 0.3)) * marche, true);
+      }
+      gltf.scene.position.y -= 0.018 * marche * (0.5 - 0.5 * Math.cos(2 * pas));
+    }
     if (table) { table.visible = !!SG.table && seat > 0.5; stool.visible = seat > 0.5 && !enF; }
     if (SG.cam) {                                                                        // caméra de la scène, avec transition douce
       if (!camInit) { camPos.copy(camera.position); camLook.copy(look); camInit = true; }
@@ -607,6 +644,7 @@ export async function createAvatar(el, opts = {}) {
       const q = st[s], kk = s === th ? 1 - Math.exp(-dt * 7) : k; q.w.lerp(spec.w, kk); q.pole.lerp(spec.pole, kk); q.fing.lerp(spec.fing, kk).normalize(); q.palm.lerp(spec.palm, kk).normalize();
       for (const key of ['curl', 'thumb', 'shrug', 'suit']) q[key] = (q[key] || 0) + ((spec[key] || 0) - (q[key] || 0)) * kk;
       const beat = API.speaking && s === 'Right' && gn === 'explique' && s !== th ? Math.sin(t * 4) : 0, w = q.w.clone(); w.y += beat * 0.03; w.z += beat * 0.015;
+      if (pas !== null) { const bal = Math.sin(pas + (s === 'Left' ? 0 : Math.PI)) * marche; w.z -= 0.13 * bal; w.y += 0.025 * Math.abs(bal); }   // bras opposé à la jambe
       q.plat = !!spec.plat; rig.souple = !!raw.c; rig.reach(s, w, q.pole, q.shrug, q.fing, q.palm, q.suit, q.plat);
       {                                                                                  // le coude ne rentre pas dans le tronc : sinon on l'écarte (vers l'extérieur et l'avant) et on refait l'IK
         rig.root.updateMatrixWorld(true); const el = rig.local(s + 'ForeArm');
@@ -618,9 +656,22 @@ export async function createAvatar(el, opts = {}) {
           }
         }
       } rig.curl(s, q.curl, q.thumb);
+      if (q.plat) {                                                                      // main posée à plat : les doigts ne s'enfoncent pas dans la table (le repos des doigts du modèle les fait plonger)
+        rig.root.updateMatrixWorld(true); const Hb = rig.bones[s + 'Hand'], hw = Hb.getWorldPosition(V3(0, 0, 0)), up = V3(0, 1, 0).transformDirection(rig.root.matrixWorld), sol = rig.root.localToWorld(w.clone()).dot(up) - 0.03;
+        let pire = 0, lev = 0.1; const test = (p) => { const h = p.dot(up) - (sol + 0.008); if (h < pire) { pire = h; lev = Math.max(0.04, p.clone().sub(hw).sub(up.clone().multiplyScalar(p.clone().sub(hw).dot(up))).length()); } };
+        for (const { chain } of rig.fingers[s]) { const P = chain.map(({ b }) => b.getWorldPosition(V3(0, 0, 0))); P.slice(1).forEach(test); if (P.length > 1) test(P[P.length - 1].clone().lerp(P[P.length - 2], -0.85)); }   // articulations et bout du doigt (prolongé)
+        if (pire < -0.001) { const fd = rig.bones[s + 'HandMiddle1'] ? rig.bones[s + 'HandMiddle1'].getWorldPosition(V3(0, 0, 0)).sub(hw) : V3(0, 0, 1); const axe = fd.cross(up).normalize();
+          if (axe.lengthSq() > 0.5) rig.setWorldQ(Hb, new THREE.Quaternion().setFromAxisAngle(axe, Math.asin(Math.min(0.6, -pire / lev))).multiply(Hb.getWorldQuaternion(new THREE.Quaternion()))); }
+        for (const { chain } of rig.thumbs[s] || []) {                                  // pouce : relevé à part s'il touche la table
+          const b0 = chain[0].b, base = b0.getWorldPosition(V3(0, 0, 0)), P = chain.map(({ b }) => b.getWorldPosition(V3(0, 0, 0))); if (P.length < 2) continue;
+          const tip = P[P.length - 1].clone().lerp(P[P.length - 2], -0.85), h = Math.min(...P.slice(1).map((p) => p.dot(up)), tip.dot(up)) - (sol + 0.008);
+          if (h < -0.001) { const d = tip.clone().sub(base), lv = Math.max(0.03, d.clone().sub(up.clone().multiplyScalar(d.dot(up))).length()), ax2 = d.cross(up).normalize();
+            if (ax2.lengthSq() > 0.5) rig.setWorldQ(b0, new THREE.Quaternion().setFromAxisAngle(ax2, Math.asin(Math.min(0.7, -h / lv))).multiply(b0.getWorldQuaternion(new THREE.Quaternion()))); }
+        }
+      }
       if (MP) {                                                                          // bras libre (attente, parole, réaction) : il suit la capture
         const libre = !SG.arms && s !== th && ((gn === 'explique' && API.speaking) || MC.rw > 0.3 || (BREF[gn] && REACTION[API.emotion]));
-        MC.bras[s] += ((libre ? 1 : 0) - MC.bras[s]) * (1 - Math.exp(-dt * 4)); const bw_ = MC.bras[s] * MC.w;
+        MC.bras[s] += ((libre ? (MC.rw > 0.3 ? 1 : 0.6) : 0) - MC.bras[s]) * (1 - Math.exp(-dt * 4));   /* parole : gestes des clips Talking réduits (bras moins écartés au comptoir) */ const bw_ = MC.bras[s] * MC.w;
         if (bw_ > 0.002) for (const k of MC_OS_BRAS(s)) if (MP[k] && rig.bones[k]) rig.bones[k].quaternion.slerp(MP[k], bw_);
       } else MC.bras[s] = 0;
     }
@@ -629,7 +680,9 @@ export async function createAvatar(el, opts = {}) {
     for (const fn of API.extras) fn(t, dt);
     if (controls) controls.update(); if (API._camTest) { camera.position.copy(API._camTest.pos); camera.lookAt(API._camTest.look); }   // essais : caméra imposée
     suivreFond(); renderer.render(scene, camera);
-  });
+  };
+  renderer.setAnimationLoop(boucle);
+  API._boucle = boucle;   // essais : une image à la fois (horloge imposée)
   /* ---------- tenue, matériel porté, mastectomie, lésions de peau ---------- */
   renderer.localClippingEnabled = true;
   const byName = (n) => gltf.scene.getObjectByName(n);
@@ -740,7 +793,9 @@ export async function createAvatar(el, opts = {}) {
     const bm = (n) => { const i = src.skeleton.bones.indexOf(rig.bones[n]); if (i < 0) return null; return new THREE.Vector3().setFromMatrixPosition(src.bindMatrixInverse.clone().multiply(src.skeleton.boneInverses[i].clone().invert())); };
     const ax = ['Left', 'Right'].map((s) => [bm(s + 'Arm'), bm(s + 'ForeArm')]).filter((a) => a[0] && a[1]);
     const g = src.geometry, P = g.attributes.position, idx = g.index.array, v = new THREE.Vector3(), keep = [];
-    const surBras = (i) => { v.fromBufferAttribute(P, i); return ax.some(([S, E]) => { const d = E.clone().sub(S), L = d.length(); d.normalize(); return v.clone().sub(S).dot(d) / L > 0.12; }); };
+    const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, osBras = new Set(['Left', 'Right'].flatMap((c) => ['Arm', 'ForeArm', 'Hand'].map((n) => src.skeleton.bones.indexOf(rig.bones[c + n]))).filter((i) => i >= 0));
+    const poidsBras = (i) => { let w = 0; for (let k = 0; k < 4; k++) if (osBras.has(SI.getComponent(i, k))) w += SW.getComponent(i, k); return w; };   // la manche suit le bras ; le flanc (sous l'aisselle) suit le tronc et reste
+    const surBras = (i) => { if (poidsBras(i) < 0.5) return false; v.fromBufferAttribute(P, i); return ax.some(([S, E]) => { const d = E.clone().sub(S), L = d.length(); d.normalize(); return v.clone().sub(S).dot(d) / L > 0.04; }); };
     for (let t = 0; t < idx.length; t += 3) if (!(surBras(idx[t]) || surBras(idx[t + 1]) || surBras(idx[t + 2]))) keep.push(idx[t], idx[t + 1], idx[t + 2]);
     const ng = g.clone(); ng.setIndex(keep);
     mancheM = new THREE.SkinnedMesh(ng, src.material); mancheM.position.copy(src.position); mancheM.quaternion.copy(src.quaternion); mancheM.scale.copy(src.scale);

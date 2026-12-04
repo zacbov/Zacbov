@@ -170,7 +170,7 @@ $('accueil').onclick = (ev) => {
 };
 async function entrerNom(nom, creer = false) {
   nom = String(nom || '').trim().slice(0, 40); if (!SALLE || !nom || enEntree || OBS.etat.equipe) return;
-  enEntree = true; conf(); if (window.AudioOBS) AudioOBS.debloquer();
+  enEntree = true; conf(); if (window.AudioOBS && AudioOBS.debloquer) AudioOBS.debloquer();
   let R;
   try { R = await OBS.entrer(nom, { creer }); } catch (e) { log('⚠ ' + esc(e.message)); enEntree = false; return; }
   enEntree = false;

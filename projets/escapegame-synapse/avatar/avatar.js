@@ -524,6 +524,7 @@ export async function createAvatar(el, opts = {}) {
       if (API.speaking && ext) {                                        // voix locale : position réelle dans le texte, ouverture selon le volume
         charPos = ext.position() * VQ.length; const a = Math.min(1, 0.1 + 1.3 * ext.amp()), i = Math.floor(charPos), f = charPos - i;
         add(VIS[VQ[i] || '_'], (1 - f) * a); add(VIS[VQ[i + 1] || '_'], f * a);
+        if (API.levresVolume) { const v = ext.amp() * API.levresVolume; add({ Jaw_Down: 0.4 * v, MouthOpen: 0.3 * v }); }   // voix enregistrée : la bouche suit aussi l'énergie du son (texte pas calé à la syllabe)
       } else if (API.speaking) { charPos += cps * dt; const i = Math.floor(charPos), f = charPos - i; add(VIS[VQ[i] || '_'], 1 - f); add(VIS[VQ[i + 1] || '_'], f); if (i > VQ.length + 2) API.speaking = false; }
       for (const n of new Set([...Object.keys(E.face), ...Object.keys(emoW)])) emoW[n] = (emoW[n] || 0) + ((E.face[n] || 0) - (emoW[n] || 0)) * (1 - Math.exp(-dt * 6));
       for (const n in emoW) tw[n] = (tw[n] || 0) + emoW[n] * fI * (API.speaking && MOUTH.test(n) ? 0.45 : 1);

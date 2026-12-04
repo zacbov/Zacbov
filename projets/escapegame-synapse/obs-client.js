@@ -14,7 +14,15 @@
      pour former les lèvres syllabe par syllabe, comme l'avatar patient).
 
    L'état de la partie est gardé dans le navigateur : recharger la page ne fait pas perdre la partie.
-   OBS.reinitialiser() remet tout à zéro pour l'équipe suivante. */
+   OBS.reinitialiser() remet tout à zéro pour l'équipe suivante.
+
+   MODE 4 SALLES : OBS.configurer({ salle: 2, … }) — une console par salle, une room par équipe gardée par le worker.
+     const r = await OBS.entrer('Lysosome')            // { inconnue } si le nom n'existe pas encore, sinon { nouvelle, equipe }
+     await OBS.entrer('Lysosome', { creer: true })     // crée la room (nouvelle équipe)
+     OBS.demarrer()   lance le chrono de l'équipe (un seul chrono pour les 4 salles, tenu par le worker)
+     OBS.arrivee({ premiere })   OBS accueille l'équipe dans la salle      OBS.sortir()   l'équipe quitte la salle
+     OBS.equipes()   liste des rooms. Évènements en plus : salle_finie (code de la salle trouvé, l'équipe doit changer de salle).
+     OBS.regie({ consigne } | { indice: true })   OBS transmet un message de la régie à sa façon, ou donne l'indice suivant. */
 (() => {
   const CLE = 'obs-partie';
   const C = {
@@ -26,12 +34,16 @@
     debriefApresSecondes: 6,  // …ce délai après la fin de l'audio de fin (victoire ou défaite) joué par la page
     parler: null, arreter: null,   // facultatif : (texte) => Promise, () => void — confie la parole à un avatar 3D
     parlerSpecial: null,           // facultatif : (evenements, texteDuWorker) => null | { texte, jouer: () => Promise, stop, amp } — ex. indice enregistré en mp3
+    salle: null,                   // mode 4 salles : numéro de la salle de cette console (1 à 4)
+    onNomDicte: null,              // mode salles : (texte) => … quand l'équipe dit son nom au micro avant d'être identifiée
     onTexte() {}, onEvenement() {}, onChrono() {}, onParle() {}, onErreur(e) { console.warn('OBS :', e); },
   };
-  const neuf = () => ({ debut: null, fin: null, messages: [], etat: { etape: 1, valides: [], indices: { 1: 0, 2: 0, 3: 0, 4: 0 }, equipe: '', resultat: '' } });
+  const neuf = () => ({ debut: null, fin: null, decalage: 0, conclu: false, messages: [], etat: { etape: C.salle || 1, valides: [], indices: { 1: 0, 2: 0, 3: 0, 4: 0 }, equipe: '', resultat: '' } });
   let P = neuf();
-  try { const s = JSON.parse(localStorage.getItem(CLE) || 'null'); if (s && s.etat) P = s; } catch {}
-  const sauver = () => { try { localStorage.setItem(CLE, JSON.stringify(P)); } catch {} };
+  const cle = () => (C.salle ? CLE + '-salle' + C.salle : CLE);
+  const charger = () => { P = neuf(); try { const s = JSON.parse(localStorage.getItem(cle()) || 'null'); if (s && s.etat) P = s; } catch {} };
+  charger();
+  const sauver = () => { try { localStorage.setItem(cle(), JSON.stringify(P)); } catch {} };
 
   let occupe = false, parleur = null, ttsAmp = 0, dernierEchange = Date.now(), tick = null;
   let enCours = null;   // phrase en train d'être dite : { texte, position() } pour caler les lèvres (comme le patient)
@@ -39,7 +51,7 @@
 
   const restant = () => {
     if (!P.debut) return C.dureeMinutes * 60;
-    const fin = P.fin || Date.now();
+    const fin = P.fin || Date.now() + (P.decalage || 0);
     return Math.max(0, Math.round(C.dureeMinutes * 60 - (fin - P.debut) / 1000));
   };
 
@@ -77,11 +89,12 @@
   const parole = () => (enCours && parleur ? { texte: enCours.texte, position: enCours.position(), amplitude: amplitude() } : null);
 
   /* ---------- Échange avec le worker ---------- */
-  async function appel(mode, texte) {
+  async function appel(mode, texte, opts) {
     if (!C.url || !C.secret) throw new Error('OBS.configurer({ url, secret }) manquant');
     const messages = P.messages.slice(-30);
     const etat = { ...P.etat, temps_restant: restant() };
-    const r = await fetch(C.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': C.secret }, body: JSON.stringify({ mode, messages, etat }) });
+    const extra = C.salle ? { salle: C.salle, equipe: P.etat.equipe, premiere: !!(opts && opts.premiere), consigne: (opts && opts.consigne) || '', indice: !!(opts && opts.indice) } : {};
+    const r = await fetch(C.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': C.secret }, body: JSON.stringify({ mode, messages: mode === 'arrivee' ? [] : messages, etat, ...extra }) });
     let obs = null; try { obs = JSON.parse(decodeURIComponent(r.headers.get('X-Obs') || '')); } catch {}
     if (!r.ok) { let m = 'Erreur ' + r.status; try { const j = await r.json(); m = j.error + (j.details ? ' (' + j.details.join(', ') + ')' : ''); obs = obs || j.obs; } catch {} if (obs) appliquer(obs); throw new Error(m); }
     if (obs) appliquer(obs);
@@ -98,28 +111,41 @@
   }
 
   let derniersEvts = [];
+  let apresParole = [];   // mode salles : ce qui se passe quand OBS a fini d'annoncer (changer de salle, victoire)
   function appliquer(obs) {
-    if (obs.etat) { const t = P.etat.equipe; P.etat = { ...P.etat, ...obs.etat, equipe: obs.etat.equipe || t }; delete P.etat.temps_restant; }
+    if (obs.etat) {
+      const t = P.etat.equipe; P.etat = { ...P.etat, ...obs.etat, equipe: obs.etat.equipe || t };
+      if (C.salle) { if (obs.etat.debut && !P.debut) P.debut = obs.etat.debut; P.etat.etape = C.salle; }
+      for (const k of ['temps_restant', 'debut', 'fin']) delete P.etat[k];
+    }
     sauver();
+    const victoire = C.salle && P.etat.resultat === 'victoire';
     for (const e of obs.evenements || []) {
       derniersEvts.push(e); C.onEvenement(e);
-      if (e.type === 'extraction') setTimeout(() => terminer('victoire'), C.victoireApresSecondes * 1000);
+      if (e.type === 'extraction' && (!C.salle || victoire)) setTimeout(() => terminer('victoire'), C.victoireApresSecondes * 1000);
+      else if (e.type === 'code_valide' && victoire) apresParole.push(() => terminer('victoire'));
+      else if ((e.type === 'code_valide' || e.type === 'extraction') && C.salle && !victoire) {
+        const fin = () => C.onEvenement({ type: 'salle_finie', salle: C.salle, valides: P.etat.valides.slice() });
+        apresParole.push(e.type === 'extraction' ? () => setTimeout(fin, C.victoireApresSecondes * 1000) : fin);
+      }
     }
   }
 
-  async function echanger(mode, texte) {
+  async function echanger(mode, texte, opts) {
     if (occupe) return '';
+    if (C.salle && !P.etat.equipe) return '';      // mode salles : personne d'identifié devant la console
     occupe = true; dernierEchange = Date.now();
     if (parleur) { parleur.stop(); parleur = null; }
     if (texte) { P.messages.push({ role: 'user', content: texte }); sauver(); }
     try {
-      derniersEvts = [];
-      let out = await appel(mode, texte);
+      derniersEvts = []; apresParole = [];
+      let out = await appel(mode, texte, opts);
       const sp = C.parlerSpecial && mode !== 'debrief' ? C.parlerSpecial(derniersEvts, out) : null;   // réplique enregistrée à la place du texte du worker
       if (sp) { out = sp.texte; C.onTexte(out); }
       if (out && mode !== 'debrief') { P.messages.push({ role: 'assistant', content: out }); sauver(); }
       occupe = false;
       if (sp) await externe(sp.jouer(), sp.stop, sp.amp); else await dire(out);
+      const suite = apresParole; apresParole = []; for (const f of suite) f();
       return out;
     } catch (e) {
       if (texte && mode === 'chat') { P.messages.pop(); sauver(); }
@@ -145,14 +171,19 @@
       if (!P.debut || P.fin) return;
       if (s <= 0) { terminer('defaite'); return; }
       const silence = (Date.now() - dernierEchange) / 60000;
-      if (C.relanceMinutes > 0 && silence >= C.relanceMinutes && !occupe && !parleur && P.etat.indices[P.etat.etape] < 3) {
+      if (C.relanceMinutes > 0 && silence >= C.relanceMinutes && !occupe && !parleur && P.etat.indices[P.etat.etape] < 3 && !(C.salle && P.etat.valides.includes(C.salle))) {
         dernierEchange = Date.now(); echanger('relance');
       }
     }, 1000);
   }
   async function terminer(resultat) {
-    if (P.fin) return;
-    P.fin = Date.now(); P.etat.resultat = resultat; sauver();
+    if (C.salle ? P.conclu : P.fin) return;
+    if (C.salle) {
+      P.conclu = true; resultat = P.etat.resultat || resultat;
+      if (!P.fin) P.fin = Date.now() + (P.decalage || 0);
+      serveur('terminer', { resultat }).catch((e) => C.onErreur(e));
+    } else P.fin = Date.now();
+    P.etat.resultat = resultat; sauver();
     C.onEvenement({ type: resultat === 'victoire' ? 'victoire' : 'temps_ecoule', temps_restant: restant() });
     if (C.debriefAuto) { await new Promise((r) => setTimeout(r, 500)); await silence(); await new Promise((r) => setTimeout(r, C.debriefApresSecondes * 1000)); await OBS.debrief(); }
   }
@@ -162,22 +193,70 @@
     async disponible() { return !!(window.DicteeLocale && (await window.DicteeLocale.verifier())); },
     get enCours() { return !!(window.DicteeLocale && window.DicteeLocale.enCours); },
     async commencer() { if (parleur) { parleur.stop(); parleur = null; } await window.DicteeLocale.commencer(); },
-    async terminer() { const t = (await window.DicteeLocale.terminer()).trim(); if (t) await echanger('chat', t); return t; },
+    async terminer() {
+      const t = (await window.DicteeLocale.terminer()).trim();
+      if (t && C.salle && !P.etat.equipe) { if (C.onNomDicte) await C.onNomDicte(t); return t; }
+      if (t) await echanger('chat', t); return t;
+    },
     async basculer() { return this.enCours ? this.terminer() : this.commencer(); },
   };
 
+  /* ---------- Mode 4 salles : rooms des équipes tenues par le worker ---------- */
+  async function serveur(action, args) {
+    if (!C.url || !C.secret) throw new Error('OBS.configurer({ url, secret }) manquant');
+    const r = await fetch(C.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': C.secret }, body: JSON.stringify({ action, salle: C.salle, equipe: P.etat.equipe, ...args }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.erreur) throw new Error(j.error || j.erreur || 'Erreur ' + r.status);
+    return j;
+  }
+  function prendre(R) {   // l'état de la room devient celui de la console
+    const q = R.equipe; if (!q) return;
+    if (R.duree) C.dureeMinutes = R.duree / 60;
+    P.decalage = R.serveur - Date.now(); P.debut = q.debut; P.fin = q.fin;
+    P.etat = { ...P.etat, etape: C.salle, valides: q.valides, indices: q.indices, equipe: q.nom, resultat: q.resultat };
+    sauver(); C.onChrono(restant());
+  }
+
   const OBS = {
-    configurer(o) { Object.assign(C, o || {}); if (window.VoixLocale) window.VoixLocale.activer(true); if (P.debut && !P.fin) boucle(); return OBS; },
-    demarrer(equipe) { if (!P.debut) { P.debut = Date.now(); P.etat.equipe = String(equipe || '').slice(0, 40); sauver(); } dernierEchange = Date.now(); boucle(); },
+    configurer(o) {
+      const avant = C.salle; Object.assign(C, o || {}); C.salle = Number(C.salle) || null;
+      if (C.salle !== avant) { clearInterval(tick); charger(); }
+      if (window.VoixLocale) window.VoixLocale.activer(true); if (P.debut && !P.fin) boucle(); return OBS;
+    },
+    demarrer(equipe) {
+      if (C.salle) return serveur('demarrer').then((R) => { prendre(R); dernierEchange = Date.now(); boucle(); });
+      if (!P.debut) { P.debut = Date.now(); P.etat.equipe = String(equipe || '').slice(0, 40); sauver(); } dernierEchange = Date.now(); boucle();
+    },
+    async entrer(nom, o = {}) {
+      nom = String(nom || '').trim().slice(0, 40); if (!nom) return { inconnue: true };
+      const R = await serveur('entrer', { equipe: nom, creer: !!o.creer });
+      if (R.inconnue) return R;
+      const meme = P.etat.equipe && R.equipe && P.etat.equipe.toLowerCase() === R.equipe.nom.toLowerCase();
+      if (parleur) parleur.stop(); clearInterval(tick);
+      const garde = meme ? P.messages : [], conclu = meme && P.conclu;
+      P = neuf(); P.messages = garde; P.conclu = conclu; prendre(R);
+      dernierEchange = Date.now(); if (P.debut && !P.fin) boucle();
+      return R;
+    },
+    arrivee: (o) => echanger('arrivee', '', o),
+    regie: (o) => echanger('regie', '', o),          // mode salles : { consigne: '…' } ou { indice: true } venus de la régie
+    async sortir() {
+      const e = P.etat.equipe; if (parleur) { parleur.stop(); parleur = null; } clearInterval(tick);
+      if (e) serveur('sortir', { equipe: e }).catch((x) => C.onErreur(x));
+      P = neuf(); sauver(); C.onChrono(restant());
+    },
+    equipes: () => serveur('equipes').then((R) => R.equipes),
+    serveur,
     envoyer: (texte) => echanger('chat', String(texte || '').trim()),
     debrief: async () => { await silence(); const out = await echanger('debrief'); C.onEvenement({ type: 'debrief_fini' }); return out; },
     dire, externe, amplitude, parole, micro,
     arreterParole() { if (parleur) { parleur.stop(); parleur = null; C.onParle(false); } },
     terminer,
     reinitialiser() { if (parleur) parleur.stop(); clearInterval(tick); P = neuf(); sauver(); C.onChrono(restant()); },
-    get etat() { return { ...P.etat, temps_restant: restant(), en_cours: !!P.debut && !P.fin }; },
+    get etat() { return { ...P.etat, salle: C.salle, temps_restant: restant(), en_cours: !!P.debut && !P.fin, conclu: !!P.conclu }; },
     get messages() { return P.messages.slice(); },
     get occupe() { return occupe; },
+    get parle() { return !!parleur; },
   };
   window.OBS = OBS;
 })();

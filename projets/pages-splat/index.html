@@ -107,6 +107,11 @@ input[type=color]{width:100%;height:26px;padding:2px;background:var(--ink-3);
 #ovCard .eb{font-size:.6rem;letter-spacing:.28em;text-transform:uppercase;font-weight:600;margin:0 0 .7rem}
 #ovCard .ti{font-size:clamp(1.4rem,3.2vw,2.4rem);font-weight:300;line-height:1.08;margin:0 0 .7rem}
 #ovCard .bd{font-size:.8rem;line-height:1.7;opacity:.85;margin:0}
+#ovCard .btnrow{margin-top:1rem;display:flex;flex-wrap:wrap;gap:.6rem}
+#ovBtns{position:absolute;inset:0;z-index:4;pointer-events:none}
+#ovBtns a{position:absolute;white-space:nowrap;user-select:none}
+.ub{display:inline-block;text-decoration:none;transition:background .3s,color .3s,border-color .3s;line-height:1.2;cursor:pointer}
+.ub:hover{background:var(--hbg)!important;color:var(--hc)!important}
 #ovCard .cta{display:inline-block;margin-top:1rem;font-size:.65rem;letter-spacing:.18em;
   text-transform:uppercase;padding:.55rem 1.2rem;border:1px solid currentColor;border-radius:99px}
 /* son */
@@ -130,7 +135,7 @@ select:disabled{opacity:.45}
 
 <header id="top">
   <div class="brand">Atelier<em>.</em></div>
-  <label class="filebtn">Modèle<input type="file" id="fileModel" multiple accept=".glb,.gltf,.fbx,.obj,.js,.mjs,.bin,.png,.jpg,.jpeg,.webp,.ktx2"></label>
+  <label class="filebtn">Modèle<input type="file" id="fileModel" multiple accept=".glb,.gltf,.fbx,.obj,.mtl,.stl,.ply,.dae,.3mf,.usdz,.wrl,.3ds,.splat,.ksplat,.spz,.js,.mjs,.bin,.png,.jpg,.jpeg,.webp,.ktx2,.tga,.bmp"></label>
   <div class="seg" role="group" aria-label="Mode">
     <button id="mCam" aria-pressed="true">Cadrer</button>
     <button id="mPrev" aria-pressed="false">Prévisualiser</button>
@@ -169,7 +174,12 @@ select:disabled{opacity:.45}
     <div class="sub" id="subFly">
       <label for="cFlyK">Intensité <span class="val" id="cFlyKV">1.00</span></label>
       <input type="range" id="cFlyK" min="30" max="200" value="100">
-      <p class="hint" id="cFlyHint">Le défilement fait avancer le texte : il remplace l'animation d'apparition sur ce chapitre.</p>
+      <label for="cFlyW">Largeur du bloc <span class="val" id="cFlyWV">auto</span></label>
+      <input type="range" id="cFlyW" min="0" max="100" step="5" value="0">
+      <label for="cFlySz">Taille du texte <span class="val" id="cFlySzV">1.00 ×</span></label>
+      <input type="range" id="cFlySz" min="60" max="250" value="100">
+      <label class="sw"><input type="checkbox" id="cFlyJ"> Texte justifié</label>
+      <p class="hint" id="cFlyHint">Le défilement fait avancer le texte : il remplace l'animation d'apparition sur ce chapitre. Le paragraphe accepte plusieurs lignes, et les boutons placés « sous le texte » voyagent avec lui.</p>
     </div>
     <label for="cLen">Longueur du chapitre <span class="val" id="cLenV">1 écran</span></label>
     <input type="range" id="cLen" min="1" max="6" step="0.5" value="1">
@@ -177,13 +187,8 @@ select:disabled{opacity:.45}
 </details>
 
 <details>
-  <summary>Bouton du chapitre<span class="dot" id="dotCta"></span></summary>
-  <div class="pad">
-    <label for="cCtaLabel">Libellé (vide = pas de bouton)</label>
-    <input type="text" id="cCtaLabel" placeholder="Découvrir">
-    <label for="cCtaUrl">Lien</label><input type="url" id="cCtaUrl" placeholder="https://…">
-    <p class="hint">Le bouton s'affiche centré en bas du chapitre.</p>
-  </div>
+  <summary>Boutons du chapitre<span class="dot" id="dotCta"></span></summary>
+  <div class="pad" id="btnPanel"></div>
 </details>
 
 <details>
@@ -267,15 +272,17 @@ select:disabled{opacity:.45}
   <div id="ovBack"></div>
   <div id="drop">
     <div class="big">Dépose ton modèle ici</div>
-    <div class="txt">Formats acceptés : <strong>.glb .gltf .fbx .obj</strong> et <strong>.js</strong> (module exportant une scène Three.js).<br><br>
-      Pour un <strong>.gltf</strong> avec textures séparées, dépose <em>tous</em> les fichiers d'un coup — le <code>.gltf</code>, le <code>.bin</code> et les images.</div>
+    <div class="txt">Maillages : <strong>.glb .gltf .fbx .obj .stl .ply .dae .3mf .usdz .wrl .3ds</strong>, glTF compressés (Draco, Meshopt, KTX2) compris.<br>
+      Nuages gaussiens : <strong>.splat .ksplat .spz .ply</strong>. Et <strong>.js</strong>, un module qui exporte une scène Three.js.<br><br>
+      Un <strong>.gltf</strong> ou un <strong>.obj</strong> avec fichiers séparés : dépose <em>tout</em> d'un coup — le <code>.bin</code> ou le <code>.mtl</code> et les images.</div>
   </div>
   <div id="overlay">
     <div id="ovPlate"></div>
     <svg id="ovSpots" style="position:absolute;inset:0;width:100%;height:100%;z-index:3;overflow:visible"></svg>
+    <div id="ovBtns"></div>
     <div id="ovHead"></div>
     <div id="ovBody"><div id="ovCard">
-      <p class="eb"></p><h3 class="ti"></h3><p class="bd"></p><span class="cta"></span>
+      <p class="eb"></p><h3 class="ti"></h3><p class="bd"></p><div class="btnrow"></div>
     </div></div>
   </div>
   <div id="hud"></div>
@@ -565,7 +572,7 @@ select:disabled{opacity:.45}
     <div id="objList" style="display:flex;flex-direction:column;gap:5px"></div>
     <label class="filebtn" id="addObjBtn" style="width:100%;text-align:center;margin-top:8px">
       Ajouter un objet<input type="file" id="fileAdd" multiple
-        accept=".glb,.gltf,.fbx,.obj,.js,.mjs,.splat,.ksplat,.ply,.bin,.png,.jpg,.jpeg,.webp,.ktx2"></label>
+        accept=".glb,.gltf,.fbx,.obj,.mtl,.stl,.ply,.dae,.3mf,.usdz,.wrl,.3ds,.splat,.ksplat,.spz,.js,.mjs,.bin,.png,.jpg,.jpeg,.webp,.ktx2,.tga,.bmp"></label>
     <div id="objEdit" style="display:none">
       <label>Outil de manipulation</label>
       <div class="seg" style="margin-bottom:4px">
@@ -1392,6 +1399,210 @@ function filmShader(){
 }
 `;
 const API = (new Function(ENGINE + '\nreturn {makeFX,makePath,filmShader,makeMatFX,makePresence};'))();
+const LOAD3D_JS = `
+/* ── chargement 3D commun à Atelier et à Récit ──────────────
+   Même texte dans les deux outils, dans l'éditeur et dans la page
+   exportée. Maillages : glTF/GLB (Draco, Meshopt, textures KTX2),
+   FBX, OBJ avec son MTL, STL, PLY, Collada, 3MF, USDZ, VRML, 3DS.
+   Les nuages gaussiens (splat, ksplat, spz, ply de splats) restent
+   confiés à la bibliothèque de splats de chaque outil : ce module dit
+   seulement s'il s'agit d'un splat et sous quel format. */
+var MESH_EXT = ['glb', 'gltf', 'fbx', 'obj', 'stl', 'ply', 'dae', '3mf', 'usdz', 'wrl', '3ds'];
+var SPLAT_EXT = ['splat', 'ksplat', 'spz'];
+var SIDE_EXT = ['bin', 'mtl', 'png', 'jpg', 'jpeg', 'webp', 'ktx2', 'tga', 'bmp', 'gif', 'dds', 'basis'];
+var DECODERS = 'https://unpkg.com/three@0.160.0/examples/jsm/libs/';
+function ext3D(name) {
+  var p = String(name || '').toLowerCase().split('?')[0].split('#')[0].split('.');
+  return p.length > 1 ? p.pop() : '';
+}
+/* Un PLY peut être un maillage, un nuage de points ou un nuage gaussien.
+   Seul l'en-tête le dit : un splat porte f_dc_0, scale_0 ou, compressé,
+   packed_position. */
+function plyHeaderIsSplat(text) {
+  var h = String(text).split('end_header')[0];
+  return h.indexOf('f_dc_0') >= 0 || h.indexOf('scale_0') >= 0 || h.indexOf('packed_position') >= 0;
+}
+function plyBytesAreSplat(bytes) {
+  var n = Math.min(bytes.length, 8192), s = '';
+  for (var i = 0; i < n; i++) s += String.fromCharCode(bytes[i]);
+  return plyHeaderIsSplat(s);
+}
+async function plyUrlIsSplat(url) {
+  var res = await fetch(url);
+  var buf = new Uint8Array(await res.arrayBuffer());
+  return plyBytesAreSplat(buf);
+}
+/* numéro de format attendu par @mkkellogg/gaussian-splats-3d 0.4.7 */
+function splatFormat(ext) {
+  return ext === 'ksplat' ? 1 : ext === 'ply' ? 2 : ext === 'spz' ? 3 : 0;
+}
+/* un matériau neutre pour les formats qui n'en apportent pas */
+function neutralMat(THREE, geo) {
+  return new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.72, metalness: 0.05,
+    vertexColors: !!(geo && geo.getAttribute && geo.getAttribute('color')),
+    side: THREE.DoubleSide });
+}
+function geoToObject(THREE, geo) {
+  if (!geo.getAttribute('normal') && geo.index) geo.computeVertexNormals();
+  /* le PLY indexe ses faces : sans index, ce sont des points */
+  if (geo.index) return new THREE.Mesh(geo, neutralMat(THREE, geo));
+  /* sans faces : un nuage de points (relevé, scan) */
+  geo.computeBoundingSphere();
+  var r = geo.boundingSphere ? geo.boundingSphere.radius : 1;
+  return new THREE.Points(geo, new THREE.PointsMaterial({ size: r / 260, sizeAttenuation: true,
+    vertexColors: !!geo.getAttribute('color'), color: geo.getAttribute('color') ? 0xffffff : 0xd9d6cc }));
+}
+async function load3D(THREE, url, ext, opt) {
+  opt = opt || {};
+  var mgr = opt.manager || THREE.DefaultLoadingManager;
+  var root = null, clips = [];
+  if (ext === 'glb' || ext === 'gltf') {
+    var G = await import('three/addons/loaders/GLTFLoader.js');
+    var D = await import('three/addons/loaders/DRACOLoader.js');
+    var l = new G.GLTFLoader(mgr);
+    var d = new D.DRACOLoader(); d.setDecoderPath(DECODERS + 'draco/');
+    l.setDRACOLoader(d);
+    try {
+      var M = await import('three/addons/libs/meshopt_decoder.module.js');
+      l.setMeshoptDecoder(M.MeshoptDecoder);
+    } catch (e) { console.warn('[3D] décodeur Meshopt indisponible', e); }
+    if (opt.renderer) {
+      try {
+        var K = await import('three/addons/loaders/KTX2Loader.js');
+        var k2 = new K.KTX2Loader(mgr); k2.setTranscoderPath(DECODERS + 'basis/');
+        k2.detectSupport(opt.renderer);
+        l.setKTX2Loader(k2);
+      } catch (e) { console.warn('[3D] textures KTX2 indisponibles', e); }
+    }
+    var g = await l.loadAsync(url);
+    root = g.scene || (g.scenes && g.scenes[0]); clips = g.animations || [];
+  } else if (ext === 'fbx') {
+    var F = await import('three/addons/loaders/FBXLoader.js');
+    root = await new F.FBXLoader(mgr).loadAsync(url); clips = root.animations || [];
+  } else if (ext === 'obj') {
+    var O = await import('three/addons/loaders/OBJLoader.js');
+    var text = await (await fetch(url)).text();
+    var ol = new O.OBJLoader(mgr);
+    /* le MTL nommé dans le fichier, s'il a été fourni avec lui */
+    var lines = text.split(String.fromCharCode(10)), mtl = opt.mtl || null;
+    for (var i = 0; i < lines.length && !mtl; i++) {
+      var ln = lines[i].trim();
+      if (ln.indexOf('mtllib ') === 0) mtl = ln.slice(7).trim();
+      if (i > 4000) break;
+    }
+    if (mtl) {
+      try {
+        var MT = await import('three/addons/loaders/MTLLoader.js');
+        var mats = await new MT.MTLLoader(mgr).loadAsync(mgr.resolveURL(url.slice(0, url.lastIndexOf('/') + 1) + mtl));
+        mats.preload(); ol.setMaterials(mats);
+      } catch (e) { console.warn('[3D] MTL « ' + mtl + ' » introuvable : matière neutre', e); }
+    }
+    root = ol.parse(text);
+    root.traverse(function (o) {
+      if (o.isMesh && (!o.material || (!o.material.map && !o.material.color))) o.material = neutralMat(THREE, o.geometry);
+    });
+  } else if (ext === 'stl') {
+    var S = await import('three/addons/loaders/STLLoader.js');
+    var sg = await new S.STLLoader(mgr).loadAsync(url);
+    var sm = new THREE.Mesh(sg, neutralMat(THREE, sg));
+    if (sg.hasColors) { sm.material.vertexColors = true; sm.material.color.set(0xffffff); }
+    root = new THREE.Group(); root.add(sm);
+  } else if (ext === 'ply') {
+    var P = await import('three/addons/loaders/PLYLoader.js');
+    var pg = await new P.PLYLoader(mgr).loadAsync(url);
+    root = new THREE.Group(); root.add(geoToObject(THREE, pg));
+  } else if (ext === 'dae') {
+    var C = await import('three/addons/loaders/ColladaLoader.js');
+    var c = await new C.ColladaLoader(mgr).loadAsync(url);
+    root = c.scene; clips = (c.scene && c.scene.animations) || [];
+  } else if (ext === '3mf') {
+    var T = await import('three/addons/loaders/3MFLoader.js');
+    root = await new T.ThreeMFLoader(mgr).loadAsync(url);
+    root.rotation.x = -Math.PI / 2;          /* 3MF est en Z vers le haut */
+    var w = new THREE.Group(); w.add(root); root = w;
+  } else if (ext === 'usdz') {
+    var U = await import('three/addons/loaders/USDZLoader.js');
+    root = await new U.USDZLoader(mgr).loadAsync(url);
+  } else if (ext === 'wrl') {
+    var V = await import('three/addons/loaders/VRMLLoader.js');
+    root = await new V.VRMLLoader(mgr).loadAsync(url);
+  } else if (ext === '3ds') {
+    var TD = await import('three/addons/loaders/TDSLoader.js');
+    root = await new TD.TDSLoader(mgr).loadAsync(url);
+  } else {
+    throw new Error('Format 3D non reconnu : .' + ext);
+  }
+  if (!root || !root.isObject3D) throw new Error('Le fichier .' + ext + ' ne contient aucune scène');
+  var meshes = 0;
+  root.traverse(function (o) {
+    if (o.isMesh || o.isPoints) meshes++;
+    /* sans normales, l'éclairage rend un maillage tout noir : on les calcule */
+    if (o.isMesh && o.geometry && o.geometry.getAttribute('position') && !o.geometry.getAttribute('normal'))
+      o.geometry.computeVertexNormals();
+  });
+  if (!meshes) throw new Error('Le fichier .' + ext + ' ne contient aucun maillage visible' +
+    (ext === 'usdz' ? ' (seuls les USDZ au format texte USDA sont lus ; réexporte en GLB)' : ''));
+  return { root: root, clips: clips };
+}
+/* gestionnaire de chargement : retrouve par son nom un fichier fourni
+   à côté (bin, textures, mtl), quel que soit le chemin écrit dedans */
+function filesManager(THREE, files) {
+  var m = new THREE.LoadingManager();
+  m.setURLModifier(function (u) {
+    if (!files) return u;
+    /* le dernier segment du chemin donne le nom : il marche aussi quand le
+       fichier principal est une adresse data:, à laquelle le chargeur a
+       collé le nom du fichier voisin */
+    var s = String(u);
+    var n = s.split('?')[0].split('/').pop();
+    n = n.split(String.fromCharCode(92)).pop();
+    try { n = decodeURIComponent(n); } catch (e) {}
+    return files[n] || files[n.replace(/[^A-Za-z0-9_.-]/g, '_')] || u;
+  });
+  return m;
+}
+`;
+const LOADAPI = (new Function(LOAD3D_JS + '\nreturn {MESH_EXT:MESH_EXT, SPLAT_EXT:SPLAT_EXT, ext3D:ext3D, plyBytesAreSplat:plyBytesAreSplat, splatFormat:splatFormat, load3D:load3D};'))();
+const BTN_JS = `
+/* ── boutons libres : même code dans l'éditeur et dans le site ──
+   Un bouton se range dans le bloc de texte, s'accroche à l'une des
+   neuf ancres de l'écran ou se pose librement. Son habillage suit le
+   style du site, ou se règle entièrement. */
+var BTN_ANCH = {
+  'top-left': [6, 9, 0, 0], 'top-center': [50, 9, -50, 0], 'top-right': [94, 9, -100, 0],
+  'middle-left': [6, 50, 0, -50], 'center': [50, 50, -50, -50], 'middle-right': [94, 50, -100, -50],
+  'bottom-left': [6, 91, 0, -100], 'bottom-center': [50, 91, -50, -100], 'bottom-right': [94, 91, -100, -100]
+};
+function btnPlace(b) {
+  var a = b.place === 'free' ? [b.x, b.y, -50, -50] : (BTN_ANCH[b.anchor] || BTN_ANCH['bottom-center']);
+  return 'left:' + a[0] + '%;top:' + a[1] + '%;transform:translate(' + a[2] + '%,' + a[3] + '%)';
+}
+function hexA(h, a) {
+  h = String(h || '#000000').replace('#', '');
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  var n = parseInt(h, 16) || 0;
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + (a == null ? 1 : a) + ')';
+}
+function btnCss(b) {
+  return (b.font ? 'font-family:' + "'" + b.font + "'" + ',serif;' : '') +
+    'font-size:' + b.size + 'rem;font-weight:' + b.weight + ';letter-spacing:' + b.track + 'em;' +
+    'text-transform:' + (b.caps ? 'uppercase' : 'none') + ';color:' + b.color + ';' +
+    'background:' + hexA(b.bg, b.bgAlpha) + ';border:' + b.borderW + 'px solid ' + b.borderC + ';' +
+    'border-radius:' + b.radius + 'px;padding:' + b.padY + 'rem ' + b.padX + 'rem;' +
+    (b.blur ? 'backdrop-filter:blur(' + b.blur + 'px);-webkit-backdrop-filter:blur(' + b.blur + 'px);' : '') +
+    (b.shadow ? 'box-shadow:0 ' + Math.round(b.shadow / 3) + 'px ' + b.shadow + 'px ' + hexA(b.shadowC, 0.5) + ';' : '') +
+    '--hbg:' + b.hoverBg + ';--hc:' + b.hoverColor + ';';
+}
+/* où mène le bouton : un lien, ou un chapitre du site */
+function btnGo(b, i, n) {
+  if (b.target === 'url') return null;
+  if (b.target === 'next') return Math.min(n - 1, i + 1);
+  if (b.target === 'prev') return Math.max(0, i - 1);
+  if (b.target === 'top') return 0;
+  return Math.max(0, Math.min(n - 1, b.ch | 0));
+}
+`;
+const BTNAPI = (new Function(BTN_JS + '\nreturn {BTN_ANCH:BTN_ANCH, btnPlace:btnPlace, btnCss:btnCss, btnGo:btnGo};'))();
 const FLY_JS = `
 /* ── mouvements de texte en perspective ─────────────────
    Même code dans Atelier et dans Récit, dans l'éditeur et dans la page
@@ -1535,7 +1746,7 @@ const newSection = n => ({
   align:'left', cam:null, cta:{label:'',url:''},
   img:{name:'',opacity:.5,blur:0,blend:'normal',extent:'full',layer:'back'}, fxAmt:1, spots:[],
   voice:{text:'', voiceId:'', name:'', at:0.08}, sfx:[], music:{mode:'inherit', name:'', volume:.35, fade:2},
-  fly:{kind:'none', k:1}, len:1
+  fly:{kind:'none', k:1, w:0, size:1, just:false}, len:1, btns:[]
 });
 cfg.sections.push(newSection(1), newSection(2));
 
@@ -1689,8 +1900,12 @@ function pickClip(){
 $('anClip').onchange = e=>{ cfg.anim.clip=+e.target.value; pickClip(); };
 $('anMode').onchange = e=>{ cfg.anim.mode=e.target.value; };
 
-const MODEL_RE = /\.(glb|gltf|fbx|obj|m?js|splat|ksplat|ply)$/i;
-const SPLAT_RE = /\.(splat|ksplat|ply)$/i;
+/* fichier principal : un maillage, un nuage gaussien ou un module ; le reste
+   (bin, mtl, textures) l'accompagne */
+const isMainFile = n => { const e=LOADAPI.ext3D(n);
+  return LOADAPI.MESH_EXT.indexOf(e)>=0 || LOADAPI.SPLAT_EXT.indexOf(e)>=0 || e==='js' || e==='mjs'; };
+const MODEL_RE = { test: isMainFile };
+const isSplatObj = o => !!(o && o.isSplat);
 
 /* ── le gizmo de déplacement ── */
 let gizmo = null;
@@ -1758,8 +1973,11 @@ async function loadFiles(list){
       const sv = pendingObjects.find(x=>x.main===nm);
       if(sv && sv.vis) vis = Object.assign(vis, sv.vis);
     }
-    const o = {id:++objSeq, name:nm.replace(/\.[^.]+$/,''), main:nm,
-               kind:(nm.split('.').pop()||'').toLowerCase(),
+    const kind = LOADAPI.ext3D(nm);
+    /* un PLY peut être un maillage ou un nuage gaussien : l'en-tête tranche */
+    const isSplat = LOADAPI.SPLAT_EXT.indexOf(kind)>=0 ||
+      (kind==='ply' && LOADAPI.plyBytesAreSplat(new Uint8Array(assetsBin[nm])));
+    const o = {id:++objSeq, name:nm.replace(/\.[^.]+$/,''), main:nm, kind, isSplat,
                root:null, t, fx, vis, fitted:false};
     objects.push(o);
     await instantiate(o);
@@ -1813,17 +2031,14 @@ async function instantiate(o){
   console.log('[Atelier] chargement de', o.main, '→', url);
   try{
     let inner = null, clipsFound = [];
-    if(SPLAT_RE.test(o.main)){
+    if(isSplatObj(o)){
       inner = await loadSplat(url, o);
       if(!inner) return;
-    } else if(/\.(glb|gltf)$/i.test(o.main)){
-      const g = await new Promise((res,rej)=>gltfLoader.load(url,res,undefined,rej));
-      inner = g.scene; clipsFound = g.animations||[];
-    } else if(/\.fbx$/i.test(o.main)){
-      inner = await new Promise((res,rej)=>new FBXLoader(manager).load(url,res,undefined,rej));
-      clipsFound = inner.animations||[];
-    } else if(/\.obj$/i.test(o.main)){
-      inner = await new Promise((res,rej)=>new OBJLoader(manager).load(url,res,undefined,rej));
+    } else if(LOADAPI.MESH_EXT.indexOf(o.kind)>=0){
+      /* chargeur commun à Atelier et Récit : glTF (Draco, Meshopt, KTX2),
+         FBX, OBJ + MTL, STL, PLY, Collada, 3MF, USDZ, VRML, 3DS */
+      const r = await LOADAPI.load3D(THREE, url, o.kind, {manager, renderer});
+      inner = r.root; clipsFound = r.clips||[];
     } else {
       const mod = await import(/* @vite-ignore */ url);
       inner = typeof mod.default==='function' ? await mod.default(THREE) : (mod.default||mod.scene||mod.model);
@@ -1831,7 +2046,7 @@ async function instantiate(o){
       clipsFound = inner.animations||[];
     }
     if(!inner || !inner.isObject3D) throw new Error('le chargeur n\'a rien renvoyé d\'exploitable');
-    const isSplat = SPLAT_RE.test(o.main);
+    const isSplat = isSplatObj(o);
     const holder = isSplat ? (()=>{ const h=new THREE.Group(); h.add(inner); return h; })() : fit(o, inner);
     holder.userData.__splat = isSplat;
     o.root = holder; o.inner = inner;
@@ -1840,15 +2055,15 @@ async function instantiate(o){
     if(cfg.ground.shadow) holder.traverse(x=>{ if(x.isMesh){x.castShadow=true;x.receiveShadow=true;} });
     if(clipsFound.length && !clips.length){ modelRoot = inner; setClips(clipsFound); }
     if(!modelRoot) modelRoot = inner;
-    let nMesh=0; holder.traverse(x=>{ if(x.isMesh) nMesh++; });
+    let nMesh=0; holder.traverse(x=>{ if(x.isMesh||x.isPoints) nMesh++; });
     console.log('[Atelier]', o.main, 'placé —', nMesh, 'maillage(s)');
-    if(nMesh===0 && !SPLAT_RE.test(o.main))
+    if(nMesh===0 && !isSplatObj(o))
       toast('« '+o.name+' » chargé mais ne contient aucun maillage visible');
     else
       toast('« '+o.name+' » ajouté'+(clipsFound.length?' — '+clipsFound.length+' animation(s)':''));
   }catch(e){
     console.error('[Atelier]', o.main, e);
-    toast('Impossible de charger « '+o.name+' » — voir la console');
+    toast('Impossible de charger « '+o.name+' » — '+(e && e.message ? e.message : 'voir la console'));
   }
 }
 
@@ -1868,7 +2083,7 @@ async function loadSplat(url, o){
   const viewer = new SplatLib.DropInViewer({
     gpuAcceleratedSort:false, sharedMemoryForWorkers:false, halfPrecisionCovariancesOnGPU:false
   });
-  const fmt = /\.ksplat$/i.test(o.main) ? 1 : /\.ply$/i.test(o.main) ? 2 : 0;
+  const fmt = LOADAPI.splatFormat(o.kind);
   await viewer.addSplatScene(url, {format:fmt, splatAlphaRemovalThreshold:5, showLoadingUI:false});
   splatViewers.push(viewer);
   return viewer;
@@ -1908,7 +2123,7 @@ function renderObjList(){
     const b=document.createElement('button');
     b.className='chip'; b.setAttribute('aria-current', i===objSel);
     b.innerHTML='<span class="n">'+String(i+1).padStart(2,'0')+'</span><span class="t"></span>'+
-      '<span class="cam'+(SPLAT_RE.test(o.main)?' set':'')+'">'+(SPLAT_RE.test(o.main)?'splat':o.kind)+'</span>';
+      '<span class="cam'+(isSplatObj(o)?' set':'')+'">'+(isSplatObj(o)?'splat':o.kind)+'</span>';
     b.querySelector('.t').textContent=o.name;
     b.onclick=()=>selectObj(i);
     box.appendChild(b);
@@ -1939,7 +2154,7 @@ function syncObjForm(){
   $('oFxOp').value = Math.round(f.opacity*100);  $('oFxOpV').textContent = f.opacity.toFixed(2);
   $('subFxMat').classList.toggle('on', f.kind!=='none');
   $('inkHint').style.display = IS_INK(f.kind) ? 'block' : 'none';
-  $('oFx').disabled = SPLAT_RE.test(o.main);
+  $('oFx').disabled = isSplatObj(o);
 }
 ['oX','oY','oZ'].forEach((id,k)=>{
   const el=$(id); if(!el) return;
@@ -1975,7 +2190,7 @@ if($('oScaleFit')) $('oScaleFit').onclick=()=>{
 const IS_INK = k => /^(hatch|stipple|lineart)$/.test(k||'');
 function applyMat(o){
   if(!o || !o.root) return;
-  if(SPLAT_RE.test(o.main)) return;          /* un nuage gaussien n'a pas de matière */
+  if(isSplatObj(o)) return;          /* un nuage gaussien n'a pas de matière */
   MATFX.apply(o.root, o.fx.kind, {color:o.fx.color, power:o.fx.power,
                                   opacity:o.fx.opacity, light:cfg.lights.keyPos});
 }
@@ -1983,7 +2198,7 @@ function applyMat(o){
 function refreshInk(){ objects.forEach(o=>{ if(o.fx && IS_INK(o.fx.kind)) applyMat(o); }); }
 if($('oFx')) $('oFx').onchange=e=>{
   const o=objects[objSel]; if(!o) return;
-  if(SPLAT_RE.test(o.main)){ e.target.value='none'; return toast("Les splats n'ont pas de matière modifiable"); }
+  if(isSplatObj(o)){ e.target.value='none'; return toast("Les splats n'ont pas de matière modifiable"); }
   const was = o.fx.kind;
   o.fx.kind=e.target.value;
   $('subFxMat').classList.toggle('on', e.target.value!=='none');
@@ -2062,7 +2277,7 @@ if($('oTrans')) $('oTrans').onchange=e=>{
   o.vis.trans = e.target.value;
   o.vis.fade  = e.target.value !== 'none';
   $('subReach').classList.toggle('on', /^inf/.test(e.target.value));
-  if(SPLAT_RE.test(o.main) && e.target.value === 'fade')
+  if(isSplatObj(o) && e.target.value === 'fade')
     toast("Ce nuage gaussien peut ignorer le fondu — essaie « éclosion » ou « surgit du lointain »");
 };
 if($('oDel')) $('oDel').onclick=()=>{ if(objSel>=0) removeObj(objSel); };
@@ -2090,7 +2305,7 @@ function setMode(m){
     gizmo.__helper.visible = !!(has && m==='cam'); gizmo.enabled = gizmo.__helper.visible; }
   $('scrollbar').classList.toggle('on', m==='prev');
   $('overlay').classList.toggle('on', m==='prev');
-  ['ovHead','ovBody','ovSpots'].forEach(id=>$(id).style.visibility='');
+  ['ovHead','ovBody','ovSpots','ovBtns'].forEach(id=>$(id).style.visibility='');
   imgSig='';
   if(m!=='prev' && AUD.isOn()) AUD.disable();
   $('hud').textContent = m==='cam'
@@ -2141,7 +2356,7 @@ function paintOverlay(){
       card.querySelector('.bd').innerHTML = '<span class="typed"></span>';
     } else {
       ti.textContent = s.title;
-      card.querySelector('.bd').textContent = s.body;
+      card.querySelector('.bd').innerHTML = esc(s.body).split('\n').join('<br>');
     }
   }
   if(R==='words'||R==='letters'){
@@ -2169,14 +2384,12 @@ function paintOverlay(){
     ti.style.color='transparent';
   } else { ti.style.background='none'; ti.style.color='inherit'; ti.style.webkitTextFillColor=''; }
   ti.style.fontFamily = "'"+(cfg.site.titleFont||cfg.site.font)+"',serif";
-  const cta=card.querySelector('.cta');
-  cta.textContent=s.cta.label||''; cta.style.display=s.cta.label?'inline-block':'none';
-  cta.style.color=cfg.site.accent;
+  paintButtons(s, i, fade);
+  card.querySelector('.btnrow').style.justifyContent = s.align==='center'?'center':'flex-start';
   $('ovBody').style.justifyContent = s.align==='center'?'center':s.align==='right'?'flex-end':'flex-start';
   card.style.textAlign = s.align==='center'?'center':'left';
   const bare = !String(s.eyebrow).trim() && !String(s.title).trim() && !String(s.body).trim();
   applyCardStyle(card, bare ? 'none' : cfg.card.style);
-  applyBtnStyle(cta, cfg.card);
   card.querySelectorAll('.eb,.ti,.bd').forEach(n=>n.style.display = bare ? 'none' : '');
   if(isFly(s) && !bare){
     const cq = AUDIOAPI.chapterAt(progress, cfg.sections.length);
@@ -2189,6 +2402,15 @@ function paintOverlay(){
     card.style.transform = r.tf;
     card.style.opacity = r.op.toFixed(3);
   } else card.style.transformOrigin = '';
+  /* le bloc d'un générique peut prendre toute la largeur, en plus grand */
+  const fl = isFly(s), k = fl ? (+s.fly.size||1) : 1;
+  card.style.width = fl && s.fly.w ? s.fly.w+'%' : '';
+  card.style.maxWidth = fl && s.fly.w ? 'none' : '';
+  card.querySelector('.bd').style.textAlign = fl && s.fly.just ? 'justify' : '';
+  card.querySelector('.bd').style.textAlignLast = fl && s.fly.just ? 'center' : '';
+  card.querySelector('.eb').style.fontSize = fl ? 'calc(.6rem * '+k+')' : '';
+  ti.style.fontSize = fl ? 'calc(clamp(1.4rem,3.2vw,2.4rem) * '+k+')' : '';
+  card.querySelector('.bd').style.fontSize = fl ? 'calc(.8rem * '+k+')' : '';
   paintImage(s, i, fade);
   const head=$('ovHead');
   head.style.display = cfg.site.nav?'flex':'none';
@@ -2225,7 +2447,7 @@ function paintImageCam(){
   const front=(s.img.layer||'back')==='front';
   $('ovPlate').parentElement.classList.toggle('on', mode==='prev' || (front && !!images[current]));
   if(mode!=='prev'){
-    ['ovHead','ovBody','ovSpots'].forEach(id=>$(id).style.visibility='hidden');
+    ['ovHead','ovBody','ovSpots','ovBtns'].forEach(id=>$(id).style.visibility='hidden');
     paintImage(s, current, front ? .55 : 1);
   }
 }
@@ -2317,7 +2539,7 @@ function renderChapters(){
 function syncForm(){
   const s=cfg.sections[current];
   $('cEyebrow').value=s.eyebrow; $('cTitle').value=s.title; $('cBody').value=s.body; $('cAlign').value=s.align;
-  $('cCtaLabel').value=s.cta.label; $('cCtaUrl').value=s.cta.url;
+  migrateCta(s); btnSel=0; renderBtnPanel();
   $('cImgOp').value=s.img.opacity*100; $('cImgOpV').textContent=Math.round(s.img.opacity*100);
   $('cImgBlur').value=s.img.blur; $('cImgBlurV').textContent=s.img.blur;
   $('cImgBlend').value=s.img.blend||'normal'; $('cImgExtent').value=s.img.extent||'full';
@@ -2327,6 +2549,9 @@ function syncForm(){
   fixSection(s); syncBlendUI(); imgSig=''; renderSound();
   $('cFly').value = s.fly.kind; $('subFly').classList.toggle('on', isFly(s));
   $('cFlyK').value = Math.round(s.fly.k*100); $('cFlyKV').textContent = (+s.fly.k).toFixed(2);
+  $('cFlyW').value = s.fly.w; $('cFlyWV').textContent = s.fly.w ? s.fly.w+' %' : 'auto';
+  $('cFlySz').value = Math.round(s.fly.size*100); $('cFlySzV').textContent = (+s.fly.size).toFixed(2)+' ×';
+  $('cFlyJ').checked = !!s.fly.just;
   syncLen();
 }
 function syncLen(){
@@ -2341,16 +2566,19 @@ $('cFly').onchange = e=>{
   if(/^(crawl|credits|wallL|wallR)$/.test(s.fly.kind) && s.len<3){
     s.len=3; syncLen(); toast('Chapitre allongé à 3 écrans, le temps de lire');
   }
+  if(s.fly.kind==='crawl' && !s.fly.w){ s.fly.w=80; s.fly.size=1.4; s.fly.just=true; syncForm(); }
   $('ovCard').dataset.sig='';
 };
 $('cFlyK').oninput = e=>{ cfg.sections[current].fly.k=+e.target.value/100; $('cFlyKV').textContent=(+e.target.value/100).toFixed(2); };
 $('cLen').oninput = e=>{ cfg.sections[current].len=+e.target.value; syncLen(); };
+$('cFlyW').oninput = e=>{ const v=+e.target.value; cfg.sections[current].fly.w=v; $('cFlyWV').textContent = v ? v+' %' : 'auto'; };
+$('cFlySz').oninput = e=>{ const v=+e.target.value/100; cfg.sections[current].fly.size=v; $('cFlySzV').textContent = v.toFixed(2)+' ×'; };
+$('cFlyJ').onchange = e=>{ cfg.sections[current].fly.just=e.target.checked; };
 $('cEyebrow').oninput=e=>{cfg.sections[current].eyebrow=e.target.value;renderChapters()};
 $('cTitle').oninput  =e=>{cfg.sections[current].title=e.target.value;renderChapters()};
 $('cBody').oninput   =e=>cfg.sections[current].body=e.target.value;
 $('cAlign').onchange =e=>cfg.sections[current].align=e.target.value;
-$('cCtaLabel').oninput=e=>{cfg.sections[current].cta.label=e.target.value;markDots()};
-$('cCtaUrl').oninput  =e=>cfg.sections[current].cta.url=e.target.value;
+
 $('cImgOp').oninput=e=>{cfg.sections[current].img.opacity=+e.target.value/100;$('cImgOpV').textContent=e.target.value};
 $('cImgBlur').oninput=e=>{cfg.sections[current].img.blur=+e.target.value;$('cImgBlurV').textContent=e.target.value;imgSig=''};
 $('cImgBlend').onchange=e=>{ cfg.sections[current].img.blend=e.target.value; imgSig=''; };
@@ -2629,7 +2857,7 @@ function projectSpot(sp, host){
 function markDots(){
   const s=cfg.sections[current];
   const set=(id,on)=>{ const d=$(id); if(d) d.parentElement.classList.toggle('live',!!on); };
-  set('dotCta', s && s.cta.label);
+  set('dotCta', s && s.btns && s.btns.length);
   set('dotImg', s && s.img.name);
   set('dotCam', s && s.cam);
   set('dotFxc', s && s.fxAmt!==1);
@@ -2807,6 +3035,10 @@ function fixSection(s){
   if(!Array.isArray(s.spots)) s.spots = [];
   if(!s.cta) s.cta = {label:'',url:''};
   if(!s.fly || typeof s.fly!=='object') s.fly = {kind:'none', k:1};
+  if(s.fly.w===undefined) s.fly.w = 0;
+  if(s.fly.size===undefined) s.fly.size = 1;
+  if(s.fly.just===undefined) s.fly.just = false;
+  migrateCta(s);
   if(!(s.len>=1)) s.len = 1;
   return s;
 }
@@ -3260,6 +3492,175 @@ $('btnSnd').onclick = ()=>{
 };
 
 /* ══════════════════════════════════════════════════════════
+   BOUTONS DU CHAPITRE — repris de Récit
+   ══════════════════════════════════════════════════════════ */
+const newBtn = o => Object.assign({
+  id:auid(), label:'Découvrir', target:'url', url:'', ch:0, newTab:true,
+  place:'card', anchor:'bottom-center', x:50, y:88,
+  look:'theme',
+  font:'', size:0.72, weight:500, track:0.18, caps:true,
+  color:'#F2EFE9', bg:'#000000', bgAlpha:0, borderC:'#C9A227', borderW:1,
+  radius:999, padX:2, padY:0.85, blur:0, shadow:0, shadowC:'#000000',
+  hoverBg:'#C9A227', hoverColor:'#0B1013'
+}, o||{});
+/* un chapitre d'une version précédente : son bouton unique devient le premier de la liste */
+function migrateCta(s){
+  if(!Array.isArray(s.btns)){
+    s.btns = [];
+    if(s.cta && s.cta.label) s.btns.push(newBtn({label:s.cta.label, url:s.cta.url||'',
+      target:'url', place:'anchor', anchor:'bottom-center', newTab:/^https?:/i.test(s.cta.url||'')}));
+  }
+  return s;
+}
+/* reprend l'apparence du style du site dans un bouton personnalisé */
+function themeToCustom(b){
+  const A=cfg.site.accent, S=cfg.card.btnSize||1, st=cfg.card.btnStyle;
+  Object.assign(b,{ look:'custom', size:+(0.65*S).toFixed(2), weight:+(cfg.card.btnWeight||400),
+    track:cfg.card.btnTrack===undefined?0.2:cfg.card.btnTrack, caps:true, color:cfg.site.text,
+    bg:A, bgAlpha:st==='solid'?1:st==='glass'?0.07:0, borderC:A, borderW:st==='bare'||st==='solid'?0:1,
+    radius:st==='solid'?3:st==='cut'||st==='bracket'?0:999, padX:+(2.2*S).toFixed(2), padY:+(0.95*S).toFixed(2),
+    hoverBg:A, hoverColor:cfg.env.bg });
+  if(st==='solid') b.color=cfg.env.bg;
+  if(st==='glass') b.blur=10;
+}
+let btnSel = 0;
+function colorEl(val,on){ const c=h('input',{type:'color'}); c.value=val; c.oninput=()=>on(c.value); return c; }
+function twoCol(a,b){ return h('div',{class:'row'},[h('div',{style:'flex:1;min-width:0'},a),h('div',{style:'flex:1;min-width:0'},b)]); }
+function renderBtnPanel(){
+  const box=$('btnPanel'); if(!box) return;
+  const s=migrateCta(cfg.sections[current]); box.innerHTML='';
+  if(btnSel>=s.btns.length) btnSel=s.btns.length-1;
+  const list=h('div',{class:'chips',style:'display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px'});
+  s.btns.forEach((b,k)=>{
+    const c=h('button',{text:(b.label||'(sans texte)').slice(0,18),onclick:()=>{ btnSel=k; renderBtnPanel(); }});
+    if(k===btnSel) c.setAttribute('aria-pressed','true'), c.style.borderColor='var(--clay)';
+    list.appendChild(c);
+  });
+  list.appendChild(h('button',{text:'+ Ajouter',onclick:()=>{ s.btns.push(newBtn()); btnSel=s.btns.length-1; btnsDirty(); renderBtnPanel(); }}));
+  box.appendChild(list);
+  const b=s.btns[btnSel];
+  if(!b){ box.appendChild(h('p',{class:'hint',text:'Aucun bouton sur ce chapitre.'})); return; }
+  const upd=()=>{ btnsDirty(); };
+  const re=()=>{ btnsDirty(); renderBtnPanel(); };
+  box.appendChild(h('label',{text:'Libellé'}));
+  const lab=h('input',{type:'text'}); lab.value=b.label; lab.oninput=()=>{ b.label=lab.value; upd(); }; lab.onchange=re;
+  box.appendChild(lab);
+  box.appendChild(h('label',{text:'Action'}));
+  box.appendChild(selectEl([['url','Ouvrir un lien'],['next','Chapitre suivant'],['prev','Chapitre précédent'],['top','Revenir au début'],['ch','Aller au chapitre…']],
+    b.target, v=>{ b.target=v; re(); }));
+  if(b.target==='url'){
+    const u=h('input',{type:'url',placeholder:'https://…'}); u.value=b.url; u.oninput=()=>{ b.url=u.value; upd(); };
+    box.appendChild(u);
+    const nt=h('label',{class:'sw'},[h('input',{type:'checkbox'}),document.createTextNode(' Dans un nouvel onglet')]);
+    nt.firstChild.checked=!!b.newTab; nt.firstChild.onchange=e=>{ b.newTab=e.target.checked; upd(); };
+    box.appendChild(nt);
+  }
+  if(b.target==='ch')
+    box.appendChild(selectEl(cfg.sections.map((c,k)=>[k,(k+1)+'. '+(c.title||c.eyebrow||'Chapitre')]), b.ch, v=>{ b.ch=+v; upd(); }));
+
+  box.appendChild(h('p',{class:'sndh',text:'Position'}));
+  box.appendChild(selectEl([['card','Sous le texte, dans le bloc'],['anchor','Accroché à l’écran'],['free','Placé librement']],
+    b.place, v=>{ b.place=v; re(); }));
+  if(b.place==='anchor'){
+    const grid=h('div',{style:'display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px'});
+    Object.keys(BTNAPI.BTN_ANCH).forEach(k=>{
+      const c=h('button',{text:{'top-left':'↖','top-center':'↑','top-right':'↗','middle-left':'←','center':'•','middle-right':'→','bottom-left':'↙','bottom-center':'↓','bottom-right':'↘'}[k],
+        title:k, onclick:()=>{ b.anchor=k; re(); }});
+      if(b.anchor===k) c.style.borderColor='var(--clay)';
+      grid.appendChild(c);
+    });
+    box.appendChild(grid);
+  }
+  if(b.place==='free'){
+    box.appendChild(twoCol(rangeEl('Horizontal',b.x,0,100,0.5,v=>v.toFixed(1)+' %',v=>{ b.x=v; upd(); }),
+                           rangeEl('Vertical',b.y,0,100,0.5,v=>v.toFixed(1)+' %',v=>{ b.y=v; upd(); })));
+    box.appendChild(h('p',{class:'hint',text:'En prévisualisation, tu peux aussi le glisser à la souris.'}));
+  }
+  if(b.place==='card')
+    box.appendChild(h('p',{class:'hint',text:'Il suit l’alignement du texte, et voyage avec lui dans un générique en perspective.'}));
+
+  box.appendChild(h('p',{class:'sndh',text:'Apparence'}));
+  box.appendChild(selectEl([['theme','Style des boutons du site'],['custom','Personnalisée']], b.look, v=>{
+    if(v==='custom' && b.look!=='custom') themeToCustom(b); else b.look=v; re(); }));
+  if(b.look==='custom'){
+    box.appendChild(h('label',{text:'Police'}));
+    box.appendChild(selectEl([['','Celle du site']].concat([...$('sFont').options].map(o=>o.value).filter(Boolean).map(f=>[f,f])), b.font, v=>{ b.font=v; if(v) ensureFont(v); upd(); }));
+    box.appendChild(twoCol(rangeEl('Taille',b.size,0.5,2.4,0.01,v=>v.toFixed(2)+' rem',v=>{ b.size=v; upd(); }),
+                           rangeEl('Graisse',b.weight,300,800,100,v=>v,v=>{ b.weight=v; upd(); })));
+    box.appendChild(twoCol(rangeEl('Interlettrage',b.track,0,0.5,0.01,v=>v.toFixed(2)+' em',v=>{ b.track=v; upd(); }),
+      [h('label',{class:'sw',style:'margin-top:20px'},[(()=>{ const c=h('input',{type:'checkbox'}); c.checked=!!b.caps; c.onchange=()=>{ b.caps=c.checked; upd(); }; return c; })(),document.createTextNode(' Capitales')])]));
+    box.appendChild(twoCol([h('label',{text:'Texte'}),colorEl(b.color,v=>{ b.color=v; upd(); })],
+                           [h('label',{text:'Fond'}),colorEl(b.bg,v=>{ b.bg=v; upd(); })]));
+    rangeEl('Opacité du fond',b.bgAlpha,0,1,0.01,pct,v=>{ b.bgAlpha=v; upd(); }).forEach(n=>box.appendChild(n));
+    box.appendChild(twoCol([h('label',{text:'Bordure'}),colorEl(b.borderC,v=>{ b.borderC=v; upd(); })],
+                           rangeEl('Épaisseur',b.borderW,0,6,1,v=>v+' px',v=>{ b.borderW=v; upd(); })));
+    rangeEl('Arrondi',b.radius,0,999,1,v=>v>=200?'pilule':v+' px',v=>{ b.radius=v; upd(); }).forEach(n=>box.appendChild(n));
+    box.appendChild(twoCol(rangeEl('Marge latérale',b.padX,0.2,5,0.05,v=>v.toFixed(2)+' rem',v=>{ b.padX=v; upd(); }),
+                           rangeEl('Marge verticale',b.padY,0.1,3,0.05,v=>v.toFixed(2)+' rem',v=>{ b.padY=v; upd(); })));
+    box.appendChild(twoCol(rangeEl('Flou derrière',b.blur,0,30,1,v=>v?v+' px':'aucun',v=>{ b.blur=v; upd(); }),
+                           rangeEl('Ombre',b.shadow,0,60,1,v=>v?v+' px':'aucune',v=>{ b.shadow=v; upd(); })));
+    box.appendChild(twoCol([h('label',{text:'Survol : fond'}),colorEl(b.hoverBg,v=>{ b.hoverBg=v; upd(); })],
+                           [h('label',{text:'Survol : texte'}),colorEl(b.hoverColor,v=>{ b.hoverColor=v; upd(); })]));
+  } else box.appendChild(h('p',{class:'hint',text:'Il suit le panneau « Style des boutons » du site. Passe en « Personnalisée » pour régler celui-ci à part.'}));
+  const dup=h('button',{text:'Dupliquer',onclick:()=>{ s.btns.splice(btnSel+1,0,Object.assign(JSON.parse(JSON.stringify(b)),{id:auid()})); btnSel++; re(); }});
+  const del=h('button',{text:'Supprimer',onclick:()=>{ s.btns.splice(btnSel,1); btnSel=Math.max(0,btnSel-1); re(); }});
+  box.appendChild(h('div',{class:'row',style:'margin-top:10px'},[dup,del]));
+}
+function btnsDirty(){ $('ovCard').dataset.bsig=''; $('ovBtns').dataset.sig=''; markDots(); }
+
+/* rendu dans l'aperçu : les boutons du bloc et ceux posés sur l'écran */
+function btnNode(b){
+  const n=document.createElement('a');
+  n.textContent=b.label;
+  if(b.look==='custom'){ n.className='ub'; n.style.cssText=BTNAPI.btnCss(b); }
+  else { n.className='cta'; applyBtnStyle(n, cfg.card); n.style.textTransform='uppercase'; }
+  return n;
+}
+function paintButtons(s, i, fade){
+  migrateCta(s);
+  const card=$('ovCard'), row=card.querySelector('.btnrow'), lay=$('ovBtns');
+  const sig=i+'|'+JSON.stringify(s.btns)+'|'+JSON.stringify(cfg.card)+cfg.site.accent;
+  if(row.dataset.sig!==sig){
+    row.dataset.sig=sig; row.textContent=''; lay.textContent='';
+    s.btns.forEach((b,k)=>{
+      const n=btnNode(b); n.dataset.k=k;
+      if(b.place==='card') row.appendChild(n);
+      else { n.style.position='absolute'; n.style.cssText+=';'+BTNAPI.btnPlace(b)+';pointer-events:auto;cursor:grab'; lay.appendChild(n); }
+    });
+    row.style.display = row.children.length ? '' : 'none';
+  }
+  lay.style.opacity = fade.toFixed(2);
+}
+/* en prévisualisation, un bouton posé sur l'écran se déplace à la souris */
+let btnDrag=null;
+/* le geste est suivi sur la fenêtre : la scène 3D, dessous, ne le vole pas */
+$('ovBtns').addEventListener('pointerdown', e=>{
+  const n=e.target.closest('a'); if(!n || mode!=='prev') return;
+  const b=cfg.sections[current].btns[+n.dataset.k]; if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  btnDrag={b, n, x0:e.clientX, y0:e.clientY, moved:false};
+  addEventListener('pointermove', btnMove, true);
+  addEventListener('pointerup', btnUp, true);
+});
+function btnMove(e){
+  if(!btnDrag) return;
+  e.preventDefault(); e.stopPropagation();
+  if(!btnDrag.moved && Math.abs(e.clientX-btnDrag.x0)+Math.abs(e.clientY-btnDrag.y0) < 4) return;
+  btnDrag.moved=true;
+  const r=$('overlay').getBoundingClientRect(), b=btnDrag.b;
+  b.place='free';
+  b.x=+Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)).toFixed(1);
+  b.y=+Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100)).toFixed(1);
+  const n=btnDrag.n; n.style.left=b.x+'%'; n.style.top=b.y+'%'; n.style.transform='translate(-50%,-50%)';
+}
+function btnUp(e){
+  removeEventListener('pointermove', btnMove, true);
+  removeEventListener('pointerup', btnUp, true);
+  if(btnDrag && btnDrag.moved){ e.stopPropagation(); btnSel=+btnDrag.n.dataset.k; btnsDirty(); renderBtnPanel(); }
+  btnDrag=null;
+}
+
+/* ══════════════════════════════════════════════════════════
    BOUCLE
    ══════════════════════════════════════════════════════════ */
 function resize(){
@@ -3513,45 +3914,56 @@ function buildSite(assetMap){
       (mk!=='none'?';-webkit-mask-image:'+mk+';mask-image:'+mk:'')+'"></div>';
   }).join('');
 
-  const flyHtml = [];
+  const flyHtml = [], btnStages = [];
+  /* un bouton : vers un lien, ou vers un chapitre du site */
+  const btnHtml = (b,i)=>{
+    const go = BTNAPI.btnGo(b,i,S.length);
+    const href = go===null ? esc(b.url||'#') : '#ch'+go;
+    const attrs = go===null ? ((b.newTab && /^https?:/i.test(b.url||''))?' target="_blank" rel="noopener"':'') : ' data-go="'+go+'"';
+    const cls = b.look==='custom' ? 'ub' : 'cta bt-'+cfg.card.btnStyle;
+    const st = (b.look==='custom' ? BTNAPI.btnCss(b) : '') + (b.place!=='card' ? BTNAPI.btnPlace(b) : '');
+    return '<a class="'+cls+'" href="'+href+'"'+attrs+(st?' style="'+esc(st)+'"':'')+'>'+esc(b.label)+'</a>';
+  };
+  const paras = t => esc(t).split('\n').join('<br>');
   const body = S.map((s,i)=>{
+    migrateCta(s);
+    const inCard = s.btns.filter(b=>b.place==='card').map(b=>btnHtml(b,i)).join('');
+    const onScreen = s.btns.filter(b=>b.place!=='card').map(b=>btnHtml(b,i)).join('');
+    if(onScreen) btnStages.push('<div class="btnstage" data-i="'+i+'">'+onScreen+'</div>');
+    const row = inCard ? '<div class="btnrow">'+inCard+'</div>' : '';
     const mk = maskFor(s);
     const lenSt = (s.len||1)!==1 ? ' style="min-height:'+(s.len*100)+'vh"' : '';
     const plate = (s.img.name && (s.img.layer||'back')==='front')
       ? '<div class="plate" style="background-image:url(assets/'+s.img.name+');opacity:'+s.img.opacity+
         ';filter:blur('+s.img.blur+'px);mix-blend-mode:'+(s.img.blend||'normal')+
         (mk!=='none'?';-webkit-mask-image:'+mk+';mask-image:'+mk:'')+'"></div>' : '';
-    const cta = s.cta.label
-      ? '<div class="ctawrap"><a class="cta bt-'+cfg.card.btnStyle+'" href="'+esc(s.cta.url||'#')+'"'+
-        (/^https?:/i.test(s.cta.url)?' target="_blank" rel="noopener"':'')+'>'+esc(s.cta.label)+'</a></div>' : '';
+    const cta = '';
     const bare = !String(s.eyebrow).trim() && !String(s.title).trim() && !String(s.body).trim();
     if(bare){
-      const solo = s.cta.label
-        ? '<div class="ctawrap solo"><a class="cta bt-'+cfg.card.btnStyle+'" href="'+esc(s.cta.url||'#')+'"'+
-          (/^https?:/i.test(s.cta.url)?' target="_blank" rel="noopener"':'')+'>'+esc(s.cta.label)+'</a></div>'
-        : '';
+      const solo = inCard ? '<div class="ctawrap solo">'+inCard+'</div>' : '';
       return '  <section class="ch center soloch" id="ch'+i+'" data-fx="'+s.fxAmt+'"'+lenSt+'>\n'+plate+solo+'  </section>';
     }
     if(isFly(s)){
       /* le bloc vole dans une scène fixe ; la section ne garde que l'espace
          de défilement, l'image de premier plan et le bouton */
+      const fst = '--fk:'+(+s.fly.size||1)+(s.fly.w?';width:'+s.fly.w+'%;max-width:none':'');
       flyHtml.push('<div class="flystage '+s.align+'" data-i="'+i+'" data-k="'+s.fly.kind+'" data-kk="'+(+s.fly.k||1)+'">'+
-        '<div class="card '+cfg.card.style+' fly in">'+
-        '<p class="eyebrow">'+esc(s.eyebrow)+'</p>'+
-        '<h2'+(cfg.text.gradient?' class="grad"':'')+'>'+esc(s.title)+'</h2>'+
-        '<p class="body">'+esc(s.body)+'</p></div></div>');
+        '<div class="card '+cfg.card.style+' fly in'+(s.fly.just?' just':'')+'" style="'+fst+'">'+
+        (String(s.eyebrow).trim()?'<p class="eyebrow">'+esc(s.eyebrow)+'</p>':'')+
+        (String(s.title).trim()?'<h2'+(cfg.text.gradient?' class="grad"':'')+'>'+esc(s.title)+'</h2>':'')+
+        '<p class="body">'+paras(s.body)+'</p>'+row+'</div></div>');
       return '  <section class="ch '+s.align+' flych" id="ch'+i+'" data-fx="'+s.fxAmt+'"'+lenSt+'>\n'+plate+cta+'  </section>';
     }
     const sp = SPLIT_KINDS.indexOf(R)>=0;
     const title = sp ? splitReveal(s.title,R) : esc(s.title);
     const bodyTxt = R==='type' ? '<span class="typed" data-txt="'+esc(s.body)+'"></span>'
-                  : sp ? splitReveal(s.body,R) : esc(s.body);
+                  : sp ? splitReveal(s.body,R) : paras(s.body);
     const w = R==='mask' ? (t=>'<span>'+t+'</span>') : (t=>t);
     return '  <section class="ch '+s.align+'" id="ch'+i+'" data-fx="'+s.fxAmt+'"'+lenSt+'>\n'+plate+
       '    <div class="card '+cfg.card.style+' rv-'+R+'">\n'+
       '      <p class="eyebrow">'+w(esc(s.eyebrow))+'</p>\n'+
       '      <h2'+(cfg.text.gradient?' class="grad"':'')+'>'+w(title)+'</h2>\n'+
-      '      <p class="body">'+w(bodyTxt)+'</p>\n'+
+      '      <p class="body">'+w(bodyTxt)+'</p>\n'+row+
       '    </div>\n'+cta+'  </section>';
   }).join('\n');
 
@@ -3562,8 +3974,9 @@ function buildSite(assetMap){
     inter:cfg.inter, text:cfg.text, degrade:cfg.site.degrade,
     imgOpacity:S.map(s=>s.img.opacity),
     spots:S.map(s=>s.spots||[]), assets:assetMap||null, baseK:baseK||1,
-    objects: objects.map(o=>({main:o.main, kind:o.kind, t:o.t, fx:o.fx, vis:o.vis, splat:SPLAT_RE.test(o.main)})),
+    objects: objects.map(o=>({main:o.main, kind:o.kind, t:o.t, fx:o.fx, vis:o.vis, splat:isSplatObj(o)})),
     audio: audioData(n => n && audioBin[n] ? 'assets/'+n : null),
+    assetNames: Object.keys(assetsBin),
     nCh: S.length
   });
 
@@ -3701,6 +4114,16 @@ cfg.inter.cursor?'@media (pointer:fine){body{cursor:none}a,button{cursor:none}}'
 '  mask-composite:exclude;animation:nbspin var(--nbs) linear infinite}',
 '.cta.bt-neon::after{filter:blur(8px);opacity:calc(.8*var(--glow))}',
 '.cta:focus-visible{outline:2px solid var(--accent);outline-offset:4px}',
+'.btnrow{margin-top:1.4rem;display:flex;flex-wrap:wrap;gap:.7rem;align-items:center}',
+'.ch.center .btnrow,.flystage.center .btnrow{justify-content:center}',
+'.btnstage{position:fixed;inset:0;z-index:3;pointer-events:none;visibility:hidden;opacity:0}',
+'.btnstage a{position:absolute;pointer-events:auto;white-space:nowrap}',
+'.ub{display:inline-block;text-decoration:none;line-height:1.2;transition:background .3s,color .3s,border-color .3s}',
+'.ub:hover{background:var(--hbg)!important;color:var(--hc)!important}',
+'.card.fly .eyebrow{font-size:calc(.7rem * var(--fk,1))}',
+'.card.fly h2{font-size:calc(clamp(2.1rem,6vw,4rem) * var(--fk,1))}',
+'.card.fly .body{font-size:calc(clamp(1rem,1.6vw,1.15rem) * var(--fk,1));max-width:none}',
+'.card.fly.just .body{text-align:justify;text-align-last:center}',
 '.flystage{position:fixed;inset:0;z-index:1;display:flex;align-items:center;padding:0 7vw;pointer-events:none;visibility:hidden;overflow:hidden}',
 '.flystage.center{justify-content:center;text-align:center}.flystage.right{justify-content:flex-end}',
 '.card.fly{opacity:0;transition:none;will-change:transform,opacity;max-width:min(34rem,86vw)}',
@@ -3740,10 +4163,13 @@ cfg.inter.cursor?'@media (pointer:fine){body{cursor:none}a,button{cursor:none}}'
 '<link href="https://fonts.googleapis.com/css2?family='+encodeURIComponent(cfg.site.font)+':wght@300;400;600'+
   (cfg.site.titleFont && cfg.site.titleFont!==cfg.site.font
     ? '&family='+encodeURIComponent(cfg.site.titleFont)+':wght@300;400;600' : '')+
+  [...new Set(cfg.sections.flatMap(s=>(s.btns||[]).filter(b=>b.look==='custom'&&b.font).map(b=>b.font)))]
+    .filter(f=>f!==cfg.site.font&&f!==cfg.site.titleFont)
+    .map(f=>'&family='+encodeURIComponent(f)+':wght@300;400;500;600;700').join('')+
   '&display=swap" rel="stylesheet">\n'+
 '<style>\n'+css+'\n</style>\n</head>\n<body>\n'+
 '<div id="load">Chargement</div>\n<div id="backs">'+backs+'</div>\n<div id="bg"></div>\n'+
-'<svg id="spots" aria-hidden="true"></svg>\n'+flyHtml.join('\n')+'\n'+
+'<svg id="spots" aria-hidden="true"></svg>\n'+flyHtml.join('\n')+'\n'+btnStages.join('\n')+'\n'+
 (cfg.inter.cursor?'<div id="cur"></div>\n':'')+nav+'\n<main>\n'+body+'\n</main>\n\n'+
 '<script type="importmap">\n{"imports":{\n'+
 '  "three":"https://unpkg.com/three@0.160.0/build/three.module.js",\n'+
@@ -3819,10 +4245,16 @@ ENGINE,
 "const A = C.assets || null;",
 "const mgr = new THREE.LoadingManager();",
 "if(A) mgr.setURLModifier(function(u){",
-"  if(/^(blob|data|https?):/.test(u) && u.indexOf('blob:null/')!==0) return u;",
-"  var n = decodeURIComponent(String(u).split(/[\\\\\\/]/).pop());",
+"  var n = String(u).split('?')[0].split('/').pop(); try{ n = decodeURIComponent(n); }catch(e){}",
 "  return A[n] || u;",
 "});",
+"if(!A && C.assetNames){",
+"  const AN = {}; C.assetNames.forEach(function(n){ AN[n] = 'assets/' + n; });",
+"  mgr.setURLModifier(function(u){",
+"    var n = String(u).split('?')[0].split('/').pop(); try{ n = decodeURIComponent(n); }catch(e){}",
+"    return AN[n] || u;",
+"  });",
+"}",
 "function resolve(name){ return A ? (A[name] || name) : ('assets/' + name); }",
 "let pending = C.objects.length;",
 "function done(){ if(--pending <= 0) document.getElementById('load').classList.add('gone'); }",
@@ -3853,23 +4285,21 @@ ENGINE,
 "  }",
 "  done();",
 "}",
+LOAD3D_JS,
 "let SplatLib = null;",
 "async function loadSplat(o){",
 "  if(!SplatLib) SplatLib = await import('https://unpkg.com/@mkkellogg/gaussian-splats-3d@0.4.7/build/gaussian-splats-3d.module.js');",
 "  var v = new SplatLib.DropInViewer({gpuAcceleratedSort:false, sharedMemoryForWorkers:false, halfPrecisionCovariancesOnGPU:false});",
-"  var fmt = /\\\\.ksplat$/i.test(o.main) ? 1 : (/\\\\.ply$/i.test(o.main) ? 2 : 0);",
+"  var fmt = splatFormat(o.kind);",
 "  await v.addSplatScene(resolve(o.main), {format:fmt, splatAlphaRemovalThreshold:5, showLoadingUI:false});",
 "  return v;",
 "}",
 "C.objects.forEach(function(o){",
 "  var url = resolve(o.main);",
 "  if(o.splat){ loadSplat(o).then(function(v){ seat(o, v, [], true); }).catch(fail); return; }",
-"  if(o.kind==='glb'||o.kind==='gltf'){",
-"    var d = new DRACOLoader(); d.setDecoderPath('https://unpkg.com/three@0.160.0/examples/jsm/libs/draco/');",
-"    var l = new GLTFLoader(mgr); l.setDRACOLoader(d);",
-"    l.load(url, function(g){ seat(o, g.scene, g.animations, false); }, undefined, fail);",
-"  } else if(o.kind==='fbx'){ new FBXLoader(mgr).load(url, function(x){ seat(o, x, x.animations, false); }, undefined, fail); }",
-"  else if(o.kind==='obj'){ new OBJLoader(mgr).load(url, function(x){ seat(o, x, [], false); }, undefined, fail); }",
+"  if(MESH_EXT.indexOf(o.kind)>=0){",
+"    load3D(THREE, url, o.kind, {manager:mgr, renderer:renderer}).then(function(r){ seat(o, r.root, r.clips, false); }).catch(fail);",
+"  }",
 "  else { import(url).then(async function(m){",
 "    var out = typeof m.default==='function' ? await m.default(THREE) : (m.default||m.scene||m.model);",
 "    if(out && out.isObject3D) seat(o, out, out.animations||[], false); else fail('module invalide');",
@@ -3977,6 +4407,15 @@ FLY_JS,
 "  for(let i=0;i<a.length-1;i++) if(y <= a[i+1]) return i + (y - a[i]) / (a[i+1] - a[i]);",
 "  return a.length - 1;",
 "}",
+"const bstages = [].slice.call(document.querySelectorAll('.btnstage'));",
+"document.addEventListener('click', function(e){",
+"  const a = e.target.closest ? e.target.closest('[data-go]') : null;",
+"  if(!a) return;",
+"  e.preventDefault();",
+"  if(!anch) anch = anchors();",
+"  const k = Math.max(0, Math.min(anch.length-1, +a.dataset.go));",
+"  scrollTo({top: anch[k], behavior: 'smooth'});",
+"});",
 "const flys = [].slice.call(document.querySelectorAll('.flystage')).map(function(s){",
 "  return {st:s, i:+s.dataset.i, kind:s.dataset.k, k:+s.dataset.kk || 1, card:s.querySelector('.card')};",
 "});",
@@ -4046,6 +4485,13 @@ FLY_JS,
 "    drawSpots(spotSvg, list, projSpot, fade);",
 "  }",
   "  if(AUD.isOn()){ const cq = chapterAt(prog, C.nCh); AUD.update(cq.i, cq.q); }",
+"  if(bstages.length){",
+"    const xx = prog * N;",
+"    bstages.forEach(function(b){",
+"      const o = Math.max(0, 1 - Math.abs(xx - (+b.dataset.i)) * 2.2);",
+"      b.style.opacity = o.toFixed(2); b.style.visibility = o > 0.01 ? 'visible' : 'hidden';",
+"    });",
+"  }",
 "  if(flys.length){",
 "    const fq = chapterAt(prog, C.nCh);",
 "    flys.forEach(function(f){",

@@ -26,11 +26,17 @@ aside{display:flex;flex-direction:column;gap:22px;min-height:0}
 .etapes li.cours{color:var(--texte)} .etapes li.cours::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:auto;align-self:center;box-shadow:0 0 10px var(--accent)}
 #journal{flex:1;overflow:auto;font-size:12px;color:var(--doux);border-top:1px solid var(--ligne);padding-top:12px;min-height:80px}
 #journal div{margin-bottom:6px} #journal i{color:var(--or);font-style:normal}
-main{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:28px}
-.holo{position:relative;width:min(34vh,300px);aspect-ratio:1}
-.holo i{position:absolute;inset:0;border-radius:50%;border:1px solid var(--accent);opacity:.35;transition:border-color .6s}
-.holo i:nth-child(2){inset:12%;opacity:.55} .holo i:nth-child(3){inset:26%;background:radial-gradient(circle,var(--accent) 0,transparent 70%);opacity:.25;border:0}
-.holo span{position:absolute;right:-8%;top:8%;font:500 10px Inter;letter-spacing:.28em;color:var(--or);border-bottom:1px solid var(--or);padding:0 0 4px 30px}
+main{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:18px}
+.holo{position:relative;width:100%;flex:1;min-height:260px;max-height:64vh}
+.holo canvas{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent 98%);mask-image:linear-gradient(to bottom,#000 72%,transparent 98%)}
+.anneaux{position:absolute;left:50%;top:50%;width:min(34vh,300px);aspect-ratio:1;translate:-50% -50%;display:none}
+.sans3d .anneaux{display:block}
+.anneaux i{position:absolute;inset:0;border-radius:50%;border:1px solid var(--accent);opacity:.35;transition:border-color .6s}
+.anneaux i:nth-child(2){inset:12%;opacity:.55} .anneaux i:nth-child(3){inset:26%;background:radial-gradient(circle,var(--accent) 0,transparent 70%);opacity:.25;border:0}
+.holo span{position:absolute;left:calc(50% + min(15vh,140px));top:14%;font:500 10px Inter;letter-spacing:.28em;color:var(--or);border-bottom:1px solid var(--or);padding:0 0 4px 30px;white-space:nowrap}
+.holo span::before{content:"";position:absolute;left:0;bottom:-1px;width:26px;border-bottom:1px solid var(--or);transform-origin:left;rotate:35deg}
+#chargement{position:absolute;left:50%;top:50%;translate:-50% -50%;font:500 10px Inter;letter-spacing:.28em;text-transform:uppercase;color:var(--doux);transition:opacity .8s}
+#chargement.fini{opacity:0;pointer-events:none}
 #soustitre{max-width:760px;min-height:3.2em;text-align:center;font:300 clamp(20px,2.1vw,28px)/1.35 "Cormorant Garamond",serif}
 footer{grid-column:1/3;display:flex;gap:12px;align-items:center;border-top:1px solid var(--ligne);padding-top:16px}
 input{flex:1;background:transparent;border:0;border-bottom:1px solid var(--ligne);color:var(--texte);font:300 17px Inter;padding:10px 2px;outline:none}
@@ -40,25 +46,29 @@ button:hover{border-color:var(--accent);color:var(--accent)} button.actif{backgr
 button:disabled{opacity:.4;cursor:default}
 details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100%;margin-top:4px}
 @media (max-width:760px){body{overflow:auto}.cadre{grid-template-columns:1fr;padding:16px;height:auto}header,footer{grid-column:1}footer{flex-wrap:wrap}}
+#liaison{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(2,3,6,.82);backdrop-filter:blur(4px);cursor:pointer;text-align:center}
+#liaison b{display:block;font:300 clamp(26px,3vw,40px)/1.2 "Cormorant Garamond",serif;margin:14px 0 10px;color:var(--texte)}
+#liaison small{font:500 11px Inter;letter-spacing:.28em;text-transform:uppercase;color:var(--cyan);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
 </style>
 </head>
 <body>
 <canvas id="etoiles"></canvas>
 <div class="cadre">
   <header>
-    <div><div class="surtitre">Protocole SYNAPSE-2144 · console d'essai</div><h1>Odyssée Intracérébrale</h1></div>
+    <div><div class="surtitre">Protocole SYNAPSE-2144 · console</div><h1>Odyssée Intracérébrale</h1></div>
     <div id="chrono">60:00</div>
   </header>
   <aside>
     <ol class="etapes" id="etapes"></ol>
     <div id="journal"></div>
     <details><summary>Réglages du worker</summary>
-      <label>Adresse<input id="url" placeholder="https://obs-synapse.alterpaces1.workers.dev/"></label>
+      <label>Adresse<input id="url" placeholder="https://obs-synapse.xxx.workers.dev/"></label>
       <label>Secret<input id="secret" type="password"></label>
     </details>
   </aside>
   <main>
-    <div class="holo" id="holo"><i></i><i></i><i></i><span>I.A. OBS</span></div>
+    <div class="holo" id="holo"><div class="anneaux" id="anneaux"><i></i><i></i><i></i></div><span>I.A. OBS</span><div id="chargement">Initialisation de l'hologramme</div></div>
     <div id="soustitre">Je reste connectée à vos fréquences, équipage.</div>
   </main>
   <footer>
@@ -86,14 +96,15 @@ OBS.configurer({
   onTexte: (t) => { $('soustitre').textContent = t; },
   onChrono: (s) => { $('chrono').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); document.body.classList.toggle('final', s <= 300 && OBS.etat.en_cours); },
   onEvenement: (e) => {
+    dispatchEvent(new CustomEvent('obs-evenement', { detail: e }));   // Cynthia réagit (sourire, pensive, triste…)
     const T = { code_valide: `Code validé · étape ${e.etape}`, indice: `Indice ${e.niveau}/3 · étape ${e.etape}${e.spontane ? ' (spontané)' : ''}`, extraction: 'Extraction lancée', victoire: 'Victoire', temps_ecoule: 'Temps écoulé', presque: 'Dose juste, code incomplet', trop_tot: 'Extraction demandée trop tôt', debrief_fini: 'Débriefing terminé' };
     log(`<i>${new Date().toLocaleTimeString('fr-FR')}</i> ${T[e.type] || e.type}`); majEtapes();
   },
   onErreur: (e) => log('⚠ ' + (e.message || e)),
 });
 majEtapes();
-$('go').onclick = () => { conf(); const eq = $('msg').value.trim(); $('msg').value = ''; OBS.demarrer(eq); log('<i>Départ</i> chrono lancé' + (eq ? ' · équipe ' + eq.replace(/</g, '&lt;') : '')); };
-$('raz').onclick = () => { OBS.reinitialiser(); $('journal').innerHTML = ''; majEtapes(); $('soustitre').textContent = 'Je reste connectée à vos fréquences, équipage.'; };
+$('go').onclick = () => { conf(); const eq = $('msg').value.trim(); $('msg').value = ''; OBS.demarrer(eq); dispatchEvent(new Event('obs-demarre')); log('<i>Départ</i> chrono lancé' + (eq ? ' · équipe ' + eq.replace(/</g, '&lt;') : '')); };
+$('raz').onclick = () => { OBS.reinitialiser(); setTimeout(() => dispatchEvent(new Event('obs-raz')), 50); $('journal').innerHTML = ''; majEtapes(); $('soustitre').textContent = 'Je reste connectée à vos fréquences, équipage.'; };
 $('msg').onkeydown = async (ev) => { if (ev.key !== 'Enter' || !ev.target.value.trim()) return; const t = ev.target.value; ev.target.value = ''; log('<i>Équipage</i> ' + t.replace(/</g, '&lt;')); await OBS.envoyer(t); majEtapes(); };
 async function micro(on) {
   if (!(await OBS.micro.disponible())) { log('⚠ Whisper absent : micro indisponible'); return; }
@@ -103,13 +114,99 @@ async function micro(on) {
 $('mic').onclick = () => micro(!OBS.micro.enCours);
 addEventListener('keydown', (e) => { if (e.code === 'Space' && document.activeElement !== $('msg') && !e.repeat) { e.preventDefault(); micro(true); } });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && document.activeElement !== $('msg')) { e.preventDefault(); micro(false); } });
-/* l'anneau central réagit à la voix, comme la mâchoire de l'hologramme */
-(function anim() { const a = OBS.amplitude(); $('holo').style.transform = `scale(${1 + a * 0.08})`; $('holo').style.filter = `brightness(${1 + a * 0.9})`; requestAnimationFrame(anim); })();
+/* sans 3D (modèle introuvable, page ouverte en double-clic…) : les anneaux réagissent à la voix */
+(function anim() { if (document.body.classList.contains('sans3d')) { const a = OBS.amplitude(); $('anneaux').style.transform = `scale(${1 + a * 0.08})`; $('anneaux').style.filter = `brightness(${1 + a * 0.9})`; } requestAnimationFrame(anim); })();
 /* champ d'étoiles discret */
 (() => { const c = $('etoiles'), g = c.getContext('2d'); let S = [];
   const fit = () => { c.width = innerWidth; c.height = innerHeight; S = Array.from({ length: 160 }, () => ({ x: Math.random() * c.width, y: Math.random() * c.height, r: Math.random() * 1.2, v: 0.02 + Math.random() * 0.08 })); };
   fit(); addEventListener('resize', fit);
   (function f() { g.clearRect(0, 0, c.width, c.height); for (const s of S) { s.x -= s.v; if (s.x < 0) s.x = c.width; g.fillStyle = `rgba(200,230,255,${0.25 + s.r / 2})`; g.fillRect(s.x, s.y, s.r, s.r); } requestAnimationFrame(f); })(); })();
+</script>
+<script src="audio/audio-obs.js"></script>
+<script src="obs-visage.js"></script>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
+<script type="module">
+/* Cynthia : le corps en combinaison + la tête d'OBS (avatar/patient_cynthia.glb), animée par avatar.js comme les patients :
+   voix Piper, lèvres, émotions, gestes des bras et mouvements capturés (avatar/gestes).
+   Par-dessus, une copie « hologramme » du modèle à la même place (même rendu que l'ancienne tête).
+   Dossier autonome de l'escape game : tout est ici (avatar/, voix/, lib/three/), rien ne dépend de l'outil patient.
+   Réglages dans l'adresse : ?vue=visage | buste | corps   ?holo=0 (sans hologramme)   ?modele=avatar/autre.glb
+   */
+const zone = document.getElementById('holo'), info = document.getElementById('chargement');
+const q = new URLSearchParams(location.search);
+const sans3d = (m) => { document.body.classList.add('sans3d'); info.textContent = m; console.warn('Cynthia :', m); };
+if (location.protocol === 'file:') sans3d('Ouvrir la page via un petit serveur local pour voir Cynthia');
+else try {
+  info.textContent = 'Initialisation de Cynthia';
+  const { createAvatar } = await import('./avatar/avatar.js');
+  const A = await createAvatar(zone, { glb: q.get('modele') || 'avatar/patient_cynthia.glb', background: null, interactive: false, view: 'buste', draco: 'lib/three/addons/libs/draco/' });
+  const THREE = A.THREE, scene = A.scene, corps = A.root;
+  window.Cynthia = A;
+  for (const s of A.sol || []) s.visible = false;                         // pas de carrelage : elle flotte dans la console
+  let rendu = null;
+  if (q.get('rendu') !== '0') try { rendu = (await import('./avatar/cynthia-rendu.js')).ameliorer(A); } catch (e) { console.warn('Rendu amélioré indisponible', e); }
+  A.voixSexe = 'Femme';
+  if (window.VoixLocale) { A.voixExterne = VoixLocale; VoixLocale.forcer && VoixLocale.forcer('F-siwis'); }
+
+  /* lumière de console : contre-jour cyan et halo de projecteur sous les pieds */
+  const couleur = new THREE.Color('#7fe3ff'), voulue = new THREE.Color();
+  const contre = new THREE.DirectionalLight(0x7fe3ff, rendu ? 0.7 : 1.6); contre.position.set(1.4, 2.2, -2); scene.add(contre);
+  const piedY = new THREE.Box3().setFromObject(corps).min.y;
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.35, 128), new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  halo.rotation.x = -Math.PI / 2; halo.position.y = piedY + 0.005; scene.add(halo);
+
+  /* double modèle : copie hologramme à la même place ; elle suit le squelette, et ses formes (bouche, émotions) sont recopiées à chaque image */
+  let holo = null;
+  if (q.get('holo') !== '0' && window.OBSVisage) {
+    holo = OBSVisage.hologramme(THREE, corps, { couleur: '#7fe3ff', force: rendu ? 0.3 : 0.55, lignes: 90, bas: piedY + 0.35 });
+    const orig = []; corps.traverse((n) => { if (n.isMesh) orig.push(n); });
+    const copies = []; holo.objet.traverse((n) => { if (n.isMesh) copies.push(n); });
+    copies.forEach((c, i) => { const o = orig[i]; if (!o) return; c.onBeforeRender = () => { c.visible = o.visible; const a = o.morphTargetInfluences, b = c.morphTargetInfluences; if (a && b) for (let k = 0; k < a.length; k++) b[k] = a[k]; }; });
+    holo.objet.position.set(0, 0, 0); holo.objet.rotation.set(0, 0, 0); holo.objet.scale.set(1, 1, 1);
+    corps.add(holo.objet);   // enfant du modèle : même place, se retourne avec lui
+  }
+
+  /* cadrage : buste (par défaut), visage, ou corps entier */
+  const vue = q.get('vue') || 'buste';
+  if (vue === 'corps') { const b = new THREE.Box3().setFromObject(corps), c = b.getCenter(new THREE.Vector3()); A.camera.position.set(c.x, c.y + 0.05, c.z + 3.6); A.camera.lookAt(c); }
+  else A.view(vue);
+
+  /* gestes capturés (Mixamo) : réactions automatiques aux émotions, mouvements de parole et de repos */
+  const clips = await A.gestes('avatar/gestes');
+
+  /* OBS parle avec la voix et la bouche de Cynthia */
+  OBS.configurer({ parler: (t) => A.say(t), arreter: () => A.stop() });
+
+  /* émotions sur les évènements de la partie */
+  let retour = null;
+  const ressentir = (e, sec) => { A.emotion = e; clearTimeout(retour); if (sec) retour = setTimeout(() => { A.emotion = 'neutre'; }, sec * 1000); };
+  window.OBSScene = { avatar: A, holo, scene, camera: A.camera, ressentir, sourire: (s = 3) => ressentir('joie', s), jouer: (c) => A.jouer(c), clips: Object.keys(clips || {}) };
+  addEventListener('obs-evenement', (ev) => {
+    const t = ev.detail.type;
+    if (t === 'code_valide') ressentir('joie', 4);
+    else if (t === 'victoire') ressentir('joie', 10);
+    else if (t === 'temps_ecoule') ressentir('tristesse', 8);
+    else if (t === 'indice') ressentir('doute', 3);
+    else if (t === 'presque' || t === 'trop_tot') ressentir('surprise', 2.5);
+  });
+
+  /* OBS réfléchit (requête au worker) : Cynthia prend un air pensif */
+  let pensait = false;
+  (function boucle(t0) {
+    requestAnimationFrame(boucle);
+    const now = performance.now() / 1000, dt = Math.min(0.1, now - (boucle.t || now)); boucle.t = now;
+    const occ = !!OBS.occupe && !A.speaking;
+    if (occ && !pensait && A.emotion === 'neutre') { clips && clips.Thinking && A.jouer('Thinking'); }
+    pensait = occ;
+    const amp = OBS.amplitude();
+    if ((boucle.k = (boucle.k || 0) - dt) <= 0) { boucle.k = 0.25; voulue.set(getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#7fe3ff'); }
+    couleur.lerp(voulue, 1 - Math.exp(-dt * 3));
+    halo.material.color.copy(couleur); halo.material.opacity = 0.35 + amp * 0.5; halo.scale.setScalar(1 + amp * 0.05);
+    contre.color.copy(couleur); if (rendu) { for (const l of rendu.rims) l.color.copy(couleur); rendu.bas.color.copy(couleur); rendu.bas.intensity = 0.5 + amp * 0.6; }
+    if (holo) { holo.maj(dt, amp); holo.uniforms.uCouleur.value.copy(couleur); holo.scintiller(OBS.occupe ? 0.6 : 0.15); }
+  })();
+  info.classList.add('fini');
+} catch (e) { console.error(e); sans3d('Cynthia introuvable : vérifier avatar/avatar.js et avatar/patient_cynthia.glb'); }
 </script>
 </body>
 </html>

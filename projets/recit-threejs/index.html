@@ -40,6 +40,9 @@
   .btn.primary:hover{background:var(--accent)}
   .btn.ghost{background:transparent}
   .btn.on{border-color:var(--accent);color:var(--accent)}
+  .seg3d{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px}
+  .seg3d .btn{padding:6px 2px;font-size:11px}
+  .obj3d{border:1px solid var(--line);border-radius:var(--r);padding:8px 8px 2px;margin-bottom:8px;background:var(--panel-2)}
   .grp{display:flex}
   .grp .btn{border-radius:0;margin-left:-1px}
   .grp .btn:first-child{border-radius:var(--r) 0 0 var(--r);margin-left:0}
@@ -623,7 +626,9 @@ function newChapter(type){
     vignette:0, blend:'normal',
     /* son propre au chapitre : musique héritée, remplacée ou coupée */
     music:{ mode:'inherit', asset:null, volume:0.35, fade:2 },
-    sfx:[] };
+    sfx:[],
+    /* image derrière le modèle ou les textes */
+    bgImg:{ asset:null, opacity:1, blur:0, extent:'full', fit:'cover' } };
   if(type==='model'){
     Object.assign(c,{ name:'Modèle 3D', asset:null, bg:'#0E1210',
       orbit:true, orbitDamp:0.09, orbitLimitX:55, orbitZoom:true,
@@ -635,7 +640,11 @@ function newChapter(type){
       /* effets repris d'Atelier : style de matière, particules, post-traitement */
       matFx:{ kind:'none', color:'#8FD3E8', power:2.4, opacity:0.85 },
       fx3d:{ type:'none', count:1200, speed:1, color:'#AECBDA', size:1 },
-      post3d:{ on:false, bloom:0.6, threshold:0.85, vignette:0.4, grain:0.06, ca:0.5 } });
+      post3d:{ on:false, bloom:0.6, threshold:0.85, vignette:0.4, grain:0.06, ca:0.5 },
+      /* fichiers qui accompagnent le modèle (bin, mtl, textures), objets en plus,
+         position libre du modèle, vues capturées dans l'aperçu */
+      sides:[], objs:[], mOffX:0, mOffZ:0, oScale:1,
+      camFix:null, camFromAt:[0,0,0], camToAt:[0,0,0] });
     c.beats=[ newBeat({kind:'title', text:'Le nom de la plante', at:0.1, posY:78}) ];
   }
   if(type==='video'){
@@ -856,11 +865,174 @@ function newSpot(p){
     at:0.12, span:0.7 };
 }
 
+/* ── chargement 3D commun à Atelier et à Récit ──────────────
+   Même texte dans les deux outils, dans l'éditeur et dans la page
+   exportée. Maillages : glTF/GLB (Draco, Meshopt, textures KTX2),
+   FBX, OBJ avec son MTL, STL, PLY, Collada, 3MF, USDZ, VRML, 3DS.
+   Les nuages gaussiens (splat, ksplat, spz, ply de splats) restent
+   confiés à la bibliothèque de splats de chaque outil : ce module dit
+   seulement s'il s'agit d'un splat et sous quel format. */
+var MESH_EXT = ['glb', 'gltf', 'fbx', 'obj', 'stl', 'ply', 'dae', '3mf', 'usdz', 'wrl', '3ds'];
+var SPLAT_EXT = ['splat', 'ksplat', 'spz'];
+var SIDE_EXT = ['bin', 'mtl', 'png', 'jpg', 'jpeg', 'webp', 'ktx2', 'tga', 'bmp', 'gif', 'dds', 'basis'];
+var DECODERS = 'https://unpkg.com/three@0.160.0/examples/jsm/libs/';
+function ext3D(name) {
+  var p = String(name || '').toLowerCase().split('?')[0].split('#')[0].split('.');
+  return p.length > 1 ? p.pop() : '';
+}
+/* Un PLY peut être un maillage, un nuage de points ou un nuage gaussien.
+   Seul l'en-tête le dit : un splat porte f_dc_0, scale_0 ou, compressé,
+   packed_position. */
+function plyHeaderIsSplat(text) {
+  var h = String(text).split('end_header')[0];
+  return h.indexOf('f_dc_0') >= 0 || h.indexOf('scale_0') >= 0 || h.indexOf('packed_position') >= 0;
+}
+function plyBytesAreSplat(bytes) {
+  var n = Math.min(bytes.length, 8192), s = '';
+  for (var i = 0; i < n; i++) s += String.fromCharCode(bytes[i]);
+  return plyHeaderIsSplat(s);
+}
+async function plyUrlIsSplat(url) {
+  var res = await fetch(url);
+  var buf = new Uint8Array(await res.arrayBuffer());
+  return plyBytesAreSplat(buf);
+}
+/* numéro de format attendu par @mkkellogg/gaussian-splats-3d 0.4.7 */
+function splatFormat(ext) {
+  return ext === 'ksplat' ? 1 : ext === 'ply' ? 2 : ext === 'spz' ? 3 : 0;
+}
+/* un matériau neutre pour les formats qui n'en apportent pas */
+function neutralMat(THREE, geo) {
+  return new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.72, metalness: 0.05,
+    vertexColors: !!(geo && geo.getAttribute && geo.getAttribute('color')),
+    side: THREE.DoubleSide });
+}
+function geoToObject(THREE, geo) {
+  if (!geo.getAttribute('normal') && geo.index) geo.computeVertexNormals();
+  /* le PLY indexe ses faces : sans index, ce sont des points */
+  if (geo.index) return new THREE.Mesh(geo, neutralMat(THREE, geo));
+  /* sans faces : un nuage de points (relevé, scan) */
+  geo.computeBoundingSphere();
+  var r = geo.boundingSphere ? geo.boundingSphere.radius : 1;
+  return new THREE.Points(geo, new THREE.PointsMaterial({ size: r / 260, sizeAttenuation: true,
+    vertexColors: !!geo.getAttribute('color'), color: geo.getAttribute('color') ? 0xffffff : 0xd9d6cc }));
+}
+async function load3D(THREE, url, ext, opt) {
+  opt = opt || {};
+  var mgr = opt.manager || THREE.DefaultLoadingManager;
+  var root = null, clips = [];
+  if (ext === 'glb' || ext === 'gltf') {
+    var G = await import('three/addons/loaders/GLTFLoader.js');
+    var D = await import('three/addons/loaders/DRACOLoader.js');
+    var l = new G.GLTFLoader(mgr);
+    var d = new D.DRACOLoader(); d.setDecoderPath(DECODERS + 'draco/');
+    l.setDRACOLoader(d);
+    try {
+      var M = await import('three/addons/libs/meshopt_decoder.module.js');
+      l.setMeshoptDecoder(M.MeshoptDecoder);
+    } catch (e) { console.warn('[3D] décodeur Meshopt indisponible', e); }
+    if (opt.renderer) {
+      try {
+        var K = await import('three/addons/loaders/KTX2Loader.js');
+        var k2 = new K.KTX2Loader(mgr); k2.setTranscoderPath(DECODERS + 'basis/');
+        k2.detectSupport(opt.renderer);
+        l.setKTX2Loader(k2);
+      } catch (e) { console.warn('[3D] textures KTX2 indisponibles', e); }
+    }
+    var g = await l.loadAsync(url);
+    root = g.scene || (g.scenes && g.scenes[0]); clips = g.animations || [];
+  } else if (ext === 'fbx') {
+    var F = await import('three/addons/loaders/FBXLoader.js');
+    root = await new F.FBXLoader(mgr).loadAsync(url); clips = root.animations || [];
+  } else if (ext === 'obj') {
+    var O = await import('three/addons/loaders/OBJLoader.js');
+    var text = await (await fetch(url)).text();
+    var ol = new O.OBJLoader(mgr);
+    /* le MTL nommé dans le fichier, s'il a été fourni avec lui */
+    var lines = text.split(String.fromCharCode(10)), mtl = opt.mtl || null;
+    for (var i = 0; i < lines.length && !mtl; i++) {
+      var ln = lines[i].trim();
+      if (ln.indexOf('mtllib ') === 0) mtl = ln.slice(7).trim();
+      if (i > 4000) break;
+    }
+    if (mtl) {
+      try {
+        var MT = await import('three/addons/loaders/MTLLoader.js');
+        var mats = await new MT.MTLLoader(mgr).loadAsync(mgr.resolveURL(url.slice(0, url.lastIndexOf('/') + 1) + mtl));
+        mats.preload(); ol.setMaterials(mats);
+      } catch (e) { console.warn('[3D] MTL « ' + mtl + ' » introuvable : matière neutre', e); }
+    }
+    root = ol.parse(text);
+    root.traverse(function (o) {
+      if (o.isMesh && (!o.material || (!o.material.map && !o.material.color))) o.material = neutralMat(THREE, o.geometry);
+    });
+  } else if (ext === 'stl') {
+    var S = await import('three/addons/loaders/STLLoader.js');
+    var sg = await new S.STLLoader(mgr).loadAsync(url);
+    var sm = new THREE.Mesh(sg, neutralMat(THREE, sg));
+    if (sg.hasColors) { sm.material.vertexColors = true; sm.material.color.set(0xffffff); }
+    root = new THREE.Group(); root.add(sm);
+  } else if (ext === 'ply') {
+    var P = await import('three/addons/loaders/PLYLoader.js');
+    var pg = await new P.PLYLoader(mgr).loadAsync(url);
+    root = new THREE.Group(); root.add(geoToObject(THREE, pg));
+  } else if (ext === 'dae') {
+    var C = await import('three/addons/loaders/ColladaLoader.js');
+    var c = await new C.ColladaLoader(mgr).loadAsync(url);
+    root = c.scene; clips = (c.scene && c.scene.animations) || [];
+  } else if (ext === '3mf') {
+    var T = await import('three/addons/loaders/3MFLoader.js');
+    root = await new T.ThreeMFLoader(mgr).loadAsync(url);
+    root.rotation.x = -Math.PI / 2;          /* 3MF est en Z vers le haut */
+    var w = new THREE.Group(); w.add(root); root = w;
+  } else if (ext === 'usdz') {
+    var U = await import('three/addons/loaders/USDZLoader.js');
+    root = await new U.USDZLoader(mgr).loadAsync(url);
+  } else if (ext === 'wrl') {
+    var V = await import('three/addons/loaders/VRMLLoader.js');
+    root = await new V.VRMLLoader(mgr).loadAsync(url);
+  } else if (ext === '3ds') {
+    var TD = await import('three/addons/loaders/TDSLoader.js');
+    root = await new TD.TDSLoader(mgr).loadAsync(url);
+  } else {
+    throw new Error('Format 3D non reconnu : .' + ext);
+  }
+  if (!root || !root.isObject3D) throw new Error('Le fichier .' + ext + ' ne contient aucune scène');
+  var meshes = 0;
+  root.traverse(function (o) {
+    if (o.isMesh || o.isPoints) meshes++;
+    /* sans normales, l'éclairage rend un maillage tout noir : on les calcule */
+    if (o.isMesh && o.geometry && o.geometry.getAttribute('position') && !o.geometry.getAttribute('normal'))
+      o.geometry.computeVertexNormals();
+  });
+  if (!meshes) throw new Error('Le fichier .' + ext + ' ne contient aucun maillage visible' +
+    (ext === 'usdz' ? ' (seuls les USDZ au format texte USDA sont lus ; réexporte en GLB)' : ''));
+  return { root: root, clips: clips };
+}
+/* gestionnaire de chargement : retrouve par son nom un fichier fourni
+   à côté (bin, textures, mtl), quel que soit le chemin écrit dedans */
+function filesManager(THREE, files) {
+  var m = new THREE.LoadingManager();
+  m.setURLModifier(function (u) {
+    if (!files) return u;
+    /* le dernier segment du chemin donne le nom : il marche aussi quand le
+       fichier principal est une adresse data:, à laquelle le chargeur a
+       collé le nom du fichier voisin */
+    var s = String(u);
+    var n = s.split('?')[0].split('/').pop();
+    n = n.split(String.fromCharCode(92)).pop();
+    try { n = decodeURIComponent(n); } catch (e) {}
+    return files[n] || files[n.replace(/[^A-Za-z0-9_.-]/g, '_')] || u;
+  });
+  return m;
+}
+
 /* ---------------- médias ---------------- */
 function assetKindOf(name){
   const e = name.toLowerCase().split('.').pop();
   if(e==='glb'||e==='gltf') return 'gltf';
   if(e==='obj') return 'obj';
+  if(['fbx','stl','dae','3mf','usdz','wrl','3ds'].indexOf(e)>=0) return e;
   if(e==='splat') return 'splat';
   if(e==='ksplat') return 'ksplat';
   if(e==='spz') return 'spz';
@@ -872,7 +1044,7 @@ function assetKindOf(name){
 }
 const KIND_OK = {
   video:['video'], image:['image'],
-  model:['gltf','obj','splat','ksplat','ply','spz']
+  model:['gltf','obj','fbx','stl','plymesh','dae','3mf','usdz','wrl','3ds','splat','ksplat','ply','spz']
 };
 function mimeOf(name,fallback){
   const e=name.toLowerCase().split('.').pop();
@@ -906,9 +1078,7 @@ async function attachAsset(ch,file){
       throw new Error('Format non pris en charge ici. Ce chapitre accepte : '+
         (ch.type==='video'?'MP4, MOV, WebM, OGV'
         :ch.type==='image'?'PNG, JPEG, WebP, AVIF, GIF, SVG'
-        :'GLB, glTF, OBJ, PLY, splat, ksplat')+'.');
-    if(kind==='spz')
-      toast('Le format spz n\u2019est pas lu par la bibliothèque de splats : convertissez-le en ply ou ksplat.','bad');
+        :'GLB, glTF, OBJ, FBX, STL, PLY, Collada, 3MF, USDZ, VRML, 3DS, splat, ksplat, spz')+'.');
     const key=uid();
     ASSETS.set(key,{ name:safeName(file.name), mime:mimeOf(file.name,file.type), kind, bytes, b64:null });
     if(ch.asset) dropAsset(ch.asset);
@@ -2205,6 +2375,7 @@ function applyChapterSettings() {
     el._ch = ch;
     if (ch.type === 'image') styleImage(el, ch);
     styleTreatment(el, ch);
+    styleBgImg(el, ch);
     if (ch.bg) el.style.background = ch.bg;
     if (el._veil) el._veil.style.opacity = ch.dim || 0;
     if (el._media && el._media.tagName === 'VIDEO') {
@@ -2284,6 +2455,19 @@ addEventListener('message', e => {
   if (m.type === 'recit:place') { placing = m.chapter; document.body.style.cursor = 'crosshair'; }
   if (m.type === 'recit:edit') { editMode = !!m.on; document.body.classList.toggle('editing', editMode); }
   if (m.type === 'recit:cancelPlace') { placing = null; document.body.style.cursor = ''; }
+  if (m.type === 'recit:scene') {
+    scene3d = { on: !!m.on, tool: m.tool || 'camera', target: m.target || 'main', chapter: m.chapter };
+    applyScene();
+  }
+  if (m.type === 'recit:capture') {
+    for (const [el, st] of gl) {
+      if (!st || typeof st === 'string' || el._ch.id !== m.chapter) continue;
+      const t = st.oc && st.sceneLive ? st.oc.target : (st.look || new st.THREE.Vector3());
+      const r3 = v => Math.round(v * 1000) / 1000;
+      parent.postMessage({ type: 'recit:view', chapter: m.chapter, slot: m.slot,
+        p: st.cam.position.toArray().map(r3), t: t.toArray().map(r3) }, '*');
+    }
+  }
   if (m.type === 'recit:goto') {
     let acc = 0;
     for (let i = 0; i < S.chapters.length; i++) {
@@ -2320,7 +2504,7 @@ function showGuides(x, y) {
 function hideGuides() { if (guideEl) guideEl.style.display = 'none'; }
 
 addEventListener('pointerdown', ev => {
-  if (!editMode || placing) return;
+  if (!editMode || placing || scene3d.on) return;
   const el = layers.find(l => l.dataset.on === '1');
   if (!el) return;
   const rect = el.getBoundingClientRect();
@@ -2551,6 +2735,387 @@ function flyStyle(kind, t, k, W, H, cx, cy, ew, eh) {
     }
   }
   return { tf: '', origin: '', op: 1 };
+}
+
+/* ── chargement 3D commun à Atelier et à Récit ──────────────
+   Même texte dans les deux outils, dans l'éditeur et dans la page
+   exportée. Maillages : glTF/GLB (Draco, Meshopt, textures KTX2),
+   FBX, OBJ avec son MTL, STL, PLY, Collada, 3MF, USDZ, VRML, 3DS.
+   Les nuages gaussiens (splat, ksplat, spz, ply de splats) restent
+   confiés à la bibliothèque de splats de chaque outil : ce module dit
+   seulement s'il s'agit d'un splat et sous quel format. */
+var MESH_EXT = ['glb', 'gltf', 'fbx', 'obj', 'stl', 'ply', 'dae', '3mf', 'usdz', 'wrl', '3ds'];
+var SPLAT_EXT = ['splat', 'ksplat', 'spz'];
+var SIDE_EXT = ['bin', 'mtl', 'png', 'jpg', 'jpeg', 'webp', 'ktx2', 'tga', 'bmp', 'gif', 'dds', 'basis'];
+var DECODERS = 'https://unpkg.com/three@0.160.0/examples/jsm/libs/';
+function ext3D(name) {
+  var p = String(name || '').toLowerCase().split('?')[0].split('#')[0].split('.');
+  return p.length > 1 ? p.pop() : '';
+}
+/* Un PLY peut être un maillage, un nuage de points ou un nuage gaussien.
+   Seul l'en-tête le dit : un splat porte f_dc_0, scale_0 ou, compressé,
+   packed_position. */
+function plyHeaderIsSplat(text) {
+  var h = String(text).split('end_header')[0];
+  return h.indexOf('f_dc_0') >= 0 || h.indexOf('scale_0') >= 0 || h.indexOf('packed_position') >= 0;
+}
+function plyBytesAreSplat(bytes) {
+  var n = Math.min(bytes.length, 8192), s = '';
+  for (var i = 0; i < n; i++) s += String.fromCharCode(bytes[i]);
+  return plyHeaderIsSplat(s);
+}
+async function plyUrlIsSplat(url) {
+  var res = await fetch(url);
+  var buf = new Uint8Array(await res.arrayBuffer());
+  return plyBytesAreSplat(buf);
+}
+/* numéro de format attendu par @mkkellogg/gaussian-splats-3d 0.4.7 */
+function splatFormat(ext) {
+  return ext === 'ksplat' ? 1 : ext === 'ply' ? 2 : ext === 'spz' ? 3 : 0;
+}
+/* un matériau neutre pour les formats qui n'en apportent pas */
+function neutralMat(THREE, geo) {
+  return new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.72, metalness: 0.05,
+    vertexColors: !!(geo && geo.getAttribute && geo.getAttribute('color')),
+    side: THREE.DoubleSide });
+}
+function geoToObject(THREE, geo) {
+  if (!geo.getAttribute('normal') && geo.index) geo.computeVertexNormals();
+  /* le PLY indexe ses faces : sans index, ce sont des points */
+  if (geo.index) return new THREE.Mesh(geo, neutralMat(THREE, geo));
+  /* sans faces : un nuage de points (relevé, scan) */
+  geo.computeBoundingSphere();
+  var r = geo.boundingSphere ? geo.boundingSphere.radius : 1;
+  return new THREE.Points(geo, new THREE.PointsMaterial({ size: r / 260, sizeAttenuation: true,
+    vertexColors: !!geo.getAttribute('color'), color: geo.getAttribute('color') ? 0xffffff : 0xd9d6cc }));
+}
+async function load3D(THREE, url, ext, opt) {
+  opt = opt || {};
+  var mgr = opt.manager || THREE.DefaultLoadingManager;
+  var root = null, clips = [];
+  if (ext === 'glb' || ext === 'gltf') {
+    var G = await import('three/addons/loaders/GLTFLoader.js');
+    var D = await import('three/addons/loaders/DRACOLoader.js');
+    var l = new G.GLTFLoader(mgr);
+    var d = new D.DRACOLoader(); d.setDecoderPath(DECODERS + 'draco/');
+    l.setDRACOLoader(d);
+    try {
+      var M = await import('three/addons/libs/meshopt_decoder.module.js');
+      l.setMeshoptDecoder(M.MeshoptDecoder);
+    } catch (e) { console.warn('[3D] décodeur Meshopt indisponible', e); }
+    if (opt.renderer) {
+      try {
+        var K = await import('three/addons/loaders/KTX2Loader.js');
+        var k2 = new K.KTX2Loader(mgr); k2.setTranscoderPath(DECODERS + 'basis/');
+        k2.detectSupport(opt.renderer);
+        l.setKTX2Loader(k2);
+      } catch (e) { console.warn('[3D] textures KTX2 indisponibles', e); }
+    }
+    var g = await l.loadAsync(url);
+    root = g.scene || (g.scenes && g.scenes[0]); clips = g.animations || [];
+  } else if (ext === 'fbx') {
+    var F = await import('three/addons/loaders/FBXLoader.js');
+    root = await new F.FBXLoader(mgr).loadAsync(url); clips = root.animations || [];
+  } else if (ext === 'obj') {
+    var O = await import('three/addons/loaders/OBJLoader.js');
+    var text = await (await fetch(url)).text();
+    var ol = new O.OBJLoader(mgr);
+    /* le MTL nommé dans le fichier, s'il a été fourni avec lui */
+    var lines = text.split(String.fromCharCode(10)), mtl = opt.mtl || null;
+    for (var i = 0; i < lines.length && !mtl; i++) {
+      var ln = lines[i].trim();
+      if (ln.indexOf('mtllib ') === 0) mtl = ln.slice(7).trim();
+      if (i > 4000) break;
+    }
+    if (mtl) {
+      try {
+        var MT = await import('three/addons/loaders/MTLLoader.js');
+        var mats = await new MT.MTLLoader(mgr).loadAsync(mgr.resolveURL(url.slice(0, url.lastIndexOf('/') + 1) + mtl));
+        mats.preload(); ol.setMaterials(mats);
+      } catch (e) { console.warn('[3D] MTL « ' + mtl + ' » introuvable : matière neutre', e); }
+    }
+    root = ol.parse(text);
+    root.traverse(function (o) {
+      if (o.isMesh && (!o.material || (!o.material.map && !o.material.color))) o.material = neutralMat(THREE, o.geometry);
+    });
+  } else if (ext === 'stl') {
+    var S = await import('three/addons/loaders/STLLoader.js');
+    var sg = await new S.STLLoader(mgr).loadAsync(url);
+    var sm = new THREE.Mesh(sg, neutralMat(THREE, sg));
+    if (sg.hasColors) { sm.material.vertexColors = true; sm.material.color.set(0xffffff); }
+    root = new THREE.Group(); root.add(sm);
+  } else if (ext === 'ply') {
+    var P = await import('three/addons/loaders/PLYLoader.js');
+    var pg = await new P.PLYLoader(mgr).loadAsync(url);
+    root = new THREE.Group(); root.add(geoToObject(THREE, pg));
+  } else if (ext === 'dae') {
+    var C = await import('three/addons/loaders/ColladaLoader.js');
+    var c = await new C.ColladaLoader(mgr).loadAsync(url);
+    root = c.scene; clips = (c.scene && c.scene.animations) || [];
+  } else if (ext === '3mf') {
+    var T = await import('three/addons/loaders/3MFLoader.js');
+    root = await new T.ThreeMFLoader(mgr).loadAsync(url);
+    root.rotation.x = -Math.PI / 2;          /* 3MF est en Z vers le haut */
+    var w = new THREE.Group(); w.add(root); root = w;
+  } else if (ext === 'usdz') {
+    var U = await import('three/addons/loaders/USDZLoader.js');
+    root = await new U.USDZLoader(mgr).loadAsync(url);
+  } else if (ext === 'wrl') {
+    var V = await import('three/addons/loaders/VRMLLoader.js');
+    root = await new V.VRMLLoader(mgr).loadAsync(url);
+  } else if (ext === '3ds') {
+    var TD = await import('three/addons/loaders/TDSLoader.js');
+    root = await new TD.TDSLoader(mgr).loadAsync(url);
+  } else {
+    throw new Error('Format 3D non reconnu : .' + ext);
+  }
+  if (!root || !root.isObject3D) throw new Error('Le fichier .' + ext + ' ne contient aucune scène');
+  var meshes = 0;
+  root.traverse(function (o) {
+    if (o.isMesh || o.isPoints) meshes++;
+    /* sans normales, l'éclairage rend un maillage tout noir : on les calcule */
+    if (o.isMesh && o.geometry && o.geometry.getAttribute('position') && !o.geometry.getAttribute('normal'))
+      o.geometry.computeVertexNormals();
+  });
+  if (!meshes) throw new Error('Le fichier .' + ext + ' ne contient aucun maillage visible' +
+    (ext === 'usdz' ? ' (seuls les USDZ au format texte USDA sont lus ; réexporte en GLB)' : ''));
+  return { root: root, clips: clips };
+}
+/* gestionnaire de chargement : retrouve par son nom un fichier fourni
+   à côté (bin, textures, mtl), quel que soit le chemin écrit dedans */
+function filesManager(THREE, files) {
+  var m = new THREE.LoadingManager();
+  m.setURLModifier(function (u) {
+    if (!files) return u;
+    /* le dernier segment du chemin donne le nom : il marche aussi quand le
+       fichier principal est une adresse data:, à laquelle le chargeur a
+       collé le nom du fichier voisin */
+    var s = String(u);
+    var n = s.split('?')[0].split('/').pop();
+    n = n.split(String.fromCharCode(92)).pop();
+    try { n = decodeURIComponent(n); } catch (e) {}
+    return files[n] || files[n.replace(/[^A-Za-z0-9_.-]/g, '_')] || u;
+  });
+  return m;
+}
+
+/* ---------- plusieurs objets, mise en scène, image de fond ---------- */
+/* type d'asset -> extension pour le chargeur commun ; null = nuage gaussien */
+function meshExtOf(k) {
+  if (k === 'plymesh') return 'ply';
+  if (k === 'gltf') return 'gltf';
+  return (k && k !== 'ply' && MESH_EXT.indexOf(k) >= 0) ? k : null;
+}
+const SPLAT_OPTS = { gpuAcceleratedSort: false, sharedMemoryForWorkers: false, dynamicScene: true,
+  antialiased: true, sphericalHarmonicsDegree: 0 };
+/* un objet ramené à la taille du modèle principal (1,6), centré sur l'origine */
+function fitSize(THREE, obj) {
+  const bb = new THREE.Box3().setFromObject(obj);
+  const size = bb.getSize(new THREE.Vector3()), ctr = bb.getCenter(new THREE.Vector3());
+  const k = 1.6 / (Math.max(size.x, size.y, size.z) || 1);
+  obj.scale.multiplyScalar(k);
+  obj.position.sub(ctr.multiplyScalar(k));
+  return obj;
+}
+async function loadExtra(st, o, files) {
+  const THREE = st.THREE, holder = new THREE.Group();
+  holder.userData.objId = o.id;
+  const ext = meshExtOf(o.kind);
+  if (ext) {
+    const r = await load3D(THREE, o.src, ext, { manager: filesManager(THREE, files), renderer: st.renderer });
+    holder.add(fitSize(THREE, r.root));
+    holder.userData.mesh = true;
+  } else {
+    const GS = await import('gaussian-splats-3d');
+    const v = new GS.DropInViewer(Object.assign({ renderMode: GS.RenderMode.Always }, SPLAT_OPTS));
+    await v.addSplatScene(o.src, { format: splatFormat(o.kind), showLoadingUI: false,
+      progressiveLoad: false, splatAlphaRemovalThreshold: o.splatAlpha == null ? 5 : o.splatAlpha });
+    holder.add(v);
+  }
+  return holder;
+}
+/* les objets en plus : chargés ou retirés au fil des retouches, placés à chaque image */
+function syncObjs(st, ch) {
+  const list = (ch.objs || []).filter(o => o.src);
+  const sig = list.map(o => o.id + '=' + o.src).join('|');
+  if (sig !== st.objSig) {
+    st.objSig = sig;
+    for (const [id, rec] of st.objs) {
+      if (list.some(o => o.id === id && o.src === rec.src)) continue;
+      if (rec.holder) { if (st.tc && st.tc.object === rec.holder) st.tc.detach(); st.pivot.remove(rec.holder); }
+      st.objs.delete(id);
+    }
+    list.forEach(o => {
+      if (st.objs.has(o.id)) return;
+      const rec = { src: o.src, holder: null };
+      st.objs.set(o.id, rec);
+      loadExtra(st, o, ch.files || {}).then(hd => {
+        if (st.objs.get(o.id) !== rec) return;
+        rec.holder = hd; st.pivot.add(hd); st.sigM = '';
+        if (scene3d.on) applyScene();
+        request();
+      }).catch(e => {
+        console.error('[Récit] objet non chargé : ' + (o.name || o.id), e);
+        rec.failed = String(e && e.message || e);
+      });
+    });
+  }
+  const D = Math.PI / 180;
+  (ch.objs || []).forEach(o => {
+    const rec = st.objs.get(o.id);
+    if (!rec || !rec.holder || (st.tc && st.tc.dragging && st.tc.object === rec.holder)) return;
+    const p = o.pos || [0, 0, 0], r = o.rot || [0, 0, 0];
+    rec.holder.position.set(p[0], p[1], p[2]);
+    rec.holder.rotation.set(r[0] * D, r[1] * D, r[2] * D);
+    rec.holder.scale.setScalar(Math.max(0.01, o.scale || 1));
+  });
+}
+/* la caméra du chapitre : trajet, vue fixe capturée, ou vue par défaut */
+function placeCamera(st, ch, q) {
+  const v3 = (a, d) => Array.isArray(a) && a.length === 3 ? a : d;
+  let p, t;
+  if (ch.camPath && ch.camFrom && ch.camTo) {
+    const e = ch.camEase === 'linear' ? q
+            : ch.camEase === 'inOut' ? (q < .5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2)
+            : 1 - Math.pow(1 - q, 3);
+    const a = ch.camFrom, b = ch.camTo, ta = v3(ch.camFromAt, [0, 0, 0]), tb = v3(ch.camToAt, [0, 0, 0]);
+    p = [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * e);
+    t = [0, 1, 2].map(i => ta[i] + (tb[i] - ta[i]) * e);
+  } else if (ch.camFix && ch.camFix.p) {
+    p = ch.camFix.p.slice(); t = v3(ch.camFix.t, [0, 0, 0]).slice();
+  } else {
+    p = [0, 0.15, ch.camDist || 3.4]; t = [0, 0, 0];
+  }
+  /* Alt + molette du visiteur : on avance le long de la visée */
+  const dx = p[0] - t[0], dy = p[1] - t[1], dz = p[2] - t[2];
+  const len = Math.hypot(dx, dy, dz) || 1, nl = Math.max(0.4, len + st.dz);
+  st.cam.position.set(t[0] + dx / len * nl, t[1] + dy / len * nl, t[2] + dz / len * nl);
+  if (!st.look) st.look = new st.THREE.Vector3();
+  st.look.set(t[0], t[1], t[2]);
+  st.cam.lookAt(st.look);
+}
+
+/* Mise en scène dans l'aperçu de l'éditeur : caméra libre, manipulateur.
+   Jamais active dans la page exportée : rien ne l'y déclenche. */
+let scene3d = { on: false, tool: 'camera', target: 'main', chapter: null };
+async function sceneTools(st, el) {
+  if (st.oc || st.ocLoading) return;
+  st.ocLoading = true;
+  const [OC, TC] = await Promise.all([
+    import('three/addons/controls/OrbitControls.js'),
+    import('three/addons/controls/TransformControls.js')]);
+  st.oc = new OC.OrbitControls(st.cam, el);
+  st.oc.enableDamping = true; st.oc.enabled = false;
+  st.oc.addEventListener('change', request);
+  st.tc = new TC.TransformControls(st.cam, el);
+  st.tc.setSize(0.85);
+  st.tc.addEventListener('dragging-changed', e => { st.oc.enabled = !e.value && st.sceneLive; });
+  st.tc.addEventListener('objectChange', () => readGizmo(st, el));
+  st.tc.addEventListener('change', request);
+  st.scene.add(st.tc);
+  /* un clic sur un objet le désigne au manipulateur */
+  el.addEventListener('pointerdown', e => {
+    if (!st.sceneLive || scene3d.tool === 'camera' || st.tc.axis !== null) return;
+    const THREE = st.THREE, r = el.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), st.cam);
+    const cands = [['main', st.orient]];
+    for (const [id, rec] of st.objs) if (rec.holder) cands.push([id, rec.holder]);
+    let best = null, bd = Infinity;
+    cands.forEach(c => {
+      const box = new THREE.Box3().setFromObject(c[1]);
+      if (box.isEmpty()) { const p = c[1].getWorldPosition(new THREE.Vector3()); box.setFromCenterAndSize(p, new THREE.Vector3(1.4, 1.4, 1.4)); }
+      const hit = ray.ray.intersectBox(box, new THREE.Vector3());
+      if (hit) { const d = hit.distanceTo(st.cam.position); if (d < bd) { bd = d; best = c[0]; } }
+    });
+    if (best && best !== scene3d.target) {
+      scene3d.target = best; applyScene();
+      parent.postMessage({ type: 'recit:objsel', chapter: el._ch.id, target: best }, '*');
+    }
+  });
+  st.ocLoading = false;
+}
+function readGizmo(st, el) {
+  const ch = el._ch, o = st.tc.object; if (!o) return;
+  const r1 = v => Math.round(v * 10) / 10;
+  /* échelle uniforme : on retient l'axe que le geste a fait bouger */
+  const uni = prev => {
+    const s = [o.scale.x, o.scale.y, o.scale.z];
+    let k = 0; for (let i = 1; i < 3; i++) if (Math.abs(s[i] - prev) > Math.abs(s[k] - prev)) k = i;
+    return Math.max(0.01, Math.round(s[k] * 1000) / 1000);
+  };
+  let msg;
+  if (o === st.orient) {
+    ch.mOffX = r1(o.position.x * 100); ch.mOffY = r1(o.position.y * 100); ch.mOffZ = r1(o.position.z * 100);
+    ch.rotX = r1(o.rotation.x / 0.0175); ch.rotY = r1(o.rotation.y / 0.0175); ch.rotZ = r1(o.rotation.z / 0.0175);
+    ch.oScale = uni(ch.oScale || 1);
+    msg = { target: 'main', mOffX: ch.mOffX, mOffY: ch.mOffY, mOffZ: ch.mOffZ,
+            rotX: ch.rotX, rotY: ch.rotY, rotZ: ch.rotZ, oScale: ch.oScale };
+  } else {
+    const ob = (ch.objs || []).find(x => x.id === o.userData.objId); if (!ob) return;
+    ob.pos = o.position.toArray().map(v => Math.round(v * 1000) / 1000);
+    ob.rot = [o.rotation.x, o.rotation.y, o.rotation.z].map(v => r1(v * 180 / Math.PI));
+    ob.scale = uni(ob.scale || 1);
+    msg = { target: ob.id, pos: ob.pos, rot: ob.rot, scale: ob.scale };
+  }
+  msg.type = 'recit:obj3d'; msg.chapter = ch.id;
+  parent.postMessage(msg, '*');
+}
+async function applyScene() {
+  for (const [el, st] of gl) {
+    if (!st || typeof st === 'string') continue;
+    const mine = scene3d.on && el._ch.id === scene3d.chapter;
+    if (mine) await sceneTools(st, el);
+    if (!st.oc) continue;
+    if (mine && !st.sceneLive) st.oc.target.copy(st.look || new st.THREE.Vector3());
+    st.sceneLive = mine;
+    st.oc.enabled = mine;
+    el.style.cursor = mine ? (scene3d.tool === 'camera' ? 'move' : 'default') : '';
+    const tgt = !mine || scene3d.tool === 'camera' ? null
+              : scene3d.target === 'main' ? st.orient
+              : (st.objs.get(scene3d.target) || {}).holder;
+    if (tgt) {
+      st.tc.attach(tgt);
+      st.tc.setMode(scene3d.tool === 'rotate' ? 'rotate' : scene3d.tool === 'scale' ? 'scale' : 'translate');
+    } else st.tc.detach();
+    st.tc.visible = !!tgt; st.tc.enabled = !!tgt;
+  }
+  request();
+}
+
+/* image de fond d'un chapitre : plein cadre, fondue, ou sur une moitié */
+const BG_MASKS = {
+  fade: 'radial-gradient(120% 90% at 50% 50%, #000 32%, transparent 78%)',
+  right: 'linear-gradient(to left, #000 42%, transparent 88%)',
+  left: 'linear-gradient(to right, #000 42%, transparent 88%)',
+  top: 'linear-gradient(to bottom, #000 40%, transparent 90%)',
+  bottom: 'linear-gradient(to top, #000 40%, transparent 90%)'
+};
+function styleBgImg(el, ch) {
+  const b = ch.bgImg;
+  if (!b || !b.src) { if (el._bgimg) { el._bgimg.remove(); el._bgimg = null; } return; }
+  if (!el._bgimg) {
+    const d = document.createElement('div');
+    d.className = 'bgimg';
+    d.style.cssText = 'position:absolute;inset:0;background-position:center;background-repeat:no-repeat;pointer-events:none';
+    el.insertBefore(d, el.firstChild);
+    el._bgimg = d;
+  }
+  const d = el._bgimg;
+  if (d._src !== b.src) { d.style.backgroundImage = 'url("' + b.src + '")'; d._src = b.src; }
+  let side = b.extent || 'full';
+  if (side === 'half') {
+    /* « moitié opposée au texte » : le côté libre, d'après la position moyenne des textes */
+    const bs = ch.beats || [];
+    const mx = bs.length ? bs.reduce((s, x) => s + (x.posX == null ? 50 : x.posX), 0) / bs.length : 50;
+    side = mx <= 50 ? 'right' : 'left';
+  }
+  const mk = BG_MASKS[side] || 'none';
+  d.style.webkitMaskImage = mk; d.style.maskImage = mk;
+  d.style.backgroundSize = b.fit === 'contain' ? 'contain' : 'cover';
+  d.style.opacity = b.opacity == null ? 1 : b.opacity;
+  d.style.filter = b.blur ? 'blur(' + b.blur + 'px)' : 'none';
+  d.style.inset = b.blur ? (-b.blur * 2) + 'px' : '0';
 }
 
 /* ---------- effets 3D, repris d'Atelier ---------- */
@@ -3095,11 +3660,14 @@ function filmShader(){
 const FXK = 0.2;
 function apply3D(st, ch) {
   const m = ch.matFx || {}, f = ch.fx3d || {}, p = ch.post3d || {};
-  const sM = st.isSplat ? '' : [m.kind, m.color, m.power, m.opacity].join('|');
+  let nObj = 0; for (const r of st.objs.values()) if (r.holder) nObj++;
+  const sM = [m.kind, m.color, m.power, m.opacity, st.objSig, nObj].join('|');
   if (sM !== st.sigM) {
     st.sigM = sM;
-    if (!st.isSplat) st.MATFX.apply(st.orient, m.kind || 'none',
-      { color: m.color, power: m.power, opacity: m.opacity, light: [3, 5, 4] });
+    const mo = { color: m.color, power: m.power, opacity: m.opacity, light: [3, 5, 4] };
+    if (!st.isSplat) st.MATFX.apply(st.orient, m.kind || 'none', mo);
+    for (const r of st.objs.values())
+      if (r.holder && r.holder.userData.mesh) st.MATFX.apply(r.holder, m.kind || 'none', mo);
   }
   const sF = [f.type, f.count, f.color, f.size].join('|');
   if (sF !== st.sigF) {
@@ -3186,26 +3754,19 @@ async function ensure3D(el) {
     pivot.add(orient);
     scene.add(pivot);
 
-    if (ch.assetKind === 'gltf' || ch.assetKind === 'obj') {
-      const env = ch.env == null ? 0.9 : ch.env;
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x404038, 1.6 * env));
-      const key = new THREE.DirectionalLight(0xffffff, 1.5 * env);
-      key.position.set(3, 5, 4); scene.add(key);
-      const rim = new THREE.DirectionalLight(0xcfe0b8, 0.7 * env);
-      rim.position.set(-4, 2, -3); scene.add(rim);
-      let obj;
-      if (ch.assetKind === 'obj') {
-        const om = await import('three/addons/loaders/OBJLoader.js');
-        obj = await new om.OBJLoader().loadAsync(ch.src);
-        /* un OBJ sans matériau arrive noir : on lui en donne un neutre */
-        obj.traverse(o => {
-          if (o.isMesh && (!o.material || !o.material.color))
-            o.material = new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: .75 });
-        });
-      } else {
-        const mod = await import('three/addons/loaders/GLTFLoader.js');
-        obj = (await new mod.GLTFLoader().loadAsync(ch.src)).scene;
-      }
+    /* les lumières servent aussi aux objets maillés ajoutés à côté d'un splat */
+    const env = ch.env == null ? 0.9 : ch.env;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x404038, 1.6 * env));
+    const key = new THREE.DirectionalLight(0xffffff, 1.5 * env);
+    key.position.set(3, 5, 4); scene.add(key);
+    const rim = new THREE.DirectionalLight(0xcfe0b8, 0.7 * env);
+    rim.position.set(-4, 2, -3); scene.add(rim);
+    const mext = meshExtOf(ch.assetKind);
+    if (mext) {
+      /* chargeur commun à Atelier : glTF (Draco, Meshopt, KTX2), OBJ + MTL,
+         FBX, STL, PLY, Collada, 3MF, USDZ, VRML, 3DS */
+      const obj = (await load3D(THREE, ch.src, mext,
+        { manager: filesManager(THREE, ch.files || {}), renderer: renderer })).root;
       const bb = new THREE.Box3().setFromObject(obj);
       const size = bb.getSize(new THREE.Vector3());
       const ctr = bb.getCenter(new THREE.Vector3());
@@ -3214,7 +3775,7 @@ async function ensure3D(el) {
       orient.add(obj);
     } else {
       const GS = await import('gaussian-splats-3d');
-      const fmt = { splat: GS.SceneFormat.Splat, ksplat: GS.SceneFormat.KSplat, ply: GS.SceneFormat.Ply }[ch.assetKind];
+      const fmt = splatFormat(ch.assetKind);
       /* dynamicScene indique au trieur que la scène bouge : sans lui, l'ordre
          des gaussiennes reste figé sur la pose initiale et la transparence
          se dérègle dès que le modèle tourne. */
@@ -3234,13 +3795,14 @@ async function ensure3D(el) {
     }
     const st = { THREE, renderer, scene, cam, pivot, orient, v: new THREE.Vector3(),
                  ux:0, uy:0, tx:0, ty:0, dz:0, tdz:0,
-                 isSplat: !(ch.assetKind === 'gltf' || ch.assetKind === 'obj'),
+                 isSplat: !mext, objs: new Map(), objSig: '',
                  MATFX: makeMatFX(THREE), FX: makeFX(THREE), composer: null };
     st.FX.group.scale.setScalar(FXK);
     st.FX.group.position.y = -2;
     scene.add(st.FX.group);
     if (ch.orbit !== false) attachOrbit(el, st);
     gl.set(el, st);
+    if (scene3d.on) applyScene();
     return st;
   } catch (e) {
     console.error('[Récit] 3D non chargée', e);
@@ -3313,7 +3875,7 @@ function attachOrbit(el, st) {
   el.style.cursor = 'grab';
 
   el.addEventListener('pointerdown', e => {
-    if (typeof editMode !== 'undefined' && editMode) return;
+    if ((typeof editMode !== 'undefined' && editMode) || scene3d.on) return;
     down = true; moved = 0; lx = e.clientX; ly = e.clientY;
     el.style.cursor = 'grabbing';
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
@@ -3528,7 +4090,8 @@ function frame(now) {
     const ready = st && typeof st !== 'string';
 
     if (ready) {
-      const spin = still ? 0 : (ch.spin || 0) * clock * 0.0175;
+      const editing = scene3d.on && st.sceneLive && st.oc;
+      const spin = (still || scene3d.on) ? 0 : (ch.spin || 0) * clock * 0.0175;
       /* inertie : la vue rejoint doucement la cible fixée par la souris */
       const d = ch.orbitDamp || 0.09;
       st.ux += (st.tx - st.ux) * d;
@@ -3542,22 +4105,13 @@ function frame(now) {
       /* orientation réglée à la main, en degrés */
       st.orient.rotation.set(
         (ch.rotX || 0) * 0.0175, (ch.rotY || 0) * 0.0175, (ch.rotZ || 0) * 0.0175);
-      st.orient.position.y = (ch.mOffY || 0) * 0.01;
+      st.orient.position.set((ch.mOffX || 0) * 0.01, (ch.mOffY || 0) * 0.01, (ch.mOffZ || 0) * 0.01);
+      st.orient.scale.setScalar(Math.max(0.01, ch.oScale || 1));
+      syncObjs(st, ch);
 
-      if (ch.camPath && ch.camFrom && ch.camTo) {
-        /* trajet interpolé : la caméra traverse la scène pendant le défilement */
-        const e = ch.camEase === 'linear' ? q
-                : ch.camEase === 'inOut' ? (q < .5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2)
-                : 1 - Math.pow(1 - q, 3);
-        st.cam.position.set(
-          ch.camFrom[0] + (ch.camTo[0] - ch.camFrom[0]) * e,
-          ch.camFrom[1] + (ch.camTo[1] - ch.camFrom[1]) * e,
-          ch.camFrom[2] + (ch.camTo[2] - ch.camFrom[2]) * e);
-      } else {
-        st.cam.position.set(0, 0.15, ch.camDist || 3.4);
-      }
-      st.cam.position.z = Math.max(0.4, st.cam.position.z + st.dz);
-      st.cam.lookAt(0, 0, 0);
+      /* en mise en scène, la caméra est libre ; sinon elle suit le chapitre */
+      if (editing) { st.oc.update(); request(); }
+      else placeCamera(st, ch, q);
       if (render3D(st, ch, dt)) request();
 
       /* les traits suivent le modèle pendant sa rotation */
@@ -3683,7 +4237,7 @@ addEventListener('unhandledrejection', e => console.error('[Récit]', e.reason))
 const IMPORTMAP = {imports:{
   'three':'https://unpkg.com/three@0.160.0/build/three.module.js',
   'three/addons/':'https://unpkg.com/three@0.160.0/examples/jsm/',
-  'gaussian-splats-3d':'https://unpkg.com/@mkkellogg/gaussian-splats-3d@0.4.6/build/gaussian-splats-3d.module.js',
+  'gaussian-splats-3d':'https://unpkg.com/@mkkellogg/gaussian-splats-3d@0.4.7/build/gaussian-splats-3d.module.js',
   'lenis':'https://cdn.jsdelivr.net/npm/lenis@1.3.27/+esm'
 }};
 
@@ -3713,6 +4267,20 @@ function buildPayload(mode){
     o.assetKind = a ? a.kind : null;
     delete o.asset;
     o.src = srcOf(ch.asset);
+    /* les fichiers voisins sont retrouvés par leur nom d'origine */
+    const files = {};
+    const addSides = keys => (keys||[]).forEach(k=>{ const s=ASSETS.get(k); const u=srcOf(k); if(s&&u) files[s.name]=u; });
+    addSides(ch.sides);
+    delete o.sides;
+    (o.objs||[]).forEach((x,xi)=>{
+      const src0=ch.objs[xi], ax=src0&&ASSETS.get(src0.asset);
+      x.kind = ax ? ax.kind : null;
+      x.src = srcOf(src0&&src0.asset);
+      addSides(src0&&src0.sides);
+      delete x.asset; delete x.sides;
+    });
+    o.files = files;
+    if(o.bgImg){ o.bgImg.src = srcOf(ch.bgImg&&ch.bgImg.asset); delete o.bgImg.asset; }
     if(o.music){
       o.music.src=srcOf(ch.music&&ch.music.asset);
       delete o.music.asset;
@@ -4094,7 +4662,7 @@ const liveDot=document.getElementById('liveDot');
 
 function signature(){
   return lightMode+'|'+JSON.stringify(story.theme)+'|'+fontQuery()+fontshareQuery()+'|'+
-    story.chapters.map(c=>c.id+':'+c.type+':'+(c.asset||'-')).join(',');
+    story.chapters.map(c=>c.id+':'+c.type+':'+(c.asset||'-')+':'+(c.sides||[]).join('+')).join(',');
 }
 
 /* Le correctif part à la prochaine image plutôt qu'après un délai fixe :
@@ -4134,7 +4702,7 @@ function reloadPreview(){
     f.title='Aperçu du récit';
     f.setAttribute('allow','autoplay');
     f.srcdoc=html;
-    f.addEventListener('load',()=>{ if(editMode) post({type:'recit:edit',on:true}); });
+    f.addEventListener('load',()=>{ if(editMode) post({type:'recit:edit',on:true}); if(sceneUI.tool!=='off') sendScene(); });
     frame.appendChild(f);
     lastSig=signature();
     stageInfo.textContent = lightMode ? 'aperçu léger' : 'en direct';
@@ -4197,6 +4765,24 @@ addEventListener('message',e=>{
     const ch=story.chapters.find(c=>c.id===selId);
     if(timelineHead&&ch&&ch.id===m.chapter)
       timelineHead.style.left=(Math.max(0,Math.min(1,m.at))*100)+'%';
+  }
+  if(m.type==='recit:obj3d'){
+    const ch=story.chapters.find(c=>c.id===m.chapter); if(!ch) return;
+    if(m.target==='main'){
+      ['mOffX','mOffY','mOffZ','rotX','rotY','rotZ','oScale'].forEach(k=>{ if(m[k]!=null) ch[k]=m[k]; });
+    } else {
+      const o=(ch.objs||[]).find(x=>x.id===m.target); if(!o) return;
+      o.pos=m.pos; o.rot=m.rot; o.scale=m.scale;
+    }
+    pushPatch(); lazyInspector();
+  }
+  if(m.type==='recit:objsel'){ sceneUI.target=m.target; lazyInspector(); }
+  if(m.type==='recit:view'){
+    const ch=story.chapters.find(c=>c.id===m.chapter); if(!ch) return;
+    if(m.slot==='fix'){ ch.camFix={p:m.p,t:m.t}; ch.camPath=false; toast('Vue fixe enregistrée pour ce chapitre'); }
+    if(m.slot==='from'){ ch.camFrom=m.p; ch.camFromAt=m.t; ch.camPath=true; toast('Départ du trajet enregistré'); }
+    if(m.slot==='to'){ ch.camTo=m.p; ch.camToAt=m.t; ch.camPath=true; toast('Arrivée du trajet enregistrée'); }
+    renderAll();
   }
   if(m.type==='recit:rotated'){
     const ch=story.chapters.find(c=>c.id===m.chapter); if(!ch) return;
@@ -4357,6 +4943,7 @@ function renderRail(){
 function removeChapter(id){
   const ch=story.chapters.find(c=>c.id===id);
   if(ch&&ch.asset) dropAsset(ch.asset);
+  if(ch) dropChapterAssets(ch);
   story.chapters=story.chapters.filter(c=>c.id!==id);
   if(selId===id) selId=story.chapters.length?story.chapters[0].id:null;
   renderAll(true);
@@ -4561,11 +5148,16 @@ function buildMediaTab(ch){
     const go=group(inspBody,'Orientation et taille');
     go.appendChild(labelled('Rotation sur trois axes',rot));
     const sc=document.createElement('div'); sc.className='two';
-    sc.appendChild(labelled('Échelle',range(ch,'mScale',0.1,4,0.05,v=>v.toFixed(2)+' ×')));
-    sc.appendChild(labelled('Hauteur',range(ch,'mOffY',-150,150,1,v=>v+'')));
+    sc.appendChild(labelled('Échelle de la scène',range(ch,'mScale',0.1,4,0.05,v=>v.toFixed(2)+' ×')));
+    sc.appendChild(labelled('Taille du modèle',range(ch,'oScale',0.05,6,0.01,v=>v.toFixed(2)+' ×')));
     go.appendChild(sc);
+    const ps=document.createElement('div'); ps.className='three';
+    ps.appendChild(labelled('Gauche-droite',range(ch,'mOffX',-300,300,1,v=>v+'')));
+    ps.appendChild(labelled('Hauteur',range(ch,'mOffY',-300,300,1,v=>v+'')));
+    ps.appendChild(labelled('Profondeur',range(ch,'mOffZ',-300,300,1,v=>v+'')));
+    go.appendChild(labelled('Position du modèle',ps));
     const oh=document.createElement('div'); oh.className='hint';
-    oh.textContent='Activez « Ajuster dans l\u2019aperçu » puis faites glisser sur le modèle pour le redresser à la main.';
+    oh.textContent='Ou, plus direct : « Mise en scène dans l\u2019aperçu » ci-dessous, avec le manipulateur.';
     go.appendChild(oh);
 
     /* trajet de caméra */
@@ -4585,16 +5177,184 @@ function buildMediaTab(ch){
         [['smooth','Freinage à l\u2019arrivée'],['inOut','Doux aux deux bouts'],['linear','Régulier']]),
         'La caméra vise toujours le centre du modèle.');
     }
-    if(a&&(a.kind==='gltf'||a.kind==='obj'))
+    buildScene3D(inspBody,ch);
+    if(a&&!isSplatKind(a.kind) || (ch.objs||[]).length)
       field(inspBody,'Intensité de la lumière',range(ch,'env',0.2,2,0.1,v=>v.toFixed(1)+' ×'));
-    if(a&&a.kind!=='gltf'&&a.kind!=='obj')
+    if(a&&isSplatKind(a.kind))
       field(inspBody,'Seuil de transparence des splats',range(ch,'splatAlpha',1,60,1,v=>v),
         'Écarte les gaussiennes les plus translucides. Monter la valeur allège l\u2019affichage.');
     buildModelFx(inspBody,ch,a);
   }
   if(ch.type!=='video') field(inspBody,'Fond du chapitre',color(ch,'bg'));
+  if(ch.type==='model'||ch.type==='text') buildBgImg(inspBody,ch);
   buildTreatment(inspBody,ch);
   buildChapterSound(inspBody,ch);
+}
+
+/* ---------------------------------------------------------------
+   MODÈLES 3D : fichiers associés, objets en plus, mise en scène
+   --------------------------------------------------------------- */
+const MODEL_KINDS = ['gltf','obj','fbx','stl','plymesh','dae','3mf','usdz','wrl','3ds','splat','ksplat','ply','spz'];
+const MODEL_ACCEPT = '.glb,.gltf,.obj,.mtl,.fbx,.stl,.ply,.dae,.3mf,.usdz,.wrl,.3ds,.splat,.ksplat,.spz,'+
+  '.bin,.png,.jpg,.jpeg,.webp,.ktx2,.tga,.bmp';
+const isSplatKind = k => k==='splat'||k==='ksplat'||k==='ply'||k==='spz';
+const KIND_LABEL = {gltf:'glTF',obj:'OBJ',fbx:'FBX',stl:'STL',plymesh:'PLY (maillage)',dae:'Collada',
+  '3mf':'3MF',usdz:'USDZ',wrl:'VRML','3ds':'3DS',splat:'splat',ksplat:'ksplat',ply:'PLY (splat)',spz:'spz'};
+/* Lit une sélection : le premier fichier 3D est le modèle, le reste (bin,
+   mtl, textures) l'accompagne. Renvoie {main, sides} en clés d'ASSETS. */
+async function readModelFiles(files){
+  files=[...files];
+  const main=files.find(f=>MODEL_KINDS.indexOf(assetKindOf(f.name))>=0);
+  if(!main) throw new Error('Aucun fichier 3D dans la sélection. Formats lus : GLB, glTF, OBJ, FBX, STL, PLY, Collada (dae), 3MF, USDZ, VRML (wrl), 3DS, et les nuages gaussiens splat, ksplat, spz, PLY.');
+  const out={main:null, sides:[]};
+  for(const f of files){
+    const bytes=await readFile(f);
+    let kind=assetKindOf(f.name);
+    /* un PLY est un maillage ou un nuage gaussien : son en-tête le dit */
+    if(kind==='ply' && !plyBytesAreSplat(bytes)) kind='plymesh';
+    const key=uid();
+    ASSETS.set(key,{ name:safeName(f.name), mime:mimeOf(f.name,f.type), kind, bytes, b64:null });
+    if(f===main) out.main=key; else out.sides.push(key);
+  }
+  return out;
+}
+async function attachModel(ch, files){
+  try{
+    toast('Lecture…');
+    const r=await readModelFiles(files);
+    if(ch.asset) dropAsset(ch.asset);
+    (ch.sides||[]).forEach(dropAsset);
+    ch.asset=r.main; ch.sides=r.sides;
+    const a=ASSETS.get(r.main);
+    if(!ch.name || /^(Modèle 3D|Vidéo)$/.test(ch.name)) ch.name=a.name.replace(/\.[^.]+$/,'').slice(0,32);
+    renderAll(true);
+    toast(a.name+' — '+fmtBytes(a.bytes.length)+(r.sides.length?' · '+r.sides.length+' fichier(s) associé(s)':''));
+  }catch(e){ console.error(e); toast(e.message,'bad'); }
+}
+function dropChapterAssets(ch){
+  (ch.sides||[]).forEach(dropAsset);
+  (ch.objs||[]).forEach(o=>{ dropAsset(o.asset); (o.sides||[]).forEach(dropAsset); });
+  if(ch.bgImg&&ch.bgImg.asset) dropAsset(ch.bgImg.asset);
+}
+const newObj3D = o => Object.assign({ id:uid(), name:'Objet', asset:null, sides:[],
+  pos:[1.4,0,0], rot:[0,0,0], scale:1, splatAlpha:5 }, o||{});
+
+/* état de l'outil de mise en scène (session seulement) */
+const sceneUI = { tool:'off', target:'main', chapter:null };
+function sendScene(){
+  post({type:'recit:scene', on:sceneUI.tool!=='off', tool:sceneUI.tool==='off'?'camera':sceneUI.tool,
+        target:sceneUI.target, chapter:sceneUI.chapter});
+}
+function pickFiles(accept, multiple, cb){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept=accept; inp.multiple=!!multiple;
+  inp.addEventListener('change',()=>{ if(inp.files.length) cb(inp.files); });
+  inp.click();
+}
+function btnEl(label, fn, title){
+  const b=document.createElement('button'); b.className='btn'; b.textContent=label;
+  if(title) b.title=title; b.addEventListener('click',fn); return b;
+}
+function hintEl(t){ const h=document.createElement('div'); h.className='hint'; h.textContent=t; return h; }
+function rowEl(kids,cls){ const d=document.createElement('div'); d.className=cls||'two'; kids.forEach(k=>d.appendChild(k)); return d; }
+
+function buildScene3D(parent, ch){
+  /* ---- mise en scène dans l'aperçu ---- */
+  let g=group(parent,'Mise en scène dans l’aperçu');
+  const mine = sceneUI.chapter===ch.id;
+  const tool = mine ? sceneUI.tool : 'off';
+  const seg=document.createElement('div'); seg.className='seg3d';
+  [['off','Arrêt'],['camera','Caméra'],['move','Déplacer'],['rotate','Tourner'],['scale','Échelle']].forEach(t=>{
+    const b=document.createElement('button'); b.className='btn'+(tool===t[0]?' on':''); b.textContent=t[1];
+    b.addEventListener('click',()=>{
+      sceneUI.tool=t[0]; sceneUI.chapter=ch.id;
+      if(t[0]!=='off' && tool==='off') post({type:'recit:goto',chapter:ch.id,at:0.3});
+      sendScene(); renderInspector();
+    });
+    seg.appendChild(b);
+  });
+  g.appendChild(seg);
+  const targets=[['main','Modèle principal']].concat((ch.objs||[]).map(o=>[o.id,o.name||'Objet']));
+  const ts=document.createElement('select'); ts.className='in';
+  targets.forEach(t=>{ const o=document.createElement('option'); o.value=t[0]; o.textContent=t[1];
+    if(sceneUI.target===t[0]) o.selected=true; ts.appendChild(o); });
+  ts.addEventListener('change',()=>{ sceneUI.target=ts.value; sendScene(); });
+  g.appendChild(labelled('Objet manipulé',ts));
+  g.appendChild(hintEl(tool==='off'
+    ? 'Choisissez « Caméra » pour cadrer librement dans l’aperçu, ou un outil pour déplacer, tourner ou mettre à l’échelle un objet avec le manipulateur — comme dans Atelier.'
+    : 'Glisser : tourner autour · clic droit : déplacer la vue · molette : avancer. '+(tool==='camera'?'':'Cliquez un objet pour le prendre, tirez sur les flèches ou les anneaux.')));
+  const cap=document.createElement('div'); cap.className='three';
+  cap.appendChild(btnEl('Vue fixe',()=>capture('fix'),'Garder ce cadrage pour tout le chapitre'));
+  cap.appendChild(btnEl('Départ',()=>capture('from'),'Début du trajet de caméra'));
+  cap.appendChild(btnEl('Arrivée',()=>capture('to'),'Fin du trajet de caméra'));
+  g.appendChild(labelled('Capturer la vue',cap));
+  if(ch.camFix||ch.camPath)
+    g.appendChild(btnEl('Revenir à la vue par défaut',()=>{ ch.camFix=null; ch.camPath=false; renderAll(); }));
+  g.appendChild(hintEl(ch.camPath ? 'Trajet actif : la caméra va de la vue « Départ » à la vue « Arrivée » pendant le défilement.'
+    : ch.camFix ? 'Vue fixe capturée : elle remplace la distance de caméra.' : 'Cadrez dans l’aperçu puis capturez : la vue est enregistrée avec le chapitre.'));
+
+  /* ---- objets en plus ---- */
+  g=group(parent,'Objets de la scène');
+  (ch.objs||[]).forEach((o,k)=>{
+    const a=o.asset&&ASSETS.get(o.asset);
+    const card=document.createElement('div'); card.className='obj3d';
+    const nm=document.createElement('input'); nm.className='in'; nm.value=o.name||'';
+    nm.addEventListener('input',()=>{ o.name=nm.value; }); nm.addEventListener('change',()=>renderInspector());
+    card.appendChild(labelled('Objet '+(k+2)+(a?' — '+(KIND_LABEL[a.kind]||a.kind)+', '+fmtBytes(a.bytes.length):''),nm));
+    const p=document.createElement('div'); p.className='three';
+    p.appendChild(labelled('X',vec(o,'pos',0,-6,6,0.01)));
+    p.appendChild(labelled('Y',vec(o,'pos',1,-6,6,0.01)));
+    p.appendChild(labelled('Z',vec(o,'pos',2,-6,6,0.01)));
+    card.appendChild(labelled('Position',p));
+    const r=document.createElement('div'); r.className='three';
+    r.appendChild(labelled('X',vec(o,'rot',0,-180,180,1)));
+    r.appendChild(labelled('Y',vec(o,'rot',1,-180,180,1)));
+    r.appendChild(labelled('Z',vec(o,'rot',2,-180,180,1)));
+    card.appendChild(labelled('Rotation',r));
+    card.appendChild(labelled('Échelle',range(o,'scale',0.05,6,0.01,v=>v.toFixed(2)+' ×')));
+    card.appendChild(rowEl([
+      btnEl('Remplacer',()=>pickFiles(MODEL_ACCEPT,true,async fs=>{
+        try{ const rr=await readModelFiles(fs); dropAsset(o.asset); (o.sides||[]).forEach(dropAsset);
+          o.asset=rr.main; o.sides=rr.sides; renderAll(); }catch(e){ toast(e.message,'bad'); } })),
+      btnEl('Retirer',()=>{ dropAsset(o.asset); (o.sides||[]).forEach(dropAsset);
+        ch.objs.splice(k,1); if(sceneUI.target===o.id){ sceneUI.target='main'; sendScene(); } renderAll(); })]));
+    g.appendChild(card);
+  });
+  g.appendChild(btnEl('Ajouter un objet 3D',()=>pickFiles(MODEL_ACCEPT,true,async fs=>{
+    try{
+      const rr=await readModelFiles(fs);
+      const a=ASSETS.get(rr.main);
+      ch.objs=ch.objs||[];
+      const o=newObj3D({asset:rr.main, sides:rr.sides, name:a.name.replace(/\.[^.]+$/,'').slice(0,28),
+        pos:[1.5*(ch.objs.length%2?-1:1)*Math.ceil((ch.objs.length+1)/2),0,-0.4], scale:0.6});
+      ch.objs.push(o); sceneUI.target=o.id;
+      renderAll(); if(sceneUI.tool!=='off') sendScene();
+      toast(a.name+' ajouté à la scène');
+    }catch(e){ console.error(e); toast(e.message,'bad'); }
+  })));
+  g.appendChild(hintEl('Chaque objet arrive à 60 % de la taille du modèle principal, posé à côté de lui. Tous tournent ensemble avec la rotation continue et le défilement : mettez-les à zéro pour une scène immobile. Un glTF ou un OBJ avec fichiers séparés : sélectionnez-les tous d’un coup.'));
+}
+function capture(slot){
+  const ch=story.chapters.find(c=>c.id===selId); if(!ch) return;
+  post({type:'recit:capture', chapter:ch.id, slot});
+}
+
+/* ---- image de fond, pour les chapitres 3D et texte ---- */
+function buildBgImg(parent, ch){
+  ch.bgImg=ch.bgImg||{asset:null,opacity:1,blur:0,extent:'full',fit:'cover'};
+  const B=ch.bgImg, a=B.asset&&ASSETS.get(B.asset);
+  const g=group(parent,'Image de fond');
+  g.appendChild(btnEl(a?a.name+' — '+fmtBytes(a.bytes.length):'Choisir une image',()=>pickFiles('image/*',false,async fs=>{
+    const f=fs[0]; const bytes=await readFile(f); const key=uid();
+    ASSETS.set(key,{name:safeName(f.name),mime:mimeOf(f.name,f.type),kind:'image',bytes,b64:null});
+    if(B.asset) dropAsset(B.asset); B.asset=key; renderAll();
+  })));
+  if(!a){ g.appendChild(hintEl('Une image derrière le modèle et les textes : plein cadre, fondue sur les bords, ou sur la moitié laissée libre par le texte.')); return; }
+  g.appendChild(labelled('Étendue',select(B,'extent',[['full','Plein cadre'],['fade','Fondu sur les bords'],
+    ['half','Moitié opposée au texte'],['left','Moitié gauche'],['right','Moitié droite'],['top','Haut'],['bottom','Bas']])));
+  g.appendChild(rowEl([labelled('Opacité',range(B,'opacity',0,1,0.01,v=>Math.round(v*100)+' %')),
+                       labelled('Flou',range(B,'blur',0,30,1,v=>v?v+' px':'aucun'))]));
+  g.appendChild(labelled('Cadrage',select(B,'fit',[['cover','Remplir'],['contain','Image entière']])));
+  g.appendChild(btnEl('Retirer l’image',()=>{ dropAsset(B.asset); B.asset=null; renderAll(); }));
 }
 
 /* ---- effets du modèle : les mêmes qu'Atelier ---- */
@@ -4612,7 +5372,7 @@ function buildModelFx(parent,ch,a){
   ch.fx3d=ch.fx3d||{type:'none',count:1200,speed:1,color:'#AECBDA',size:1};
   ch.post3d=ch.post3d||{on:false,bloom:0.6,threshold:0.85,vignette:0.4,grain:0.06,ca:0.5};
   const M=ch.matFx, F=ch.fx3d, P=ch.post3d;
-  const splat=a&&a.kind!=='gltf'&&a.kind!=='obj';
+  const splat=a&&isSplatKind(a.kind)&&!(ch.objs||[]).length;
 
   let g=group(parent,'Style de matière');
   if(splat){
@@ -4687,11 +5447,13 @@ function buildAsset(parent,ch){
   box.textContent=a ? a.name+' — '+fmtBytes(a.bytes.length)
     : (ch.type==='video'?'Choisir une vidéo (MP4, MOV, WebM, OGV)'
       :ch.type==='image'?'Choisir une image (PNG, JPEG, WebP, AVIF, GIF, SVG)'
-      :'Choisir un fichier 3D (GLB, glTF, OBJ, PLY, splat, ksplat)');
+      :'Choisir un fichier 3D — GLB, glTF, OBJ, FBX, STL, PLY, Collada, 3MF, USDZ, VRML, 3DS, splat, ksplat, spz');
+  if(ch.type==='model' && a && (ch.sides||[]).length) box.textContent += ' · + '+ch.sides.length+' fichier(s) associé(s)';
   const inp=document.createElement('input'); inp.type='file'; inp.hidden=true;
   inp.accept = ch.type==='video' ? 'video/*,.webm,.mp4,.mov,.m4v,.ogv'
              : ch.type==='image' ? 'image/*,.png,.jpg,.jpeg,.webp,.avif,.gif,.svg'
-             : '.glb,.gltf,.obj,.splat,.ksplat,.ply,.spz';
+             : MODEL_ACCEPT;
+  if(ch.type==='model') inp.multiple=true;
   const pick=()=>inp.click();
   box.addEventListener('click',pick);
   box.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();} });
@@ -4699,9 +5461,13 @@ function buildAsset(parent,ch){
   box.addEventListener('dragleave',()=>{box.style.borderColor='';});
   box.addEventListener('drop',e=>{
     e.preventDefault(); box.style.borderColor='';
-    if(e.dataTransfer.files[0]) attachAsset(ch,e.dataTransfer.files[0]);
+    if(ch.type==='model' && e.dataTransfer.files.length) attachModel(ch,e.dataTransfer.files);
+    else if(e.dataTransfer.files[0]) attachAsset(ch,e.dataTransfer.files[0]);
   });
-  inp.addEventListener('change',()=>{ if(inp.files[0]) attachAsset(ch,inp.files[0]); });
+  inp.addEventListener('change',()=>{
+    if(ch.type==='model' && inp.files.length) attachModel(ch,inp.files);
+    else if(inp.files[0]) attachAsset(ch,inp.files[0]);
+  });
   wrap.appendChild(box); wrap.appendChild(inp);
   if(ch.type==='video' && a){
     const conv=document.createElement('div');

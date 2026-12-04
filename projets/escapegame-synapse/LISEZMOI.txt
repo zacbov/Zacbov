@@ -3,6 +3,40 @@ CONSOLE I.A. OBS · CYNTHIA · Protocole SYNAPSE-2144
 Dossier autonome pour l'escape game : il ne dépend PAS de l'outil patient.
 Tout est dedans : la page, Cynthia (avatar/), ses gestes, three.js (lib/three/), le moteur de voix (voix/).
 
+MODE 4 SALLES : 4 équipes en même temps, une étape par salle, un ordinateur par salle
+  - Sur chaque PC, lancer le fichier de SA salle : lancer_salle1.bat, lancer_salle2.bat, lancer_salle3.bat ou
+    lancer_salle4.bat (= la console ouverte sur http://localhost:8000/?salle=N). Régler une fois l'adresse et le
+    secret du worker dans « Réglages du worker » sur chaque PC.
+  - Une « room » par équipe, liée à son nom. L'équipe qui entre donne son nom (clavier + Entrée, micro, ou bouton
+    de son équipe dans « Équipes en mission ») :
+      · nom nouveau → OBS demande confirmation (évite une faute de frappe), puis l'intro se joue, puis le compte à
+        rebours : le chrono de 60 min de l'équipe démarre, et il vaut pour les 4 salles. OBS présente la salle.
+      · nom connu → pas d'intro : OBS salue l'équipe par son nom, dit où elle en est et présente la salle.
+  - Dans une salle, OBS ne parle que de l'énigme de cette salle et ne valide que le code de cette salle. Les étapes
+    se font dans n'importe quel ordre (la dépendance « extraction seulement après l'antidote » a été retirée).
+  - Code trouvé : OBS félicite et indique les salles qui restent à l'équipe, libres ou occupées par une autre équipe.
+    45 s plus tard la console se libère toute seule (ou bouton « Équipe suivante ») ; l'équipe garde sa progression.
+  - Victoire quand les 4 étapes sont réussies, dans la salle de la dernière. Défaite si le chrono de l'équipe tombe à
+    00:00 : dans la salle où elle est, ou à son arrivée dans la salle suivante si le temps s'écoule pendant le trajet.
+  - Indices : comptés par équipe et par étape (les mp3 d'indice 1 restent utilisés).
+  - Régie : tableau.html (http://localhost:8000/tableau.html sur n'importe quel PC) montre qui est dans quelle salle,
+    les étapes, les indices et le temps de chaque équipe. « Retirer » efface une équipe créée par erreur,
+    « Nouvelle session » efface toutes les équipes avant la session suivante.
+  - Le worker doit être redéployé avec le nouveau wrangler.toml (dossier obs/) : voir LISEZMOI_OBS.txt.
+  - Sans ?salle=N (lancer_console.bat), la console marche comme avant : une seule salle, une seule équipe.
+  - Phrase d'accueil « Équipage, identifiez-vous… » : écrite à l'écran ; pour ta voix, audio/accueil-salle.mp3.
+  - Transmissions générales : OBS annonce dans les autres salles le départ d'une équipe, chaque étape réussie
+    (« L'unité Rouge vient de franchir la barrière hémato-encéphalique »), les 10 dernières minutes d'une équipe,
+    une victoire ou une défaite. Elles passent quand OBS a fini sa phrase, seulement s'il y a une équipe dans la salle,
+    et pas dans la salle de l'équipe concernée. Textes : annonces dans audio/audio-obs.js ({equipe} = nom de l'équipe).
+    Dites par la voix Piper (le nom change à chaque partie) ; un petit signal audio/annonce-vfx.mp3 est joué avant.
+  - Régie discrète (tableau.html, en bas) : choisir une salle (ou toutes), écrire, puis
+      « Dire mot pour mot » : OBS lit le texte tel quel ;
+      « OBS le reformule » : OBS le dit à sa façon à l'équipe présente, dans son personnage ;
+      « Indice suivant » : OBS donne l'indice suivant de la salle (compté comme un indice de l'équipe).
+  - À savoir : la fin A enregistrée parle de l'extraction (« Phase Un et Phase Deux synchronisées… »). Si une équipe
+    finit par une autre salle que la 4, c'est quand même ce son qui est joué.
+
 Mise en place (une seule fois, sur l'ordinateur de la salle)
   1. Décompresser le dossier où tu veux.
   2. Voix de Cynthia : lancer outils/telecharger_voix.ps1 (Windows : clic droit > Exécuter avec PowerShell)
@@ -38,11 +72,36 @@ Voix enregistrées d'OBS (dossier audio/, réglages et textes dans audio/audio-o
     6 s après la fin du son.
   - « Nouvelle équipe » remet tout à zéro et rejoue l'intro. Un mp3 manquant : la réplique est dite par Piper.
 
+Moniteur du Commandant (commandant/, sous la liste des étapes ; un clic l'agrandit au centre de l'écran)
+  Ta photo du Commandant en stase avec, en hologramme par-dessus, sa cage thoracique, son cœur et son cerveau, rendus
+  avec la perspective exacte de la photo. L'angle de prise de vue a été retrouvé en recalant un corps 3D (celui de
+  l'outil patient, avec ses organes) sur 19 points du Commandant (visage, épaules, coudes, poignets, hanches, genoux,
+  chevilles), puis ce corps a été posé comme lui (tête basculée sur l'oreiller, bras le long du corps, jambes).
+  La tête est recalée sur ses yeux, son nez, sa bouche et son oreille. Le cerveau est placé dans le haut du crâne
+  (derrière le front, jusqu'au sommet de la tête), vu de face et incliné comme la tête : en projection stricte depuis
+  les pieds, il aurait recouvert tout le visage. Un balayage de scanner parcourt sa silhouette de la tête aux pieds
+  toutes les 7 s. Tracé ECG qui défile.
+  Le moniteur suit la partie de l'équipe présente :
+    - stase : cœur lent (≈ 40 / min), cerveau envahi de violet par le Xéno-Opioïde (« Neurotoxine 100 % ») ;
+    - chaque étape réussie nettoie un quart du cerveau, avec une onde de lumière ;
+    - le cœur accélère avec le temps, s'emballe en ambre dans les 10 dernières minutes, en rouge dans les 3 dernières ;
+    - victoire : cerveau limpide et vert, rythme normal ; défaite : tracé plat.
+  Fichiers : commandant.js (en haut, ECLAT = luminosité de chaque organe), commandant.jpg (cadrage de la photo : ne pas
+  la recadrer ni la remplacer, la caméra est calée dessus), commandant_pose.glb (organes et silhouette déjà posés).
+  ?commandant=0 dans l'adresse = sans moniteur.
+
 Rendu réaliste (avatar/cynthia-rendu.js, le .glb n'est pas modifié)
   Combinaison en vrai tissu (reflet textile, fin tissage), liserés turquoise et rouges légèrement lumineux, peau au reflet
   chaud, éclairage de studio léger (lumière chaude de trois quarts, débouchage froid, deux contre-jours cyan, lueur du
   projecteur sous les pieds), rendu filmique. Hologramme par-dessus plus discret. ?rendu=0 = ancien rendu.
   Les contre-jours prennent la couleur de la console (rouge en alerte, ambre à la fin).
+
+Lèvres et nom d'équipe
+  - La bouche de Cynthia suit l'énergie du son (mp3 et Piper) avec un gain automatique ; réglage : levres dans
+    audio/audio-obs.js (1,5 par défaut ; plus = bouche plus ouverte).
+  - Le nom tapé avant « Démarrer » (ou validé avec Entrée) est envoyé au worker : OBS appelle l'équipe par son nom
+    dans ses réponses et au débriefing. Il faut redéployer obs-worker.js (dossier obs/) pour en profiter.
+    Les répliques enregistrées (intro, indices, fins) restent telles quelles (« équipage »).
 
 Réglages dans l'adresse
   ?vue=visage ou ?vue=corps (cadrage, buste par défaut)   ?holo=0 (sans hologramme)   ?modele=avatar/autre.glb
@@ -55,4 +114,7 @@ Fichiers
   avatar/               avatar.js (animation), patient_cynthia.glb (Cynthia en combinaison), gestes.json/.bin
   lib/three/            three.js r160 en local (pas besoin du CDN)
   voix/                 moteur Piper + Whisper ; les modèles s'ajoutent avec outils/telecharger_voix
-  Le worker Cloudflare (obs-worker.js, wrangler.toml) n'a pas changé : il reste dans le dossier obs/.
+  tableau.html          régie du mode 4 salles (équipes, salles, temps, messages et indices vers une salle)
+  commandant/           moniteur du Commandant (commandant.js, photo commandant.jpg, organes posés commandant_pose.glb)
+  lancer_salle1…4.bat   console de la salle 1, 2, 3 ou 4
+  Le worker Cloudflare (obs-worker.js, wrangler.toml) est dans le dossier obs/ : à redéployer pour le mode 4 salles.

@@ -11,10 +11,14 @@
 - [x] Lot 4 (reste, fait) : expéditions de chevaliers hors de la carte (4 destinations, butin, blessure, mort)
 - [x] Lot 4 (reste, fait) : défense (garnison, attitudes face à l'assaut, murs à fortifier et réparer)
 - [x] Lot 5 (noyau) : 5 chapitres, six chevaliers (loyauté, pouvoirs, mort définitive), Merlin et ses 3 enchantements, Queste du Graal, 3 fins, 14 événements d'exemple
-- [ ] Lot 5 (reste) : 100 événements écrits (objectif atteint) (vos cinq volumes dans `evenements.json`)
+- [x] Lot 5 (reste, fait) : 100 événements écrits et vérifiés (13 / 19 / 25 / 23 / 20 par chapitre, identifiants uniques, chaînes `seen` valides, un choix gratuit chacun)
 - [x] Lot 6 (noyau) : pause et vitesses, tendances par cycle, alertes cliquables, calques (trajets, secteurs), cycle jour/nuit, équilibrage par JSON (bâtiments et lois)
 - [x] Lot 6 (reste, fait) : fumées de cheminées, eau qui scintille, collines au loin, échafaudages qui palpitent
-- [ ] Lot 6 (reste) : vrai relief jouable (hauteurs du terrain), arbres instanciés, animations de villageois plus riches
+- [x] Collines douces autour de la cité (sol à 80 × 80 segments, teintes selon l'altitude, plateau de jeu resté plat) — à valider sur captures : hauteur (2,4 max), lisière avec les remparts, coût en images par seconde
+- [x] Bosquets lointains sur les collines : 420 arbres au plus en deux maillages instanciés (troncs, cimes feuillus ou sapins), sans ombre portée — à valider sur captures : densité, couleur sous brume, coût
+- [x] Villageois : geste de travail (l'animation d'attaque, lente et retenue, sert de coup de hache ou de marteau), marche plus lente quand ils rapportent bois ou pierre, décalage de pas propre à chacun — à valider sur captures : le geste est-il crédible sans outil en main ?
+- [x] Outils en main à l'aller (hache à la scierie, masse à la carrière et aux chantiers, pelle aux fermes ; rangés au retour) — à valider sur captures : taille et prise des outils
+- [ ] Lot 6 (reste) : relief jouable sur le plateau lui-même, arbres instanciés pour les forêts de jeu, pioche et faucille (la Fabrique n'a ni l'une ni l'autre)
 
 - [x] Test de fumée sans navigateur (`npm run fumee`)
 - [x] Directives de rendu et de fluidité : socle, budget d'images, procédural, fichier unique (voir README)
@@ -24,3 +28,10 @@
 - [x] Fabrique branchée : bâtiments, arbres, rochers, villageois animés (à valider sur captures)
 - [x] Fabrique : ferme, élevage, quatre braseros à la Table Ronde
 - [ ] Fabrique : matériaux du sol, autres objets d'ambiance (torches, feux), scierie, carrière
+- [x] Animations d'ambiance, météo, herse, moines, eau de la Fabrique (à valider sur captures)
+- [x] Batailles visibles : chevaliers (épée, bouclier) contre pillards, animés par la Fabrique à chaque assaut saxon (à valider sur captures : orientation, taille, armes)
+- [x] Effets de bataille : poussière au point de choc si l'assaut est repoussé ; trois feux et fumées noires au pied du mur s'il perce, la fumée s'attardant 16 s — à valider sur captures : taille, opacité, coût
+- [x] Volées de flèches des défenseurs debout pendant la mêlée (trajectoire en cloche vers l'assaillant de tête, objets `fleche` réutilisés) — à valider sur captures : taille, direction, cadence
+- [ ] Batailles : engins de siège, chevaliers nommés à leur couleur, vrais archers avec arc
+- [x] Simulateur d'équilibrage corrigé : la colère ne faisait perdre les parties qu'à cause des robots (hiver non préparé, entrepôts jamais construits, plans de route enclavés, graine identique pour « prudent » et « laxiste »)
+- [ ] Équilibrage : avec des robots corrigés, plus aucune partie n'est perdue (36 sur 36 finissent en Avalon vers le cycle 220, aucun assaut ne perce les murs, même pour le « laxiste ») ; à décider avec un vrai joueur : durcir les assauts, le bois (forêts finies, repousse de 2) ou l'hiver

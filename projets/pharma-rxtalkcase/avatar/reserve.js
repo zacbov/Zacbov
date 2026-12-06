@@ -26,7 +26,7 @@ export function createReserve(host, opts = {}) {
   const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 20);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8170, 1.6)); const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(1.5, 3, 4); scene.add(key);
   // --- meuble : fond, montants, 4 étagères
-  const ROWFAM = [['Hygiène', 'Vaccination', 'TROD', 'Plaies', 'Réanimation'], ['Constantes', 'Examen'], ['Inhalation', 'Hôpital', 'Contention'], ['Orthèses'], ['Dispositifs', 'Conseil']];   // une rangée par groupe de familles
+  const ROWFAM = [['Hygiène', 'Vaccination', 'TROD', 'Plaies', 'Réanimation'], ['Constantes', 'Examen', 'Auto-injection'], ['Inhalation', 'Hôpital', 'Contention'], ['Orthèses'], ['Dispositifs', 'Conseil']];   // une rangée par groupe de familles
   const nFam = (f) => RESERVE.filter((r) => r.famille === f).length;
   const COLS = Math.max(...ROWFAM.map((r) => r.reduce((a, f) => a + nFam(f), 0))), ROWS = ROWFAM.length, CW = 0.3, RH = 0.32, W = COLS * CW, H = ROWS * RH, wood = new THREE.MeshStandardMaterial({ color: 0xb08a5c, roughness: 0.7 });
   const back = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.2, H + 0.25), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.9 })); back.position.set(0, H / 2, -0.17); scene.add(back);
@@ -87,5 +87,6 @@ export function createReserve(host, opts = {}) {
       ok.onclick = () => { ask.style.display = 'none'; res(true); }; nb.onclick = () => { ask.style.display = 'none'; res(false); }; });
   }
   function where(id) { const g = picks.find((p) => p.userData.id === id); if (!g) return null; const v = g.getWorldPosition(new THREE.Vector3()).project(camera), r = canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }
-  return { open, close, confirm, get ready() { return lancer(); }, where, get isOpen() { return on; } };
+  return { open, close, confirm, _pick: (id) => onPick && onPick(id, RESERVE.find((x) => x.id === id)),   /* essais */
+    get ready() { return lancer(); }, where, get isOpen() { return on; } };
 }

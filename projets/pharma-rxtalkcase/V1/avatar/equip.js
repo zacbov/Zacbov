@@ -69,8 +69,8 @@ const forearmSkin = (b, api, s, t, extra = 0) => {         // comme forearm, mai
 const TABLE_Y = 0.185;
 const armOnTable = (palmUp) => (D, s, o) => s === 'Left'
   ? (palmUp === 'side' ? { w: P(o, 0.19, D.hipsY + TABLE_Y + 0.03, 0.36), pole: P(o, 0.5, -1, -0.4), fing: V3(-o * 0.15, -0.05, 1), palm: P(o, -1, -0.15, 0), curl: 0.3, thumb: 0.05, suit: 0.8, plat: true }   // main sur le bord cubital, pouce vers le haut, poignet dans l'axe
-    : { w: P(o, 0.2, D.hipsY + TABLE_Y, 0.37), pole: P(o, 0.35, -1, -0.45), fing: V3(0, -0.05, 1), palm: V3(0, palmUp ? 1 : -1, 0), curl: palmUp ? 0.22 : 0.15, thumb: palmUp ? 0 : 0.1, suit: 0.85, plat: true })
-  : { w: P(o, 0.13, D.hipsY + TABLE_Y, 0.36), pole: P(o, 0.6, -1, -0.3), fing: P(o, -0.4, -0.1, 1), palm: V3(0, -1, 0), curl: 0.3, suit: 0.6, plat: true };
+    : { w: P(o, 0.2, D.hipsY + TABLE_Y + (palmUp ? 0 : 0.006), 0.37), pole: P(o, 0.35, -1, -0.45), fing: V3(0, palmUp ? -0.05 : 0, 1), palm: V3(0, palmUp ? 1 : -1, 0), curl: palmUp ? 0.22 : 0.12, thumb: palmUp ? 0 : 0.1, suit: 0.85, plat: true })
+  : { w: P(o, 0.13, D.hipsY + TABLE_Y + 0.006, 0.36), pole: P(o, 0.6, -1, -0.3), fing: P(o, -0.4, 0, 1), palm: V3(0, -1, 0), curl: 0.18, suit: 0.6, plat: true };   // paume à plat : poignet un peu au-dessus de la table, doigts horizontaux
 const handsDown = (D, s, o) => ({ w: P(o, D.hx(D.hipsY) + 0.06, D.hipsY + 0.02, -0.01), pole: P(o, 0.3, 0, -1), fing: V3(0, -1, 0), palm: P(o, -1, 0, 0), curl: 0.25 });
 const handsOnThighs = (D, s, o) => ({ w: P(o, 0.13, D.hipsY + 0.06, 0.3), pole: P(o, 0.6, -0.4, -0.6), fing: V3(0, -0.3, 1), palm: V3(0, -1, 0), curl: 0.3 });   // assis, mains posées sur les cuisses
 
@@ -263,15 +263,17 @@ export function createEquip(api, opts = {}) {
       say(piece.requiertMsg || 'Prenez d\'abord les mesures.', false); emit({ type: 'sans_mesure', objet: cur.id, piece: piece.id, pieceLabel: piece.label }); return; }
     let ch = null;
     if (piece.choix) { const id0 = cur.id; ch = await choisir(piece.choix); if (!ch || !cur || cur.id !== id0) return; }
+    let co = null;                                                   // geste détaillé en vue de coupe (ex. injection intramusculaire)
+    if (piece.coupe) { const id0 = cur.id; api._ui = ui; card.classList.add('held'); co = await piece.coupe(cur.ctx || {}, api, z); card.classList.remove('held'); if (!co || !cur || cur.id !== id0) return; emit({ type: 'coupe', objet: cur.id, piece: piece.id, zone: z.id, ...co }); }
     place(piece, z.id, true); card.classList.add('done');
     if (cur.single) ui.querySelectorAll('.eq-card').forEach((c) => c.classList.add('done'));
-    afterPlace(piece, z, ch);
+    afterPlace(piece, z, ch, co);
     if (placed.length === cur.pieces.length || cur.single) emit({ type: 'fin', objet: cur.id });
   }
 
-  function afterPlace(piece, z, ch) {                         // résultat du geste : message, valeur affichée, élément retiré, texte transmis au chat
-    const P = placed[placed.length - 1], res = piece.after ? piece.after(cur.ctx || {}, api, P) : null;
-    const fb = ch || (cur.check && cur.check(piece, api)); say(ch ? ch.txt : (res && res.msg) || (fb ? fb.txt : `${piece.label} : bien placé.`), fb ? fb.ok : true);
+  function afterPlace(piece, z, ch, co) {                     // résultat du geste : message, valeur affichée, élément retiré, texte transmis au chat
+    const P = placed[placed.length - 1], res = piece.after ? piece.after(cur.ctx || {}, api, P, co) : null;
+    const fb = ch || (res && res.ok != null ? { ok: res.ok } : null) || (cur.check && cur.check(piece, api)); say(ch ? ch.txt : (res && res.msg) || (fb ? fb.txt : `${piece.label} : bien placé.`), fb ? fb.ok : true);
     if (ch) { emit({ type: 'taille', objet: cur.id, piece: piece.id, label: piece.label, ok: ch.ok, sens: ch.sens || null, choix: ch.resume });
       if (res) res.geste = (res.geste || piece.label) + ` (${ch.resume} ; ${ch.ok ? 'taille adaptée' : ch.sens === 'petit' ? 'trop petit pour ses mesures' : ch.sens === 'grand' ? 'trop grand pour ses mesures' : 'choix inadapté'})`; }
     if (res && res.badge) badge(res.badge, P);

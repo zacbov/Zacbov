@@ -83,6 +83,7 @@ dialog::backdrop{background:#000a}
   <h1>Cas cliniques <small id="mdl" title="Modèle utilisé et délai de la dernière réponse"></small></h1>
   <select id="pop" aria-label="Parcours"><option value="">Tous les parcours</option><option value="officine">Officine</option><option value="hospitalier">Hospitalier</option><option value="industrie_recherche">Industrie et recherche</option><option value="medecine">Médecine</option></select>
   <select id="theme" aria-label="Thème"></select>
+  <select id="source" aria-label="Origine des cas" title="Les comptes rendus PARHAF sont très nombreux (1 506 en officine) : ce filtre permet de tirer seulement parmi les cas rédigés"><option value="">Toutes les sources</option><option value="redige">Cas rédigés</option><option value="parhaf">Comptes rendus PARHAF</option></select>
   <input id="graine" aria-label="Numéro de cas ou graine" placeholder="Cas (DI004…) ou graine" size="16" autocomplete="off">
   <select id="prof" aria-label="Profil du patient"><option value="">Patient neutre</option><option value="presse">Pressé</option><option value="bavard">Bavard</option><option value="anxieux">Anxieux</option><option value="observance">Suit mal son traitement</option><option value="*">Profil au hasard</option></select>
   <button id="new" class="main" disabled>Patient suivant</button>
@@ -169,14 +170,22 @@ async function turn(mode, cls) {
   finally { lock(false); }
 }
 
+/* origine d'un cas : comptes rendus PARHAF (PO, PH, PM) ou cas rédigés (tous les autres) */
+const sourceDe = (c) => (/^P[OHM]\d/.test(c.id) ? 'parhaf' : 'redige');
+const filtreSource = (c) => !$('source').value || sourceDe(c) === $('source').value;
+/* cas déjà tirés sur ce poste : on ne les retire pas tant qu'il reste des cas non vus dans la sélection */
+const VUS = 'casVus';
+const lireVus = () => { try { return new Set(JSON.parse(localStorage.getItem(VUS) || '[]')); } catch (e) { return new Set(); } };
+const noterVu = (id) => { try { const v = [...lireVus()].filter((x) => x !== id); v.push(id); localStorage.setItem(VUS, JSON.stringify(v.slice(-3000))); } catch (e) {} };
 function newPatient() {
   const t = $('theme').value;
-  const pool = db.cas.filter((c) => t === '*' || (t === '~' ? c.theme !== 'cardiologie_pediatrique' : c.theme === t)).filter((c) => !$('pop').value || c.pop === $('pop').value);
+  const pool = db.cas.filter((c) => t === '*' || (t === '~' ? c.theme !== 'cardiologie_pediatrique' : c.theme === t)).filter((c) => !$('pop').value || c.pop === $('pop').value).filter(filtreSource);
   const g = $('graine').value.trim(), direct = g && db.cas.find((c) => c.id.toLowerCase() === g.toLowerCase());
   let rng = Math.random; /* numéro de cas : ce cas ; autre texte : tirage reproductible (même graine = même cas et même profil) */
   if (g && !direct) { let sd = [...g].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 2147483646 + 1; rng = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; }
   if (!pool.length && !direct) { $('chat').innerHTML = '<p class="vide">Aucun cas pour ce parcours et ce thème.</p>'; return; }
-  cas = direct || pool[Math.floor(rng() * pool.length)]; over = false;
+  let choix = pool; if (rng === Math.random) { const vus = lireVus(), neufs = pool.filter((c) => !vus.has(c.id)); choix = neufs.length ? neufs : pool; }
+  cas = direct || choix[Math.floor(rng() * choix.length)]; noterVu(cas.id); over = false;
   const pv = $('prof').value; profil = pv === '*' ? ['presse', 'bavard', 'anxieux', 'observance', ''][Math.floor(rng() * 5)] : pv;
   points = null; got = new Set(); unlocked = new Set(); notes = {}; fiche = {}; (cas.documents || []).forEach((d, i) => { if (d.libre) unlocked.add(i); }); setTimeout(() => lock(busy), 0); $('docbtn').classList.remove('ping'); const k = ++cv; gauge();
   setTimeout(() => ask('checklist', document.createElement('div')).then((t) => { const a = arr(t); if (a && k === cv) { points = a.map(String).slice(0, 10); gauge(); } }).catch(() => {}), 0);
@@ -374,7 +383,7 @@ $('end').onclick = async () => {
 
 /* Le parcours (officine, hospitalier, industrie et recherche) filtre la liste des thèmes : seuls les thèmes qui ont des cas pour ce parcours apparaissent, avec leur nombre */
 function fillThemes() {
-  const p = $('pop').value, pool = db.cas.filter((c) => !p || c.pop === p), prev = $('theme').value, n = {};
+  const p = $('pop').value, pool = db.cas.filter((c) => (!p || c.pop === p) && filtreSource(c)), prev = $('theme').value, n = {};
   pool.forEach((c) => { n[c.theme] = (n[c.theme] || 0) + 1; });
   const hors = pool.filter((c) => c.theme !== 'cardiologie_pediatrique').length;
   $('theme').innerHTML = `<option value="~">Au hasard, hors cardio pédiatrique (${hors})</option><option value="*">Au hasard, tous les thèmes (${pool.length})</option>` +
@@ -404,7 +413,7 @@ Promise.all([chargerCas(), fetch('cas_qcm_pharma.json').then((r) => (r.ok ? r.js
   if (x) { d.cas = d.cas.concat(x.cas); (x.meta.themes || []).forEach((t) => { if (!d.meta.themes.find((u) => u.id === t.id)) d.meta.themes.push({ id: t.id, libelle: t.libelle, nb_cas: 0 }); }); d.meta.themes.forEach((t) => { t.nb_cas = d.cas.filter((c) => c.theme === t.id).length; }); }
   db = d;
   [...$('pop').options].forEach((o) => { o.dataset.l = o.dataset.l || o.textContent; o.textContent = o.dataset.l + ' (' + d.cas.filter((c) => !o.value || c.pop === o.value).length + ')'; });
-  fillThemes(); $('pop').onchange = fillThemes;
+  fillThemes(); $('pop').onchange = fillThemes; $('source').onchange = fillThemes;
   lock(false);
 }).catch(() => { $('chat').innerHTML = '<p class="err">Impossible de charger ' + DATA + ' (ni ' + DATA_SECOURS + '). Placez-le à côté de la page et ouvrez la page via un serveur web (pas en file://).</p>'; });
 </script>
@@ -444,6 +453,8 @@ async function applyCase() {
   tel = !!(cas.pop && !['officine', 'medecine'].includes(cas.pop)) && !cas.peau && !cas.visage && !auLit(cas);   // appel d'un service : pas de patient visible ; visite au lit : patient couché
   if (modele !== want && !tel) { if (!chargement || chargement.want !== want) { chargement = monter(want); chargement.want = want; } const c = chargement; await c; if (chargement === c) chargement = null; if (!A || modeleDuCas(cas) !== modele) return; }
   A.stop(); if (A.quitterTension) A.quitterTension(); if (EQ) EQ.close(); if (RS) RS.close(); $('eqx').hidden = true; A.debout && A.debout();
+  const vient = !tel && !!A.arriver && !(cas.pop && !['officine', 'medecine'].includes(cas.pop));   // patient debout au comptoir : il arrive en marchant (hors champ pendant la préparation du cas)
+  if (vient) A.arriver({ attendre: true });
   $('bp').hidden = false; $('bpm').hidden = $('bpx').hidden = true;
   $('stage').classList.toggle('tel', tel);
   const P = cas.patient || {}; A.profil = profil; A.emotion = P.emotion || PROFIL_EMO[profil] || 'neutre'; A.gesture = null; nReply = 0;
@@ -480,6 +491,7 @@ async function applyCase() {
     else if (A.peindre) for (const [re, type, zones] of LESIONS) if (re.test(T)) for (const z of zones) A.peindre(type, z);
     if (A.peindrePlaie) A.peindrePlaie(plaieDuCas(cas));                                  // plaie décrite par le cas, à l'endroit décrit (sinon aucune)
   }
+  if (vient) A.arriver(A.base === 'fauteuil' ? false : {});
 }
 const texteCas = (c) => [c.enonce, c.apercu, c.fiche_source && c.fiche_source.nom, c.patient && JSON.stringify(c.patient), (c.questions || []).map((q) => q.question + ' ' + q.reponse_modele).join(' ')].join(' ').toLowerCase();
 const LESIONS = [                                          // lésions visibles d'après le texte du cas : [motif, type, zones]

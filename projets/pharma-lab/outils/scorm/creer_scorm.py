@@ -13,6 +13,7 @@ TP = {
   'chimio': ('chimio.html', 'Préparation de chimiothérapie', 'Cas', 'Allez jusqu’à « Libérer la préparation » sous le PSM (habillage et ordonnance faits avant).'),
   'magistrales': ('magistrales.html', 'Préparations magistrales', 'Préparation', 'Allez jusqu’au bilan de la préparation (« Voir le bilan »).'),
   'gelules': ('gelules.html', 'Gélules au gélulier', 'Préparation', 'Allez jusqu’au bilan de la préparation (étiquette imprimée).'),
+  'gestes': ('gestes.html', 'Gestes du pharmacien', 'Geste', 'Allez jusqu’au bilan du geste puis « Terminer » (--exo insuline|adrenaline|inhalateur|tension|trod|reconstitution|seringue).'),
   'reactions': ('reactions.html', 'Réactions de base', 'Manipulation', 'Allez jusqu’au bilan de la manipulation (dernière étape validée).'),
 }
 a = argparse.ArgumentParser()

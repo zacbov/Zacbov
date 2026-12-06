@@ -4,16 +4,25 @@
 // (la mousse, les petites plantes et les feuilles tombées évitent l'intérieur des carrés).
 export const BED_W=12,BED_D=6;
 export const BEDS=[
-  {cx:-13,cz:-15,label:'Renonculacées',items:[['napel',2],['lycoctonum',2],['actee',1],['hydraste',1],['sanguinaire',2]],low:'lichen'},
-  {cx:-13,cz:-6,label:'Composées',items:[['achillee',2],['bleuet',2],['coquelicot',2],['echinacee',2]],low:'tribule'},
-  {cx:-13,cz:3,label:'Aromatiques',items:[['romarin',1],['marrube',2],['lavande',3],['thym',2]],low:'arabette'},
-  {cx:-13,cz:12,label:'Bordure fleurie',items:[['digitale',2],['molene',1],['bourrache',2],['pelargonium',3]],low:'lycopode'},
-  {cx:13,cz:-15,label:'Grandes simples',items:[['tournesol',1],['angelique',1],['fenouil',1],['rhubarbe',1],['chardon',2],['bleuet',1]],low:'paturin'},
-  {cx:13,cz:-6,label:'Iris et bulbes',items:[['florence',2],['dalmatie',2],['aloes',2],['scille',2]],low:'mercuriale'},
-  {cx:13,cz:3,label:'Prairie',items:[['viperine',2],['astragale',2],['crotalaire',2],['rhodiole',2]],low:'heliotrope'},
-  {cx:13,cz:12,label:'Potager',items:[['piment',2],['hordeum',3],['achillee',1]],low:'pissenlit'},
+  {cx:-13,cz:-15,label:'Toxiques · cardio & neuro',items:[['napel',2],['lycoctonum',2],['digitale',3]]},
+  {cx:-13,cz:-6,label:'Astéracées & aromatiques',items:[['tournesol',1],['achillee',2],['viperine',2],['bleuet',2],['pissenlit',1]]},
+  {cx:-13,cz:3,label:'Aromatiques & condimentaires',items:[['romarin',1],['lavande',3],['thym',2],['bourrache',2]]},
+  {cx:-13,cz:12,label:'Renoncules & clématites',items:[['actee',1],['coquelicot',2],['hydraste',2],['sanguinaire',2]]},
+  {cx:13,cz:-15,label:'Aromatiques · hautes',items:[['angelique',1],['fenouil',1],['echinacee',2],['molene',1],['pelargonium',2]]},
+  {cx:13,cz:-6,label:'Bulbes & vivaces',items:[['florence',2],['dalmatie',2],['aloes',2],['scille',2]]},
+  {cx:13,cz:3,label:'Fabacées & émollients',items:[['mimosa',1],['astragale',3],['crotalaire',3]]},
+  {cx:13,cz:12,label:'Graminées',items:[['hordeum',4],['paturin',4]]},
+  {cx:0,cz:21,w:14,label:'Champignons',items:[['amanita',1],['coprinus',1],['morchella',1],['inocybe',1],['ganoderma',1],['lycoperdon',1]]},
 ];
-for(const b of BEDS){b.w=BED_W;b.d=BED_D}
+for(const b of BEDS){b.w=b.w||BED_W;b.d=BED_D}
+// Zones hors carrés (placées à la main dans garden.js) ; `at` = centre pour la caméra du menu.
+export const EXTRAS=[
+  {label:'Arbres & arbustes',items:['kalmia','noisetier','manioc','gelsemium','piment'],at:[-4,-28]},
+  {label:'Fougères & cryptogames',items:['fougere','lycopode','lichen'],at:[0,-22.5]},
+  {label:'Plantes de bordure',items:['tribule','arabette','mercuriale','heliotrope'],at:[0,0]},
+  {label:'Zone humide (bassin)',items:['roseau','prele','nenuphar','massette','saule'],at:[0,-14]},
+  {label:'Autres',items:['rhubarbe','chardon','schisandra','vanille'],at:[2,-10.5]},
+];
 export const inBed=(x,z,pad=0)=>BEDS.some(b=>Math.abs(x-b.cx)<b.w/2+pad&&Math.abs(z-b.cz)<b.d/2+pad);
 
 // Trajet de la souris : boucle fermée dans les allées (entre les carrés, voie extérieure, derrière le bassin, autour du bosquet).

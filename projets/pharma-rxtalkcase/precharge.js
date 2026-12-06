@@ -5,7 +5,7 @@
    - « Entrer sans attendre » laisse continuer en arrière-plan.
    À inclure en tout premier dans <head> (script classique). */
 (function () {
-  const VERSION = 'rxtalk-essentiel-v42';                 // à changer quand les modèles 3D changent
+  const VERSION = 'rxtalk-essentiel-v46';                 // à changer quand les modèles 3D changent
   const BASE = window.AVATAR_BASE || 'avatar/';
   const DRACO = window.AVATAR_DRACO || 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/';
   const pat = (() => { try { const q = new URLSearchParams(location.search).get('patiente'), k = q || localStorage.getItem('patiente'); return ['amanda', 'crowd84'].includes(k) ? 'patient_' + k + '.glb' : 'patient_femme.glb'; } catch (e) { return 'patient_femme.glb'; } })();
@@ -14,6 +14,7 @@
     ['Lecteur Excel', window.HORS_LIGNE ? 'lib/xlsx.full.min.js' : 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'],
     ['Patiente', BASE + pat],
     ['Patient', BASE + 'patient_homme.glb'],
+    ['Patient âgé', BASE + 'patient_homme_age.glb'],
     ['Décor de la pharmacie', BASE + 'decor_pharmacie.webp'],
     ['Tensiomètre', BASE + 'tensiometre-draco.glb'],
     ['Mouvements', BASE + 'gestes.json'],

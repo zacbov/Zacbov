@@ -8,6 +8,8 @@ type Fab = {
   objet(name: string, options?: Record<string, unknown>): THREE.Group
   animer?(person: THREE.Object3D, move: string, time: number, options?: Record<string, unknown>): void
   maj?(time: number): void
+  equiper?(person: THREE.Object3D, object: THREE.Object3D, bone?: string, grip?: string): THREE.Object3D
+  effet?(name: string, options?: Record<string, unknown>): THREE.Object3D
 }
 
 /** 1 unité du monde ≈ 6,5 m : une maison de 7 m tient dans une parcelle de 1,15 unité. */
@@ -29,4 +31,11 @@ export function fabObject(name: string, options: Record<string, unknown> = {}): 
   const fab = getFab()
   if (!fab || !(name in fab.catalogue)) return null
   try { return fab.objet(name, options) } catch (error) { reportOnce(`fabrique ${name}`, error); return null }
+}
+
+/** Effet de la Fabrique (pluie, neige, eau…) ; null s'il manque ou échoue. */
+export function fabEffect(name: string, options: Record<string, unknown> = {}): THREE.Object3D | null {
+  const fab = getFab()
+  if (!fab?.effet) return null
+  try { return fab.effet(name, options) } catch (error) { reportOnce(`fabrique effet ${name}`, error); return null }
 }

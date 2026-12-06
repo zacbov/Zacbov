@@ -1,16 +1,18 @@
 """Crée le paquet SCORM 1.2 d'un TP du labo virtuel (Moodle : Ajouter une activité > Paquetage SCORM).
-usage : python3 creer_scorm.py --tp chimio|magistrales|reactions [--n 1] [--exo ID] [--seuil 10]
+usage : python3 creer_scorm.py --tp chimio|magistrales|reactions|gelules [--n 1] [--exo ID] [--seuil 10]
         [--base https://…/labo/] [--titre "…"] [--sortie fichier.zip]
 Le paquet ne contient que le pont (quelques Ko) : le TP reste en ligne (dossier labo du site) et s'affiche dans un cadre.
 Exercices imposables (--exo) :
   chimio      : un cas K01 à K08 (habillage + validation de l'ordonnance + préparation sous PSM ; note = moyenne des 3 parties)
   magistrales : julep, cerat, cerat_bebe, pate_eau, dalibour, salicyle, spiro, omeprazole, bouche, minoxidil
-  reactions   : colori, phmetrie, alcaloides, fehling, kmno4 (la paillasse libre n'est pas notée)"""
+  reactions   : colori, phmetrie, alcaloides, fehling, kmno4 (la paillasse libre n'est pas notée)
+  gelules     : spiro5, spiro2, amox125"""
 import argparse, os, re, zipfile
 D = os.path.dirname(os.path.abspath(__file__))
 TP = {
   'chimio': ('chimio.html', 'Préparation de chimiothérapie', 'Cas', 'Allez jusqu’à « Libérer la préparation » sous le PSM (habillage et ordonnance faits avant).'),
   'magistrales': ('magistrales.html', 'Préparations magistrales', 'Préparation', 'Allez jusqu’au bilan de la préparation (« Voir le bilan »).'),
+  'gelules': ('gelules.html', 'Gélules au gélulier', 'Préparation', 'Allez jusqu’au bilan de la préparation (étiquette imprimée).'),
   'reactions': ('reactions.html', 'Réactions de base', 'Manipulation', 'Allez jusqu’au bilan de la manipulation (dernière étape validée).'),
 }
 a = argparse.ArgumentParser()

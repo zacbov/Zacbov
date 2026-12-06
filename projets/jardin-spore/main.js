@@ -7,6 +7,7 @@ import { createForest, groundHeight } from './forest.js';
 import { createGarden } from './garden.js';
 import { createTimeline } from './timeline.js';
 import { createLoader } from './loading.js';
+import { createMenu } from './menu.js';
 import { POND } from './terrain.js';
 import { createSpores } from './spores.js';
 import { createPostProcessing } from './post-processing.js';
@@ -29,7 +30,7 @@ export async function startExperiment(){
   const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.07;
   controls.minDistance=2.2;controls.maxDistance=60;controls.maxPolarAngle=Math.PI*.53;
   controls.autoRotate=true;controls.autoRotateSpeed=.32;controls.zoomSpeed=.65;
-  function resetView(){controls.target.set(0,1.5,-2);camera.position.set(.6,3.8,17);camera.position.sub(controls.target).multiplyScalar(Math.max(1,.95/camera.aspect)).add(controls.target);controls.update();}
+  function resetView(){controls.target.set(0,1.5,-2);camera.position.set(.6,4.6,28);camera.position.sub(controls.target).multiplyScalar(Math.max(1,.95/camera.aspect)).add(controls.target);controls.update();}
   resetView();
   await loader.report(.08,'Matériaux et champignons');
   const materials=createMaterials(),mushrooms=createMushrooms(materials);
@@ -56,10 +57,11 @@ export async function startExperiment(){
   controls.addEventListener('start',()=>{lastInput=performance.now()});
   const mouseButton=document.getElementById('v-mouse');mouseButton.onclick=()=>{follow=!follow;mouseButton.setAttribute('aria-pressed',String(follow));
     if(follow){const h=mouse.heading;camera.position.set(mouse.position.x-Math.sin(h)*7,mouse.position.y+3.4,mouse.position.z-Math.cos(h)*7);controls.target.set(mouse.position.x,mouse.position.y+.8,mouse.position.z);lastMouse.copy(mouse.position);lastInput=0}};
+  const menu=createMenu({zones:garden.zones,where:garden.where,camera,controls,onFly:()=>{follow=false;mouseButton.setAttribute('aria-pressed','false')}});
   const stepMouse=dt=>{mouse.update(dt,performance.now()/1000);if(follow){const d=mouse.position.clone().sub(lastMouse);camera.position.add(d);controls.target.add(d);
     if(performance.now()-lastInput>2500){const off=camera.position.clone().sub(controls.target),diff=Math.atan2(Math.sin(mouse.heading+Math.PI-Math.atan2(off.x,off.z)),Math.cos(mouse.heading+Math.PI-Math.atan2(off.x,off.z)));off.applyAxisAngle(UP,diff*Math.min(1,dt*.7));camera.position.copy(controls.target).add(off)}}lastMouse.copy(mouse.position)};
   const timeline=createTimeline({scene,renderer,materials,spores,post,lights:{back,blue},garden,target:controls.target});
-  const settings={paused:matchMedia('(prefers-reduced-motion: reduce)').matches,adaptive:true,orbit:true,resolution:1.5};
+  const settings={paused:matchMedia('(prefers-reduced-motion: reduce)').matches,adaptive:true,orbit:false,resolution:1.5};
   const metrics={frames:0,fps:0,frameMs:0,particleCount:spores.count,adjustments:[],device:renderer.backend.device.adapterInfo??null};
   let manual=false,last=0,frameWindow=[],windowStart=0,settleUntil=performance.now()+7000,ceiling=spores.maxCount,ceilingUntil=0;
   function resize(){
@@ -74,7 +76,7 @@ export async function startExperiment(){
   resize();window.addEventListener('resize',resize);
   function sync(){
     forest.mossLOD.update(renderer,camera);
-    spores.focus.value=camera.position.distanceTo(controls.target);controls.autoRotate=settings.orbit&&!settings.paused;
+    spores.focus.value=camera.position.distanceTo(controls.target);controls.autoRotate=false;   // plus de rotation automatique
     const angle=Math.atan2(camera.position.x-controls.target.x,camera.position.z-controls.target.z);
     lightRig.rotation.y=angle;lightRig.updateMatrixWorld(true);back.getWorldPosition(spores.lightPosition.value);
     for(const material of environmentMaterials)material.envMapRotation.y=angle;
@@ -152,7 +154,7 @@ export async function startExperiment(){
     const dt=last?Math.min(.1,(now-last)/1000):1/60;last=now;
     if(!settings.paused)advance(dt);else controls.update(dt);
     if(camera.position.y<groundHeight(camera.position.x,camera.position.z)+.12)camera.position.y=groundHeight(camera.position.x,camera.position.z)+.12;
-    stepMouse(dt);timeline.update(dt);render();
+    stepMouse(dt);menu.update(dt);timeline.update(dt);render();
     if(dt>0&&dt<.1)frameWindow.push(dt*1000);
     if(now-windowStart>2000&&frameWindow.length>20){
       const sorted=frameWindow.slice().sort((a,b)=>a-b),trim=Math.floor(sorted.length*.08);

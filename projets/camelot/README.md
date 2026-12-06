@@ -144,7 +144,7 @@ Livrable : **un seul fichier HTML** sans ressource externe. `npm install && npm 
 Mesure disponible : `npm run fumee` donne le temps de calcul de la logique et de la scène (faux Three.js, sans carte graphique) ; ce n'est pas un temps d'image réel.
 
 ## Situer un défaut d'image
-Chaque étape de la chaîne se coupe par l'adresse : `?light=0` (ciel et éclairage d'environnement), `?ao=0` (ombres de contact), `?tex=0` (motifs de surface), `?grade=0` (passe finale), `?exposure=0` (exposition automatique), `?soft=0` (ombres douces), `?bloom=0`, `?dyn=0` (résolution dynamique), `?q=low|medium|high|ultra`. Réglages : `?key=0.25` (gris moyen visé : plus bas = image plus sombre), `?heure=0.3` (0,3 = midi), `?saison=2`. Les captures d'une même vue avec un seul interrupteur à la fois montrent quelle étape est en cause. Un shader qui ne compile pas déclenche un bandeau d'erreur et le repli sur le rendu direct.
+Chaque étape de la chaîne se coupe par l'adresse : `?light=0` (ciel et éclairage d'environnement), `?ao=0` (ombres de contact), `?tex=0` (motifs de surface), `?grade=0` (passe finale), `?exposure=0` (exposition automatique), `?soft=0` (ombres douces), `?bloom=0`, `?anim=0` (animations d'ambiance), `?meteo=pluie|neige|clair`, `?dyn=0` (résolution dynamique), `?q=low|medium|high|ultra`. Réglages : `?key=0.25` (gris moyen visé : plus bas = image plus sombre), `?heure=0.3` (0,3 = midi), `?saison=2`. Les captures d'une même vue avec un seul interrupteur à la fois montrent quelle étape est en cause. Un shader qui ne compile pas déclenche un bandeau d'erreur et le repli sur le rendu direct.
 
 Non fait : occlusion ambiante d'écran (SSAO), ombres PCSS à pénombre variable, FXAA, mesures sur carte graphique réelle.
 
@@ -158,3 +158,33 @@ Non fait : occlusion ambiante d'écran (SSAO), ombres PCSS à pénombre variable
 
 ## Tests sans réseau
 `npm run test:rapide` construit le jeu puis exécute tous les tests avec un lanceur minimal (`tools/tests-sans-vitest.mjs`, Node 22.13 ou plus), sans installer vitest. `npm test` utilise vitest, et `npm run fumee` fait tourner le jeu avec un faux Three.js (généré à partir des sources).
+
+## Animations d'ambiance, météo et décor vivant
+- **Pièces animées des bâtiments** (`src/render/animatedParts.ts`, déclarées par `userData.anim`, qui survit au clonage) : moulin à vent aux ailes de toile qui tournent au rythme du vent (ferme et boulangerie), fanions qui flottent sur les tours des remparts et le donjon, enseigne de la taverne qui se balance. Le vent varie lentement, avec des rafales (`windStrength`).
+- **Arbres** : chacun s'incline doucement autour de son pied, déphasé selon sa position ; le vent forcit par mauvais temps.
+- **Oiseaux** : sept silhouettes tournent autour de la cité le jour (elles disparaissent la nuit et sous la pluie). **Lucioles** : 48 points lumineux dans les bois la nuit.
+- **Météo aléatoire** (`src/render/weather.ts`, effets `pluie` et `neige` de la Fabrique) : pluie au printemps, en été et à l'automne, neige l'hiver, par transitions de six secondes ; elle assombrit un peu la lumière. `?meteo=pluie|neige|clair` impose le temps.
+- **Porte sud des remparts** : `herse` de la Fabrique dans la brèche du mur ; la grille se lève le jour et par beau temps, et retombe la nuit ou quand une menace annoncée par une tour de guet approche (deux cycles ou moins).
+- **Moines** : deux `moine` de la Fabrique vont et viennent entre la Table Ronde et la cathédrale dès qu'elle est achevée.
+- **Eau** : l'effet `eau` de la Fabrique remplace les carreaux du lac (repli sur l'ancien scintillement).
+- `?anim=0` fige toutes ces animations (utile pour situer un défaut ou prendre une capture).
+- La bibliothèque `src/vendor/fabrique.js` est la version de la dernière vitrine (143 objets, dont des armes modernes que le jeu n'utilise pas). Pas encore utilisés : `chevalier` (pour les batailles, avec ses animations et ses armes), les textures PBR (`chargerPBR`, qui demandent des fichiers).
+
+## Simulateur d'équilibrage
+`node tools/construire.mjs && node tools/simulation.mjs [parties] [cycles]` fait jouer trois joueurs automatiques (prudent, moyen, laxiste) sur les règles pures et mesure les issues, les cycles des chapitres, les assauts repoussés et le gaspillage de ressources. C'est un outil de réglage, pas un verdict : les robots jouent autrement qu'un humain.
+Les robots préparent l'hiver (réserves de vivres et de bois, entrepôts), épargnent pour le projet prioritaire, cherchent une parcelle reliable par route quand la plus proche est enclavée, et ne précipitent le donjon et la cathédrale qu'une fois leur entretien payable. Mesure du 6 décembre (12 graines × 3 joueurs, 420 cycles) : 36 parties sur 36 finissent à Avalon, chapitres 2 / 3 / 4 / 5 aux cycles 5 / ~60 / ~108 / ~170, fin vers le cycle 220, un assaut par partie en moyenne et aucun ne perce les murs. Avant la correction, 77 à 90 % des parties se perdaient par la colère vers le cycle 60 à 100 : c'était le comportement des robots, pas les règles.
+
+## Batailles visibles
+- Chaque assaut saxon déclenche une scène de 16 s sur les remparts (`src/game/camelot-battle.ts`, logique pure et testée ; `src/render/battle.ts`, rendu). Défenseurs : un chevalier par siège occupé plus jusqu'à 4 soldats de la garnison (2 à 9 au total), `chevalier` de la Fabrique avec `epee` et `bouclier`. Assaillants : 3 à 9 pillards (force de l'assaut ÷ 6), `villageois` armés d'une `epee`.
+- Assaut repoussé : les pillards courent au mur, se battent, puis tombent (`gisant`) ou fuient. Assaut qui perce : les défenseurs reculent dans la cité et certains tombent.
+- Orientation : si les personnages se battent dos à dos, inverser le `+ Math.PI` dans `Battle.update` (`src/render/battle.ts`). Sans la Fabrique (`?fab=0`), simples silhouettes immobiles.
+- `npm run fumee` force deux assauts (repoussé, percé) et vérifie que la scène naît, s'anime et disparaît.
+
+## Campagne vallonnée
+- Le sol n'est plus un plan : `src/render/relief.ts` (fonctions pures, testées) soulève des collines de 2,4 unités au plus, à partir de 1,5 unité au-delà des remparts, et teinte les sommets (plus clairs) et les creux (plus verts) par couleurs de sommets. Le plateau et ses remparts restent plats.
+- Réglages : `RELIEF_MAX` et le rayon plat (`shapeRelief` dans `camelot-world.ts`). Si la mesure sur navigateur est mauvaise, réduire les 80 × 80 segments du sol. Un échec de construction du relief est absorbé : le sol reste plat.
+- Bosquets décoratifs (`sceneryTrees`, `plantScenery`) : jusqu'à 420 arbres répartis en groupes hors des remparts, dessinés en deux appels (troncs, cimes). Réduire le nombre (420 dans `plantScenery`) si la mesure sur navigateur le demande ; un échec est absorbé.
+- Villageois au travail : `animate(villager, move, vitesse, amplitude)` ; sur un chantier ou un site de production ils rejouent l'animation `attaque` à 55 % de vitesse et 50 % d'amplitude, chargés ils marchent à 0,85 de la vitesse normale. La Fabrique n'a pas d'animation de travail propre : si le geste paraît faux, repasser à `repos` dans `moveVillagers`.
+- Outils : `WORK_TOOLS` (`camelot-world.ts`) associe un bâtiment à un objet de la Fabrique (`hache`, `masse`, `pelle`) ; `showTool` l'attache à la main droite à l'aller et le masque au retour, chaque outil n'étant créé qu'une fois par villageois. Aucun effet sans la Fabrique.
+- Effets de bataille (`Battle.addEffects`) : effets `fumee` et `feu` de la Fabrique posés au pied du mur, retirés par `Battle.update` à l'échéance (`effectsLeft`) ou par `reset()` à la nouvelle partie. Sans `fab.effet`, la scène se joue sans eux.
+- Flèches : `arrowsInFlight` (logique pure, testée) donne les flèches en vol à l'instant t ; `Battle.flyArrows` les affiche avec des `fleche` de la Fabrique (boîte de repli sans elle) et les oriente par différence de deux instants. Si les pointes regardent en arrière, inverser `ARROW_AXIS` dans `src/render/battle.ts`.

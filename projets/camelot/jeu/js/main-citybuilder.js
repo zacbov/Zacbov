@@ -49,7 +49,8 @@ async function boot() {
         grade: params.grade,
         exposure: params.exposure,
         soft: params.soft,
-        fab: params.fab
+        fab: params.fab,
+        anim: params.anim
     });
     const renderer = new Renderer(canvas, level, {
         bloom: params.bloom
@@ -61,6 +62,7 @@ async function boot() {
     city.fixedTime = params.heure;
     city.debugSeason = params.saison;
     city.exposureKey = params.key;
+    city.forcedWeather = params.meteo;
     const ui = new CamelotUI(root, city);
     ui.setLoading(0.04, 'Le conseil prépare les plans…');
     try {

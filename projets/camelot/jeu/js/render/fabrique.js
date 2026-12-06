@@ -26,3 +26,13 @@ export function fabObject(name, options = {}) {
         return null;
     }
 }
+export function fabEffect(name, options = {}) {
+    const fab = getFab();
+    if (!fab?.effet) return null;
+    try {
+        return fab.effet(name, options);
+    } catch (error) {
+        reportOnce(`fabrique effet ${name}`, error);
+        return null;
+    }
+}

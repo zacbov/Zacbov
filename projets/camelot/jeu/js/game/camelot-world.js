@@ -6,14 +6,20 @@ import { stepExposure, targetExposure } from '../engine/exposure.js';
 import { flags } from '../render/flags.js';
 import { skyColors } from '../render/palette.js';
 import { SkyRig } from '../render/sky.js';
-import { UNITS_PER_METER, fabObject, getFab } from '../render/fabrique.js';
+import { UNITS_PER_METER, fabEffect, fabObject, getFab } from '../render/fabrique.js';
+import { seededRandom } from '../render/shapes.js';
+import { WeatherFx } from '../render/weatherFx.js';
+import { Ambient } from '../render/ambient.js';
+import { Battle } from '../render/battle.js';
+import { reliefHeight, reliefTint, sceneryTrees } from '../render/relief.js';
+import { planBattle } from './camelot-battle.js';
 import { applySurface } from '../render/surface.js';
 import { readData } from '../engine/data.js';
 import { proceduralModel } from '../render/procedural.js';
 import { createSmoke, smokeAlpha, smokeSize, stepSmoke } from './camelot-fx.js';
 import { AVAILABLE_BUILDINGS } from './camelot-assets.js';
 import { CHAPTERS, advanceChapter, STORY_SAVE_KEY, STORY_TICK_SECONDS, applyChoice, canChoose as storyCanChoose, initialStory, pickEvent, restoreStory } from './camelot-story.js';
-import { BUILDINGS, CITY_SAVE_KEY, ECONOMY_TICK_SECONDS, GRID_HEIGHT, GRID_WIDTH, canAfford, checkPlacement, definition, initialCityState, isUnlocked, placeBuilding, population, produceResources, restoreCityState, LAWS, SEASONS, SPELLS, adoptLaw, applyCityEffects, castSpell as castSpellRule, seasonOf, BUILD_TIME, CENTER, DEPOSITS, fortifyWalls, mendWalls, recruitSoldier, setStance, DESTINATIONS, sendExpedition as sendRule, caravanOpen, checkMove, repairBuilding, repairCost, trade as tradeRule, wearOf, depositAt, efficiency, moveBuilding, moveCost, roadDistances, MAX_LEVEL, accessCell, advanceConstruction, demolishBuilding, isComplete, levelOf, roadPath, upgradeBuilding, upgradeCost, KNIGHTS, RADIUS, ringOf, ringUnlocked, sectorOf, terrainAt } from './camelot-rules.js';
+import { BUILDINGS, CITY_SAVE_KEY, ECONOMY_TICK_SECONDS, GRID_HEIGHT, GRID_WIDTH, canAfford, checkPlacement, definition, initialCityState, isUnlocked, placeBuilding, population, produceResources, restoreCityState, LAWS, SEASONS, SPELLS, adoptLaw, applyCityEffects, castSpell as castSpellRule, seasonOf, BUILD_TIME, CENTER, DEPOSITS, fortifyWalls, mendWalls, recruitSoldier, setStance, DESTINATIONS, sendExpedition as sendRule, caravanOpen, checkMove, repairBuilding, repairCost, trade as tradeRule, wearOf, depositAt, efficiency, moveBuilding, moveCost, roadDistances, MAX_LEVEL, accessCell, advanceConstruction, demolishBuilding, isComplete, levelOf, roadPath, upgradeBuilding, upgradeCost, KNIGHTS, RADIUS, countBuildings, seated as seatedRule, nextThreat, ringOf, ringUnlocked, sectorOf, terrainAt } from './camelot-rules.js';
 const CELL = 1.15;
 const clamp = (value, min, max)=>Math.max(min, Math.min(max, value));
 const TERRAIN_NAMES = {
@@ -56,6 +62,11 @@ const SEASON_LOOKS = [
         sky: '#cdd9e6'
     }
 ];
+const WORK_TOOLS = {
+    sawmill: 'hache',
+    quarry: 'masse',
+    farm: 'pelle'
+};
 const DAY_TICKS = 8;
 const NOON = new THREE.Color('#fff2d2');
 const SECTOR_COLORS = [
@@ -165,6 +176,16 @@ export class CamelotCity {
     blobGeometry = null;
     blobMaterial = null;
     treeVariants = null;
+    ambient = null;
+    weatherFx = null;
+    weatherIntensity = 0;
+    forcedWeather = null;
+    gate = null;
+    monks = [];
+    battle = null;
+    everyone = [];
+    dayLight = 1;
+    treeObjects = [];
     rockVariants = null;
     scratch = new THREE.Vector3();
     prototypes = new Map();
@@ -365,6 +386,7 @@ export class CamelotCity {
         const u = t / 0.6;
         const day = u <= 1 ? Math.sin(Math.PI * u) : 0;
         const light = Math.min(1, day * 1.6);
+        this.dayLight = light;
         if (u <= 1) {
             this.sun.position.set(-20 * Math.cos(Math.PI * u), 6 + 16 * Math.sin(Math.PI * u), 13);
             this.sun.color.set('#ffb36b').lerp(NOON, Math.min(1, day * 2));
@@ -382,14 +404,14 @@ export class CamelotCity {
             this.scene.fog?.color.set(tint).multiplyScalar(0.18 + 0.82 * light);
             return;
         }
-        this.sun.intensity = 0.15 + 2.7 * light;
+        this.sun.intensity = (0.15 + 2.7 * light) * (1 - 0.45 * this.weatherIntensity);
         this.hemi.intensity = 0.25 + 0.45 * light;
         const palette = skyColors(u <= 1 ? Math.sin(Math.PI * u) * 0.95 - 0.04 : -0.35, season);
         const direction = this.scratch.copy(this.sun.position).normalize();
         if (u > 1) direction.set(0, -0.4, 0.3).normalize();
         sky.update(direction, palette, this.clock);
         this.scene.fog?.color.setRGB(...palette.horizon);
-        this.scene.environmentIntensity = 0.2 + 0.7 * light;
+        this.scene.environmentIntensity = (0.2 + 0.7 * light) * (1 - 0.25 * this.weatherIntensity);
         this.environmentClock += dt;
         if (this.environmentClock > 1.5 && Math.abs(light - this.bakedLight) > 0.06) {
             this.environmentClock = 0;
@@ -459,6 +481,7 @@ export class CamelotCity {
             if (!root) return;
             root.position.set((index - (BUILDINGS.length - 1) / 2) * 1.5, 0.05, 7);
             this.scene.add(root);
+            this.ambient?.register(-1 - index, root);
         });
     }
     setTool(tool) {
@@ -558,6 +581,17 @@ export class CamelotCity {
             }
             if (report?.crisis) {
                 const { kind, repelled } = report.crisis;
+                if (kind === 'raid') guard('assaut', ()=>{
+                    this.battle ??= new Battle(this.scene, new THREE.Vector3(0, 0, 0), 10.1 * CELL);
+                    const seatedKnights = KNIGHTS.filter((knight)=>seatedRule(this.state, knight.id)).length;
+                    this.battle.start(planBattle({
+                        seated: seatedKnights,
+                        garrison: this.state.garrison,
+                        strength: 20 + 12 * Math.max(0, this.state.crises - 1),
+                        repelled: !!repelled,
+                        angle: Math.random() * Math.PI * 2
+                    }));
+                });
                 if (kind === 'raid') this.bus.emit('toast', repelled ? 'Assaut saxon repoussé par vos remparts.' : 'Les remparts cèdent : l’assaut saxon pille la cité !', repelled ? 'good' : 'warn');
                 else this.bus.emit('toast', kind === 'storm' ? 'Grande tempête : une partie des stocks est perdue.' : 'La fièvre noire frappe le peuple.', 'warn');
             }
@@ -617,9 +651,14 @@ export class CamelotCity {
         this.selectedBuilding = 'sawmill';
         this.economyClock = 0;
         for (const mesh of this.placedMeshes.values())this.scene.remove(mesh);
+        for (const id of this.placedMeshes.keys())this.ambient?.unregister(id);
         this.placedMeshes.clear();
         for (const villager of this.villagers)this.scene.remove(villager.mesh);
+        for (const monk of this.monks)this.scene.remove(monk.mesh);
         this.villagers = [];
+        this.monks = [];
+        this.battle?.reset();
+        this.everyone = [];
         this.syncMeshes();
         this.save();
         this.updateHover();
@@ -676,14 +715,18 @@ export class CamelotCity {
         this.scene.add(sun);
         const boardWidth = GRID_WIDTH * CELL;
         const boardHeight = GRID_HEIGHT * CELL;
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(boardWidth + 24, boardHeight + 24), applySurface(new THREE.MeshStandardMaterial({
+        const groundGeometry = new THREE.PlaneGeometry(boardWidth + 24, boardHeight + 24, 80, 80);
+        guard('relief', ()=>this.shapeRelief(groundGeometry));
+        const ground = new THREE.Mesh(groundGeometry, applySurface(new THREE.MeshStandardMaterial({
             color: '#718d60',
-            roughness: 1
+            roughness: 1,
+            vertexColors: true
         }), 'ground'));
         ground.rotation.x = -Math.PI / 2;
         ground.position.y = -0.08;
         ground.receiveShadow = true;
         this.scene.add(ground);
+        guard('campagne', ()=>this.plantScenery(boardWidth / 2 + 12, boardHeight / 2 + 12));
         const tileGeometry = new THREE.BoxGeometry(CELL - 0.035, 0.075, CELL - 0.035);
         const tiles = new THREE.InstancedMesh(tileGeometry, applySurface(new THREE.MeshStandardMaterial({
             color: '#ffffff',
@@ -775,7 +818,11 @@ export class CamelotCity {
             this.scene.add(tree);
             return tree;
         };
-        const placeTree = (x, z, size)=>this.fabTree(x, z, size) ?? placeTreeBasic(x, z, size);
+        const placeTree = (x, z, size)=>{
+            const tree = this.fabTree(x, z, size) ?? placeTreeBasic(x, z, size);
+            this.treeObjects.push(tree);
+            return tree;
+        };
         const rockMaterial = applySurface(new THREE.MeshStandardMaterial({
             color: '#8b8a84',
             roughness: 1,
@@ -845,8 +892,18 @@ export class CamelotCity {
         for(let z = 0; z < GRID_HEIGHT; z += 1){
             for(let x = 0; x < GRID_WIDTH; x += 1){
                 if (ringOf(x, z) < 0 || terrainAt(x, z) !== 'water') continue;
+                const px = (x + 0.5 - GRID_WIDTH / 2) * CELL, pz = (z + 0.5 - GRID_HEIGHT / 2) * CELL;
+                const pond = fabEffect('eau', {
+                    largeur: CELL,
+                    profondeur: CELL
+                });
+                if (pond) {
+                    pond.position.set(px, -0.045, pz);
+                    this.scene.add(pond);
+                    continue;
+                }
                 const water = new THREE.Mesh(surface, this.waterMaterial);
-                water.position.set((x + 0.5 - GRID_WIDTH / 2) * CELL, -0.045, (z + 0.5 - GRID_HEIGHT / 2) * CELL);
+                water.position.set(px, -0.045, pz);
                 this.scene.add(water);
             }
         }
@@ -864,10 +921,73 @@ export class CamelotCity {
             hill.receiveShadow = true;
             this.scene.add(hill);
         }
+        const anchors = [];
+        for (const [cellKey, deposit] of this.depositMeshes){
+            if (deposit.max !== DEPOSITS.forest.max) continue;
+            const [cx, cz] = cellKey.split(',').map(Number);
+            anchors.push([
+                (cx + 0.5 - GRID_WIDTH / 2) * CELL,
+                (cz + 0.5 - GRID_HEIGHT / 2) * CELL
+            ]);
+        }
+        this.ambient = new Ambient(this.scene, this.treeObjects, anchors);
+        this.weatherFx = new WeatherFx(this.scene, seededRandom(this.seed * 31 + 7), ()=>this.forcedWeather);
+    }
+    plantScenery(halfWidth, halfHeight) {
+        const trees = sceneryTrees(10.4 * CELL + 1.5, {
+            x: halfWidth,
+            z: halfHeight
+        }, this.seed, 420);
+        if (!trees.length) return;
+        const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.09, 0.5, 5), new THREE.MeshStandardMaterial({
+            color: '#5a4630',
+            roughness: 1
+        }), trees.length);
+        const crowns = new THREE.InstancedMesh(new THREE.ConeGeometry(0.42, 1.15, 7), applySurface(new THREE.MeshStandardMaterial({
+            color: '#ffffff',
+            roughness: 1,
+            flatShading: true
+        }), 'foliage'), trees.length);
+        const matrix = new THREE.Matrix4(), color = new THREE.Color();
+        trees.forEach((tree, index)=>{
+            const lean = tree.scale * (tree.pine ? 1.25 : 0.95);
+            matrix.makeScale(tree.scale, tree.scale, tree.scale).setPosition(tree.x, tree.y - 0.08 + 0.25 * tree.scale, tree.z);
+            trunks.setMatrixAt(index, matrix);
+            matrix.makeScale(tree.scale * (tree.pine ? 0.8 : 1.15), lean, tree.scale * (tree.pine ? 0.8 : 1.15)).setPosition(tree.x, tree.y - 0.08 + 0.5 * tree.scale + 0.55 * lean, tree.z);
+            crowns.setMatrixAt(index, matrix);
+            crowns.setColorAt(index, color.set(tree.pine ? '#3f6244' : '#5f8a49').offsetHSL((tree.tone - 0.5) * 0.04, 0, (tree.tone - 0.5) * 0.08));
+        });
+        for (const mesh of [
+            trunks,
+            crowns
+        ]){
+            mesh.instanceMatrix.needsUpdate = true;
+            mesh.frustumCulled = false;
+            this.scene.add(mesh);
+        }
+        if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+    }
+    shapeRelief(geometry) {
+        const position = geometry.attributes?.position;
+        if (!position?.setZ) return;
+        const colors = new Float32Array(position.count * 3);
+        for(let i = 0; i < position.count; i += 1){
+            const x = position.getX(i), z = -position.getY(i);
+            const height = reliefHeight(x, z, 10.4 * CELL + 1.5, this.seed);
+            position.setZ(i, height);
+            colors.set(reliefTint(height, x, z, this.seed), i * 3);
+        }
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        geometry.computeVertexNormals();
     }
     updateAtmosphere(dt) {
         this.clock += dt;
         getFab()?.maj?.(this.clock);
+        const weather = this.weatherFx?.update(dt, this.seasonIndex());
+        this.weatherIntensity = weather ? weather.intensity : 0;
+        this.ambient?.update(dt, this.clock, this.dayLight, this.weatherIntensity);
+        this.battle?.update(dt, this.clock);
+        this.updateGate(dt);
         this.waterMaterial?.color.setHSL(0.55, 0.38, 0.52 + 0.04 * Math.sin(this.clock * 1.4));
         stepSmoke(this.smoke, this.smokeSources, dt, 0.22 + 0.08 * Math.sin(this.clock * 0.3));
         this.smoke.forEach((puff, index)=>{
@@ -882,6 +1002,40 @@ export class CamelotCity {
             const frame = mesh.userData.frame;
             if (frame?.visible) frame.scale.setScalar(1 + 0.02 * Math.sin(this.clock * 6 + mesh.position.x));
         }
+    }
+    buildGate(reach) {
+        const gate = fabObject('herse', {
+            largeur: 6.4,
+            hauteur: 5
+        });
+        if (!gate) return false;
+        gate.traverse((object)=>{
+            const mesh = object;
+            if (mesh.isMesh) {
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+            }
+        });
+        const group = new THREE.Group();
+        group.add(gate);
+        group.scale.setScalar(UNITS_PER_METER);
+        group.position.set(0, 0, reach);
+        group.rotation.y = -Math.PI;
+        this.scene.add(group);
+        const grille = gate.userData.parts ?? gate.userData.parties;
+        if (grille?.grille) this.gate = {
+            grille: grille.grille,
+            lift: 4.5,
+            open: 1
+        };
+        return true;
+    }
+    updateGate(dt) {
+        if (!this.gate) return;
+        const threat = nextThreat(this.state);
+        const target = this.dayLight > 0.2 && !(threat && threat.inTicks <= 2) ? 1 : 0;
+        this.gate.open += (target - this.gate.open) * (1 - Math.exp(-dt / 0.7));
+        this.gate.grille.position.y = this.gate.open * this.gate.lift;
     }
     buildCircle() {
         const wallMaterial = applySurface(new THREE.MeshStandardMaterial({
@@ -898,8 +1052,10 @@ export class CamelotCity {
             roughness: 1
         }), 'wall');
         const reach = 10.3 * CELL, segments = 56;
+        const hasGate = this.buildGate(reach);
         const segment = new THREE.BoxGeometry(2 * Math.PI * reach / segments * 1.03, 0.9, 0.34);
         for(let i = 0; i < segments; i += 1){
+            if (hasGate && i === 14) continue;
             const phi = i / segments * Math.PI * 2;
             const wall = new THREE.Mesh(segment, wallMaterial);
             wall.position.set(Math.cos(phi) * reach, 0.45, Math.sin(phi) * reach);
@@ -1236,6 +1392,7 @@ export class CamelotCity {
         for (const [id, mesh] of this.placedMeshes)if (!ids.has(id)) {
             this.scene.remove(mesh);
             this.placedMeshes.delete(id);
+            this.ambient?.unregister(id);
         }
         for (const building of this.state.buildings){
             this.addBuildingMesh(building);
@@ -1300,6 +1457,33 @@ export class CamelotCity {
             });
         }
         while(this.villagers.length > wanted)this.scene.remove(this.villagers.pop().mesh);
+        const monks = countBuildings(this.state, 'cathedral') > 0 ? 2 : 0;
+        while(this.monks.length < monks){
+            const mesh = makeVillager(this.monks.length, true);
+            mesh.position.set(hub.x, 0.05, hub.z);
+            this.scene.add(mesh);
+            this.monks.push({
+                mesh,
+                path: [],
+                wait: 1 + this.monks.length * 2,
+                phase: 'back',
+                role: 'worker',
+                cell: [
+                    CENTER + 2,
+                    CENTER
+                ],
+                dest: [
+                    CENTER + 2,
+                    CENTER
+                ],
+                monk: true
+            });
+        }
+        while(this.monks.length > monks)this.scene.remove(this.monks.pop().mesh);
+        this.everyone = [
+            ...this.villagers,
+            ...this.monks
+        ];
     }
     assignVillager(villager) {
         const hub = [
@@ -1308,7 +1492,16 @@ export class CamelotCity {
         ];
         const { body, load } = villager.mesh.userData;
         let dest = hub;
-        if (villager.phase === 'back') {
+        if (villager.phase === 'back' && villager.monk) {
+            const church = this.state.buildings.find((building)=>building.kind === 'cathedral' && isComplete(building));
+            const access = church ? accessCell(this.state, church) : null;
+            if (!access) {
+                villager.wait = 2;
+                return;
+            }
+            villager.role = 'worker';
+            dest = access;
+        } else if (villager.phase === 'back') {
             const index = this.villagers.indexOf(villager);
             const sites = this.state.buildings.filter((building)=>!isComplete(building));
             const works = this.state.buildings.filter((building)=>isComplete(building) && [
@@ -1325,6 +1518,7 @@ export class CamelotCity {
                 return;
             }
             villager.role = builder ? 'builder' : 'worker';
+            villager.job = builder ? 'masse' : target ? WORK_TOOLS[target.kind] ?? null : null;
             dest = access;
         }
         const cells = roadPath(this.state, villager.cell, dest);
@@ -1339,19 +1533,40 @@ export class CamelotCity {
         villager.path = cells.slice(1).map(([x, z])=>this.cellCenter(x, z, 1).setY(0.05));
         villager.dest = dest;
         villager.phase = villager.phase === 'back' ? 'out' : 'back';
+        this.showTool(villager);
         if (body) body.material.color.set(VILLAGER_COLORS[villager.role]);
-        load.visible = villager.phase === 'back' && villager.role === 'worker';
+        load.visible = villager.phase === 'back' && villager.role === 'worker' && !villager.monk;
         if (!villager.path.length) villager.wait = 1.5;
     }
-    animate(villager, move) {
+    showTool(villager) {
         const person = villager.mesh.userData.person;
-        if (person) getFab()?.animer?.(person, move, this.clock);
+        const fab = getFab();
+        if (!person || !fab?.equiper) return;
+        const tools = villager.mesh.userData.tools ??= {};
+        const wanted = villager.phase === 'out' && !villager.monk ? villager.job ?? null : null;
+        try {
+            if (wanted && !(wanted in tools)) {
+                const tool = fabObject(wanted);
+                tools[wanted] = tool ? fab.equiper(person, tool, 'main_d') : null;
+            }
+        } catch  {
+            tools[wanted ?? ''] = null;
+        }
+        for (const [name, tool] of Object.entries(tools))if (tool) tool.visible = name === wanted;
+    }
+    animate(villager, move, speed = 1, amplitude = 1) {
+        const person = villager.mesh.userData.person;
+        if (person) getFab()?.animer?.(person, move, this.clock + (villager.mesh.id | 0) % 17 * 0.37, {
+            vitesse: speed,
+            ampleur: amplitude
+        });
     }
     moveVillagers(dt) {
-        for (const villager of this.villagers){
+        for (const villager of this.everyone){
             if (villager.wait > 0) {
                 villager.wait -= dt;
-                this.animate(villager, 'repos');
+                if (villager.phase === 'out' && !villager.monk && (villager.role === 'worker' || villager.role === 'builder')) this.animate(villager, 'attaque', 0.55, 0.5);
+                else this.animate(villager, 'repos');
                 villager.mesh.position.y = 0.05 + (villager.phase === 'out' && villager.role === 'builder' ? Math.abs(Math.sin(performance.now() / 130)) * 0.07 : 0);
                 continue;
             }
@@ -1360,10 +1575,11 @@ export class CamelotCity {
                 this.assignVillager(villager);
                 continue;
             }
-            this.animate(villager, 'marche');
+            const burdened = villager.phase === 'back' && villager.role === 'worker' && !villager.monk;
+            this.animate(villager, 'marche', burdened ? 0.8 : 1, burdened ? 0.85 : 1);
             const delta = this.scratch.copy(next).sub(villager.mesh.position);
             delta.y = 0;
-            const step = 1.1 * dt;
+            const step = (burdened ? 0.85 : 1.1) * dt;
             if (delta.length() <= step) {
                 villager.mesh.position.set(next.x, 0.05, next.z);
                 villager.path.shift();
@@ -1404,6 +1620,7 @@ export class CamelotCity {
         }
         this.scene.add(root);
         this.placedMeshes.set(building.id, root);
+        this.ambient?.register(building.id, root);
     }
     handlePointerMove = (event)=>{
         const rect = this.canvas.getBoundingClientRect();
@@ -1628,7 +1845,7 @@ function safeRead(key) {
         return null;
     }
 }
-function makeVillager(index) {
+function makeVillager(index, monk = false) {
     const paint = (color)=>new THREE.MeshStandardMaterial({
             color,
             roughness: 1
@@ -1637,7 +1854,7 @@ function makeVillager(index) {
     const load = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.16), paint('#8a5a2b'));
     load.position.set(0, 0.3, -0.12);
     load.visible = false;
-    const person = fabObject(index % 2 ? 'villageoise' : 'villageois', {
+    const person = fabObject(monk ? 'moine' : index % 2 ? 'villageoise' : 'villageois', {
         graine: index + 1
     });
     if (person) {

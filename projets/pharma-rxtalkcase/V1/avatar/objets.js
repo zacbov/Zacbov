@@ -2,6 +2,7 @@
    Chaque objet a un nom de fichier simple (dossier avatar/equip/). S'il est absent, une version dessinée le remplace (sauf mention).
    Familles : vaccination, TROD, constantes, inhalation, pansement, tique, réanimation, injection IV (hôpital), orthèses et dispositifs. */
 import * as THREE from 'three';
+import { ouvrirCoupeIM } from './coupe_im.js';
 import { ITEMS, forearm, forearmSkin, foot, surfW, armOnTable, handsDown, handsOnThighs, P, V3, body } from './equip.js';
 
 /* ---------- repères du visage, des doigts, des bras ---------- */
@@ -20,8 +21,9 @@ function faceFor(b) {                                        // repères du visa
   return FACE;
 }
 const fingerTip = (b, s = 'Left') => { const t = b.W(s + 'HandIndex4') || b.W(s + 'HandIndex3'), m = b.W(s + 'HandIndex3'); return { p: t, dir: t.clone().sub(m).normalize() }; };
-const deltoid = (b, s) => { const a = b.W(s + 'Arm'), e = b.W(s + 'ForeArm'), side = b.side(s), ax = e.clone().sub(a).normalize(); const n = side.clone().sub(ax.clone().multiplyScalar(side.dot(ax))).normalize();
-  return { p: a.clone().lerp(e, 0.28).add(n.clone().multiplyScalar(b.rig.armR * 0.8)), n, up: ax.clone().negate() }; };
+const deltoid = (b, s, f = 0.28) => { const a = b.W(s + 'Arm'), e = b.W(s + 'ForeArm'), side = b.side(s), ax = e.clone().sub(a).normalize(); const n = side.clone().sub(ax.clone().multiplyScalar(side.dot(ax))).normalize();
+  return { p: a.clone().lerp(e, f).add(n.clone().multiplyScalar(b.rig.armR * 0.8)), n, up: ax.clone().negate() }; };
+const TIERS = { deltoide: 0.28, deltoideH: 0.1, deltoideB: 0.46 }, DELTOS = ['deltoide_G', 'deltoide_D', 'deltoideH_G', 'deltoideH_D', 'deltoideB_G', 'deltoideB_D'];   // vaccination : tiers moyen (correct), tiers supérieur et inférieur (erreurs montrées en coupe)
 const WOUND = 0.3;                                            // position de la plaie et de la tique sur l'avant-bras gauche
 
 /* ---------- objets dessinés (remplacent un fichier absent) ---------- */
@@ -162,15 +164,18 @@ const NEW = {
     label: 'Vaccination (injection intramusculaire)', consigne: "Injectez le vaccin par voie intramusculaire, puis posez un pansement.", hide: ['Sweatshirt'], manches: true, files: ['seringue.glb', 'pansement.glb'],
     file: null, procs: {}, multi: { seringue: 'seringue.glb', pansement: 'pansement.glb' },
     stage: STAND({ pos: [0.78, 1.46, 0.55], look: [0.17, 1.32, 0.0] }),
-    zones: { deltoide_G: { label: 'Deltoïde gauche', at: (b) => deltoid(b, 'Left').p }, deltoide_D: { label: 'Deltoïde droit', at: (b) => deltoid(b, 'Right').p },
+    zones: { deltoide_G: { label: 'Deltoïde G, tiers moyen', at: (b) => deltoid(b, 'Left').p }, deltoide_D: { label: 'Deltoïde D, tiers moyen', at: (b) => deltoid(b, 'Right').p },
+      deltoideH_G: { label: 'Deltoïde G, tiers sup.', at: (b) => deltoid(b, 'Left', 0.1).p }, deltoideH_D: { label: 'Deltoïde D, tiers sup.', at: (b) => deltoid(b, 'Right', 0.1).p },
+      deltoideB_G: { label: 'Deltoïde G, tiers inf.', at: (b) => deltoid(b, 'Left', 0.46).p }, deltoideB_D: { label: 'Deltoïde D, tiers inf.', at: (b) => deltoid(b, 'Right', 0.46).p },
       avantbras_G: { label: 'Avant-bras gauche', at: (b) => b.W('LeftForeArm').lerp(b.W('LeftHand'), 0.4) }, fesse: { label: 'Fesse (quadrant supéro-externe)', at: (b) => b.toW(V3(0.1, b.D.hipsY - 0.02, b.D.zb(b.D.hipsY) - 0.02)) } },
     pieces: [
-      { id: 'seringue', node: 'seringue', label: 'Seringue (vaccin)', ephemere: 2600, ok: ['deltoide_G', 'deltoide_D'], pose: { axis: '+y', up: '+z', gap: -0.012 },
-        at: (b, z) => deltoid(b, z === 'deltoide_D' ? 'Right' : 'Left'),
+      { id: 'seringue', node: 'seringue', label: 'Seringue (vaccin)', ephemere: 2600, ok: DELTOS, pose: { axis: '+y', up: '+z', gap: -0.012 },
+        at: (b, z) => deltoid(b, /_D$/.test(z) ? 'Right' : 'Left', TIERS[z.split('_')[0]]),
+        coupe: (ctx, api, z) => ouvrirCoupeIM(api._ui, { zone: { deltoideH: 'haut', deltoideB: 'bas' }[z.id.split('_')[0]] || 'milieu', femme: !!api.femme, poids: ctx.poids || 74 }),
         faux: { avantbras_G: "L'avant-bras n'est pas un site d'injection intramusculaire : chez l'adulte, on pique dans le deltoïde.", fesse: "La fesse n'est plus recommandée pour les vaccins chez l'adulte (tissu graisseux épais, nerf sciatique) : préférez le deltoïde." },
-        after: (ctx) => ({ geste: 'injection intramusculaire du vaccin dans le deltoïde', msg: "Injection dans le deltoïde, aiguille perpendiculaire à la peau." }) },
-      { id: 'pansement', node: 'pansement', label: 'Pansement', ok: ['deltoide_G', 'deltoide_D'], pose: { axis: '+z', up: '+x', gap: -0.001 },
-        at: (b, z) => { const d = deltoid(b, z === 'deltoide_D' ? 'Right' : 'Left'); return { p: d.p, n: d.n, up: d.up }; },
+        after: (ctx, api, P, co) => co ? { geste: co.geste, msg: co.msg, ok: co.ok } : ({ geste: 'injection intramusculaire du vaccin dans le deltoïde', msg: "Injection dans le deltoïde, aiguille perpendiculaire à la peau." }) },
+      { id: 'pansement', node: 'pansement', label: 'Pansement', ok: DELTOS, pose: { axis: '+z', up: '+x', gap: -0.001 },
+        at: (b, z) => { const d = deltoid(b, /_D$/.test(z) ? 'Right' : 'Left', TIERS[z.split('_')[0]]); return { p: d.p, n: d.n, up: d.up }; },
         faux: { avantbras_G: "Le pansement se pose au point d'injection, sur le deltoïde.", fesse: "Le pansement se pose au point d'injection, sur le deltoïde." },
         after: () => ({ geste: "pansement posé au point d'injection" }) },
     ],

@@ -36,6 +36,8 @@ bassin à étang, 10 plantes générées (Fabrique : achillée, aconits, actée,
 
 - **Souris** : `souris.js` est une petite souris des champs procédurale (corps, tête, oreilles, moustaches, quatre pattes en trot, queue articulée), sans fichier à télécharger. Elle suit `ROUTE` (layout.js : allées entre les carrés, voie extérieure, derrière le bassin, autour du bosquet), s’arrête pour renifler ou regarder autour d’elle, et porte une petite lumière la nuit. Le bouton « Souris » fait suivre la caméra (elle se replace derrière la souris quand on ne touche plus aux commandes). Pour un vrai modèle animé à la place : charger un GLB avec GLTFLoader, cloner avec `SkeletonUtils.clone`, jouer l’animation « run » avec un `AnimationMixer`, et garder `ROUTE` et `stepMouse` dans main.js.
 
+- **Menu des carrés** (bouton « Plantes », en haut à gauche) : niveau 1 = les 14 carrés et zones (`BEDS` et `EXTRAS` dans `layout.js`, noms repris de la structure des photos), niveau 2 = les plantes du carré. Un clic sur une plante fait voler la caméra vers elle (1,4 s, interrompu dès qu’on touche aux commandes) et affiche sa fiche (`fiches.js`, tirée des JSON). « Voir tout le carré » cadre le carré. Il y a un carré **Champignons** (les six espèces) devant le jardin. La rotation automatique de la caméra est retirée.
+
 Lancer : `npm start` puis http://localhost:8016/ dans un navigateur WebGPU.
 
 ---

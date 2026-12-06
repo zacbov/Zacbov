@@ -146,7 +146,8 @@ uvS = scan.data.uv_layers.active.data
 Bn = np.array([(body.matrix_world @ v.co)[:] for v in body.data.vertices]); uvB = body.data.uv_layers.active.data
 wbk = np.clip((Bn[:, 2] - (zMenton + 0.005)) / 0.025, 0, 1) * np.clip((0.068 - np.abs(Bn[:, 0] - xc)) / 0.008, 0, 1) * (np.abs(Bn[:, 0]) < 0.3)
 yH = bone('Head')[1]
-cote_tete = np.clip((Bn[:, 2] - (zMenton + 0.005)) / 0.025, 0, 1) * (np.abs(Bn[:, 0]) < 0.3); nuque = np.clip((Bn[:, 2] - (zMenton + 0.01)) / 0.025, 0, 1) * (Bn[:, 1] > yH + 0.02) * (np.abs(Bn[:, 0]) < 0.3)
+import os; BAS = float(os.environ.get('TETE_BAS', '0'))   # recuire aussi sous le menton (scan sans barbe : la barbe d'origine disparaît)
+cote_tete = np.clip((Bn[:, 2] - (zMenton + 0.005 - BAS)) / 0.025, 0, 1) * (np.abs(Bn[:, 0]) < 0.3); nuque = np.clip((Bn[:, 2] - (zMenton + 0.01)) / 0.025, 0, 1) * (Bn[:, 1] > yH + 0.02) * (np.abs(Bn[:, 0]) < 0.3)
 oreille = np.zeros(len(Bn))
 for sg in (1, -1):
     O = B0[(sg * (B0[:, 0] - xc) > 0.072) & (np.abs(B0[:, 2] - zE) < 0.05) & (np.abs(B0[:, 0]) < 0.3)]
@@ -190,6 +191,16 @@ if bande.sum() > 50 and plein.sum() > 50:
     out = out * (1 + (g - 1) * np.clip((0.95 - poids) / 0.6, 0, 1)[..., None])
 pw = cv2.GaussianBlur(poids, (0, 0), 1.5)[..., None]
 res = atl * (1 - pw) + out * pw
+# marges entre îlots d'UV (couture du crâne) : prolongées depuis la zone recuite, sinon les cheveux bruns d'origine y restent (trait sombre au sommet)
+dedans = np.zeros((H_, W_), np.uint8)                                     # texels couverts par un triangle (îlots d'UV) : jamais touchés par le remplissage
+for f in body.data.polygons:
+    pts = np.array([uvB[l].uv[:] for l in f.loop_indices]) * [W_, H_]; pts[:, 1] = H_ - pts[:, 1]
+    cv2.fillPoly(dedans, [np.round(pts).astype(np.int32)], 1)
+mk = (poids > 0.3).astype(np.uint8); zone = cv2.dilate(mk, np.ones((3, 3), np.uint8), iterations=10) & (1 - mk) & (1 - dedans)
+src_ = (res * mk[..., None]).astype(np.float32); acc = src_.copy(); wacc = mk.astype(np.float32).copy()
+for _ in range(10):
+    acc = cv2.blur(acc, (3, 3)); wacc = cv2.blur(wacc, (3, 3))
+fill = acc / np.maximum(wacc[..., None], 1e-4); res[zone > 0] = fill[zone > 0]; print('marges prolongées', int(zone.sum()))
 px_ = np.concatenate([res[::-1] / 255, np.ones((H_, W_, 1), np.float32)], 2).astype(np.float32)
 ni = bpy.data.images.new('MikeAlger_age', W_, H_); ni.pixels = px_.ravel(); import os; ni.filepath_raw = os.path.abspath(OUT).replace('.blend', '_atlas.png'); ni.file_format = 'PNG'; ni.save()
 for nd in mt.node_tree.nodes:

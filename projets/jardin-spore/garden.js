@@ -3,7 +3,8 @@ import { color, float, positionLocal, positionWorld, uniform, time, vec2, vec3, 
 import { randomSeed } from './random.js';
 import { createSpeciesMushrooms } from './especes.js';
 import { createHerbs } from './vegetal.js';
-import { BEDS, ROUTE } from './layout.js';
+import { BEDS, EXTRAS, ROUTE } from './layout.js';
+import { FICHES } from './fiches.js';
 import { createMouse } from './souris.js';
 import { Tree } from './eztree/index.js';   // EZ-Tree (MIT, Daniel Greenheck) : arbres procéduraux avec écorce et feuilles texturées
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -32,33 +33,38 @@ export async function createGarden(materials,onStep){
       r.emissiveNode=petal?color(base.clone().multiplyScalar(.7)).mul(nf):color(base.clone().lerp(new THREE.Color('#9dffb0'),.35)).mul(positionLocal.y.mul(.5).clamp(0,1).mul(.22).add(.05)).mul(nf)}
     cache.set(k,r);own.push(r);return r};
   const dress=o=>{o.traverse(c=>{if(c.isMesh){c.material=skin(c.material);c.castShadow=c.receiveShadow=false}});return o};
-  const rnd=randomSeed(171717),put=(o,x,z,s)=>{const c=o.clone();c.position.set(x,groundHeight(x,z),z);c.rotation.y=rnd()*6.283;c.scale.setScalar(s);group.add(c);return c};
+  const where={};const rnd=randomSeed(171717),put=(o,x,z,s)=>{const c=o.clone();c.position.set(x,groundHeight(x,z),z);c.rotation.y=rnd()*6.283;c.scale.setScalar(s);group.add(c);const id=o.userData.pid;if(id)(where[id]||(where[id]=[])).push({pos:c.position,h:(o.userData.h0||2)*s});return c};
   // Herbacées : géométrie à couleurs par sommet (vegetal.js) ; le sycomore reste un objet Fabrique.
   await step(0,'Plantes');const tpl=await createHerbs(night,materials.sss,own,(id,i,n)=>step(.02+.3*i/n,'Plantes : '+id));
-  // ---- Jardinet : carrés de culture (plan dans layout.js) bordés de planches, avec terre, panneau, plantes en deux rangs
-  // (hautes au fond, basses devant) et une rangée de petites plantes sur le devant. 1 m = SP unités pour ces plantes.
-  const SP=5.5;
+  await step(.34,'Champignons');const esp=await createSpeciesMushrooms(night,(id,i,n)=>step(.34+.06*i/n,'Champignons : '+id));own.push(...esp.materials);
+  const MUSH=['amanita','coprinus','morchella','inocybe','ganoderma','lycoperdon'],SM=.22,SP=5.5;
+  for(const k of MUSH)tpl[k]=[esp[k]];
+  for(const id of Object.keys(tpl))tpl[id].forEach(o=>{o.userData.pid=id;o.userData.h0=new THREE.Box3().setFromObject(o).max.y});
+  const scaleOf=id=>MUSH.includes(id)?SM:SP;
+  // ---- Jardinet : carrés de culture (plan dans layout.js) bordés de planches, avec terre, panneau et plantes en deux rangs
+  // (hautes au fond, basses devant). 1 m = SP unités pour les plantes, SM pour les champignons (en cm).
   const wood=new THREE.MeshStandardNodeMaterial({color:'#6a4a30',roughness:.85}),soil=new THREE.MeshStandardNodeMaterial({color:'#2a1a10',roughness:.97});own.push(wood,soil);
   const box=(w,h,d,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);group.add(o);return o};
-  const sign=(text,x,y,z)=>{const cv=document.createElement('canvas');cv.width=512;cv.height=160;const c=cv.getContext('2d');c.fillStyle='#8a6a48';c.fillRect(0,0,512,160);c.strokeStyle='#4a3220';c.lineWidth=10;c.strokeRect(5,5,502,150);c.fillStyle='#f4ead4';c.font='italic 50px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,256,82);
+  const sign=(text,x,y,z)=>{const cv=document.createElement('canvas');cv.width=512;cv.height=160;const c=cv.getContext('2d');c.fillStyle='#8a6a48';c.fillRect(0,0,512,160);c.strokeStyle='#4a3220';c.lineWidth=10;c.strokeRect(5,5,502,150);c.fillStyle='#f4ead4';c.font='italic 44px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText(text,256,82,480);
     const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;const m=new THREE.MeshStandardNodeMaterial({map:tx,roughness:.9});own.push(m);
-    const p=new THREE.Mesh(new THREE.PlaneGeometry(4.4,1.4),m);p.position.set(x,y,z+.2);group.add(p);box(.25,y,.25,x-1.8,y/2,z,wood);box(.25,y,.25,x+1.8,y/2,z,wood)};
+    const p=new THREE.Mesh(new THREE.PlaneGeometry(4.8,1.5),m);p.position.set(x,y,z+.2);group.add(p);box(.25,y,.25,x-2,y/2,z,wood);box(.25,y,.25,x+2,y/2,z,wood)};
   for(const b of BEDS){
     const y0=Math.max(...[[-1,-1],[1,-1],[-1,1],[1,1]].map(([i,j])=>groundHeight(b.cx+i*b.w/2,b.cz+j*b.d/2)))+.1;
     box(b.w,.5,b.d,b.cx,y0-.2,b.cz,soil);
     for(const [w,d,x,z] of [[b.w+.6,.3,b.cx,b.cz-b.d/2-.15],[b.w+.6,.3,b.cx,b.cz+b.d/2+.15],[.3,b.d,b.cx-b.w/2-.15,b.cz],[.3,b.d,b.cx+b.w/2+.15,b.cz]])box(w,.9,d,x,y0,z,wood);
     const list=[];for(const [id,n] of b.items)for(let i=0;i<n;i++)list.push(id);
     const half=Math.ceil(list.length/2);
-    [list.slice(0,half),list.slice(half)].forEach((r,ri)=>r.forEach((id,k)=>{const x=b.cx-b.w/2+(k+.5)*b.w/r.length+(rnd()-.5)*.5,z=b.cz+(ri?1.3:-1.3)+(rnd()-.5)*.5,c=put(tpl[id][(rnd()*2)|0],x,z,SP*(.9+rnd()*.2));c.position.y=y0+.05}));
+    [list.slice(0,half),list.slice(half)].forEach((r,ri)=>r.forEach((id,k)=>{const x=b.cx-b.w/2+(k+.5)*b.w/r.length+(rnd()-.5)*.5,z=b.cz+(ri?1.3:-1.3)+(rnd()-.5)*.5,c=put(tpl[id][(rnd()*2)%tpl[id].length|0],x,z,scaleOf(id)*(.9+rnd()*.2));c.position.y=y0+.05}));
     sign(b.label,b.cx,2.6,b.cz+b.d/2+.8);
-    for(let k=0;k<6;k++){const x=b.cx+(k<3?-1:1)*(3.6+(k%3)*1.1),z=b.cz+b.d/2+.95;put(tpl[b.low][(rnd()*2)|0],x,z,SP*(.9+rnd()*.2))}
   }
-  // Haie d'arbustes et lianes au fond, fougères à l'ombre derrière le bassin
-  [['kalmia',-24],['noisetier',-14],['mimosa',-4],['manioc',6],['gelsemium',16],['piment',26]].forEach(([id,x])=>put(tpl[id][0],x,-28,SP*1.1));
-  put(tpl.schisandra[0],-9,-24,SP);put(tpl.vanille[0],9,-24,SP);
-  [[-4,-22],[4,-22],[0,-23.5]].forEach(([x,z])=>put(tpl.fougere[(rnd()*2)|0],x,z,SP));
+  // Arbres & arbustes (haie), fougères & cryptogames (derrière le bassin), plantes de bordure (le long de l'allée), autres (entre les rangées)
+  [['kalmia',-24],['noisetier',-14],['manioc',-4],['gelsemium',6],['piment',16]].forEach(([id,x])=>put(tpl[id][0],x,-28,SP*1.1));
+  [[-8,-22],[8,-22],[0,-23.5]].forEach(([x,z])=>put(tpl.fougere[(rnd()*2)|0],x,z,SP));
+  for(let k=0;k<5;k++){put(tpl.lycopode[(rnd()*2)|0],-3+k*1.5,-23.8+(rnd()-.5),SP);put(tpl.lichen[(rnd()*2)|0],-3.5+k*1.7,-20.6+(rnd()-.5)*.5,SP)}
+  for(const side of [-1,1])['tribule','arabette','mercuriale','heliotrope'].forEach((id,j)=>{for(let k=0;k<3;k++)put(tpl[id][(rnd()*2)|0],side*(5.6+rnd()*.5),-8+(j*3+k)*1.35,SP*(.9+rnd()*.2))});
+  [['rhubarbe',-10],['chardon',-17],['schisandra',10],['vanille',16]].forEach(([id,x])=>put(tpl[id][0],x,-10.5,SP));
   // Grands arbres en toile de fond (EZ-Tree : chênes, frênes, trembles), bien plus hauts que tout le reste.
-  await step(.34,'Arbres');
+  await step(.42,'Arbres');
   const leafSSS=(m0)=>{const m=new THREE.MeshSSSNodeMaterial({map:m0.map,color:m0.color,alphaTest:m0.alphaTest,side:THREE.DoubleSide,roughness:.65});
     m.thicknessColorNode=color('#cfe86a');m.thicknessAttenuationNode=materials.sss.mul(.7);m.thicknessDistortionNode=float(.28);m.thicknessPowerNode=float(3);m.thicknessScaleNode=float(1.2);m.thicknessAmbientNode=float(.06);
     const hy=positionLocal.y.div(100).clamp(0,1);m.positionNode=positionLocal.add(vec3(sin(time.mul(1.1).add(positionLocal.y.mul(.15)).add(positionLocal.x.mul(.2))),float(0),cos(time.mul(.9).add(positionLocal.z.mul(.2)).add(positionLocal.y.mul(.1)))).mul(hy.mul(.9)));return m};
@@ -70,14 +76,11 @@ export async function createGarden(materials,onStep){
   [[-30,-12],[-28,6],[-22,-28],[-10,-31],[10,-31],[22,-28],[30,-10],[28,8]].forEach(([x,z],i)=>{if(pondField(x,z)<.8)return;const t=ezs[i%4];put(t,x,z,t.userData.k*(.85+rnd()*.3))});
   {const t=ezTree('Oak Medium',41,44);put(t,-31,-22,t.userData.k)}   // sycomore : chêne moyen d'EZ-Tree (pas de préréglage d'érable)
   // Les six champignons de la page « Spore · microscope » (unités en cm : 1 cm = SM unités), au pied des massifs et des arbres.
-  await step(.4,'Champignons');const esp=await createSpeciesMushrooms(night,(id,i,n)=>step(.4+.15*i/n,'Champignons : '+id)),SM=.22;own.push(...esp.materials);
-  const places={amanita:[[-3.6,4.6],[3.8,5.4]],coprinus:[[-5,1.4],[5,2.2]],morchella:[[-2.4,6.8],[2.6,7.6]],inocybe:[[-4.8,6.2],[1.6,4.6]],ganoderma:[[-5.4,-2.6],[5.4,-3]],lycoperdon:[[-1.2,3.6],[.8,6.4],[4.2,.2]]};
-  for(const k of Object.keys(places))for(const[x,z]of places[k])if(pondField(x,z)>.6)put(esp[k],x,z,SM*(k==='ganoderma'?1.3:1)*(.9+rnd()*.3));
   const saule=tpl.saule[0];
   for(const [dx,dz] of [[-1.5,-.9],[.2,-1.5],[1.5,.7]]){const x=POND.x+dx*POND.rx,z=POND.z+dz*POND.rz;if(pondField(x,z)>.4)put(saule,x,z,S*.5)}
   const nen=tpl.nenuphar[0],mas=tpl.massette[0];
-  for(let i=0,n=0;n<14&&i<400;i++){const x=POND.x+(rnd()*2-1)*POND.rx,z=POND.z+(rnd()*2-1)*POND.rz;if(pondField(x,z)>-.4)continue;n++;const c=nen.clone();c.position.set(x,-.09,z);c.rotation.y=rnd()*6.283;c.scale.setScalar(S*.55*(.8+rnd()*.5));group.add(c)}
-  for(let i=0,n=0;n<26&&i<800;i++){const a=rnd()*6.283,x=POND.x+Math.cos(a)*POND.rx*1.12,z=POND.z+Math.sin(a)*POND.rz*1.12,d=pondField(x,z);if(d<.05||d>.5)continue;n++;put(mas,x,z,S*(.7+rnd()*.4))}
+  for(let i=0,n=0;n<14&&i<400;i++){const x=POND.x+(rnd()*2-1)*POND.rx,z=POND.z+(rnd()*2-1)*POND.rz;if(pondField(x,z)>-.4)continue;n++;const c=nen.clone();(where.nenuphar||(where.nenuphar=[])).push({pos:c.position,h:1});c.position.set(x,-.09,z);c.rotation.y=rnd()*6.283;c.scale.setScalar(S*.55*(.8+rnd()*.5));group.add(c)}
+  for(let i=0,n=0;n<26&&i<800;i++){const a=rnd()*6.283,x=POND.x+Math.cos(a)*POND.rx*1.12,z=POND.z+Math.sin(a)*POND.rz*1.12,d=pondField(x,z);if(d<.05||d>.5)continue;n++;put(tpl.massette[0],x,z,S*(.7+rnd()*.4))}
   // Rochers au bord du bassin et fleurs de prairie (modèles GLB de l'app EZ-Tree ; le décodeur Draco est téléchargé depuis gstatic).
   await step(.65,'Rochers et fleurs');
   const gl=new GLTFLoader(),dr=new DRACOLoader();dr.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');gl.setDRACOLoader(dr);
@@ -97,7 +100,9 @@ export async function createGarden(materials,onStep){
   const wm=new THREE.MeshStandardNodeMaterial({color:'#1c4f4c',roughness:.07,metalness:0,side:THREE.DoubleSide});wm.emissive=new THREE.Color('#06201e');
   wm.envMap=materials.ground.envMap;wm.envMapIntensity=1.6;
   const w=new THREE.Mesh(new THREE.CircleGeometry(1,64),wm);w.rotation.x=-Math.PI/2;w.position.set(POND.x,-.1,POND.z);w.scale.set(POND.rx*1.15,POND.rz*1.15,1);group.add(w);own.push(wm);
+  // Données du menu : carrés puis zones hors carrés, avec les espèces et un centre pour la caméra.
+  const zones=[...BEDS.map(b=>({label:b.label,plants:[...new Set(b.items.map(i=>i[0]))],center:new THREE.Vector3(b.cx,1.5,b.cz),size:b.w})),...EXTRAS.map(e=>({label:e.label,plants:e.items,center:new THREE.Vector3(e.at[0],1.5,e.at[1]),size:14}))];
   const mouse=createMouse({route:ROUTE,groundHeight,night});group.add(mouse.group);
   await step(1,'Jardin prêt');
-  return {group,materials:own,night,lamps,mouse};
+  return {group,materials:own,night,lamps,mouse,where,zones};
 }

@@ -2,6 +2,7 @@
    « Voir en fonctionnement » : animation d'utilisation pas à pas. Pas de vue éclatée, pas de quiz. */
 import { THREE, charger, creerRendu, carrelage } from '../chimio/scene3d.js';
 import { APPAREILS } from './donnees.js';
+import { creerExercice, EXERCICES } from './exercices.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -43,7 +44,7 @@ function choisir(i) {
 
 /* ---------- chargement d'un appareil ---------- */
 async function ouvrir(id) {
-  anim++; $('#legende').hidden = true; halo.visible = false; choisi = -1;
+  arreterExo(); anim++; $('#legende').hidden = true; halo.visible = false; choisi = -1;
   A = APPAREILS.find((x) => x.id === id); $$('#liste button').forEach((b) => b.classList.toggle('actif', b.dataset.id === id));
   $('#titre').textContent = A.nom; $('#resume').textContent = A.resume; $('#tp').textContent = A.tp;
   $('#parties').innerHTML = A.parties.map((q, i) => `<li data-i="${i}"><span class="num">${i + 1}</span>${q.nom}</li>`).join('');
@@ -51,11 +52,11 @@ async function ouvrir(id) {
   $('#fiche').innerHTML = '<p class="petit">Cliquez un repère numéroté dans la scène ou une partie de la liste.</p>';
   $('#etapesAnim').innerHTML = A.etapes.map((t, i) => `<li>${t}</li>`).join('');
   if (G) { v.scene.remove(G); G = null; } $('#chargement').hidden = false;
-  const g = (await charger(A.fichier)).scene.clone(true); g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone(); } });
+  const g = A.proc ? PROCS[A.proc]() : (await charger(A.fichier)).scene.clone(true); g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone(); if (!o.material.transparent) o.material.side = THREE.DoubleSide; } });   // faces simples ou normales inversées des OBJ convertis : sinon l'appareil paraît creux
   G = new THREE.Group(); G.add(g); G.rotation.y = A.rotY || 0; G.userData.modele = g; v.scene.add(G); G.updateMatrixWorld(true);
   ACCESSOIRES[A.anim] && ACCESSOIRES[A.anim](G);
-  $('#chargement').hidden = true; creerPins(); vueGenerale();
-  window.__eq = { A, G, v, R };
+  $('#chargement').hidden = true; creerPins(); vueGenerale(); accueilExo();
+  window.__eq = { A, G, v, R, THREE };
 }
 const piece = (nom) => { let r = null; G.userData.modele.traverse((o) => { if (!r && o.name && o.name.startsWith(nom)) r = o; }); return r; };
 
@@ -70,6 +71,55 @@ function ecranTexte(w, h) { const cv = document.createElement('canvas'); cv.widt
   m.userData.set = (txt, fond = '#b9c7b0') => { const g = cv.getContext('2d'); g.fillStyle = fond; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#1b231b'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.font = `600 ${Math.round(cv.height * 0.55)}px "IBM Plex Mono", monospace`; g.fillText(txt, cv.width - 12, cv.height / 2); t.needsUpdate = true; };
   m.userData.set(''); return m; }
 
+/* ---------- évaporateur rotatif dessiné en code (le modèle acheté, exporté cassé — un seul maillage répété 17 fois, voiles qui traversent l'appareil —, n'est plus utilisé) ----------
+   repère du modèle : y vers le haut, face avant vers +x, droite de l'observateur vers −z */
+const PROCS = {
+  rotavap() {
+    const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, ...o });
+    const blanc = M('#e9e7e1', { roughness: 0.6 }), alu = M('#b9bec4', { metalness: 0.7, roughness: 0.3 }), noir = M('#2b2d30', { roughness: 0.5 }), inox = M('#d4d8db', { metalness: 0.35, roughness: 0.3 });   // peu métallique : pas de carte d'environnement dans la scène
+    const verre = new THREE.MeshPhysicalMaterial({ color: 0xeef6fa, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+    const eau = new THREE.MeshStandardMaterial({ color: '#8fc6dd', transparent: true, opacity: 0.6, roughness: 0.1 });
+    const boite = (sx, sy, sz, x, y, z, m, nom) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); b.position.set(x, y, z); if (nom) b.name = nom; g.add(b); return b; };
+    const tube = (a, b, r, m, nom, ouvert = false) => { const d = b.clone().sub(a), t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 20, 1, ouvert), m); t.position.copy(a).addScaledVector(d, 0.5); t.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); if (nom) t.name = nom; g.add(t); return t; };
+    const boule = (c, r, m, nom) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20), m); b.position.copy(c); if (nom) b.name = nom; g.add(b); return b; };
+    // bain chauffant : bloc avec panneau de commande en façade, cuve inox, eau
+    boite(0.27, 0.12, 0.28, 0.065, 0.06, -0.15, blanc, 'bain_socle');
+    const ec = ecranTexte(0.1, 0.04); ec.rotation.y = Math.PI / 2; ec.position.set(0.2012, 0.085, -0.15); ec.userData.set('60 °C'); g.add(ec);
+    for (const z of [-0.21, -0.09]) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 20), noir); k.rotation.z = Math.PI / 2; k.position.set(0.206, 0.045, z); g.add(k); }
+    const cuve = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.16, 40, 1, true), inox); cuve.material = inox.clone(); cuve.material.side = THREE.DoubleSide; cuve.position.set(0.05, 0.2, -0.15); cuve.name = 'bain'; g.add(cuve);
+    const fond = new THREE.Mesh(new THREE.CircleGeometry(0.11, 40), inox); fond.rotation.x = -Math.PI / 2; fond.position.set(0.05, 0.121, -0.15); g.add(fond);
+    const surf = new THREE.Mesh(new THREE.CircleGeometry(0.118, 40), eau); surf.rotation.x = -Math.PI / 2; surf.position.set(0.05, 0.262, -0.15); g.add(surf);
+    // socle, colonne de levage, bras et moteur
+    boite(0.24, 0.035, 0.38, -0.13, 0.0175, 0.11, blanc, 'socle');
+    boite(0.07, 0.6, 0.07, -0.17, 0.335, 0.02, blanc, 'colonne');
+    boite(0.016, 0.42, 0.03, -0.134, 0.32, 0.02, noir);
+    const F = V3(0.03, 0.30, -0.13), Mo = V3(-0.06, 0.39, 0), u = F.clone().sub(Mo).normalize();
+    tube(V3(-0.135, 0.4, 0.02), Mo.clone().addScaledVector(u, -0.03), 0.022, alu, 'bras');
+    tube(Mo.clone().addScaledVector(u, -0.08), Mo.clone().addScaledVector(u, 0.05), 0.048, blanc, 'moteur');
+    tube(Mo.clone().addScaledVector(u, 0.05), Mo.clone().addScaledVector(u, 0.07), 0.03, noir);
+    // conduit de vapeur (verre) jusqu'au col du ballon, pince, ballon d'évaporation
+    tube(Mo.clone().addScaledVector(u, 0.07), F.clone().addScaledVector(u, -0.05), 0.012, verre, 'conduit');
+    tube(F.clone().addScaledVector(u, -0.085), F.clone().addScaledVector(u, -0.05), 0.016, verre);
+    const pince = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.005, 10, 24), M('#3a6db5', { roughness: 0.35 })); pince.position.copy(F).addScaledVector(u, -0.08); pince.quaternion.setFromUnitVectors(V3(0, 0, 1), u); g.add(pince);
+    boule(F, 0.055, verre, 'ballon');
+    // réfrigérant vertical (serpentin), raccord, ballon récepteur
+    const C = V3(-0.12, 0.42, 0.2);
+    tube(Mo.clone().addScaledVector(u, -0.08), V3(-0.12, 0.415, 0.2), 0.014, verre, 'raccord');
+    tube(C, V3(-0.12, 0.74, 0.2), 0.042, verre, 'refrigerant');
+    const pts = []; for (let i = 0; i <= 240; i++) { const a = i / 240 * Math.PI * 2 * 9; pts.push(V3(-0.12 + Math.cos(a) * 0.026, 0.45 + i / 240 * 0.26, 0.2 + Math.sin(a) * 0.026)); }
+    const coil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 480, 0.004, 8), M('#bfe0ee', { transparent: true, opacity: 0.85, roughness: 0.15 })); g.add(coil);
+    for (const z of [0.18, 0.22]) tube(V3(-0.12, 0.72, z), V3(-0.12, 0.72, z).add(V3(0.05, 0.02, 0)), 0.006, verre);
+    tube(V3(-0.12, 0.74, 0.2), V3(-0.12, 0.77, 0.2), 0.01, verre);
+    const tuyau = (a, b, c) => { const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, b, c), 30, 0.006, 8), M('#d8dde0', { roughness: 0.7 })); g.add(t); };
+    tuyau(V3(-0.07, 0.74, 0.18), V3(-0.3, 0.8, 0.12), V3(-0.33, 0.04, 0.1)); tuyau(V3(-0.07, 0.74, 0.22), V3(-0.3, 0.84, 0.3), V3(-0.33, 0.04, 0.3));   // eau du réfrigérant, vers l'arrière
+    tube(V3(-0.12, 0.415, 0.2), V3(-0.12, 0.36, 0.2), 0.012, verre);
+    boule(V3(-0.12, 0.30, 0.2), 0.058, verre, 'recepteur');
+    const sup = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 8, 24), alu); sup.rotation.x = Math.PI / 2; sup.position.set(-0.12, 0.25, 0.2); g.add(sup); tube(V3(-0.12, 0.25, 0.23), V3(-0.12, 0.035, 0.23), 0.005, alu);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
+    return g;
+  },
+};
+
 const ACCESSOIRES = {
   micropipette(G) {
     const bech = becher(0.03, 0.07, '#3b7dd8'); bech.position.set(0.09, 0, 0.03); G.add(bech);
@@ -82,10 +132,13 @@ const ACCESSOIRES = {
     const mob = ['Movable', 'Glass', 'Display'].flatMap((n) => { const r = []; G.userData.modele.traverse((o) => { if (o.isMesh && o.name.startsWith(n)) r.push(o); }); return r; });
     const coul = new THREE.Group(); G.userData.modele.add(coul); mob.forEach((o) => coul.attach(o)); G.userData.coul = coul;
     const ec = ecranTexte(0.05, 0.02); ec.rotation.x = -Math.PI / 2; ec.position.set(-0.074, 0.0158, -0.01); coul.add(ec); ec.userData.set('0.00'); G.userData.ecran = ec;
-    // gélule n° 4 fermée (14,3 mm) posée devant les becs
-    const gel = new THREE.Group(); const cap = (r, l, c) => { const p = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 6, 16), new THREE.MeshStandardMaterial({ color: c, roughness: 0.3 })); p.rotation.z = Math.PI / 2; return p; };
-    const corps = cap(0.00252, 0.0122 - 0.00504, '#ffffff'); corps.position.x = -0.0011; gel.add(corps); const tete = cap(0.00266, 0.0072 - 0.00532, '#2f6fb8'); tete.position.x = 0.0071 / 2 + 0.0002; gel.add(tete);
-    gel.position.set(-0.02, 0.003, 0.07); G.add(gel); G.userData.gel = gel;
+    // comprimé rond sécable biconvexe (Ø 10,0 mm, épaisseur 4,0 mm) : on mesure son diamètre, becs sur la tranche, comprimé à plat
+    const gel = new THREE.Group(), blancCp = new THREE.MeshStandardMaterial({ color: '#f6f4ee', roughness: 0.55 }), R0 = 0.005, h = 0.0026;
+    gel.add(new THREE.Mesh(new THREE.CylinderGeometry(R0, R0, h, 48), blancCp));
+    for (const sg of [1, -1]) { const d = new THREE.Mesh(new THREE.SphereGeometry(R0, 48, 12, 0, Math.PI * 2, 0, Math.PI / 2), blancCp); d.scale.y = 0.14; d.position.y = sg * h / 2; if (sg < 0) d.rotation.x = Math.PI; gel.add(d); }
+    const barre = new THREE.Mesh(new THREE.BoxGeometry(0.0004, 0.0003, R0 * 1.7), new THREE.MeshStandardMaterial({ color: '#c9c4b6', roughness: 0.8 })); barre.position.y = h / 2 + R0 * 0.14 - 0.0001; gel.add(barre);   // barre de sécabilité
+    gel.rotation.y = 0.4;
+    gel.position.set(-0.02, 0.002, 0.07); G.add(gel); G.userData.gel = gel;
   },
   passeur(G) {
     const pl = piece('plateau'); if (!pl) return; const C = V3(0.0535, 0, 0); const piv = new THREE.Group(); piv.position.copy(C); G.userData.modele.add(piv); piv.attach(pl); G.userData.piv = piv;
@@ -94,9 +147,9 @@ const ACCESSOIRES = {
   },
   rotavap(G) {
     const gouttes = []; for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.004, 10, 8), liquideM('#bfe4f2', 0.85)); d.visible = false; G.add(d); gouttes.push(d); }
-    const ballonLiq = new THREE.Mesh(new THREE.SphereGeometry(0.045, 20, 14, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), liquideM('#e7c15a', 0.7)); ballonLiq.position.set(0.03, 0.3, -0.13); ballonLiq.visible = false; G.add(ballonLiq);
-    const recu = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 14, 0, Math.PI * 2, Math.PI * 0.8, Math.PI * 0.2), liquideM('#bfe4f2', 0.8)); recu.position.set(0.1, 0.19, 0.2); recu.scale.setScalar(0.3); G.add(recu);
-    const fleche = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.003, 8, 40, Math.PI * 1.6), new THREE.MeshBasicMaterial({ color: 0xff7a45 })); fleche.position.set(0.03, 0.3, -0.13); fleche.rotation.y = Math.PI / 2 - 0.5; fleche.visible = false; G.add(fleche);
+    const ballonLiq = new THREE.Mesh(new THREE.SphereGeometry(0.045, 20, 14, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), liquideM('#e7c15a', 0.7)); ballonLiq.position.set(0.03, 0.3, -0.13); G.add(ballonLiq);
+    const recu = new THREE.Mesh(new THREE.SphereGeometry(0.054, 20, 14, 0, Math.PI * 2, Math.PI * 0.72, Math.PI * 0.28), liquideM('#bfe4f2', 0.8)); recu.position.set(-0.12, 0.3, 0.2); recu.scale.setScalar(0.3); G.add(recu);
+    const fleche = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.003, 8, 40, Math.PI * 1.6), new THREE.MeshBasicMaterial({ color: 0xff7a45 })); fleche.position.set(0.03, 0.3, -0.13); fleche.quaternion.setFromUnitVectors(V3(0, 0, 1), V3(0.09, -0.09, -0.13).normalize());   // anneau autour de l'axe de rotation du ballon fleche.visible = false; G.add(fleche);
     Object.assign(G.userData, { gouttes, ballonLiq, recu, fleche });
   },
   uv(G) {
@@ -107,6 +160,17 @@ const ACCESSOIRES = {
     Object.assign(G.userData, { cuve, fais });
   },
   spectro(G) {
+    { // le modèle acheté est une coque ouverte (dos absent, compartiment percé) : un bloc sombre à l'intérieur ferme la vue
+      const ry = G.rotation.y; G.rotation.y = 0; G.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(G.userData.modele); G.rotation.y = ry; G.updateMatrixWorld(true);
+      // étendue du corps : centiles des sommets (la porte ouverte et les tuyaux faussent la boîte englobante)
+      const X = [], Y = [], Z = [], v = V3(0, 0, 0); G.userData.modele.traverse((o) => { if (!o.isMesh) return; const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); X.push(v.x); Y.push(v.y); Z.push(v.z); } });
+      const q = (A, f) => { const s = A.slice().sort((a, b) => a - b); return s[Math.floor(f * (s.length - 1))]; };
+      const x0 = q(X, 0.1), x1 = q(X, 0.9), y0 = q(Y, 0.08), y1 = q(Y, 0.85), z0 = q(Z, 0.1), z1 = q(Z, 0.9);
+      const fill = new THREE.Mesh(new THREE.BoxGeometry((x1 - x0) * 0.92, y1 - y0, (z1 - z0) * 0.92), new THREE.MeshStandardMaterial({ color: '#34373b', roughness: 0.8 }));
+      fill.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); fill.name = 'interieur'; G.add(fill); G.userData.interieur = fill;
+      window.__bbSpectro = [x0, x1, y0, y1, z0, z1, bb.min.toArray(), bb.max.toArray()];
+      window.__bbSpectro = [bb.min.toArray(), bb.max.toArray()];
+    }
     const fais = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.2, 10), new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.85 })); fais.rotation.x = Math.PI / 2; fais.position.set(0.05, 0.45, 0.0); fais.visible = false; G.add(fais);
     G.userData.fais = fais;
   },
@@ -122,6 +186,7 @@ async function jouer() {
   if (ok()) { $('#jouer').disabled = false; $('#pins').classList.remove('cache'); setTimeout(() => { if (ok()) $('#legende').hidden = true; }, 2500); }
 }
 const T = (d, f) => R.tween(d, f);
+const BEC_FIXE = -0.104;   // face intérieure du bec fixe (repère du modèle, mesurée sur le maillage « Stationary » ; becs épais de 3 mm, y 0,002 à 0,005)
 const ANIMS = {
   async micropipette(et) {
     const U = G.userData, pis = piece('piston'), m = U.modele, y0 = pis.position.y, embout = [piece('model_0'), piece('model_4')], liq = U.liqEmbout; const p0 = m.position.clone();
@@ -138,10 +203,10 @@ const ANIMS = {
     await R.attendre(0.8); embout.forEach((o) => { o.visible = true; o.position.set(0, 0, 0); });
   },
   async pied(et) {
-    const U = G.userData, c = U.coul, gel = U.gel, L = 0.0143; const g0 = V3(-0.02, 0.003, 0.07); c.position.x = 0; gel.position.copy(g0);
+    const U = G.userData, c = U.coul, gel = U.gel, L = 0.0100; const g0 = V3(-0.02, 0.002, 0.07);   // diamètre du comprimé c.position.x = 0; gel.position.copy(g0);
     await et(0, async () => { U.ecran.userData.set('0.00'); await R.attendre(0.6); });
     await et(1, () => T(1.0, (e) => { c.position.x = 0.03 * e; U.ecran.userData.set((c.position.x * 1000).toFixed(2)); }));
-    const jaw = V3(-0.1165 + L / 2 + 0.0005, 0.0035, 0.028); await et(2, () => T(0.9, (e) => { gel.position.lerpVectors(g0, jaw, e); gel.position.y += Math.sin(e * Math.PI) * 0.02; }));
+    const jaw = V3(BEC_FIXE + L / 2, 0.0036, 0.029); /* centre du comprimé entre les becs : ils touchent la tranche aux deux extrémités d'un diamètre */ await et(2, () => T(0.9, (e) => { gel.position.lerpVectors(g0, jaw, e); gel.position.y += Math.sin(e * Math.PI) * 0.02; }));
     await et(3, () => T(1.2, (e) => { c.position.x = 0.03 + (L - 0.03) * e; U.ecran.userData.set((c.position.x * 1000).toFixed(2)); }));
     await et(4, async () => { U.ecran.userData.set((L * 1000).toFixed(2), '#d6f0c2'); await vers(monde([-0.074, 0.016, -0.01]).add(V3(0.0, 0.11, 0.07)), monde([-0.085, 0.01, -0.02]), 0.8); await R.attendre(1.5); });
     await T(0.8, (e) => { c.position.x = L * (1 - e); gel.position.lerpVectors(jaw, g0, e); }); U.ecran.userData.set('0.00');
@@ -158,12 +223,12 @@ const ANIMS = {
   },
   async rotavap(et) {
     const U = G.userData; U.fleche.visible = false; U.recu.scale.setScalar(0.3); U.ballonLiq.scale.setScalar(1);
-    let tourne = false, goutte = false; G.userData.tick = (dt, t) => { if (tourne) U.fleche.rotation.x += dt * 3;
-      U.gouttes.forEach((d, i) => { if (!goutte) { d.visible = false; return; } const ph = ((t * 0.6 + i / U.gouttes.length) % 1); d.visible = true; d.position.set(-0.05 + 0.15 * ph, 0.45 - 0.24 * ph, 0.2); }); };
+    let tourne = false, goutte = false; G.userData.tick = (dt, t) => { if (tourne) U.fleche.rotateZ(dt * 3);
+      U.gouttes.forEach((d, i) => { if (!goutte) { d.visible = false; return; } const ph = ((t * 0.6 + i / U.gouttes.length) % 1); d.visible = true; d.position.set(-0.12 + 0.02 * Math.cos(ph * 30), 0.7 - 0.36 * ph, 0.2 + 0.02 * Math.sin(ph * 30)); }); };
     await et(0, () => R.attendre(0.6));
     await et(1, async () => { tourne = true; U.fleche.visible = true; await R.attendre(1.0); });
     await et(2, async () => { await vers(monde([0.03, 0.3, -0.13]).add(V3(0.3, 0.12, 0.25)), monde([0.03, 0.3, -0.13]), 0.8); await T(1.6, (e) => { U.ballonLiq.scale.setScalar(1 - 0.35 * e); }); });
-    await et(3, async () => { await vers(monde([-0.12, 0.5, 0.2]).add(V3(0.45, 0.1, 0.3)), monde([-0.05, 0.4, 0.15]), 0.8); goutte = true; await R.attendre(1.5); });
+    await et(3, async () => { await vers(monde([-0.12, 0.46, 0.2]).add(V3(0.5, 0.06, 0.55)), monde([-0.12, 0.46, 0.2]), 0.8); goutte = true; await R.attendre(1.5); });
     await et(4, () => T(2.0, (e) => { U.recu.scale.setScalar(0.3 + 0.7 * e); U.ballonLiq.scale.setScalar(0.65 - 0.25 * e); }));
     tourne = false; goutte = false; U.fleche.visible = false; await vueGenerale();
   },
@@ -192,8 +257,25 @@ function spectre(e) {
   g.stroke(); if (e >= 1) { g.fillStyle = '#d4562a'; g.fillText('λmax ≈ 276 nm', W / 2 + 10, 22); }
 }
 
+
+/* ---------- manipuler soi-même (exercices interactifs) ---------- */
+let exo = null;
+function arreterExo() { if (exo) { exo.stop(); exo = null; } $('#pins').classList.remove('cache'); $('#jouer').disabled = false; }
+function accueilExo() {
+  const b = $('#blocExo'); b.hidden = !EXERCICES[A.id]; if (b.hidden) return;
+  $('#exo').innerHTML = `<p class="petit">${A.id === 'pied' ? 'Allumez, faites le zéro, mesurez le comprimé vous-même : boutons cliquables, coulisseau à faire glisser.' : 'Réglez le volume, fixez le cône, aspirez et distribuez vous-même : bouton-poussoir à crans, immersion, éjection.'}</p><div class="boutons-app"><button id="exercer">✋ Manipuler</button></div>`;
+  $('#exercer').onclick = lancerExo;
+}
+function lancerExo() {
+  arreterExo(); anim++; halo.visible = false; $('#legende').hidden = true; $('#pins').classList.add('cache'); $('#jouer').disabled = true;
+  exo = creerExercice(A.id, { THREE, G, v, R, hote: $('#exo'),
+    cadrer: (c, d, o = [0.12, 0.55, 0.85]) => { const w = monde(c); return vers(w.clone().add(V3(d * o[0], d * o[1], d * o[2])), w, 0.9); },
+    quitter: () => { arreterExo(); accueilExo(); vueGenerale(); }, relancer: () => { lancerExo(); } });
+  $('#blocExo').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 /* ---------- démarrage ---------- */
 $('#liste').innerHTML = APPAREILS.map((a) => `<button data-id="${a.id}">${a.nom}</button>`).join('');
 $$('#liste button').forEach((b) => b.onclick = () => ouvrir(b.dataset.id));
-$('#jouer').onclick = jouer; $('#recentrer').onclick = () => { anim++; halo.visible = false; $('#pins').classList.remove('cache'); $('#jouer').disabled = false; vueGenerale(); };
+$('#jouer').onclick = jouer; $('#recentrer').onclick = () => { if (exo) { vueGenerale(); return; } anim++; halo.visible = false; $('#pins').classList.remove('cache'); $('#jouer').disabled = false; vueGenerale(); };
 scene(); ouvrir((new URLSearchParams(location.search).get('app')) || APPAREILS[0].id);

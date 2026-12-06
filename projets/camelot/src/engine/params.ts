@@ -20,6 +20,10 @@ export type DebugParams = {
   soft: boolean
   /** ?fab=0 remplace les objets de la Fabrique par les modèles de base. */
   fab: boolean
+  /** ?anim=0 fige les animations d'ambiance (moulins, fanions, vent, oiseaux, lucioles). */
+  anim: boolean
+  /** ?meteo=clair|pluie|neige impose le temps (sinon météo aléatoire selon la saison). */
+  meteo: 'clair' | 'pluie' | 'neige' | null
   /** ?vue=plan|table|foret|lac|remparts|batiments, ?heure=0..1, ?saison=0..3, ?key=0.32 : vues et réglages reproductibles pour les captures. */
   vue: string | null
   heure: number | null
@@ -54,6 +58,8 @@ export function parseParams(search: string): DebugParams {
     exposure: query.get('exposure') !== '0',
     soft: query.get('soft') !== '0',
     fab: query.get('fab') !== '0',
+    anim: query.get('anim') !== '0',
+    meteo: (['clair', 'pluie', 'neige'] as const).find(kind => kind === query.get('meteo')) ?? null,
     vue: query.get('vue'),
     heure: number(query.get('heure'), 0, 1),
     saison: number(query.get('saison'), 0, 3, true),

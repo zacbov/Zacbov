@@ -17,8 +17,8 @@ export const APPAREILS = [
   },
   {
     id: 'pied', nom: 'Pied à coulisse numérique', fichier: 'eq_pied_coulisse.glb', rotY: 0, dist: 0.36, cible: [-0.03, 0.01, 0.01], vueHaut: true,
-    resume: 'Mesure des longueurs, diamètres extérieurs et intérieurs et des profondeurs au centième de millimètre. Ici : contrôle de la longueur d\'une gélule fermée.',
-    tp: 'Contrôle des gélules (longueur d\'une n° 4 fermée ≈ 14,3 mm), dimensions d\'un comprimé.',
+    resume: 'Mesure des longueurs, diamètres extérieurs et intérieurs et des profondeurs au centième de millimètre. Ici : diamètre d\'un comprimé rond, mesuré sur sa plus grande largeur.',
+    tp: 'Contrôle des comprimés en cours de fabrication : diamètre (et épaisseur), comparés aux valeurs fixées pour le lot.',
     parties: [
       { nom: 'Bec fixe', p: [-0.116, 0.008, 0.03], role: 'Appui de référence : la pièce est plaquée contre lui.' },
       { nom: 'Bec mobile (coulisseau)', p: [-0.103, 0.008, 0.03], role: 'Avance avec le coulisseau jusqu\'au contact de la pièce, sans forcer.' },
@@ -28,7 +28,7 @@ export const APPAREILS = [
       { nom: 'Règle graduée', p: [0.05, 0.005, -0.01], role: 'Porte l\'échelle de lecture ; le capteur du coulisseau y lit la position.' },
       { nom: 'Jauge de profondeur', p: [0.116, 0.004, -0.0], role: 'Tige qui sort au bout de la règle pour mesurer une profondeur.' },
     ],
-    anim: 'pied', etapes: ['Becs fermés : remise à zéro', 'Ouvrir le coulisseau', 'Placer la gélule entre les becs', 'Refermer jusqu\'au contact, sans serrer', 'Lire la longueur à l\'écran'],
+    anim: 'pied', etapes: ['Becs fermés : remise à zéro', 'Ouvrir le coulisseau', 'Placer le comprimé à plat entre les becs, tranche contre le bec fixe', 'Refermer jusqu\'au contact des deux bords, sans serrer', 'Lire le diamètre à l\'écran (10,00 mm)'],
   },
   {
     id: 'passeur', nom: 'Titrateur automatique à passeur d\'échantillons', fichier: 'eq_passeur.glb', rotY: 0, dist: 1.25, cible: [0, 0.3, 0],
@@ -44,16 +44,16 @@ export const APPAREILS = [
     anim: 'passeur', etapes: ['Béchers posés sur le plateau', 'Le plateau amène l\'échantillon suivant', 'La tête descend, agitation', 'Ajout du titrant jusqu\'au virage (équivalence)', 'Rinçage de l\'électrode, échantillon suivant'],
   },
   {
-    id: 'rotavap', nom: 'Évaporateur rotatif', fichier: 'eq_rotavap.glb', rotY: -Math.PI / 2, dist: 1.6, cible: [0, 0.34, 0],
+    id: 'rotavap', nom: 'Évaporateur rotatif', proc: 'rotavap', fichier: null, rotY: -Math.PI / 2, dist: 1.6, cible: [0, 0.34, 0],
     resume: 'Élimine un solvant sous pression réduite : le ballon tourne dans un bain chauffé, le solvant s\'évapore à basse température, se condense dans le réfrigérant et coule dans le ballon récepteur.',
     tp: 'Concentration d\'un extrait, récupération d\'un solvant, séchage d\'un produit de synthèse.',
     parties: [
-      { nom: 'Bain chauffant', p: [0.14, 0.25, -0.2], role: 'Eau (ou huile) chauffée : apporte la chaleur d\'évaporation au ballon.' },
-      { nom: 'Ballon d\'évaporation', p: [0.03, 0.31, -0.13], role: 'Contient la solution ; sa rotation étale un film mince de liquide qui s\'évapore vite et évite les à-coups d\'ébullition.' },
-      { nom: 'Moteur de rotation', p: [-0.06, 0.39, 0.0], role: 'Fait tourner le ballon (tours/min réglables) ; le passage de vapeur traverse son axe.' },
-      { nom: 'Réfrigérant', p: [-0.12, 0.58, 0.2], role: 'Serpentin parcouru par l\'eau froide : la vapeur s\'y condense.' },
-      { nom: 'Ballon récepteur', p: [0.1, 0.19, 0.2], role: 'Recueille le solvant condensé.' },
-      { nom: 'Commandes', p: [0.25, 0.07, -0.14], role: 'Réglage de la température du bain et de la vitesse de rotation.' },
+      { nom: 'Bain chauffant', p: [0.14, 0.27, -0.21], role: 'Eau (ou huile) chauffée : apporte la chaleur d\'évaporation au ballon.' },
+      { nom: 'Ballon d\'évaporation', p: [0.03, 0.33, -0.13], role: 'Contient la solution ; sa rotation étale un film mince de liquide qui s\'évapore vite et évite les à-coups d\'ébullition.' },
+      { nom: 'Moteur de rotation', p: [-0.08, 0.44, 0.02], role: 'Fait tourner le ballon (tours/min réglables) ; le passage de vapeur traverse son axe.' },
+      { nom: 'Réfrigérant', p: [-0.12, 0.62, 0.2], role: 'Serpentin parcouru par l\'eau froide : la vapeur s\'y condense.' },
+      { nom: 'Ballon récepteur', p: [-0.07, 0.3, 0.2], role: 'Recueille le solvant condensé.' },
+      { nom: 'Commandes', p: [0.205, 0.085, -0.15], role: 'Réglage de la température du bain et de la vitesse de rotation.' },
     ],
     anim: 'rotavap', etapes: ['Ballon fixé, plongé dans le bain', 'Mise en rotation', 'Vide : le solvant bout à basse température', 'Condensation dans le réfrigérant', 'Le solvant coule dans le ballon récepteur'],
   },

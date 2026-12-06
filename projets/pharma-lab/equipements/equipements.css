@@ -26,3 +26,26 @@
 .boutons-app button:disabled { opacity: .5; cursor: wait; }
 #legende { position: absolute; left: 50%; bottom: 3.4rem; transform: translateX(-50%); background: #1d1b18e6; color: #fff; padding: .45rem .8rem; border-radius: 4px; font-size: .92rem; max-width: 90%; text-align: center; }
 #spectre { width: 100%; height: 150px; border: 1.5px solid var(--encre); border-radius: 3px; background: #fffdf7; margin-top: .4rem; }
+
+/* manipuler soi-même */
+.exo-et { margin: .2rem 0 .5rem; padding-left: 1.3rem; font-size: .85rem; }
+.exo-et li { margin: .18rem 0; color: var(--doux); }
+.exo-et li.courant { color: var(--encre); font-weight: 600; }
+.exo-et li.fait { color: #2f6f5e; }
+.exo-et li.fait::marker { content: '✓ '; }
+.exo-msg { font-size: .86rem; line-height: 1.45; margin: .3rem 0; padding: .35rem .5rem; border-left: 3px solid #2f5f9e; background: #f1f5fb; min-height: 1.2em; }
+.exo-msg:empty { display: none; }
+.exo-msg.ok { border-color: #2f6f5e; background: #e8f3ec; }
+.exo-msg.ko { border-color: #b03a2e; background: #fbe9e4; color: #7d241a; }
+.exo-lec { display: flex; gap: .4rem; align-items: center; font: 500 .9rem var(--mono, monospace); margin: .4rem 0; }
+.exo-lec input { font: inherit; width: 6rem; padding: .25rem .35rem; border: 1.5px solid var(--encre); border-radius: 3px; }
+.exo-lec button { border: 1.5px solid var(--encre); background: var(--encre); color: var(--papier); border-radius: 3px; padding: .25rem .6rem; cursor: pointer; font: inherit; }
+.exo-bilan { border: 1.5px solid var(--encre); border-radius: 3px; padding: .45rem .55rem; font-size: .86rem; line-height: 1.45; margin: .4rem 0; background: #fffdf7; }
+.exo-bilan.ok { border-color: #2f6f5e; background: #e8f3ec; }
+.exo-bilan.ko { border-color: #b03a2e; }
+.exo-bilan ul { margin: .3rem 0 0; padding-left: 1.1rem; }
+.exo-jauge { display: flex; gap: .6rem; align-items: flex-start; font: 500 .78rem var(--mono, monospace); margin: .4rem 0 .9rem; }
+.exo-jauge .j { position: relative; width: 26px; height: 90px; border: 1.5px solid var(--encre); border-radius: 3px; background: #fff; margin-right: 4.6rem; flex: none; }
+.exo-jauge .j i { position: absolute; left: 0; right: 0; top: 0; background: #2f5f9e; display: block; }
+.exo-jauge .j b { position: absolute; left: 26px; width: 4.4rem; transform: translateY(-50%); white-space: nowrap; font-weight: 500; color: #c2410c; border-top: 1.5px dashed #c2410c; padding: 0 0 0 .25rem; font-size: .72rem; }
+.exo-jauge .jt { display: flex; flex-direction: column; gap: .2rem; }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { customPart } from './animatedParts.js';
 import { UNITS_PER_METER, fabObject } from './fabrique.js';
 const PLANS = {
     cottage: (seed)=>[
@@ -41,6 +42,12 @@ const PLANS = {
                 },
                 3.9,
                 0.3
+            ],
+            [
+                '@enseigne',
+                {},
+                2.9,
+                0.2
             ]
         ],
     warehouse: (seed)=>[
@@ -121,6 +128,14 @@ const PLANS = {
                 },
                 3,
                 0.8
+            ],
+            [
+                '@moulin',
+                {
+                    echelle: 0.7
+                },
+                -3.6,
+                -0.5
             ]
         ],
     carpentry: (seed)=>[
@@ -199,8 +214,14 @@ const PLANS = {
                 {
                     graine: seed + 1
                 },
-                -2.9,
-                0.5
+                1.2,
+                2.5
+            ],
+            [
+                '@moulin',
+                {},
+                -4.2,
+                -0.4
             ]
         ],
     pasture: (seed)=>[
@@ -286,6 +307,14 @@ const PLANS = {
                 },
                 0,
                 0
+            ],
+            [
+                '@fanion',
+                {
+                    couleur: '#b0332a'
+                },
+                0,
+                0
             ]
         ],
     keep: (seed)=>[
@@ -295,6 +324,14 @@ const PLANS = {
                     graine: seed,
                     rayon: 4,
                     hauteur: 15
+                },
+                0,
+                0
+            ],
+            [
+                '@fanion',
+                {
+                    couleur: '#c9a227'
                 },
                 0,
                 0
@@ -310,11 +347,27 @@ const PLANS = {
                 5.2
             ],
             [
+                '@fanion',
+                {
+                    couleur: '#b0332a'
+                },
+                5.2,
+                5.2
+            ],
+            [
                 'tour_ronde',
                 {
                     graine: seed + 2,
                     rayon: 1.5,
                     hauteur: 7
+                },
+                -5.2,
+                5.2
+            ],
+            [
+                '@fanion',
+                {
+                    couleur: '#b0332a'
                 },
                 -5.2,
                 5.2
@@ -389,11 +442,19 @@ export function fabBuilding(kind, seed) {
     const plan = PLANS[kind];
     if (!plan) return null;
     const group = new THREE.Group();
+    let top = 0;
     for (const [index, [name, options, x, z, ry = 0]] of plan(seed).entries()){
-        const object = fabObject(name, options);
-        if (!object) {
-            if (index === 0) return null;
-            continue;
+        let object;
+        if (name.startsWith('@')) {
+            object = customPart(name, options, top);
+            if (!object) continue;
+        } else {
+            object = fabObject(name, options);
+            if (!object) {
+                if (index === 0) return null;
+                continue;
+            }
+            top = new THREE.Box3().setFromObject(object).max.y;
         }
         object.position.set(x, 0, z);
         object.rotation.y = ry;

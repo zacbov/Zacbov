@@ -45,7 +45,7 @@ async function boot(): Promise<void> {
   if (firstRun && !params.quality) save.update({ quality: suggestQuality() })
   let level = params.quality ?? save.data.quality
 
-  setFlags({ light: params.light, ao: params.ao, tex: params.tex && level !== 'low', grade: params.grade, exposure: params.exposure, soft: params.soft, fab: params.fab })
+  setFlags({ light: params.light, ao: params.ao, tex: params.tex && level !== 'low', grade: params.grade, exposure: params.exposure, soft: params.soft, fab: params.fab, anim: params.anim })
   const renderer = new Renderer(canvas, level, { bloom: params.bloom })
   const input = new Input(canvas)
   await loadGameData()
@@ -54,6 +54,7 @@ async function boot(): Promise<void> {
   city.fixedTime = params.heure
   city.debugSeason = params.saison
   city.exposureKey = params.key
+  city.forcedWeather = params.meteo
   const ui = new CamelotUI(root, city)
   ui.setLoading(0.04, 'Le conseil prépare les plans…')
 

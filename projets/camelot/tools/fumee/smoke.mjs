@@ -63,6 +63,19 @@ console.log('événements vus :', city.story.seen.length, city.story.seen.join('
 console.log('toasts d’échec :', toasts.filter(t => t.startsWith('[warn]')).slice(0, 12).join(' | '))
 console.log('lost :', city.state.lost, '| humeur', JSON.stringify(city.state.mood), '| murs', JSON.stringify(city.state.walls), '| garnison', city.state.garrison)
 
+// --- ambiance : pluie, neige, nuit (lucioles, herse close), cathédrale (moines)
+city.forcedWeather = 'pluie'
+for (let i = 0; i < 20; i += 1) city.render(1, 1)
+city.forcedWeather = 'neige'
+for (let i = 0; i < 20; i += 1) city.render(1, 1)
+city.forcedWeather = null
+city.fixedTime = 0.8
+for (let i = 0; i < 10; i += 1) city.render(1, 1)
+city.fixedTime = 0.3
+city.state.buildings.push({ id: 900, kind: 'cathedral', x: CENTER + 5, z: CENTER - 5 })
+city.syncMeshes()
+for (let i = 0; i < 30; i += 1) { city.step(1); city.render(1, 1) }
+console.log('AMBIANCE OK')
 if (city.state.buildings.length < 10) { console.error('Le test de fumée n’a presque rien construit : quelque chose cloche.'); process.exit(1) }
 
 // --- interface : cartes et clics simulés (le faux DOM accepte tout ; on vérifie qu'aucune erreur ne se produit)
@@ -80,3 +93,18 @@ for (const dataset of [
 ui.hint('test', 10, 10); ui.hint(null, 0, 0); ui.setLoading(0.5, 'test'); ui.ready()
 console.log('INTERFACE OK')
 console.log(`MESURE (logique seule, sans GPU) : ${(spent / frames).toFixed(2)} ms par image en moyenne, pire image ${worst.toFixed(2)} ms, sur ${frames} images`)
+
+// Assaut forcé : la scène de bataille (chevaliers et pillards) doit naître, s'animer, puis disparaître sans erreur.
+{
+  const before = toasts.length
+  for (const repelled of [true, false]) {
+    city.state.walls = { level: repelled ? 5 : 1, hp: repelled ? 100 : 5 }
+    city.state.next = { kind: 'raid', at: (city.state.tick ?? 0) + 1 }
+    for (let i = 0; i < 60 && !city.battle?.active; i += 1) { city.step(1); city.render(1, 0.016) }
+    if (!city.battle?.active) throw new Error('BATAILLE : aucune scène lancée pour un assaut')
+    for (let i = 0; i < 40; i += 1) city.render(1, 0.5)
+    if (city.battle.active) throw new Error('BATAILLE : la scène ne se termine pas')
+    city.state.lost = undefined
+  }
+  console.log('BATAILLE OK : scène lancée, animée et terminée (assaut repoussé et assaut qui perce)')
+}

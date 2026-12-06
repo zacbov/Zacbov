@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ghost } from '../tools/fumee/ghost.mjs'
 
 /** Objets de la Fabrique utilisés par le jeu (voir src/render/fabBuildings.ts, le monde et les villageois). */
-const USED = ['maison', 'tour_ronde', 'eglise', 'comptoir', 'tonneau', 'caisse_bois', 'etabli', 'arbre', 'rocher', 'villageois', 'villageoise']
+const USED = ['maison', 'tour_ronde', 'eglise', 'comptoir', 'tonneau', 'caisse_bois', 'etabli', 'arbre', 'rocher', 'villageois', 'villageoise', 'herse', 'moine']
 
 describe('la Fabrique', () => {
   it('fournit tous les objets que le jeu demande, et une interface d’animation', async () => {

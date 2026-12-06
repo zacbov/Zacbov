@@ -1,3 +1,4 @@
+
 /* ==========================================================================================
    FABRIQUE — matériaux procéduraux et objets pour Three.js (r128 et suivants)
    ------------------------------------------------------------------------------------------
@@ -453,7 +454,8 @@ const FAMILLES = {
   carrelage: { id: 8, def: { couleur: '#dcd8c8', rugosite: .13, metal: 0, usure: .35, rouille: .20, salete: .45, carreau: .15, decale: 0, couleur2: '#7c776d', couleur3: '#a0694a' }, p3: 'carreau', p4: 'decale' },
   toile:     { id: 9, def: { couleur: '#8d8769', rugosite: .95, metal: 0, usure: .40, rouille: 0, salete: .40, pas: .06, rayure: 0, couleur2: '#3d4c66' }, p3: 'pas', p4: 'rayure' },
   verre:     { id: 10, def: { couleur: '#cfe6dd', rugosite: .04, metal: 0, usure: 0, rouille: 0, salete: .30, opacite: .14 } },
-  lueur:     { id: 11, def: { couleur: '#ff9a3a', rugosite: .4, metal: 0, intensite: 2.5, scintille: .15, vitesse: .3 } }
+  lueur:     { id: 11, def: { couleur: '#ff9a3a', rugosite: .4, metal: 0, intensite: 2.5, scintille: .15, vitesse: .3 } },
+  pbr:       { id: 12, def: { type: 'carbone', rugosite: .35, metal: .8, relief: 1, echelle: 1 } }
 };
 const NOMS = {
   peinture_verte: ['peinture', { couleur: '#4d6b55' }], peinture_grise: ['peinture', { couleur: '#66737a' }], peinture_creme: ['peinture', { couleur: '#c9bc98' }],
@@ -474,7 +476,47 @@ const NOMS = {
   toile_kaki: ['toile', { couleur: '#5c5a3c' }], corde: ['toile', { couleur: '#a08a5c', salete: .5 }],
   verre_brun: ['verre', { couleur: '#7a4a1c', opacite: .55 }], verre_depoli: ['verre', { couleur: '#e6e2d2', opacite: .45, rugosite: .45 }],
   lueur_ambre: ['lueur', { couleur: '#ff9a3a' }], lueur_verte: ['lueur', { couleur: '#52ff8a', intensite: 2 }],
-  lueur_rouge: ['lueur', { couleur: '#ff3a22', intensite: 2.2 }], lueur_blanche: ['lueur', { couleur: '#fff0d0', intensite: 3, scintille: .04 }]
+  lueur_rouge: ['lueur', { couleur: '#ff3a22', intensite: 2.2 }], lueur_blanche: ['lueur', { couleur: '#fff0d0', intensite: 3, scintille: .04 }],
+  pbr_carbone: ['pbr', { type: 'carbone', couleur: '#1a1b1d', rugosite: .25, metal: .1, relief: 1.2 }],
+  pbr_damas: ['pbr', { type: 'damas', couleur: '#7c8085', rugosite: .32, metal: .95, relief: 1.5 }],
+  pbr_scifi: ['pbr', { type: 'scifi', couleur: '#d4d2c8', rugosite: .42, metal: .65, relief: 1.4 }],
+  pbr_cuir: ['pbr', { type: 'cuir', couleur: '#4a2c16', rugosite: .58, metal: 0, relief: 1.1 }],
+  pbr_or_martele: ['pbr', { type: 'or_martele', couleur: '#e4b238', rugosite: .28, metal: 1, relief: 1.6 }],
+  pbr_beton_coffre: ['pbr', { type: 'beton', couleur: '#929088', rugosite: .90, metal: 0, relief: 1.2 }],
+  pbr_kevlar: ['pbr', { type: 'kevlar', couleur: '#a68b32', rugosite: .75, metal: 0, relief: 1.3 }],
+  pbr_rouille_profonde: ['pbr', { type: 'rouille', couleur: '#6e3820', rugosite: .92, metal: .1, relief: 1.8 }],
+  pbr_marbre_noir: ['pbr', { type: 'marbre', couleur: '#141416', rugosite: .12, metal: .15, relief: .8 }],
+  pbr_toles_embouties: ['pbr', { type: 'tole', couleur: '#8a8e94', rugosite: .38, metal: .9, relief: 1.6 }],
+  pbr_titane_anodise: ['pbr', { type: 'titane', couleur: '#6070a0', rugosite: .25, metal: .98, relief: 1.1 }],
+  pbr_caoutchouc_antiderapant: ['pbr', { type: 'grip', couleur: '#1a1a1c', rugosite: .82, metal: 0, relief: 1.8 }],
+  pbr_camouflage_militaire: ['pbr', { type: 'camo', couleur: '#4d5538', rugosite: .88, metal: 0, relief: 1.2 }],
+  pbr_cuivre_oxyde: ['pbr', { type: 'vertdegris', couleur: '#3fa58c', rugosite: .75, metal: .5, relief: 1.5 }],
+  pbr_grille_aeration: ['pbr', { type: 'grille', couleur: '#555a62', rugosite: .35, metal: .92, relief: 2.0 }],
+  pbr_ceramique_blanche: ['pbr', { type: 'ceramique', couleur: '#eae8e2', rugosite: .26, metal: .02, relief: 1.0 }],
+  pbr_bois_noyer: ['pbr', { type: 'noyer', couleur: '#542e18', rugosite: .32, metal: 0, relief: 1.0 }],
+  pbr_laiton_use: ['pbr', { type: 'laiton_use', couleur: '#cfa042', rugosite: .32, metal: .98, relief: 1.3 }],
+  pbr_verre_arme: ['pbr', { type: 'verre_arme', couleur: '#c2ded8', rugosite: .08, metal: .1, relief: 1.2 }],
+  pbr_tissu_combinaison: ['pbr', { type: 'combinaison', couleur: '#9c7b46', rugosite: .92, metal: 0, relief: 1.3 }],
+  pbr_goudron_antiderapant: ['pbr', { type: 'griptape', couleur: '#18181a', rugosite: .96, metal: .15, relief: 1.9 }],
+  pbr_plaque_or_circuit: ['pbr', { type: 'circuit', couleur: '#0e2b18', rugosite: .35, metal: .85, relief: 1.4 }],
+  pbr_acier_fonte_brute: ['pbr', { type: 'fonte_brute', couleur: '#36383b', rugosite: .68, metal: .92, relief: 1.6 }],
+  pbr_fibre_verre: ['pbr', { type: 'fibre_verre', couleur: '#966828', rugosite: .28, metal: .05, relief: 1.2 }],
+  pbr_aluminium_brosse: ['pbr', { type: 'alu_brosse', couleur: '#c0c4c8', rugosite: .22, metal: .98, relief: 1.0 }],
+  pbr_sable_desert: ['pbr', { type: 'sable', couleur: '#c8b48a', rugosite: .95, metal: 0, relief: 1.4 }],
+  pbr_ecailles_dragon: ['pbr', { type: 'ecailles', couleur: '#1e3828', rugosite: .30, metal: .15, relief: 2.0 }],
+  pbr_nid_abeille: ['pbr', { type: 'hexagone', couleur: '#3a3c40', rugosite: .38, metal: .88, relief: 1.8 }],
+  pbr_mousse_spationaute: ['pbr', { type: 'mousse', couleur: '#2a2b2d', rugosite: .92, metal: 0, relief: 1.5 }],
+  pbr_pneu_vehicule: ['pbr', { type: 'pneu', couleur: '#151516', rugosite: .88, metal: 0, relief: 2.2 }],
+  pbr_toile_parachute: ['pbr', { type: 'parachute', couleur: '#6a7a52', rugosite: .78, metal: 0, relief: .8 }],
+  pbr_ardoise_naturelle: ['pbr', { type: 'ardoise', couleur: '#3a3e44', rugosite: .72, metal: .05, relief: 1.6 }],
+  pbr_chrome_miroir: ['pbr', { type: 'chrome', couleur: '#e8ecf0', rugosite: .05, metal: 1, relief: .3 }],
+  pbr_sang_seche: ['pbr', { type: 'sang', couleur: '#4a1810', rugosite: .82, metal: 0, relief: 1.1 }],
+  pbr_phosphorescent: ['pbr', { type: 'phospho', couleur: '#28e860', rugosite: .55, metal: .1, relief: .6 }],
+  pbr_bandage_sale: ['pbr', { type: 'bandage', couleur: '#c8bca0', rugosite: .90, metal: 0, relief: 1.0 }],
+  pbr_plastique_militaire: ['pbr', { type: 'plastique_mil', couleur: '#3c4038', rugosite: .58, metal: .08, relief: .9 }],
+  pbr_acier_trempe: ['pbr', { type: 'trempe', couleur: '#484c54', rugosite: .18, metal: .95, relief: .7 }],
+  pbr_cuir_tresse: ['pbr', { type: 'cuir_tresse', couleur: '#3a2210', rugosite: .62, metal: 0, relief: 1.8 }],
+  pbr_email_craquele: ['pbr', { type: 'email_cra', couleur: '#d8d4c8', rugosite: .15, metal: .05, relief: 1.4 }]
 };
 
 FAB._ext = { FAMILLES, NOMS, glsl: [] };   // d'autres fichiers y ajoutent leurs familles de matériaux
@@ -515,6 +557,465 @@ FAB.creer = function (THREE, opts) {
   const U = (a, b, c, d) => ({ A: { value: new THREE.Vector4(a[0], a[1], a[2], a[3]) }, B: { value: new THREE.Vector4(b[0], b[1], b[2], b[3]) },
     C: { value: new THREE.Color().setRGB(c[0], c[1], c[2]) }, D: { value: new THREE.Color().setRGB(d[0], d[1], d[2]) } });
 
+  /* ---------------------------------------------------------------- bibliothèque PBR (ambientCG / Poly Haven / GitHub) */
+  const pbrTexCache = new Map();
+  function makeCanvasTex(data, w, h, isSRGB) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    const imgData = ctx.createImageData(w, h);
+    imgData.data.set(data);
+    ctx.putImageData(imgData, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    if (isSRGB) srgb(tex);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function buildPBRMaps(type, colHex, relief, rugosite, metal) {
+    const W = 256, H = 256;
+    const H_map = new Float32Array(W * H);
+    const alb = new Uint8ClampedArray(W * H * 4);
+    const rough = new Uint8ClampedArray(W * H * 4);
+    const met = new Uint8ClampedArray(W * H * 4);
+    const ao = new Uint8ClampedArray(W * H * 4);
+    const norm = new Uint8ClampedArray(W * H * 4);
+
+    const num = parseInt((colHex || '#888888').replace('#', ''), 16) || 0x888888;
+    const cr = (num >> 16) & 255, cg = (num >> 8) & 255, cb = num & 255;
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const i = y * W + x;
+        let h = 0.5, r = (rugosite !== undefined ? rugosite : 0.5), m = (metal !== undefined ? metal : 0.5), a = 1.0;
+        let tr = cr, tg = cg, tb = cb;
+
+        if (type === 'carbone') {
+          const gx = (x % 32), gy = (y % 32);
+          const cellX = Math.floor(x / 32), cellY = Math.floor(y / 32);
+          const isH = ((cellX + cellY) % 2 === 0);
+          const sub = isH ? Math.sin((gy / 32) * Math.PI) : Math.sin((gx / 32) * Math.PI);
+          h = sub * 0.7;
+          const k = 0.7 + 0.5 * sub;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.18 + 0.25 * (1.0 - sub); m = 0.15; a = 0.5 + 0.5 * sub;
+        } else if (type === 'damas') {
+          const wave = Math.sin(x * 0.12 + Math.sin(y * 0.18) * 3.5 + Math.cos((x + y) * 0.08) * 2.2);
+          const band = Math.sin(wave * 5.0) * 0.5 + 0.5;
+          h = band * 0.6;
+          const k = 0.65 + 0.55 * band;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.22 + 0.25 * (1.0 - band); m = 0.95; a = 0.75 + 0.25 * band;
+        } else if (type === 'scifi') {
+          const px = x % 64, py = y % 64;
+          const border = (px < 3 || px > 60 || py < 3 || py > 60);
+          const rivet = (Math.hypot(px - 8, py - 8) < 3.5 || Math.hypot(px - 56, py - 8) < 3.5 || Math.hypot(px - 8, py - 56) < 3.5 || Math.hypot(px - 56, py - 56) < 3.5);
+          h = border ? 0.2 : (rivet ? 0.1 : 0.8);
+          if (border) { tr = Math.round(cr * 0.4); tg = Math.round(cg * 0.4); tb = Math.round(cb * 0.4); r = 0.7; m = 0.3; a = 0.4; }
+          else if (rivet) { tr = Math.round(cr * 0.6); tg = Math.round(cg * 0.6); tb = Math.round(cb * 0.6); r = 0.3; m = 0.9; a = 0.3; }
+          else { r = 0.35; a = 1.0; }
+        } else if (type === 'cuir') {
+          const cx = Math.sin(x * 0.3) * Math.cos(y * 0.3);
+          const grain = (Math.sin(x * 0.8 + cx * 2.0) + Math.cos(y * 0.8 - cx * 2.0)) * 0.5 + 0.5;
+          h = grain * 0.7;
+          const k = 0.7 + 0.45 * grain;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.42 + 0.35 * (1.0 - grain); m = 0.0; a = 0.6 + 0.4 * grain;
+        } else if (type === 'or_martele') {
+          const cell = Math.sin((x % 48 - 24) * 0.13) * Math.sin((y % 48 - 24) * 0.13);
+          const dimple = Math.max(0, cell);
+          h = 0.8 - dimple * 0.6;
+          const k = 0.8 + 0.35 * (1.0 - dimple);
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.16 + 0.25 * dimple; m = 1.0; a = 0.7 + 0.3 * (1.0 - dimple);
+        } else if (type === 'beton') {
+          const plank = (y % 64 < 3);
+          const grain = Math.sin(x * 0.4 + Math.sin(y * 0.05) * 5.0) * 0.15 + (Math.sin(x * 12.3 + y * 45.6) * 0.5 + 0.5) * 0.15;
+          h = plank ? 0.2 : (0.6 + grain);
+          const k = plank ? 0.6 : (0.85 + grain * 0.5);
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.92; m = 0.0; a = plank ? 0.4 : 0.95;
+        } else if (type === 'kevlar') {
+          const gx = (x % 16) / 16, gy = (y % 16) / 16;
+          const isH = (Math.floor(x / 16) + Math.floor(y / 16)) % 2 === 0;
+          const th = isH ? Math.sin(gy * Math.PI) : Math.sin(gx * Math.PI);
+          h = th * 0.8;
+          const k = 0.75 + 0.4 * th;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.75; m = 0.0; a = 0.6 + 0.4 * th;
+        } else if (type === 'rouille') {
+          const n1 = Math.sin(x * 0.15 + Math.cos(y * 0.15) * 3.0);
+          const n2 = Math.sin(x * 0.45 - y * 0.45);
+          const rust = (n1 * 0.6 + n2 * 0.4) * 0.5 + 0.5;
+          h = rust * 0.8;
+          if (rust > 0.6) { tr = 175; tg = 70; tb = 25; r = 0.95; m = 0.05; }
+          else if (rust > 0.3) { tr = 90; tg = 35; tb = 15; r = 0.9; m = 0.1; }
+          else { tr = 45; tg = 45; tb = 48; r = 0.55; m = 0.4; }
+          a = 0.5 + 0.5 * rust;
+        } else if (type === 'marbre') {
+          const vein = Math.abs(Math.sin(x * 0.06 + Math.sin(y * 0.08) * 3.0 + Math.cos((x - y) * 0.04) * 2.0));
+          const isVein = (vein < 0.12);
+          h = isVein ? 0.45 : 0.5;
+          if (isVein) { tr = 212; tg = 175; tb = 70; r = 0.22; m = 0.2; }
+          else { tr = cr; tg = cg; tb = cb; r = 0.10; m = 0.1; }
+          a = 1.0;
+        } else if (type === 'tole') {
+          const cellX = Math.floor(x / 64), cellY = Math.floor(y / 64);
+          const rx = x % 64 - 32, ry = y % 64 - 32;
+          const isAlt = (cellX + cellY) % 2 === 0;
+          const rotX = isAlt ? (rx + ry) * 0.707 : (rx - ry) * 0.707;
+          const rotY = isAlt ? (ry - rx) * 0.707 : (rx + ry) * 0.707;
+          const diamond = (Math.abs(rotX) < 18 && Math.abs(rotY) < 6);
+          h = diamond ? 0.9 : 0.4;
+          const k = diamond ? 1.25 : 0.85;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = diamond ? 0.25 : 0.5; m = 0.95; a = diamond ? 1.0 : 0.6;
+        } else if (type === 'titane') {
+          const dist = Math.hypot(x - 128, y - 128) * 0.15;
+          const band = (Math.sin(dist) + 1) * 0.5;
+          h = 0.5 + Math.sin(x * 1.5) * 0.02;
+          if (band < 0.25) { tr = 30; tg = 70; tb = 180; }
+          else if (band < 0.5) { tr = 110; tg = 35; tb = 130; }
+          else if (band < 0.75) { tr = 200; tg = 150; tb = 50; }
+          else { tr = 170; tg = 180; tb = 190; }
+          r = 0.25; m = 0.98; a = 1.0;
+        } else if (type === 'grip') {
+          const gx = Math.abs((x % 16) - 8) / 8, gy = Math.abs((y % 16) - 8) / 8;
+          const pyr = (1.0 - Math.max(gx, gy));
+          h = pyr * 0.8;
+          tr = tg = tb = Math.round(25 + pyr * 20);
+          r = 0.82; m = 0.0; a = 0.35 + 0.65 * pyr;
+        } else if (type === 'camo') {
+          const n1 = Math.sin(x * 0.05 + Math.sin(y * 0.06) * 3.0), n2 = Math.sin(x * 0.09 - y * 0.07);
+          const v = (n1 + n2) * 0.5;
+          const rip = ((x % 16 < 2) || (y % 16 < 2)) ? 0.85 : 1.0;
+          if (v < -0.3) { tr = 55; tg = 62; tb = 42; }
+          else if (v < 0.1) { tr = 112; tg = 98; tb = 70; }
+          else if (v < 0.4) { tr = 75; tg = 52; tb = 35; }
+          else { tr = 38; tg = 40; tb = 35; }
+          tr = Math.round(tr * rip); tg = Math.round(tg * rip); tb = Math.round(tb * rip);
+          h = rip * 0.5; r = 0.88; m = 0.0; a = 0.95;
+        } else if (type === 'vertdegris') {
+          const n = Math.sin(x * 0.1 + Math.sin(y * 0.1) * 3.0) * 0.5 + 0.5;
+          const isPatina = n > 0.42;
+          h = isPatina ? 0.7 : 0.4;
+          if (isPatina) { tr = 65; tg = 150; tb = 125; r = 0.92; m = 0.05; a = 0.8; }
+          else { tr = 200; tg = 105; tb = 60; r = 0.28; m = 0.96; a = 1.0; }
+        } else if (type === 'grille') {
+          const hx = x % 24 - 12, hy = y % 24 - 12;
+          const dist = Math.hypot(hx, hy), isHole = dist < 7.0;
+          h = isHole ? 0.0 : 0.8;
+          if (isHole) { tr = tg = tb = 10; r = 0.9; m = 0.0; a = 0.1; }
+          else { tr = tg = tb = 95; r = 0.35; m = 0.92; a = 1.0; }
+        } else if (type === 'ceramique') {
+          const tx = x % 32, ty = y % 32, isGap = (tx < 2 || ty < 2);
+          h = isGap ? 0.2 : 0.75;
+          if (isGap) { tr = tg = tb = 50; r = 0.85; m = 0.0; a = 0.4; }
+          else { tr = tg = tb = 235; r = 0.26; m = 0.02; a = 1.0; }
+        } else if (type === 'noyer') {
+          const grain = Math.sin(x * 0.15 + Math.sin(y * 0.03) * 6.0 + Math.sin((x + y) * 0.04) * 2.0);
+          const w = grain * 0.5 + 0.5;
+          h = 0.5 + w * 0.1;
+          tr = Math.round(80 + w * 45); tg = Math.round(44 + w * 28); tb = Math.round(22 + w * 16);
+          r = 0.32 + (1.0 - w) * 0.1; m = 0.0; a = 0.95;
+        } else if (type === 'laiton_use') {
+          const sc = Math.sin(x * 12.5 + y * 0.3) * 0.5 + 0.5;
+          const scr = sc > 0.85 ? 0.8 : 0.5;
+          h = scr;
+          tr = Math.round(205 * scr); tg = Math.round(160 * scr); tb = Math.round(65 * scr);
+          r = 0.28 + (1.0 - scr) * 0.3; m = 0.98; a = 0.9;
+        } else if (type === 'verre_arme') {
+          const wx = Math.abs((x + y) % 32 - 16), wy = Math.abs((x - y + 256) % 32 - 16);
+          const isWire = (wx < 2 || wy < 2);
+          h = isWire ? 0.6 : 0.5;
+          if (isWire) { tr = 70; tg = 75; tb = 80; r = 0.45; m = 0.85; a = 0.7; }
+          else { tr = 185; tg = 215; tb = 210; r = 0.08; m = 0.1; a = 1.0; }
+        } else if (type === 'combinaison') {
+          const weave = (Math.sin(x * 0.9) * Math.sin(y * 0.9)) * 0.5 + 0.5;
+          h = weave * 0.7;
+          const k = 0.8 + 0.35 * weave;
+          tr = Math.round(155 * k); tg = Math.round(120 * k); tb = Math.round(70 * k);
+          r = 0.92; m = 0.0; a = 0.7 + 0.3 * weave;
+        } else if (type === 'griptape') {
+          const grit = Math.abs((Math.sin(x * 37.1 + y * 71.3) * 43758.54) % 1);
+          h = grit * 0.9;
+          const c = Math.round(20 + grit * 35);
+          tr = tg = tb = c;
+          r = 0.96; m = 0.15; a = 0.8;
+        } else if (type === 'circuit') {
+          const tx = x % 64, ty = y % 64;
+          const isTrace = (ty === 16 || ty === 32 || ty === 48 || (tx === 32 && ty > 16 && ty < 48));
+          const isPad = Math.hypot(tx - 32, ty - 32) < 5.0;
+          h = (isTrace || isPad) ? 0.7 : 0.4;
+          if (isTrace || isPad) { tr = 230; tg = 185; tb = 55; r = 0.2; m = 0.95; a = 1.0; }
+          else { tr = 15; tg = 45; tb = 25; r = 0.68; m = 0.05; a = 0.85; }
+        } else if (type === 'fonte_brute') {
+          const stipple = (Math.sin(x * 1.5 + y * 2.3) + Math.cos(x * 3.1 - y * 1.7)) * 0.25 + 0.5;
+          h = stipple * 0.8;
+          const c = Math.round(50 + stipple * 20);
+          tr = tg = tb = c;
+          r = 0.68; m = 0.92; a = 0.9;
+        } else if (type === 'fibre_verre') {
+          const f1 = Math.sin(x * 0.25 + Math.cos(y * 0.1) * 2.0), f2 = Math.sin(y * 0.25 - Math.sin(x * 0.1) * 2.0);
+          const fib = (f1 + f2) * 0.25 + 0.5;
+          h = fib * 0.6;
+          tr = Math.round(150 + fib * 60); tg = Math.round(105 + fib * 55); tb = Math.round(40 + fib * 35);
+          r = 0.28; m = 0.05; a = 0.9;
+        } else if (type === 'alu_brosse') {
+          const brush = Math.sin(y * 2.5 + Math.sin(x * 0.02) * 8.0) * 0.5 + 0.5;
+          const micro = Math.sin(y * 45.0 + x * 0.5) * 0.03;
+          h = 0.5 + brush * 0.08 + micro;
+          const k = 0.85 + 0.25 * brush;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.15 + 0.18 * (1.0 - brush); m = 0.98; a = 0.9 + 0.1 * brush;
+        } else if (type === 'sable') {
+          const dune = Math.sin(x * 0.04 + Math.sin(y * 0.02) * 5.0) * 0.5 + 0.5;
+          const grain = Math.abs(Math.sin(x * 23.7 + y * 41.3) * 43758.54 % 1);
+          h = dune * 0.6 + grain * 0.15;
+          const k = 0.8 + 0.35 * dune;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.92 + grain * 0.06; m = 0.0; a = 0.7 + 0.3 * dune;
+        } else if (type === 'ecailles') {
+          const sx = x * 0.087, sy = y * 0.1;
+          const row = Math.floor(sy), off = row % 2 === 0 ? 0 : 0.5;
+          const fx = (sx + off) % 1 - 0.5, fy = sy % 1 - 0.5;
+          const dEdge = 1.0 - Math.max(Math.abs(fx), Math.abs(fy)) * 2.0;
+          const sc = Math.max(0, Math.min(1, dEdge * 3.0));
+          h = sc * 0.9;
+          const k = 0.6 + 0.6 * sc;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.22 + 0.2 * (1.0 - sc); m = 0.15; a = 0.4 + 0.6 * sc;
+        } else if (type === 'hexagone') {
+          const hx = x * 0.044, hy = y * 0.05;
+          const col = Math.floor(hx), row = Math.floor(hy);
+          const cx = (hx - col - 0.5) * 1.15, cy = hy - row - (col % 2 === 0 ? 0 : 0.5) - 0.5;
+          const dist = Math.max(Math.abs(cx), Math.abs(cy) * 0.866 + Math.abs(cx) * 0.5);
+          const isWall = dist > 0.42;
+          h = isWall ? 0.2 : 0.8;
+          if (isWall) { const kw = 0.9; tr = Math.round(cr * kw); tg = Math.round(cg * kw); tb = Math.round(cb * kw); r = 0.4; m = 0.9; a = 1.0; }
+          else { const kh = 0.3; tr = Math.round(cr * kh); tg = Math.round(cg * kh); tb = Math.round(cb * kh); r = 0.85; m = 0.0; a = 0.15; }
+        } else if (type === 'mousse') {
+          const cell = Math.sin(x * 0.3) * Math.cos(y * 0.35) + Math.sin((x + y) * 0.22) * 0.5;
+          const foam = (cell + 1.5) * 0.33;
+          h = foam * 0.7;
+          const k = 0.75 + 0.4 * foam;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.90 + foam * 0.08; m = 0.0; a = 0.5 + 0.5 * foam;
+        } else if (type === 'pneu') {
+          const tread = Math.abs(Math.sin(y * 0.14) * Math.cos(x * 0.09));
+          const groove = (x % 48 < 4 || y % 32 < 3) ? 0.1 : 0.0;
+          const sipe = Math.abs(Math.sin((x + y * 0.7) * 0.3)) < 0.08 ? 0.15 : 0.0;
+          h = tread * 0.8 - groove - sipe;
+          const k = 0.7 + 0.4 * tread;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.85 + (1.0 - tread) * 0.1; m = 0.0; a = 0.5 + 0.5 * Math.max(0, h);
+        } else if (type === 'parachute') {
+          const stripe = Math.floor(x / 42) % 3;
+          const seam = (x % 42 < 2) ? 0.3 : 0.0;
+          const ripple = Math.sin(y * 0.5 + Math.sin(x * 0.1) * 2.0) * 0.08;
+          h = 0.5 + ripple - seam;
+          if (stripe === 0) { tr = cr; tg = cg; tb = cb; }
+          else if (stripe === 1) { tr = Math.round(cr * 1.3); tg = Math.round(cg * 1.2); tb = Math.round(cb * 0.8); }
+          else { tr = Math.round(cr * 0.6); tg = Math.round(cg * 0.7); tb = Math.round(cb * 0.6); }
+          tr = Math.min(255, tr); tg = Math.min(255, tg); tb = Math.min(255, tb);
+          r = 0.78; m = 0.0; a = seam > 0 ? 0.6 : 0.95;
+        } else if (type === 'ardoise') {
+          const layer = Math.sin(y * 0.6 + Math.sin(x * 0.08) * 4.0);
+          const flake = Math.abs(layer) < 0.15 ? 0.3 : 0.7;
+          const micro = Math.sin(x * 8.5 + y * 12.3) * 0.05;
+          h = flake + micro;
+          const k = 0.7 + 0.5 * flake;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.65 + (1.0 - flake) * 0.2; m = 0.05; a = 0.6 + 0.4 * flake;
+        } else if (type === 'chrome') {
+          const wobble = Math.sin(x * 0.08 + y * 0.06) * 0.01 + Math.sin(x * 0.5) * 0.003;
+          h = 0.5 + wobble;
+          tr = cr; tg = cg; tb = cb;
+          r = 0.03 + Math.abs(wobble) * 2.0; m = 1.0; a = 1.0;
+        } else if (type === 'sang') {
+          const pool = Math.sin(x * 0.08 + Math.cos(y * 0.06) * 3.0) * 0.5 + 0.5;
+          const dry = Math.abs(Math.sin(x * 1.2 + y * 0.8) * Math.cos(x * 0.5 - y * 1.1));
+          const crack = dry > 0.85 ? 0.2 : 0.0;
+          h = pool * 0.5 - crack;
+          const wet = pool > 0.6;
+          if (wet) { tr = 110; tg = 15; tb = 8; r = 0.35; }
+          else { tr = cr; tg = cg; tb = cb; r = 0.88; }
+          m = 0.0; a = 0.6 + 0.4 * pool;
+        } else if (type === 'phospho') {
+          const glow = Math.sin(x * 0.15 + Math.sin(y * 0.12) * 2.5) * 0.5 + 0.5;
+          const speckle = Math.abs(Math.sin(x * 7.3 + y * 11.7) * 43758.54 % 1);
+          h = glow * 0.4 + speckle * 0.1;
+          const bright = glow * 0.7 + speckle * 0.3;
+          tr = Math.min(255, Math.round(cr * (0.5 + bright))); tg = Math.min(255, Math.round(cg * (0.5 + bright))); tb = Math.min(255, Math.round(cb * (0.3 + bright * 0.5)));
+          r = 0.5 + (1.0 - bright) * 0.2; m = 0.1; a = 0.7 + 0.3 * bright;
+        } else if (type === 'bandage') {
+          const wrap = Math.sin((-x + y) * 0.22) * 0.5 + 0.5;
+          const weave = Math.sin(x * 1.8) * Math.sin(y * 1.8) * 0.3 + 0.5;
+          const stain = Math.sin(x * 0.06 + Math.cos(y * 0.04) * 3.0) * 0.5 + 0.5;
+          h = wrap * 0.5 + weave * 0.2;
+          const isStained = stain > 0.65;
+          if (isStained) { tr = Math.round(cr * 0.6); tg = Math.round(cg * 0.5); tb = Math.round(cb * 0.4); }
+          else { tr = cr; tg = cg; tb = cb; }
+          r = 0.90; m = 0.0; a = 0.6 + 0.4 * wrap;
+        } else if (type === 'plastique_mil') {
+          const mold = Math.sin(x * 0.3 + y * 0.15) * 0.15;
+          const grain = Math.abs(Math.sin(x * 5.3 + y * 8.7) * 43758.54 % 1) * 0.1;
+          h = 0.5 + mold + grain;
+          const k = 0.85 + 0.25 * (mold + 0.15);
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.55 + grain; m = 0.08; a = 0.85 + grain;
+        } else if (type === 'trempe') {
+          const temper = Math.sin(x * 0.03 + y * 0.02) * 0.5 + 0.5;
+          const polish = 1.0 - Math.abs(Math.sin(y * 25.0 + x * 0.3)) * 0.06;
+          h = 0.5 + temper * 0.05;
+          const k = 0.8 + 0.35 * temper;
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k + temper * 10)); tb = Math.min(255, Math.round(cb * k + temper * 20));
+          r = 0.12 + (1.0 - polish) * 0.15; m = 0.95; a = 0.9 + 0.1 * polish;
+        } else if (type === 'cuir_tresse') {
+          const bx = x * 0.065, by = y * 0.11;
+          const col2 = Math.floor(bx), row2 = Math.floor(by);
+          const fx = (bx - col2) - 0.5, fy = (by - row2) - 0.5;
+          const over = ((col2 + row2) % 2 === 0);
+          const strand = 1.0 - Math.abs(fx) * 2.5;
+          h = over ? Math.max(0, strand) * 0.9 : Math.max(0, strand) * 0.3;
+          const k = 0.6 + 0.6 * Math.max(0, strand);
+          tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k));
+          r = 0.55 + (1.0 - Math.max(0, strand)) * 0.15; m = 0.0; a = 0.4 + 0.6 * Math.max(0, strand);
+        } else if (type === 'email_cra') {
+          const tile = Math.sin(x * 0.2 + Math.sin(y * 0.15) * 2.5) * 0.5 + 0.5;
+          const crack1 = Math.abs(Math.sin(x * 0.35 + y * 0.55 + Math.cos(x * 0.12) * 4.0));
+          const crack2 = Math.abs(Math.sin(x * 0.42 - y * 0.38 + Math.sin(y * 0.08) * 3.5));
+          const isCrack = (crack1 < 0.06 || crack2 < 0.05);
+          h = isCrack ? 0.15 : 0.6 + tile * 0.1;
+          if (isCrack) { tr = 55; tg = 48; tb = 38; r = 0.85; m = 0.0; a = 0.3; }
+          else { const k = 0.9 + 0.15 * tile; tr = Math.min(255, Math.round(cr * k)); tg = Math.min(255, Math.round(cg * k)); tb = Math.min(255, Math.round(cb * k)); r = 0.12 + tile * 0.08; m = 0.05; a = 1.0; }
+        }
+
+        H_map[i] = h;
+        const idx = i * 4;
+        alb[idx] = tr; alb[idx + 1] = tg; alb[idx + 2] = tb; alb[idx + 3] = 255;
+        const rv = Math.round(r * 255); rough[idx] = rv; rough[idx + 1] = rv; rough[idx + 2] = rv; rough[idx + 3] = 255;
+        const mv = Math.round(m * 255); met[idx] = mv; met[idx + 1] = mv; met[idx + 2] = mv; met[idx + 3] = 255;
+        const av = Math.round(a * 255); ao[idx] = av; ao[idx + 1] = av; ao[idx + 2] = av; ao[idx + 3] = 255;
+      }
+    }
+
+    const rel = (relief || 1.0) * 4.0;
+    for (let y = 0; y < H; y++) {
+      const y0 = (y - 1 + H) % H, y1 = (y + 1) % H;
+      for (let x = 0; x < W; x++) {
+        const x0 = (x - 1 + W) % W, x1 = (x + 1) % W;
+        const dx = (H_map[y * W + x1] - H_map[y * W + x0]) * rel;
+        const dy = (H_map[y1 * W + x] - H_map[y0 * W + x]) * rel;
+        const len = Math.hypot(-dx, -dy, 1.0);
+        const idx = (y * W + x) * 4;
+        norm[idx] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
+        norm[idx + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
+        norm[idx + 2] = Math.round(((1.0 / len) * 0.5 + 0.5) * 255);
+        norm[idx + 3] = 255;
+      }
+    }
+    return { alb, rough, met, ao, norm };
+  }
+
+  fab.creerPBR = function (nom, p) {
+    const cleTex = (p.type || 'carbone') + '|' + (p.couleur || '') + '|' + (p.relief || 1);
+    let pack = pbrTexCache.get(cleTex);
+    if (!pack) {
+      const maps = buildPBRMaps(p.type || 'carbone', p.couleur || '#ffffff', p.relief || 1, p.rugosite, p.metal);
+      pack = {
+        map: makeCanvasTex(maps.alb, 256, 256, true),
+        normalMap: makeCanvasTex(maps.norm, 256, 256, false),
+        roughnessMap: makeCanvasTex(maps.rough, 256, 256, false),
+        metalnessMap: makeCanvasTex(maps.met, 256, 256, false),
+        aoMap: makeCanvasTex(maps.ao, 256, 256, false)
+      };
+      pbrTexCache.set(cleTex, pack);
+    }
+    const scale = (p.echelle || 1) * 3.5;
+    [pack.map, pack.normalMap, pack.roughnessMap, pack.metalnessMap, pack.aoMap].forEach(t => {
+      if (t) t.repeat.set(scale, scale);
+    });
+    const m = new THREE.MeshStandardMaterial({
+      map: pack.map,
+      normalMap: pack.normalMap,
+      roughnessMap: pack.roughnessMap,
+      metalnessMap: pack.metalnessMap,
+      aoMap: pack.aoMap,
+      aoMapIntensity: 1.0,
+      roughness: p.rugosite !== undefined ? p.rugosite : 0.5,
+      metalness: p.metal !== undefined ? p.metal : 0.5,
+      normalScale: new THREE.Vector2(p.relief || 1, p.relief || 1)
+    });
+    m.name = 'fab_' + nom;
+    m.userData.fabUV = true;
+    m.userData.fabPBR = true;
+    if (p._peau) m.skinning = true;
+    return m;
+  };
+
+  /* chargerPBR(source, options) : charge des textures PBR depuis ambientCG, Poly Haven ou une URL GitHub.
+     source = 'ambientcg:Metal032' | 'polyhaven:metal_plate' | { color, normal, roughness, metalness, ao } | urlPrefix */
+  fab.chargerPBR = function (source, o) {
+    o = o || {};
+    const loader = new THREE.TextureLoader();
+    try { loader.setCrossOrigin('anonymous'); } catch (e) {}
+    let urls = {};
+    if (typeof source === 'string') {
+      if (source.indexOf('ambientcg:') === 0 || /^[A-Za-z]+[0-9]+[A-Za-z]?$/.test(source)) {
+        const id = source.replace('ambientcg:', '');
+        const res = o.resolution || '1K';
+        urls = {
+          color: 'https://ambientcg.com/get?file=' + id + '_' + res + '-JPG_Color.jpg',
+          normal: 'https://ambientcg.com/get?file=' + id + '_' + res + '-JPG_NormalGL.jpg',
+          roughness: 'https://ambientcg.com/get?file=' + id + '_' + res + '-JPG_Roughness.jpg',
+          metalness: 'https://ambientcg.com/get?file=' + id + '_' + res + '-JPG_Metalness.jpg',
+          ao: 'https://ambientcg.com/get?file=' + id + '_' + res + '-JPG_AmbientOcclusion.jpg'
+        };
+      } else if (source.indexOf('polyhaven:') === 0) {
+        const id = source.replace('polyhaven:', '');
+        urls = {
+          color: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/' + id + '/' + id + '_diff_1k.jpg',
+          normal: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/' + id + '/' + id + '_nor_gl_1k.jpg',
+          roughness: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/' + id + '/' + id + '_rough_1k.jpg',
+          ao: 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/' + id + '/' + id + '_ao_1k.jpg'
+        };
+      } else {
+        urls = {
+          color: source + (o.suffixColor || '_color.jpg'),
+          normal: source + (o.suffixNormal || '_normal.jpg'),
+          roughness: source + (o.suffixRoughness || '_roughness.jpg'),
+          metalness: source + (o.suffixMetalness || '_metalness.jpg'),
+          ao: source + (o.suffixAO || '_ao.jpg')
+        };
+      }
+    } else if (typeof source === 'object') {
+      urls = source;
+    }
+    const m = new THREE.MeshStandardMaterial({
+      roughness: o.rugosite !== undefined ? o.rugosite : 0.5,
+      metalness: o.metal !== undefined ? o.metal : 0.5,
+      normalScale: new THREE.Vector2(o.relief || 1, o.relief || 1)
+    });
+    if (o.couleur) m.color.set(o.couleur);
+    m.userData.fabUV = true;
+    m.userData.fabPBR = true;
+    const scale = o.echelle || 1;
+    function cfg(t, isSRGB) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(scale, scale);
+      if (isSRGB) srgb(t);
+      t.needsUpdate = true;
+      return t;
+    }
+    if (urls.color) loader.load(urls.color, t => { m.map = cfg(t, true); m.needsUpdate = true; if (o.onLoad) o.onLoad(m); }, undefined, o.onError);
+    if (urls.normal) loader.load(urls.normal, t => { m.normalMap = cfg(t, false); m.needsUpdate = true; });
+    if (urls.roughness) loader.load(urls.roughness, t => { m.roughnessMap = cfg(t, false); m.needsUpdate = true; });
+    if (urls.metalness) loader.load(urls.metalness, t => { m.metalnessMap = cfg(t, false); m.needsUpdate = true; });
+    if (urls.ao) loader.load(urls.ao, t => { m.aoMap = cfg(t, false); m.aoMapIntensity = 1.0; m.needsUpdate = true; });
+    return m;
+  };
+
   /* mat(nom, options) : matériau partagé. nom = une famille ('peinture') ou un matériau nommé ('laiton', 'email'...).
      options : couleur, usure, rouille, salete, humide (0..1), etat (0 neuf .. 1 ruine, multiplie usure/rouille/saleté),
                echelle, relief, rugosite, metal, espace:'monde' (décor fixe non construit par la fabrique), et les réglages propres à la famille. */
@@ -524,6 +1025,11 @@ FAB.creer = function (THREE, opts) {
     const F = FAMILLES[fam]; if (!F) throw new Error('FABRIQUE : matériau inconnu « ' + nom + ' »');
     const p = Object.assign({ humide: 0, echelle: 1, relief: 1, etat: .5 }, F.def, pre, o);
     const cle = fam + JSON.stringify(p); if (cache.has(cle)) return cache.get(cle);
+    if (fam === 'pbr') {
+      const m = fab.creerPBR(nom, p);
+      m.userData.fabParams = p; m.userData.fabFamille = fam; m.userData.fabNom = nom; m.userData.fabOpts = o;
+      cache.set(cle, m); return m;
+    }
     const k = p.etat * 2, c = lin(p.couleur);
     const m = new THREE.MeshStandardMaterial({ roughness: p.rugosite, metalness: p.metal });
     m.color.setRGB(c[0], c[1], c[2]); m.name = 'fab_' + nom;
@@ -653,7 +1159,17 @@ FAB.creer = function (THREE, opts) {
     return (u.fabJumeau = j); }
   P._lot = function (mat) { if (this.os) mat = jumeau(mat); let l = this.lots.get(mat.uuid); if (!l) { l = { mat, P: [], N: [], A: [], U: [], I: [], S: [], n: 0, uv: !!mat.userData.fabUV }; this.lots.set(mat.uuid, l); } return l; };
   P._v = function (l, x, y, z, nx, ny, nz, e, ao, u, v) { const t = this._t; t.set(x, y, z).applyMatrix4(this.M); l.P.push(t.x, t.y, t.z);
-    t.set(nx, ny, nz).applyMatrix3(this.N).normalize(); l.N.push(t.x, t.y, t.z); l.A.push(e, ao); if (l.uv) l.U.push(u || 0, v || 0); if (this.os) l.S.push(this.lien[0], this.lien[1], this.lien[2]); return l.n++; };
+    t.set(nx, ny, nz).applyMatrix3(this.N).normalize(); l.N.push(t.x, t.y, t.z); l.A.push(e, ao);
+    if (l.uv) {
+      if (u === undefined || v === undefined) {
+        const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+        if (ay >= ax && ay >= az) { u = t.x; v = t.z; }
+        else if (ax >= ay && ax >= az) { u = t.z; v = t.y; }
+        else { u = t.x; v = t.y; }
+      }
+      l.U.push(u || 0, v || 0);
+    }
+    if (this.os) l.S.push(this.lien[0], this.lien[1], this.lien[2]); return l.n++; };
   const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
   P._tr = function (x, y, z, o) { this.pile.push(this.M.clone()); o = o || {};
     _q.identity(); if (o.rot) _q.setFromEuler(_e.set(o.rot[0], o.rot[1], o.rot[2]));
@@ -792,7 +1308,11 @@ FAB.creer = function (THREE, opts) {
         for (let i = 0; i < n; i++) { const yy = l.P[i * 3 + 1] + oy, sol = c.sol ? Math.max(0, 1 - Math.max(0, yy) / .07) : 0; A[i * 3] = l.A[i * 2]; A[i * 3 + 1] = Math.min(1, l.A[i * 2 + 1] + sol * sol * .75); A[i * 3 + 2] = c.s;
           for (let k = 0; k < 3; k++) { const v = l.P[i * 3 + k] + off[k]; if (v < mn[k]) mn[k] = v; if (v > mx[k]) mx[k] = v; } }
         g.setAttribute('position', new THREE.Float32BufferAttribute(l.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(l.N, 3)); g.setAttribute('aFab', new THREE.BufferAttribute(A, 3));
-        if (l.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(l.U, 2));
+        if (l.uv) {
+          const uvAttr = new THREE.Float32BufferAttribute(l.U, 2);
+          g.setAttribute('uv', uvAttr);
+          g.setAttribute('uv2', uvAttr);
+        }
         g.setIndex(l.I); g.computeBoundingSphere(); g.computeBoundingBox();
         let m;
         if (squelette && c === this) { const SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4);
@@ -1151,7 +1671,8 @@ P.loft = function (mat, S, x, y, z, o) {
   o = o || {}; const l = this._lot(mat), seg = o.seg || 14, m = S.length, lien0 = this.lien, ao = o.ao || 0, pos = [], arc = o.arc, nj = seg + 1;
   const a0 = arc ? arc[0] : 0, a1 = arc ? arc[1] : Math.PI * 2, ang = j => a0 + (a1 - a0) * j / seg;
   for (let i = 0; i < m; i++) { const s = S[i], k = 2 / (s.n || 2); for (let j = 0; j <= seg; j++) { const t = ang(j), c = Math.cos(t), sn = Math.sin(t);
-    pos.push((s.dx || 0) + s.rx * Math.sign(c) * Math.pow(Math.abs(c), k), s.y, (s.dz || 0) + s.rz * Math.sign(sn) * Math.pow(Math.abs(sn), k)); } }
+    if (s.pt) { const p = s.pt(t, c, sn); pos.push(p[0], s.y, p[1]); }
+    else pos.push((s.dx || 0) + s.rx * Math.sign(c) * Math.pow(Math.abs(c), k), s.y, (s.dz || 0) + s.rz * Math.sign(sn) * Math.pow(Math.abs(sn), k)); } }
   const at = (i, j) => (i * nj + (arc ? Math.max(0, Math.min(seg, j)) : ((j % seg) + seg) % seg)) * 3;
   const lier = (s, c, sn) => { if (!s.os) return; const r = typeof s.os === 'function' ? s.os(c, sn) : s.os; this.lier(r[0], r[1], r[2]); };
   const faces = [[l, 1]]; if (o.ep) faces.push([o.matInt ? this._lot(o.matInt) : l, -1]);
@@ -1816,7 +2337,58 @@ function sBras(g, n) { const L = g.l, B = 'bras_' + n, F = 'avant_bras_' + n, a 
   { y: a - .035, rx: .039 * L, rz: .042 * L, os: [F, B, .2] }, { y: a, rx: .039 * L, rz: .043 * L, os: [F, B, .5] }, { y: a + .04, rx: .041 * L, rz: .045 * L, os: [B, F, .2] },
   { y: a + g.L1 * .5, rx: .047 * L, rz: .052 * L, os: [B] }, { y: T - .075, rx: .052 * L, rz: .058 * L, os: [B] }, { y: T - .03, rx: .05 * L, rz: .056 * L, os: [B, 'poitrine', .25] },
   { y: T + .006, rx: .043 * L, rz: .049 * L, os: [B, 'poitrine', .4] }, { y: T + .03, rx: .029 * L, rz: .034 * L, os: [B, 'poitrine', .5] }, { y: T + .043, rx: .012 * L, rz: .015 * L, os: [B, 'poitrine', .5] }]; }
-const T0 = [[-.02, .045, .05, 0], [0, .043, .056, .022], [.03, .062, .078, .012], [.07, .072, .09, .004], [.11, .076, .096, 0], [.15, .077, .099, -.004], [.19, .072, .096, -.008], [.215, .052, .074, -.01], [.226, .02, .03, -.01]];   // tête : y, rx, rz, dz depuis le menton
+const T0 = [[-.02, .044, .048, .004], [0, .045, .056, .022], [.032, .060, .074, .012], [.058, .066, .084, .006], [.092, .072, .088, .002], [.114, .074, .092, 0], [.130, .075, .096, -.002], [.155, .076, .098, -.004], [.190, .072, .094, -.008], [.215, .052, .072, -.010], [.230, .020, .028, -.010]];   // tête : y, rx, rz, dz depuis le menton
+function sTete(te, y0, f) {
+  const S = [];
+  const add = (h, rx, rz, dz, fn) => {
+    S.push({ y: y0 + h * te, rx: rx * te, rz: rz * te, dz: (dz || 0) * te, n: 2.25, os: ['tete'],
+      pt: fn ? (t, c, sn) => fn(t, c, sn, rx * te, rz * te, (dz || 0) * te) : null });
+  };
+  add(-.02, .044, .048, .004);
+  // Menton sculpté avec projection antérieure
+  add(0.00, .045, .056, .022, (t, c, sn, rx, rz, dz) => {
+    const chinW = f ? .22 : .30;
+    const chinP = (f ? .011 : .015) * te;
+    const chin = sn > 0 ? chinP * Math.exp(-Math.pow(c / chinW, 2)) : 0;
+    return [rx * c * (sn > 0 ? .95 : 1), dz + rz * sn + chin];
+  });
+  // Mâchoire inférieure / mandibule (angles gonion)
+  add(.032, .060, .074, .012, (t, c, sn, rx, rz, dz) => {
+    const jawP = (f ? .004 : .007) * te;
+    const jaw = sn > 0 && Math.abs(c) > .35 ? jawP * Math.sin(Math.abs(c) * PI) : 0;
+    return [(rx + jaw) * c, dz + rz * sn];
+  });
+  // Ligne de la bouche
+  add(.058, .066, .084, .006);
+  // Pommettes / relief malaire
+  add(.092, .072, .088, .002, (t, c, sn, rx, rz, dz) => {
+    const cheekP = (f ? .009 : .008) * te;
+    const cheek = sn > .25 && Math.abs(c) > .35 ? cheekP * Math.sin(sn * PI) : 0;
+    return [(rx + cheek) * c, dz + (rz + cheek * .5) * sn];
+  });
+  // Cavités orbitaires / creusement des yeux + pont du nez
+  add(.114, .074, .092, 0, (t, c, sn, rx, rz, dz) => {
+    const sockD = (f ? -.014 : -.017) * te;
+    const socket = sn > .5 ? sockD * Math.exp(-Math.pow((Math.abs(c) - .42) / .22, 2)) : 0;
+    const bridge = sn > .8 && Math.abs(c) < .18 ? .005 * te : 0;
+    return [rx * c, dz + rz * sn + socket + bridge];
+  });
+  // Arcade sourcilière / surplomb de la glabelle
+  add(.130, .075, .096, -.002, (t, c, sn, rx, rz, dz) => {
+    const browP = (f ? .005 : .009) * te;
+    const brow = sn > .5 ? browP * Math.exp(-Math.pow((Math.abs(c) - .35) / .38, 2)) : 0;
+    return [rx * c, dz + rz * sn + brow];
+  });
+  // Front
+  add(.155, .076, .098, -.004);
+  // Calotte crânienne supérieure
+  add(.190, .072, .094, -.008);
+  // Sommet du crâne
+  add(.215, .052, .072, -.010);
+  // Apex
+  add(.230, .020, .028, -.010);
+  return S;
+}
 
 /* ---------------------------------------------------------------- tenues */
 const TENUES = {
@@ -1832,6 +2404,7 @@ const TENUES = {
   blouse:     { haut: ['toile', '#e6e6e0'], bas: ['toile', '#3a4048'], pied: ['cuir', '#2a2019'], manches: 'longues', basque: .52 },
   victorien:  { haut: ['laine', '#2c2c30'], bas: ['laine', '#3a3a40'], pied: ['cuir', '#141210'], manches: 'longues', basque: .6, jabot: 1, casque: 'melon',
                 femme: { robe: .04, ampleur: .16, basque: 0, jabot: 0, casque: 0, haut: ['laine', '#3a2a40'] } },
+  combinaison_retro: { haut: ['toile', '#c8641a'], bas: ['toile', '#2e333a'], pied: ['cuir', '#1a1917'], manches: 'longues', bottes: .38, bande: '#ffaa00', gilet_retro: 1, harnais: 1, genoux: '#202226', ceinture: 'toile', gants: '#1e2024', casque: 'retrofutur', masque: 'respirateur' },
   moine:      { haut: ['laine', '#3b2d21'], bas: ['laine', '#2a2018'], pied: ['cuir', '#3a2a1c'], manches: 'amples', robe: .09, coiffe: 'capuche', ceinture: 'corde' }
 };
 fab.tenues = TENUES;
@@ -1849,6 +2422,48 @@ function casque(b, g, type, mm) {
     b.tour(c, [[0, -.035], [.1, -.035], [.108, .02], [.112, .13], [.106, .2], [.085, .238], [0, .246]].map(p => [p[0] * t, p[1] * t]), 0, y, -.004, { seg: 16, s: [.95, 1, 1.1] });
     b.tore(n, .1105 * t, .005, 0, y + .135 * t, -.004, { s: [.95, 1, 1.1], a0: PI / 2 - .95, a1: PI / 2 + .95, seg: 12, seg2: 5 });
     b.boite(mm('laiton'), .014 * t, .2 * t, .008, 0, y + .1 * t, .121 * t, { r: .002 }); b.boite(mm('laiton'), .1 * t, .012, .008, 0, y + .16 * t, .119 * t, { r: .002 });
+  } else if (type === 'retrofutur') {
+    const cCoque = mm('acier', { couleur: '#d8d4c6', rugosite: .52 }),
+          cSec = mm('peinture', { couleur: '#d94e18', rugosite: .48 }),
+          cMetal = mm('acier_noir', { couleur: '#202226', rugosite: .35 }),
+          cVerre = mm('verre', { opacite: .5, couleur: '#d4aa30' }),
+          cLueur = mm('lueur', { couleur: '#14e4d4', intensite: 4 });
+    b.sphere(cCoque, .122 * t, 0, y + .145 * t, -.008 * t, { s: [1, 1.05, 1.15], phi0: PI * .35, seg: 16, seg2: 8 });
+    b.loft(cSec, [
+      { y: y + .05 * t, rx: .016 * t, rz: .03 * t, dz: -.13 * t, n: 2.2 },
+      { y: y + .22 * t, rx: .018 * t, rz: .04 * t, dz: -.06 * t, n: 2.2 },
+      { y: y + .26 * t, rx: .018 * t, rz: .05 * t, dz: .01 * t, n: 2.2 },
+      { y: y + .22 * t, rx: .016 * t, rz: .04 * t, dz: .08 * t, n: 2.2 }
+    ], 0, 0, 0, { seg: 10 });
+    b.sphere(cVerre, .110 * t, 0, y + .138 * t, .018 * t, { s: [.92, .68, 1.05], phi0: PI * .35, phiL: PI * .3, theta0: -PI * .35, thetaL: PI * .7, seg: 14, seg2: 6 });
+    b.tore(cMetal, .085 * t, .004 * t, 0, y + .138 * t, .120 * t, { s: [1, .58, 1], seg: 14, seg2: 4 });
+    b.cyl(cMetal, .012 * t, .035 * t, .120 * t, y + .155 * t, .06 * t, { vers: 'z+', seg: 8 });
+    b.cyl(cLueur, .009 * t, .003 * t, .120 * t, y + .155 * t, .078 * t, { vers: 'z+', seg: 6 });
+    b.cyl(cMetal, .020 * t, .012 * t, -.118 * t, y + .135 * t, 0, { vers: 'x+', seg: 10 });
+    b.tuyau(cMetal, [[-.120 * t, y + .145 * t, 0], [-.125 * t, y + .26 * t, -.05 * t]], .0025 * t, { seg: 4 });
+  }
+}
+
+function masque(b, g, type, mm) {
+  const y = g.yM, t = g.te; b.lier('tete');
+  if (type === 'respirateur') {
+    const cCaout = mm('caoutchouc', { couleur: '#1c1d20', rugosite: .88 }),
+          cMetal = mm('acier_noir', { couleur: '#26292e', rugosite: .35 }),
+          cSec = mm('peinture', { couleur: '#d94e18', rugosite: .5 }),
+          cCuivre = mm('laiton', { couleur: '#b86d2f', rugosite: .28, metal: .9 });
+    b.loft(cCaout, [
+      { y: y + .020 * t, rx: .032 * t, rz: .028 * t, dz: .055 * t, n: 2.3 },
+      { y: y + .048 * t, rx: .042 * t, rz: .038 * t, dz: .070 * t, n: 2.3 },
+      { y: y + .075 * t, rx: .036 * t, rz: .040 * t, dz: .085 * t, n: 2.3 },
+      { y: y + .095 * t, rx: .018 * t, rz: .032 * t, dz: .092 * t, n: 2.3 }
+    ], 0, 0, 0, { seg: 14 });
+    b.cyl(cMetal, .014 * t, .014 * t, 0, y + .050 * t, .100 * t, { vers: 'z+', seg: 12 });
+    b.cyl(cCuivre, .010 * t, .003 * t, 0, y + .050 * t, .108 * t, { vers: 'z+', seg: 8 });
+    for (const sx of [-1, 1]) {
+      b.cyl(cSec, .020 * t, .032 * t, sx * .065 * t, y + .048 * t, .068 * t, { vers: 'x+', rot: [0, sx * 0.35, 0], seg: 12 });
+      b.bague(cMetal, .021 * t, .019 * t, .005 * t, sx * .072 * t, y + .048 * t, .066 * t, { vers: 'x+', rot: [0, sx * 0.35, 0], seg: 12 });
+      b.tuyau(cCaout, [[sx * .030 * t, y + .032 * t, .080 * t], [sx * .045 * t, y + .005 * t, .065 * t], [sx * .038 * t, y - .04 * t, .030 * t]], .007 * t, { coude: .015, seg: 5 });
+    }
   }
 }
 
@@ -1951,31 +2566,78 @@ function personnage(b, o, m) {
     for (const h of T0) { if (h[0] < yb - 1e-6) continue; const back = -(h[2] - h[3]) - e, fr = Math.min(h[2] + h[3] + e, front(h[0])); if (fr - back < .012) continue;
       S.push({ y: y0 + h[0] * te, rx: (h[1] + e) * te, rz: (fr - back) / 2 * te, dz: (fr + back) / 2 * te, n: 2.25, os: ['tete'] }); }
     const d = S[S.length - 1]; S.push({ y: d.y + e * te, rx: d.rx * .5, rz: d.rz * .5, dz: d.dz, os: ['tete'] });
-    b.loft(mat, S, 0, 0, 0, { seg: 12 }); };
+    b.loft(mat, S, 0, 0, 0, { seg: 18 }); };
   if (coiffe !== 'heaume') {
-    b.loft(peau, T0.map(h => ({ y: y0 + h[0] * te, rx: h[1] * te, rz: h[2] * te, dz: h[3] * te, n: 2.25, os: ['tete'] })), 0, 0, 0, { seg: 14 });
-    b.lier('tete'); const blanc = fab.mat('polymere', { couleur: '#d9d5c9', rugosite: .22, etat: 0 }), iris = fab.mat('polymere', { couleur: mort ? '#c9c9b9' : '#231a12', rugosite: .2, etat: 0 });
-    b.prisme(peau, [[0, 0], [.02 * te, .003 * te], [.027 * te, .012 * te], [0, .058 * te]], .028 * te, 0, y0 + .083 * te, .088 * te, { plan: 'zy', lisse: true });
-    for (const sg of [1, -1]) { b.sphere(blanc, .0115 * te, sg * .031 * te, y0 + .128 * te, .0805 * te, { seg: 8, seg2: 5 }); b.sphere(iris, .0062 * te, sg * .031 * te, y0 + .128 * te, .0875 * te, { seg: 6, seg2: 4 });
-      b.boite(chev, .036 * te, .007 * te, .012 * te, sg * .032 * te, y0 + .147 * te, .089 * te, { rot: [0, 0, -sg * .08], r: 0 });
-      b.sphere(peau, .03 * te, sg * .078 * te, y0 + .105 * te, -.008 * te, { s: [.3, 1, .62], seg: 8, seg2: 5 }); }
-    b.boite(mm('polymere', { couleur: mort ? '#2a1414' : '#7a3d36', rugosite: .5 }), .044 * te, (mort ? .014 : .006) * te, .01 * te, 0, y0 + .05 * te, .088 * te, { r: 0 });
+    b.loft(peau, sTete(te, y0, f), 0, 0, 0, { seg: 32 });
+    b.lier('tete');
+    const blanc = fab.mat('polymere', { couleur: '#edeae2', rugosite: .12, etat: 0 }),
+          iris = fab.mat('polymere', { couleur: mort ? '#c9c9b9' : '#2e1f14', rugosite: .14, etat: 0 }),
+          pupille = fab.mat('polymere', { couleur: '#060606', rugosite: .05, etat: 0 }),
+          cilMat = fab.mat('polymere', { couleur: '#1c1512', rugosite: .4 }),
+          eclat = fab.mat('lueur_blanche');
+
+    // Nez profilé placé anatomiquement au tiers médian (entre les yeux et la lèvre supérieure)
+    const nW = (f ? .014 : .017) * te;
+    b.prisme(peau, [[0, 0], [.014 * te, .002 * te], [.020 * te, .009 * te], [.018 * te, .023 * te], [.011 * te, .036 * te], [0, .046 * te]], nW, 0, y0 + .072 * te, .088 * te, { plan: 'zy', lisse: true });
+
+    // Yeux expressifs placés dans les cavités orbitaires sculptées
+    for (const sg of [1, -1]) {
+      const ex = sg * .0315 * te, ey = y0 + .113 * te, ez = .072 * te;
+      b.sphere(blanc, .0118 * te, ex, ey, ez, { seg: 12, seg2: 8 });
+      b.sphere(iris, .0068 * te, ex, ey, ez + .0068 * te, { seg: 10, seg2: 6 });
+      b.sphere(pupille, .0034 * te, ex, ey, ez + .0095 * te, { seg: 8, seg2: 5 });
+      b.sphere(eclat, .0015 * te, ex + sg * .002 * te, ey + .002 * te, ez + .0106 * te, { seg: 5, seg2: 4 });
+      // Ligne de cils supérieure arquée (forme de paupière supérieure en amande)
+      b.tuyau(cilMat, [[ex - sg * .012 * te, ey + .0025 * te, ez + .007 * te], [ex, ey + .006 * te, ez + .0095 * te], [ex + sg * .012 * te, ey + .0018 * te, ez + .0075 * te]], [.002 * te, .0014 * te], { coude: .012, seg: 5 });
+      // Sourcils naturels sculptés sur l'arcade sourcilière
+      b.tuyau(chev, [[sg * .014 * te, y0 + .128 * te, .095 * te], [sg * .033 * te, y0 + .133 * te, .096 * te], [sg * .048 * te, y0 + .128 * te, .086 * te]], [.0032 * te, .0018 * te], { coude: .015, seg: 5 });
+      // Oreilles proportionnées reliant la ligne des yeux à la base du nez
+      b.sphere(peau, .026 * te, sg * .077 * te, y0 + .098 * te, -.008 * te, { s: [.3, 1, .62], seg: 10, seg2: 6, rot: [-.1, 0, sg * .06] });
+    }
+
+    // Bouche avec lèvres sculptées et philtrum équilibré
+    const levreCouleur = mort ? '#2a1414' : (f ? '#9e4945' : '#844440');
+    const levre = mm('polymere', { couleur: levreCouleur, rugosite: .42 });
+    const fente = fab.mat('polymere', { couleur: mort ? '#180a0a' : '#22100e', rugosite: .9 });
+    const lW = (f ? .036 : .04) * te;
+    b.boite(levre, lW, .0045 * te, .008 * te, 0, y0 + .054 * te, .0905 * te, { r: .002 * te });
+    b.boite(levre, lW * .88, .0048 * te, .008 * te, 0, y0 + .0475 * te, .090 * te, { r: .002 * te });
+    b.boite(fente, lW * .75, .0012 * te, .004 * te, 0, y0 + .051 * te, .0925 * te, { r: 0 });
+
+    // Chevelure avec découpe de front dégagé
     const cf = o.coiffure || (mort && al() < .35 ? 'chauve' : f ? 'long' : 'court');
-    if (cf === 'long' && !coiffe) calotte(chev, .012, y => y < .14 ? mx(-.005, .04, ss(0, .14, y)) : y < .19 ? mx(.04, .092, ss(.14, .185, y)) : 9, -.02,
+    if (cf === 'long' && !coiffe) calotte(chev, .012, y => y < .12 ? mx(-.005, .04, ss(0, .12, y)) : y < .168 ? mx(.04, .092, ss(.12, .168, y)) : 9, -.02,
       [{ y: y0 - .16 * k, rx: .07, rz: .028, dz: -.098, os: ['tete', 'poitrine', .6] }, { y: y0 - .08 * k, rx: .088, rz: .04, dz: -.082, os: ['tete', 'poitrine', .3] }]);
-    else if (cf !== 'chauve') calotte(chev, mort ? .006 : .009, y => y < .13 ? mx(-.025, .03, ss(.05, .13, y)) : y < .19 ? mx(.03, .09, ss(.13, .185, y)) : 9, .05);
-    if (cf === 'chignon') b.sphere(chev, .045 * te, 0, y0 + .15 * te, -.115 * te, { seg: 10, seg2: 6 });
+    else if (cf !== 'chauve') calotte(chev, mort ? .006 : .009, y => y < .12 ? mx(-.015, .035, ss(.04, .12, y)) : y < .168 ? mx(.035, .092, ss(.12, .168, y)) : 9, .05);
+    if (cf === 'chignon') b.sphere(chev, .045 * te, 0, y0 + .15 * te, -.115 * te, { seg: 12, seg2: 8 });
   }
   if (coiffe === 'capuche') calotte(haut, .024, y => y < .16 ? mx(.045, .075, ss(-.02, .16, y)) : 9, -.02,
     [{ y: g.yS - .09 * k, rx: g.xS + .062, rz: .15, dz: -.005, os: ['poitrine'] }, { y: g.yS + .005, rx: g.xS + .05, rz: .13, dz: -.01, os: ['poitrine'] }, { y: g.yN + .025, rx: .095, rz: .1, dz: -.01, os: ['poitrine', 'cou', .5] }]);
   else if (coiffe === 'coiffe') calotte(mm('lin', { couleur: '#d2cab2' }), .014, y => y < .15 ? .015 : y < .19 ? mx(.015, .085, ss(.15, .19, y)) : 9, .05);
   else if (coiffe) casque(b, g, coiffe, mm);
+  const masqueType = o.masque === false ? null : typeof o.masque === 'string' ? o.masque : T.masque;
+  if (masqueType) masque(b, g, masqueType, mm);
 
   if (T.ceinture) { const yb = g.yT - .025 * k, r = en(ST, yb), e = T.basque || T.robe ? .023 : .009, cm = T.ceinture === 'corde' ? mm('corde') : T.ceinture === 'toile' ? mm('toile', { couleur: '#2a2a22' }) : mm('cuir');
     b.loft(cm, [-.022, .022].map(d => ({ y: yb + d * k, rx: r.rx + e, rz: r.rz + e, dz: r.dz, os: ['bassin', 'colonne', .45] })), 0, 0, 0, { seg: 16, fond: false, dessus: false });
     if (T.ceinture === 'cuir') { b.lier('bassin', 'colonne', .45); b.boite(mm('laiton'), .046, .04, .012, 0, yb, (r.dz || 0) + r.rz + e + .003, { r: .003 }); } }
   if (T.gilet) { const gm = mm('toile', { couleur: T.gilet }), r = en(ST, 1.19 * k); b.loft(gm, gonfler(couper(ST, g.yT + .02 * k, 1.45 * k), .02, .024), 0, 0, 0, { seg: 16 });
     b.lier('colonne', 'poitrine', .3); for (const x of [-.085, 0, .085]) b.boite(gm, .07, .12 * k, .04, x, 1.19 * k, (r.dz || 0) + r.rz + .036, { r: .008 }); }
+  if (T.harnais) {
+    const hm = mm('toile', { couleur: '#1a1b1e' }),
+          bu = mm('laiton', { couleur: '#b86d2f' }),
+          po = mm('toile', { couleur: '#d94e18' });
+    b.lier('poitrine');
+    for (const sx of [-1, 1]) {
+      b.tuyau(hm, [[sx * .075, g.yS - .02 * k, .095], [sx * .060, g.yT + .04 * k, .110]], .008, { seg: 4 });
+      b.boite(bu, .022, .014, .006, sx * .068, 1.32 * k, .105, { r: .002 });
+      b.boite(po, .035, .055 * k, .025, sx * .065, 1.20 * k, .118, { r: .004 });
+    }
+    b.tuyau(hm, [[-.065, 1.32 * k, .105], [.065, 1.32 * k, .105]], .006, { seg: 4 });
+    b.boite(mm('acier_noir', { couleur: '#22252a' }), .18, .22 * k, .08, 0, 1.28 * k, -.145, { r: .01 });
+    b.cyl(bu, .015, .012, -.045, 1.34 * k, -.186, { vers: 'z-', seg: 8 });
+    b.cyl(bu, .015, .012, .045, 1.34 * k, -.186, { vers: 'z-', seg: 8 });
+  }
   if (T.sac) { b.lier('poitrine'); b.boite(mm('toile', { couleur: T.sac }), .27, .3 * k, .12, 0, 1.3 * k, -.172, { r: .02 }); }
   if (T.cape) { const ce = mm('toile', { couleur: T.cape[0] }), ci = mm('velours', { couleur: T.cape[1] }), a = 1.5 * PI;
     b.loft(ce, [[.16 * k, g.xS + .13, .215, -.06, ['bassin']], [g.yG, g.xS + .115, .195, -.05, ['bassin']], [g.yH, g.xS + .095, .175, -.04, ['colonne', 'bassin', .6]], [g.yP, g.xS + .078, .155, -.03, ['poitrine', 'colonne', .5]],
@@ -2080,6 +2742,7 @@ P('dame', 'Dame', ['dracula', 'camelot'], { sexe: 'femme', tenue: 'noble', natur
 P('moine', 'Moine', ['catacombes', 'camelot', 'dracula'], { sexe: 'homme', tenue: 'moine', nature: 'vivant' });
 P('soldat', 'Soldat', ['guerre'], { sexe: 'homme', tenue: 'soldat', nature: 'vivant' });
 P('combattant', 'Combattant', ['tarkov'], { sexe: 'homme', tenue: 'combat', nature: 'vivant' });
+P('raider', 'Pillard ARC (Rétro-Futur)', ['retrofutur', 'techno', 'guerre'], { sexe: 'homme', tenue: 'combinaison_retro', nature: 'vivant' }, 'Combinaison de travail industrielle, harnais, casque scaphandre et masque respiratoire.');
 P('mort_vivant', 'Mort-vivant', ['tarkov', 'dracula', 'catacombes'], { sexe: 'homme', tenue: 'civil', nature: 'mort_vivant' }, 'Toutes les tenues existent en mort-vivant : nature: \'mort_vivant\'.');
 P('footballeur', 'Footballeur', ['foot'], { sexe: 'homme', tenue: 'foot', nature: 'vivant' }, 'couleur (maillot et chaussettes), couleur2 (short), numero.');
 P('pharmacien', 'Pharmacien', ['pharmacie', 'ville', 'frankenstein'], { sexe: 'homme', tenue: 'blouse', nature: 'vivant' });
@@ -2176,6 +2839,2210 @@ E('fusil_verrou', Object.assign({ titre: 'Fusil à verrou', univers: [GM, TK, D]
   b.partie('culasse', [0, .055, -.04], c => { c.cyl(ac, .0115, .09, 0, 0, 0, { vers: 'z+', seg: 8 }); c.tuyau(ac, [[0, 0, .02], [-.035, -.005, .02], [-.05, -.03, .02]], .005, { coude: .012, seg: 5 }); c.sphere(ac, .011, -.05, -.034, .02, { seg: 6, seg2: 4 }); }, 'tz');
   if (o.lunette) { b.tour(ac, [[.011, -.14], [.017, -.13], [.017, -.09], [.0125, -.07], [.0125, .06], [.02, .09], [.02, .14], [.011, .145]], 0, .108, .09, { vers: 'z+', seg: 10, ferme: true }); for (const z of [.02, .15]) b.boite(ac, .014, .036, .016, 0, .086, z, { r: .003 }); }
   b.tuyau(m('cuir'), [[.021, 0, -.3], [.034, -.05, .05], [.021, .012, .42]], .006, { coude: .2, seg: 4 }); });
+
+E('m4a1', Object.assign({ titre: 'Fusil M4A1', univers: [TK, GM], parties: ['chargeur', 'culasse'], options: { silencieux: [false, true], eotech: [false, true], poignee: [true, false], lampe: [false, true] }, points: { bouche: [0, .078, .62], ejection: [.022, .078, .05], garde: [0, .03, .28] } }, ARM), (b, o, m) => { b.sol = false;
+  const ac = m('acier_noir'), al = m('acier', { couleur: '#222426', rugosite: .38 }), po = m('polymere', { couleur: o.couleur || '#181816', rugosite: .72 }), ca = m('caoutchouc'), me = m('acier', { couleur: '#424548', rugosite: .3 });
+
+  // === 1. LOWER RECEIVER (Carcasse inférieure) ===
+  b.boite(al, .034, .044, .17, 0, .044, .035, { r: .003 });
+  b.cyl(al, .008, .036, 0, .038, .162, { vers: 'x+', seg: 8 });
+  b.cyl(al, .008, .036, 0, .056, -.052, { vers: 'x+', seg: 8 });
+  b.cyl(me, .005, .038, 0, .038, .162, { vers: 'x+', seg: 6 });
+  b.cyl(me, .005, .038, 0, .056, -.052, { vers: 'x+', seg: 6 });
+  b.cyl(me, .003, .036, 0, .036, .012, { vers: 'x+', seg: 6 });
+  b.cyl(me, .003, .036, 0, .038, .042, { vers: 'x+', seg: 6 });
+
+  // Puits de chargeur (Magwell) avec lèvres évasées et nervures avant
+  b.boite(al, .035, .042, .08, 0, .002, .124, { r: .003 });
+  b.prisme(al, [[.155, .022], [.168, -.018], [.145, -.018], [.145, .022]], .035, 0, 0, 0, { plan: 'zy', lisse: false });
+  for (let i = 0; i < 3; i++) b.boite(al, .034, .003, .003, 0, -.01 + i * .01, .162 + (.01 - i * .01) * .25, { r: .001 });
+  b.bague(al, .021, .0165, .005, 0, -.018, .126, { vers: 'y+', s: [.88, 1, 1.8], seg: 10 });
+
+  // Commandes lower (verrou de chargeur, arrêtoir de culasse paddle)
+  b.boite(al, .005, .016, .018, .019, .038, .102, { r: .002 });
+  b.cyl(me, .005, .004, .021, .038, .102, { vers: 'x+', seg: 8 });
+  b.boite(me, .003, .01, .032, -.019, .038, .104, { r: .001 });
+  b.boite(me, .004, .022, .012, -.019, .052, .064, { r: .001 });
+  b.boite(me, .003, .012, .012, -.021, .058, .064, { r: .001, rot: [0, 0, -.2] });
+
+  // Pontet et détente incurvée
+  b.tuyau(al, [[0, .018, .012], [0, -.014, .022], [0, -.014, .072], [0, .002, .082]], .0032, { coude: .01, seg: 5 });
+  b.cyl(me, .002, .024, 0, .002, .082, { vers: 'x+', seg: 6 });
+  b.tuyau(me, [[0, .022, .04], [0, .008, .036], [0, -.004, .042]], .003, { coude: .012, seg: 5 });
+
+  // Sélecteur de tir
+  b.cyl(me, .007, .003, -.018, .044, .005, { vers: 'x-', seg: 8 });
+  b.boite(me, .003, .0045, .016, -.019, .044, .012, { r: .001 });
+
+  // === 2. POIGNÉE PISTOLET A2 (profil ergonomique sculpté) ===
+  b.loft(po, [
+    { y: -.092, rx: .014, rz: .023, dz: -.058, n: 2.4 },
+    { y: -.070, rx: .0135, rz: .021, dz: -.048, n: 2.3 },
+    { y: -.048, rx: .013, rz: .020, dz: -.038, n: 2.2 },
+    { y: -.038, rx: .013, rz: .022, dz: -.035, n: 2.2 },
+    { y: -.020, rx: .0135, rz: .020, dz: -.030, n: 2.3 },
+    { y: .005, rx: .014, rz: .022, dz: -.022, n: 2.4 },
+    { y: .025, rx: .015, rz: .026, dz: -.016, n: 2.5 }
+  ], 0, 0, 0, { seg: 14 });
+  b.boite(ca, .029, .008, .046, 0, -.096, -.058, { r: .003 });
+  b.cyl(al, .006, .003, 0, -.099, -.058, { vers: 'y+', seg: 8 });
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 5; i++) b.boite(po, .002, .003, .024, sx * .0145, -.03 - i * .01, -.04 - i * .004, { r: .001 });
+  }
+
+  // === 3. CHARGEUR STANAG 30 COUPS (courbé et nervuré) ===
+  b.partie('chargeur', [0, .02, .12], c => {
+    c.loft(ac, [
+      { y: 0, rx: .0115, rz: .032, dz: 0, n: 2.6 },
+      { y: -.038, rx: .0115, rz: .032, dz: 0, n: 2.6 },
+      { y: -.075, rx: .0115, rz: .032, dz: .005, n: 2.6 },
+      { y: -.115, rx: .0115, rz: .032, dz: .012, n: 2.6 },
+      { y: -.155, rx: .0115, rz: .032, dz: .020, n: 2.6 },
+      { y: -.185, rx: .0115, rz: .032, dz: .025, n: 2.6 }
+    ], 0, 0, 0, { seg: 12 });
+    c.boite(ac, .025, .006, .068, 0, -.188, .025, { r: .002 });
+    for (let i = 0; i < 4; i++) c.boite(ac, .024, .0025, .05, 0, -.06 - i * .028, .003 + i * .005, { r: .001 });
+    c.boite(m('acier_noir'), .004, .008, .01, .011, -.018, 0, { r: 0 });
+  }, 'y');
+
+  // === 4. UPPER RECEIVER & PICATINNY RAIL FLAT TOP ===
+  b.cyl(al, .016, .23, 0, .078, .05, { vers: 'z+', seg: 12 });
+  b.boite(al, .033, .024, .23, 0, .072, .05, { r: .003 });
+  b.boite(al, .033, .009, .22, 0, .094, .05, { r: .001 });
+  for (let i = 0; i < 13; i++) b.boite(m('acier_noir'), .034, .0028, .005, 0, .098, -.045 + i * .015, { r: 0 });
+
+  // Déflecteur d'étuis, poussoir forward assist et volet anti-poussière
+  b.prisme(al, [[.01, -.01], [-.008, -.01], [-.002, .012]], .014, .022, .078, .005, { plan: 'xy' });
+  b.cyl(al, .007, .024, .024, .078, -.035, { rot: [-.3, .55, 0], seg: 8 });
+  b.cyl(me, .0055, .006, .033, .084, -.044, { rot: [-.3, .55, 0], seg: 8 });
+  b.boite(al, .003, .016, .06, .018, .066, .051, { r: .001 });
+  b.cyl(me, .002, .068, .017, .074, .051, { vers: 'z+', seg: 6 });
+
+  // Levier d'armement en T
+  b.partie('culasse', [0, .088, -.065], c => {
+    c.boite(al, .038, .008, .014, 0, 0, -.01, { r: .002 });
+    c.boite(me, .008, .006, .012, -.018, 0, -.008, { r: .001 });
+    c.cyl(me, .004, .06, 0, 0, .025, { vers: 'z+', seg: 6 });
+  }, 'tz');
+
+  // === 5. BUFFER TUBE & CROSSE TÉLESCOPIQUE M4/SOPMOD ===
+  b.cyl(al, .017, .022, 0, .054, -.065, { vers: 'z+', seg: 10 });
+  b.bague(me, .019, .016, .008, 0, .054, -.072, { vers: 'z+', seg: 10 });
+  b.boite(me, .032, .038, .004, 0, .044, -.068, { r: .002 });
+
+  b.cyl(al, .0145, .25, 0, .054, -.195, { vers: 'z-', seg: 12 });
+  b.boite(al, .01, .008, .22, 0, .036, -.20, { r: .001 });
+  for (let i = 0; i < 6; i++) b.cyl(m('acier_noir'), .0035, .004, 0, .032, -.095 - i * .038, { vers: 'y+', seg: 6 });
+
+  b.cyl(po, .0185, .16, 0, .054, -.24, { vers: 'z-', seg: 10, ch: .003 });
+  for (const sx of [-1, 1]) b.cyl(po, .011, .14, sx * .017, .054, -.24, { vers: 'z-', seg: 8 });
+  b.prisme(po, [[-.18, .038], [-.18, .018], [-.32, -.045], [-.325, -.045], [-.325, .068], [-.28, .068]], .028, 0, 0, 0, { plan: 'zy', lisse: true });
+  b.boite(po, .012, .012, .085, 0, .026, -.235, { r: .003 });
+  b.cyl(me, .003, .018, 0, .026, -.195, { vers: 'x+', seg: 6 });
+  b.boite(m('acier_noir'), .004, .026, .005, 0, -.018, -.31, { r: 0 });
+  b.boite(ca, .036, .116, .012, 0, .01, -.336, { r: .004 });
+  for (let i = 0; i < 7; i++) b.boite(m('caoutchouc'), .034, .003, .003, 0, -.04 + i * .016, -.343, { r: .001 });
+
+  // === 6. DELTA RING & GARDE-MAIN KAC RAS (QUAD RAIL) ===
+  b.tour(al, [[.016, 0], [.021, .005], [.021, .016], [.017, .022]], 0, .078, .165, { vers: 'z+', seg: 14 });
+  b.tore(me, .0215, .0015, 0, .078, .176, { vers: 'z+', seg: 14, seg2: 4 });
+  b.cyl(me, .010, .18, 0, .078, .275, { vers: 'z+', seg: 8 });
+  b.cyl(me, .0032, .29, 0, .092, .32, { vers: 'z+', seg: 6 });
+  b.cyl(al, .015, .17, 0, .078, .275, { vers: 'z+', seg: 10 });
+
+  b.boite(al, .033, .008, .18, 0, .099, .275, { r: .001 });
+  b.boite(al, .033, .008, .18, 0, .057, .275, { r: .001 });
+  for (const sx of [-1, 1]) b.boite(al, .008, .033, .18, sx * .021, .078, .275, { r: .001 });
+  for (let i = 0; i < 11; i++) {
+    const rz = .195 + i * .015;
+    b.boite(m('acier_noir'), .034, .0025, .004, 0, .1035, rz, { r: 0 });
+    b.boite(m('acier_noir'), .034, .0025, .004, 0, .0525, rz, { r: 0 });
+  }
+
+  // Panneaux couvre-rails KAC nervurés
+  for (const sx of [-1, 1]) {
+    b.boite(po, .006, .036, .14, sx * .025, .078, .28, { r: .003 });
+    for (let i = 0; i < 8; i++) b.boite(po, .008, .034, .005, sx * .025, .078, .22 + i * .016, { r: .001 });
+  }
+  b.boite(al, .042, .044, .005, 0, .078, .365, { r: .003 });
+
+  // Poignée tactique verticale (KAC Foregrip)
+  if (o.poignee !== false) {
+    b.boite(po, .034, .012, .035, 0, .049, .28, { r: .002 });
+    b.cyl(al, .007, .006, .018, .049, .28, { vers: 'x+', seg: 8 });
+    b.tour(po, [[.012, 0], [.014, -.01], [.014, -.075], [.016, -.082], [.016, -.09], [.011, -.092], [0, -.092]], 0, .046, .28, { vers: 'y-', seg: 10, ferme: true });
+    for (let i = 0; i < 4; i++) b.tore(po, .0145, .0018, 0, .02 - i * .016, .28, { vers: 'y+', seg: 10, seg2: 4 });
+  }
+
+  // === 7. CANON 14.5" & GUIDON TRIANGULAIRE FORGÉ A2 ===
+  b.cyl(ac, .009, .03, 0, .078, .38, { vers: 'z+', seg: 8 });
+  b.cyl(ac, .0075, .03, 0, .078, .41, { vers: 'z+', seg: 8 }); // Décrochement M203
+  b.cyl(ac, .0085, .035, 0, .078, .442, { vers: 'z+', seg: 8 });
+
+  b.cyl(ac, .012, .03, 0, .078, .475, { vers: 'z+', seg: 8 });
+  for (const z of [.465, .485]) b.cyl(me, .0025, .026, 0, .074, z, { vers: 'x+', seg: 6 });
+  b.boite(ac, .014, .012, .015, 0, .062, .48, { r: .002 });
+  b.tore(ac, .007, .0018, 0, .050, .475, { vers: 'z+', seg: 8, seg2: 4 });
+
+  b.prisme(ac, [[.462, .086], [.472, .128], [.482, .128], [.490, .086], [.480, .086], [.478, .120], [.472, .120], [.468, .086]], .014, 0, 0, 0, { plan: 'zy', lisse: false });
+  b.boite(ac, .014, .006, .014, 0, .125, .477, { r: .001 });
+  for (const sx of [-1, 1]) b.boite(ac, .0025, .015, .014, sx * .006, .135, .477, { r: .001 });
+  b.boite(m('acier_noir'), .002, .009, .002, 0, .133, .477, { r: 0 });
+
+  b.cyl(ac, .0085, .04, 0, .078, .51, { vers: 'z+', seg: 8 });
+  b.bague(me, .0105, .0085, .004, 0, .078, .528, { vers: 'z+', seg: 8 });
+
+  // === 8. BOUCHE : CACHE-FLAMME A2 BIRDCAGE OU SILENCIEUX QDSS-NT4 ===
+  if (o.silencieux) {
+    b.bague(al, .020, .016, .018, 0, .078, .537, { vers: 'z+', seg: 12 });
+    b.cyl(ac, .0175, .145, 0, .078, .615, { vers: 'z+', seg: 12, ch: .002 });
+    for (let i = 0; i < 6; i++) b.bague(m('acier_noir'), .0177, .0165, .003, 0, .078, .56 + i * .02, { vers: 'z+', seg: 12 });
+    b.tour(ac, [[.0175, 0], [.016, .008], [.005, .008], [.004, 0]], 0, .078, .687, { vers: 'z+', seg: 10, ferme: true });
+  } else {
+    b.tour(ac, [[.009, 0], [.011, .006], [.011, .036], [.0095, .042], [.007, .044]], 0, .078, .53, { vers: 'z+', seg: 10, ferme: true });
+    for (let i = 0; i < 5; i++) {
+      const a = -PI * .4 + i * PI * .2;
+      b.boite(m('acier_noir'), .0022, .0022, .024, Math.cos(a) * .0105, .078 + Math.sin(a) * .0105, .55, { rot: [a, 0, 0], r: 0 });
+    }
+  }
+
+  // === 9. OPTIQUE / VISÉE (EOTech XPS3 ou Poignée de transport détachable A2) ===
+  if (o.eotech) {
+    b.boite(al, .036, .008, .07, 0, .104, .04, { r: .002 });
+    b.cyl(al, .008, .006, -.02, .104, .04, { vers: 'x-', seg: 8 });
+    b.boite(po, .032, .024, .072, 0, .120, .04, { r: .004 });
+    b.cyl(al, .009, .012, 0, .116, .08, { vers: 'z+', seg: 8 });
+    b.prisme(al, [[.006, .112], [.006, .140], [.074, .140], [.074, .112], [.068, .112], [.068, .136], [.012, .136], [.012, .112]], .034, 0, 0, 0, { plan: 'zy', lisse: true });
+    b.boite(m('verre', { opacite: .18, couleur: '#608890' }), .024, .020, .002, 0, .124, .01, { r: .002 });
+    b.boite(m('verre', { opacite: .18, couleur: '#a08870' }), .024, .020, .002, 0, .124, .07, { r: .002 });
+    b.tore(m('lueur', { couleur: '#ff1414', intensite: 3 }), .005, .0006, 0, .124, .04, { vers: 'z+', seg: 12, seg2: 4 });
+    b.sphere(m('lueur', { couleur: '#ff3030', intensite: 4 }), .001, 0, .124, .04, { seg: 5, seg2: 3 });
+  } else {
+    // Poignée de transport amovible M4 avec hausse A2 et vis de fixation moletées
+    b.boite(al, .034, .008, .17, 0, .103, .035, { r: .002 });
+    for (const z of [-.02, .08]) b.cyl(me, .009, .006, -.02, .103, z, { vers: 'x-', seg: 8 });
+    b.prisme(al, [[-.05, .106], [.11, .106], [.095, .132], [-.03, .132]], .016, 0, 0, 0, { plan: 'zy', lisse: true });
+    b.boite(al, .024, .024, .035, 0, .138, -.045, { r: .003 });
+    b.cyl(me, .008, .004, 0, .128, -.045, { vers: 'y+', seg: 8 });
+    b.cyl(me, .006, .005, .014, .140, -.045, { vers: 'x+', seg: 8 });
+    b.tore(me, .004, .0012, 0, .144, -.048, { vers: 'z+', seg: 8, seg2: 4 });
+  }
+
+  // === 10. AN/PEQ-15 ATPIAL (si o.lampe) ===
+  if (o.lampe) {
+    b.boite(po, .036, .018, .065, 0, .118, .32, { r: .003 });
+    b.cyl(m('verre', { opacite: .2, couleur: '#406080' }), .006, .003, -.01, .118, .353, { vers: 'z+', seg: 8 });
+    b.cyl(al, .0035, .003, .01, .118, .353, { vers: 'z+', seg: 6 });
+    b.cyl(al, .006, .002, -.008, .128, .31, { vers: 'y+', seg: 8 });
+    b.boite(ca, .012, .002, .016, .006, .128, .32, { r: .001 });
+    b.cyl(al, .008, .005, .01, .118, .288, { vers: 'z-', seg: 8 });
+  }
+
+  // === 11. MARQUAGES AUTHENTIQUES COLT / CALIBRE ===
+  b.plaque({ t: 'COLT M4A1', style: 'pochoir', couleur: '#a0a2a4' }, .035, .006, -.018, .022, .125, { rot: [0, -PI/2, 0] });
+  b.plaque({ t: 'CAL. 5.56 MM', style: 'pochoir', couleur: '#a0a2a4' }, .045, .004, -.018, .012, .125, { rot: [0, -PI/2, 0] });
+});
+
+E('fusil_raider', Object.assign({ titre: 'Carabine ARC-77 Raider (Rétro-Futur)', univers: [TK, GM, RF], parties: ['chargeur', 'culasse'],
+  options: {
+    finition: ['arc_orange', 'survival_bronze', 'bunker_noir', 'signal_jaune'],
+    canon: ['lourd_ventile', 'railgun_accelerateur', 'compact_carbine', 'long_recon'],
+    bouche: ['compensateur_rect', 'silencieux_lourd', 'amplificateur_flux', 'disperseur_quad'],
+    chargeur: ['tambour_60', 'cellule_plasma', 'banane_etendue', 'standard_30'],
+    optique: ['viseur_crt_retro', 'lunette_tactique_8x', 'holo_prisme', 'mire_industrielle'],
+    crosse: ['crosse_lourde_batterie', 'squelette_tubulaire', 'crosse_composite', 'crosse_repliable_fil'],
+    garde_main: ['rad_ailettes', 'blindage_perfore', 'quad_rail_tactique'],
+    accessoire: ['compteur_munitions', 'boitier_peq_retro', 'condensateur_flux', 'aucun'],
+    poignee_avant: ['verticale_ergonomique', 'inclinee_angulaire', 'lanceur_compact', 'aucune']
+  },
+  points: { bouche: [0, .082, .64], ejection: [.024, .084, .05], garde: [0, .03, .25] } }, ARM), (b, o, m) => { b.sol = false;
+  // Thème de couleur & matériaux selon finition
+  const fin = o.finition || 'arc_orange';
+  let cPpal = '#d4d2c9', cSec = '#d94e18', cMetal = '#22252a', cGrip = '#1a1b1d';
+  if (fin === 'survival_bronze') {
+    cPpal = '#5c4836'; cSec = '#424838'; cMetal = '#282a2c'; cGrip = '#222320';
+  } else if (fin === 'bunker_noir') {
+    cPpal = '#1a1b1e'; cSec = '#b82424'; cMetal = '#121315'; cGrip = '#0e0f10';
+  } else if (fin === 'signal_jaune') {
+    cPpal = '#202124'; cSec = '#dca214'; cMetal = '#18191c'; cGrip = '#111213';
+  }
+
+  const pPpal = m('acier', { couleur: cPpal, rugosite: .48, metal: .65 }),
+        pSec = m('peinture', { couleur: cSec, rugosite: .52 }),
+        pMetal = m('acier_noir', { couleur: cMetal, rugosite: .35, metal: .85 }),
+        pGrip = m('polymere', { couleur: cGrip, rugosite: .78 }),
+        pCuivre = m('laiton', { couleur: '#b86d2f', rugosite: .28, metal: .9 }),
+        pLueurCyan = m('lueur', { couleur: '#14e0d0', intensite: 3.5 }),
+        pLueurOrange = m('lueur', { couleur: '#ff5500', intensite: 3 }),
+        pLueurVert = m('lueur', { couleur: '#20e840', intensite: 3.2 }),
+        pVerre = m('verre', { opacite: .22, couleur: '#608890' }),
+        pCaout = m('caoutchouc', { couleur: '#141415', rugosite: .9 });
+
+  const modCanon = o.canon || 'lourd_ventile',
+        modBouche = o.bouche || 'compensateur_rect',
+        modChargeur = o.chargeur || 'tambour_60',
+        modOptique = o.optique || 'viseur_crt_retro',
+        modCrosse = o.crosse || 'crosse_lourde_batterie',
+        modGarde = o.garde_main || 'rad_ailettes',
+        modAccess = o.accessoire || 'compteur_munitions',
+        modPoignee = o.poignee_avant || 'verticale_ergonomique';
+
+  // === 1. CARCASSE CENTRALE (LOWER & UPPER RETRO-FUTURISTE) ===
+  b.boite(pPpal, .036, .052, .24, 0, .054, .04, { r: .004 });
+  b.boite(pMetal, .034, .026, .24, 0, .086, .04, { r: .003 });
+  b.boite(pSec, .038, .008, .16, 0, .072, .06, { r: .002 });
+
+  // Rail supérieur usiné
+  b.boite(pMetal, .034, .010, .25, 0, .102, .045, { r: .001 });
+  for (let i = 0; i < 15; i++) {
+    b.boite(pPpal, .035, .003, .005, 0, .106, -.065 + i * .016, { r: 0 });
+  }
+
+  // Puits de chargeur modulaire
+  b.boite(pPpal, .038, .044, .095, 0, .002, .12, { r: .004 });
+  b.prisme(pSec, [[.16, .024], [.175, -.020], [.15, -.020], [.145, .024]], .038, 0, 0, 0, { plan: 'zy', lisse: false });
+  b.bague(pMetal, .022, .017, .006, 0, -.020, .122, { vers: 'y+', s: [.9, 1, 1.8], seg: 10 });
+  b.boite(pCuivre, .008, .014, .018, .020, .032, .105, { r: .002 });
+  b.cyl(pMetal, .004, .024, .022, .032, .105, { vers: 'y+', seg: 6 });
+
+  // Fenêtre d'éjection et déflecteur thermique
+  b.boite(pMetal, .004, .020, .065, .018, .084, .05, { r: .001 });
+  b.prisme(pCuivre, [[.012, -.012], [-.01, -.012], [-.004, .014]], .015, .022, .084, .008, { plan: 'xy' });
+  b.tuyau(pCuivre, [[.020, .055, -.02], [.022, .042, .03], [.020, .032, .08]], .003, { coude: .015, seg: 5 });
+
+  // Pontet et détente droite
+  b.tuyau(pMetal, [[0, .018, .012], [0, -.016, .02], [0, -.016, .07], [0, .002, .078]], .004, { coude: .012, seg: 5 });
+  b.boite(pSec, .005, .022, .006, 0, .010, .040, { r: .001 });
+  b.cyl(pCuivre, .003, .028, 0, .034, .014, { vers: 'x+', seg: 6 });
+
+  // Sélecteur analogique
+  b.cyl(pMetal, .008, .005, -.019, .046, .008, { vers: 'x-', seg: 8 });
+  b.boite(pCuivre, .003, .005, .015, -.021, .046, .014, { r: .001 });
+  b.sphere(pLueurOrange, .002, -.020, .056, .008, { seg: 6, seg2: 4 });
+
+  // Culasse / armement
+  b.partie('culasse', [-.022, .088, .03], c => {
+    c.cyl(pMetal, .006, .025, 0, 0, 0, { vers: 'x-', seg: 8 });
+    c.tour(pGrip, [[.007, 0], [.009, -.005], [.009, -.025], [.007, -.03]], 0, 0, 0, { vers: 'x-', seg: 8, ferme: true });
+    c.tore(pCuivre, .0092, .0015, -.015, 0, 0, { vers: 'x+', seg: 8, seg2: 4 });
+  }, 'tz');
+
+  // === 2. POIGNÉE PISTOLET A2 MODERNE ===
+  b.loft(pGrip, [
+    { y: -.096, rx: .015, rz: .024, dz: -.062, n: 2.3 },
+    { y: -.072, rx: .014, rz: .022, dz: -.050, n: 2.2 },
+    { y: -.048, rx: .0135, rz: .021, dz: -.038, n: 2.2 },
+    { y: -.038, rx: .014, rz: .023, dz: -.034, n: 2.3 },
+    { y: -.018, rx: .014, rz: .021, dz: -.028, n: 2.3 },
+    { y: .008, rx: .015, rz: .023, dz: -.020, n: 2.4 },
+    { y: .026, rx: .016, rz: .026, dz: -.014, n: 2.5 }
+  ], 0, 0, 0, { seg: 14 });
+  b.boite(pCaout, .031, .008, .048, 0, -.100, -.062, { r: .003 });
+  b.cyl(pCuivre, .007, .004, 0, -.103, -.062, { vers: 'y+', seg: 8 });
+  for (const sx of [-1, 1]) {
+    b.boite(pSec, .003, .042, .026, sx * .015, -.042, -.044, { r: .002 });
+    for (let i = 0; i < 4; i++) {
+      b.boite(pGrip, .005, .003, .022, sx * .015, -.028 - i * .010, -.044, { r: .001 });
+    }
+  }
+
+  // === 3. MODULE CHARGEUR / CELLULE ÉNERGIE ===
+  b.partie('chargeur', [0, .02, .12], c => {
+    if (modChargeur === 'tambour_60') {
+      c.cyl(pMetal, .058, .048, 0, -.082, 0, { vers: 'x+', seg: 16, ch: .004 });
+      c.bague(pSec, .060, .054, .012, 0, -.082, 0, { vers: 'x+', seg: 16 });
+      c.cyl(pPpal, .022, .052, 0, -.082, 0, { vers: 'x+', seg: 12 });
+      c.cyl(pCuivre, .008, .056, 0, -.082, 0, { vers: 'x+', seg: 8 });
+      for (const sx of [-1, 1]) {
+        c.cyl(pVerre, .042, .003, sx * .025, -.082, 0, { vers: 'x+', seg: 12 });
+        for (let a = 0; a < 8; a++) {
+          const ang = a * PI / 4;
+          c.cyl(pCuivre, .004, .012, sx * .020, -.082 + Math.sin(ang) * .030, Math.cos(ang) * .030, { vers: 'x+', seg: 6 });
+        }
+      }
+      c.boite(pMetal, .028, .042, .065, 0, -.025, 0, { r: .002 });
+    } else if (modChargeur === 'cellule_plasma') {
+      c.boite(pMetal, .030, .14, .068, 0, -.080, 0, { r: .004 });
+      c.boite(pSec, .033, .020, .072, 0, -.030, 0, { r: .002 });
+      c.boite(pSec, .033, .016, .072, 0, -.145, 0, { r: .002 });
+      c.tuyau(pCuivre, [[0, -.152, -.02], [0, -.168, 0], [0, -.152, .02]], .004, { coude: .012, seg: 5 });
+      for (let i = 0; i < 5; i++) {
+        c.boite(pLueurCyan, .032, .004, .035, 0, -.065 - i * .014, 0, { r: .001 });
+      }
+      for (let i = 0; i < 4; i++) {
+        c.boite(pCuivre, .032, .002, .050, 0, -.058 - i * .020, 0, { r: 0 });
+      }
+    } else if (modChargeur === 'banane_etendue') {
+      c.loft(pMetal, [
+        { y: 0, rx: .012, rz: .032, dz: 0, n: 2.6 },
+        { y: -.045, rx: .012, rz: .032, dz: 0, n: 2.6 },
+        { y: -.090, rx: .012, rz: .032, dz: .008, n: 2.6 },
+        { y: -.140, rx: .012, rz: .032, dz: .020, n: 2.6 },
+        { y: -.190, rx: .012, rz: .032, dz: .034, n: 2.6 },
+        { y: -.230, rx: .012, rz: .032, dz: .046, n: 2.6 }
+      ], 0, 0, 0, { seg: 12 });
+      c.boite(pSec, .026, .050, .068, 0, -.150, .022, { r: .002 });
+      c.boite(pCaout, .027, .008, .070, 0, -.234, .046, { r: .003 });
+      c.tore(pGrip, .012, .003, 0, -.242, .046, { vers: 'x+', seg: 8, seg2: 4 });
+    } else {
+      c.loft(pMetal, [
+        { y: 0, rx: .0115, rz: .032, dz: 0, n: 2.6 },
+        { y: -.040, rx: .0115, rz: .032, dz: 0, n: 2.6 },
+        { y: -.080, rx: .0115, rz: .032, dz: .006, n: 2.6 },
+        { y: -.125, rx: .0115, rz: .032, dz: .015, n: 2.6 },
+        { y: -.165, rx: .0115, rz: .032, dz: .024, n: 2.6 }
+      ], 0, 0, 0, { seg: 12 });
+      c.boite(pPpal, .025, .008, .068, 0, -.168, .024, { r: .002 });
+      for (let i = 0; i < 3; i++) c.boite(pSec, .024, .003, .045, 0, -.06 - i * .030, .004 + i * .006, { r: .001 });
+    }
+  }, 'y');
+
+  // === 4. MODULE CROSSE ===
+  if (modCrosse === 'crosse_lourde_batterie') {
+    b.cyl(pMetal, .016, .26, 0, .056, -.19, { vers: 'z-', seg: 12 });
+    b.boite(pPpal, .042, .085, .15, 0, .045, -.26, { r: .005 });
+    b.boite(pSec, .044, .028, .12, 0, .092, -.26, { r: .004 });
+    b.cyl(pCuivre, .014, .12, 0, .025, -.26, { vers: 'z-', seg: 10 });
+    b.sphere(pLueurOrange, .004, 0, .025, -.325, { seg: 6, seg2: 4 });
+    for (const y of [.015, .065]) b.cyl(pMetal, .007, .025, 0, y, -.34, { vers: 'z-', seg: 8 });
+    b.boite(pCaout, .044, .125, .016, 0, .040, -.356, { r: .005 });
+    for (let i = 0; i < 6; i++) b.boite(pCaout, .042, .004, .003, 0, -.010 + i * .018, -.365, { r: .001 });
+  } else if (modCrosse === 'squelette_tubulaire') {
+    b.tuyau(pMetal, [[0, .056, -.06], [0, .068, -.20], [0, .068, -.34], [0, -.035, -.34], [0, .025, -.18], [0, .045, -.06]], .007, { coude: .02, seg: 6 });
+    for (let i = 0; i < 9; i++) b.tore(pSec, .0095, .0022, 0, .068, -.21 - i * .012, { vers: 'z+', seg: 8, seg2: 4 });
+    b.boite(pCaout, .036, .11, .012, 0, .018, -.346, { r: .004 });
+  } else if (modCrosse === 'crosse_composite') {
+    b.cyl(pMetal, .015, .24, 0, .056, -.18, { vers: 'z-', seg: 10 });
+    b.prisme(pPpal, [[-.16, .045], [-.16, .015], [-.33, -.040], [-.34, -.040], [-.34, .078], [-.27, .078]], .034, 0, 0, 0, { plan: 'zy', lisse: true });
+    b.boite(pSec, .036, .015, .09, 0, .025, -.24, { r: .003 });
+    b.boite(pCaout, .038, .12, .014, 0, .020, -.348, { r: .004 });
+  } else {
+    b.cyl(pCuivre, .012, .030, 0, .056, -.075, { vers: 'x+', seg: 8 });
+    for (const sx of [-1, 1]) b.tuyau(pMetal, [[sx * .018, .056, -.075], [sx * .018, .048, -.26], [sx * .018, -.010, -.29]], .005, { coude: .02, seg: 5 });
+    b.boite(pCaout, .042, .075, .012, 0, .020, -.295, { r: .004 });
+  }
+
+  // === 5. MODULE GARDE-MAIN ===
+  if (modGarde === 'rad_ailettes') {
+    b.cyl(pMetal, .018, .20, 0, .082, .26, { vers: 'z+', seg: 12 });
+    for (let i = 0; i < 16; i++) b.bague(pCuivre, .028, .019, .0025, 0, .082, .17 + i * .011, { vers: 'z+', seg: 14 });
+    b.boite(pSec, .034, .008, .19, 0, .112, .26, { r: .002 });
+    for (const sx of [-1, 1]) {
+      b.boite(pPpal, .006, .038, .19, sx * .024, .082, .26, { r: .002 });
+      b.cyl(pCuivre, .003, .010, sx * .027, .082, .26, { vers: 'x+', seg: 6 });
+    }
+  } else if (modGarde === 'blindage_perfore') {
+    b.cyl(pPpal, .026, .21, 0, .082, .26, { vers: 'z+', seg: 16 });
+    for (let i = 0; i < 7; i++) {
+      const z = .18 + i * .024;
+      for (let a = 0; a < 6; a++) {
+        const ang = a * PI / 3;
+        b.cyl(pMetal, .005, .028, Math.sin(ang) * .020, .082 + Math.cos(ang) * .020, z, { seg: 6 });
+      }
+    }
+    b.boite(pSec, .034, .008, .21, 0, .110, .26, { r: .001 });
+  } else {
+    b.boite(pMetal, .038, .038, .20, 0, .082, .26, { r: .003 });
+    b.boite(pPpal, .034, .008, .20, 0, .104, .26, { r: .001 });
+    b.boite(pPpal, .034, .008, .20, 0, .060, .26, { r: .001 });
+    for (const sx of [-1, 1]) b.boite(pSec, .006, .032, .16, sx * .021, .082, .26, { r: .002 });
+  }
+
+  // === 6. MODULE CANON ===
+  let zBouche = .54;
+  if (modCanon === 'railgun_accelerateur') {
+    zBouche = .62;
+    b.boite(pMetal, .010, .014, .36, 0, .096, .44, { r: .001 });
+    b.boite(pMetal, .010, .014, .36, 0, .068, .44, { r: .001 });
+    b.cyl(pLueurCyan, .005, .36, 0, .082, .44, { vers: 'z+', seg: 8 });
+    for (let i = 0; i < 4; i++) {
+      const z = .36 + i * .065;
+      b.tore(pCuivre, .022, .0045, 0, .082, z, { vers: 'z+', seg: 14, seg2: 6 });
+      b.boite(pSec, .034, .034, .008, 0, .082, z, { r: .002 });
+    }
+    b.boite(pPpal, .036, .042, .016, 0, .082, .61, { r: .003 });
+  } else if (modCanon === 'compact_carbine') {
+    zBouche = .45;
+    b.cyl(pMetal, .010, .18, 0, .082, .36, { vers: 'z+', seg: 10 });
+    b.cyl(pCuivre, .005, .14, 0, .098, .34, { vers: 'z+', seg: 6 });
+    b.bague(pSec, .016, .011, .012, 0, .082, .43, { vers: 'z+', seg: 10 });
+  } else if (modCanon === 'long_recon') {
+    zBouche = .68;
+    b.cyl(pMetal, .011, .42, 0, .082, .47, { vers: 'z+', seg: 10 });
+    b.bague(pCuivre, .018, .0115, .018, 0, .082, .54, { vers: 'z+', seg: 12 });
+    b.cyl(pPpal, .008, .36, 0, .098, .44, { vers: 'z+', seg: 6 });
+  } else {
+    zBouche = .54;
+    b.cyl(pMetal, .011, .28, 0, .082, .40, { vers: 'z+', seg: 10 });
+    b.cyl(pPpal, .015, .16, 0, .082, .36, { vers: 'z+', seg: 12 });
+    for (const sx of [-1, 1]) {
+      b.tuyau(pCuivre, [[sx * .016, .082, .26], [sx * .018, .094, .36], [sx * .014, .088, .44]], .003, { coude: .02, seg: 5 });
+    }
+    b.bague(pSec, .017, .012, .010, 0, .082, .45, { vers: 'z+', seg: 10 });
+  }
+
+  // === 7. MODULE BOUCHE ===
+  if (modBouche === 'silencieux_lourd') {
+    const zSil = zBouche + .08;
+    b.cyl(pMetal, .022, .16, 0, .082, zSil, { vers: 'z+', seg: 14, ch: .003 });
+    b.cyl(pSec, .023, .05, 0, .082, zSil - .01, { vers: 'z+', seg: 14 });
+    for (let i = 0; i < 5; i++) {
+      b.bague(pPpal, .0225, .021, .003, 0, .082, zSil - .05 + i * .025, { vers: 'z+', seg: 12 });
+    }
+    b.tour(pMetal, [[.022, 0], [.018, .010], [.006, .010], [.005, 0]], 0, .082, zSil + .08, { vers: 'z+', seg: 12, ferme: true });
+  } else if (modBouche === 'amplificateur_flux') {
+    b.tour(pSec, [[.011, 0], [.014, .010], [.024, .055], [.022, .058], [.008, .058], [.008, .010]], 0, .082, zBouche, { vers: 'z+', seg: 14, ferme: true });
+    b.tore(pCuivre, .016, .002, 0, .082, zBouche + .012, { vers: 'z+', seg: 12, seg2: 4 });
+  } else if (modBouche === 'disperseur_quad') {
+    b.cyl(pMetal, .014, .045, 0, .082, zBouche + .022, { vers: 'z+', seg: 10 });
+    for (let i = 0; i < 4; i++) {
+      const a = i * PI / 2;
+      b.boite(pPpal, .003, .003, .035, Math.sin(a) * .014, .082 + Math.cos(a) * .014, zBouche + .025, { r: 0 });
+    }
+  } else {
+    b.boite(pMetal, .028, .026, .055, 0, .082, zBouche + .026, { r: .003 });
+    b.boite(pSec, .030, .006, .050, 0, .095, zBouche + .026, { r: .001 });
+    for (let i = 0; i < 3; i++) {
+      b.boite(pPpal, .032, .014, .005, 0, .082, zBouche + .014 + i * .014, { r: 0 });
+    }
+  }
+
+  // === 8. MODULE OPTIQUE ===
+  if (modOptique === 'viseur_crt_retro') {
+    b.boite(pMetal, .036, .008, .08, 0, .110, .04, { r: .002 });
+    b.prisme(pPpal, [[.0, .114], [.0, .152], [.075, .145], [.075, .118]], .038, 0, 0, 0, { plan: 'zy', lisse: true });
+    b.boite(pSec, .040, .032, .012, 0, .133, .005, { r: .002 });
+    b.sphere(pLueurVert, .018, 0, .133, .010, { s: [1, .8, .3], seg: 10, seg2: 6 });
+    b.tore(pLueurVert, .006, .0008, 0, .133, .012, { vers: 'z+', seg: 10, seg2: 3 });
+    b.cyl(pCuivre, .005, .005, .021, .138, .04, { vers: 'x+', seg: 8 });
+    b.cyl(pCuivre, .004, .005, .021, .124, .05, { vers: 'x+', seg: 8 });
+    b.tour(pCaout, [[.012, 0], [.016, -.008], [.014, -.014], [.017, -.020], [.013, -.026]], 0, .133, .005, { vers: 'z-', seg: 12 });
+    b.tuyau(pGrip, [[-.020, .125, .04], [-.026, .100, .02], [-.022, .085, -.01]], .003, { coude: .015, seg: 6 });
+  } else if (modOptique === 'lunette_tactique_8x') {
+    b.boite(pMetal, .034, .012, .12, 0, .112, .04, { r: .002 });
+    b.cyl(pMetal, .015, .22, 0, .135, .04, { vers: 'z+', seg: 14 });
+    b.tour(pSec, [[.015, 0], [.022, .025], [.022, .060], [.018, .062]], 0, .135, .11, { vers: 'z+', seg: 14, ferme: true });
+    b.cyl(pVerre, .019, .003, 0, .135, .17, { vers: 'z+', seg: 12 });
+    b.cyl(pVerre, .013, .003, 0, .135, -.065, { vers: 'z-', seg: 12 });
+    b.cyl(pCuivre, .008, .008, 0, .152, .04, { vers: 'y+', seg: 10 });
+    b.cyl(pCuivre, .008, .008, .018, .135, .04, { vers: 'x+', seg: 10 });
+    b.sphere(pLueurCyan, .0012, 0, .135, .04, { seg: 5, seg2: 3 });
+  } else if (modOptique === 'holo_prisme') {
+    b.boite(pMetal, .036, .008, .07, 0, .110, .04, { r: .002 });
+    b.boite(pPpal, .032, .022, .065, 0, .124, .04, { r: .003 });
+    b.tuyau(pSec, [[-.018, .115, .01], [-.018, .145, .01], [.018, .145, .01], [.018, .115, .01]], .003, { coude: .01, seg: 5 });
+    b.tuyau(pSec, [[-.018, .115, .07], [-.018, .145, .07], [.018, .145, .07], [.018, .115, .07]], .003, { coude: .01, seg: 5 });
+    b.boite(pVerre, .026, .022, .002, 0, .130, .04, { r: .001 });
+    b.tore(pLueurOrange, .005, .0007, 0, .130, .04, { vers: 'z+', seg: 12, seg2: 4 });
+  } else {
+    b.boite(pMetal, .030, .014, .024, 0, .112, -.04, { r: .002 });
+    b.tore(pCuivre, .004, .0015, 0, .124, -.04, { vers: 'z+', seg: 8, seg2: 4 });
+    b.boite(pMetal, .020, .018, .016, 0, .118, .32, { r: .002 });
+    b.sphere(pLueurVert, .0018, 0, .128, .32, { seg: 6, seg2: 4 });
+  }
+
+  // === 9. MODULE LATÉRAL ===
+  if (modAccess === 'compteur_munitions') {
+    b.prisme(pMetal, [[-.018, .04], [-.018, .07], [.018, .065], [.018, .04]], .024, -.025, .085, .01, { plan: 'xy' });
+    b.boite(pSec, .004, .018, .028, -.036, .088, .01, { r: .001, rot: [0, 0, .3] });
+    b.boite(pLueurCyan, .002, .012, .022, -.037, .088, .01, { r: 0, rot: [0, 0, .3] });
+    b.plaque({ t: '42', style: 'pochoir', couleur: '#063038' }, .016, .008, -.038, .088, .01, { rot: [0, -PI/2, .3] });
+    b.cyl(pCuivre, .0025, .006, -.032, .076, .02, { vers: 'x-', seg: 6 });
+  } else if (modAccess === 'boitier_peq_retro') {
+    b.boite(pSec, .015, .024, .065, .028, .082, .26, { r: .003 });
+    b.cyl(pLueurCyan, .005, .003, .028, .084, .293, { vers: 'z+', seg: 8 });
+    b.cyl(pLueurOrange, .003, .003, .028, .076, .293, { vers: 'z+', seg: 6 });
+    b.cyl(pCuivre, .006, .003, .036, .082, .25, { vers: 'x+', seg: 8 });
+  } else if (modAccess === 'condensateur_flux') {
+    b.cyl(pMetal, .008, .08, -.024, .082, .04, { vers: 'z+', seg: 8 });
+    b.cyl(pVerre, .007, .06, -.024, .082, .04, { vers: 'z+', seg: 10 });
+    b.cyl(pLueurCyan, .003, .056, -.024, .082, .04, { vers: 'z+', seg: 6 });
+    b.bague(pCuivre, .009, .007, .008, -.024, .082, .01, { vers: 'z+', seg: 8 });
+    b.bague(pCuivre, .009, .007, .008, -.024, .082, .07, { vers: 'z+', seg: 8 });
+  }
+
+  // === 10. MODULE POIGNÉE AVANT ===
+  if (modPoignee === 'verticale_ergonomique') {
+    b.boite(pMetal, .032, .012, .036, 0, .052, .25, { r: .002 });
+    b.tour(pGrip, [[.011, 0], [.014, -.010], [.014, -.075], [.016, -.082], [.011, -.088], [0, -.088]], 0, .048, .25, { vers: 'y-', seg: 12, ferme: true });
+    for (let i = 0; i < 4; i++) {
+      b.tore(pSec, .0142, .0018, 0, .022 - i * .016, .25, { vers: 'y+', seg: 10, seg2: 4 });
+    }
+    b.boite(pCaout, .006, .028, .008, 0, .010, .263, { r: .001 });
+  } else if (modPoignee === 'inclinee_angulaire') {
+    b.prisme(pGrip, [[.20, .056], [.28, .056], [.28, .015], [.23, .005], [.19, .035]], .030, 0, 0, 0, { plan: 'zy', lisse: true });
+    b.boite(pSec, .032, .004, .050, 0, .032, .24, { r: .001 });
+  } else if (modPoignee === 'lanceur_compact') {
+    b.cyl(pMetal, .016, .14, 0, .038, .27, { vers: 'z+', seg: 12 });
+    b.bague(pSec, .018, .016, .015, 0, .038, .32, { vers: 'z+', seg: 12 });
+    b.boite(pCuivre, .006, .014, .018, 0, .046, .22, { r: .002 });
+  }
+
+  // === 11. MARQUAGES INDUSTRIELS & TYPOGRAPHIE RETRO-FUTURISTE ===
+  b.plaque({ t: 'ARC-77 // RAIDER', style: 'pochoir', couleur: '#1a1b1d' }, .045, .007, .019, .064, .05, { rot: [0, PI/2, 0] });
+  b.plaque({ t: 'HIGH VOLTAGE', style: 'pochoir', couleur: '#c82814' }, .035, .005, -.019, .064, .05, { rot: [0, -PI/2, 0] });
+});
+
+E('pompe_raider', Object.assign({ titre: 'Fusil à pompe ARC-12 Breacher (Rétro-Futur)', univers: [TK, GM, RF], parties: ['pompe'],
+  options: {
+    finition: ['arc_orange', 'survival_bronze', 'bunker_noir', 'signal_jaune'],
+    canon: ['court_breacher', 'double_superpose', 'lourd_ventile', 'long_chasse'],
+    bouche: ['choke_dentele_breach', 'silencieux_carre_salvo', 'frein_porte', 'canon_scie'],
+    magasin: ['tube_etendu_8', 'tambour_rotatif_12', 'chargeur_boite_10', 'tube_standard_5'],
+    pompe: ['pompe_striee_retro', 'pompe_poignee_verticale', 'pompe_torche_integree', 'pompe_angulaire'],
+    optique: ['viseur_reflex_retro', 'moniteur_crt_mini', 'mire_ghost_ring', 'aucune'],
+    crosse: ['crosse_pleine_cartouchiere', 'crosse_repliable_dessus', 'crosse_lourde_amortie', 'poignee_pistolet_seule'],
+    accessoire: ['porte_cartouches_side_saddle', 'bouclier_thermique', 'laser_retro_cylindre', 'aucun']
+  },
+  points: { bouche: [0, .072, .58], ejection: [.024, .064, .05], garde: [0, .046, .31] } }, ARM), (b, o, m) => { b.sol = false;
+  // Thème de couleur & matériaux selon finition
+  const fin = o.finition || 'arc_orange';
+  let cPpal = '#d4d2c9', cSec = '#d94e18', cMetal = '#22252a', cGrip = '#1a1b1d';
+  if (fin === 'survival_bronze') {
+    cPpal = '#5c4836'; cSec = '#424838'; cMetal = '#282a2c'; cGrip = '#222320';
+  } else if (fin === 'bunker_noir') {
+    cPpal = '#1a1b1e'; cSec = '#b82424'; cMetal = '#121315'; cGrip = '#0e0f10';
+  } else if (fin === 'signal_jaune') {
+    cPpal = '#202124'; cSec = '#dca214'; cMetal = '#18191c'; cGrip = '#111213';
+  }
+
+  const pPpal = m('acier', { couleur: cPpal, rugosite: .48, metal: .65 }),
+        pSec = m('peinture', { couleur: cSec, rugosite: .52 }),
+        pMetal = m('acier_noir', { couleur: cMetal, rugosite: .35, metal: .85 }),
+        pGrip = m('polymere', { couleur: cGrip, rugosite: .78 }),
+        pCuivre = m('laiton', { couleur: '#b86d2f', rugosite: .28, metal: .9 }),
+        pCartouche = m('plastique', { couleur: '#ba1e1e', rugosite: .4 }),
+        pLueurCyan = m('lueur', { couleur: '#14e0d0', intensite: 3.5 }),
+        pLueurOrange = m('lueur', { couleur: '#ff5500', intensite: 3 }),
+        pLueurVert = m('lueur', { couleur: '#20e840', intensite: 3.2 }),
+        pVerre = m('verre', { opacite: .22, couleur: '#608890' }),
+        pCaout = m('caoutchouc', { couleur: '#141415', rugosite: .9 });
+
+  const modCanon = o.canon || 'court_breacher',
+        modBouche = o.bouche || 'choke_dentele_breach',
+        modMagasin = o.magasin || 'tube_etendu_8',
+        modPompe = o.pompe || 'pompe_striee_retro',
+        modOptique = o.optique || 'viseur_reflex_retro',
+        modCrosse = o.crosse || 'crosse_pleine_cartouchiere',
+        modAccess = o.accessoire || 'porte_cartouches_side_saddle';
+
+  // === 1. CARCASSE CENTRALE CALIBRE 12 (RECEIVER) ===
+  b.boite(pPpal, .042, .066, .26, 0, .058, .04, { r: .005 });
+  b.boite(pMetal, .039, .024, .26, 0, .082, .04, { r: .003 });
+  b.boite(pSec, .044, .010, .18, 0, .074, .06, { r: .002 });
+
+  // Rail supérieur Picatinny usiné
+  b.boite(pMetal, .036, .010, .26, 0, .100, .045, { r: .001 });
+  for (let i = 0; i < 14; i++) {
+    b.boite(pPpal, .037, .003, .005, 0, .104, -.060 + i * .017, { r: 0 });
+  }
+
+  // Grande fenêtre d'éjection latérale calibre 12 (droite)
+  b.boite(pMetal, .005, .026, .085, .021, .064, .05, { r: .001 });
+  b.cyl(pCuivre, .008, .040, .015, .064, .05, { vers: 'z+', seg: 8 });
+  b.boite(pCuivre, .024, .004, .082, 0, .026, .05, { r: .001 }); // auget d'alimentation
+
+  // Pontet épais et détente combat
+  b.tuyau(pMetal, [[0, .025, .012], [0, -.018, .022], [0, -.018, .078], [0, .012, .088]], .0045, { coude: .014, seg: 5 });
+  b.tuyau(pMetal, [[0, .022, .044], [0, .008, .040], [0, -.004, .048]], .0035, { coude: .012, seg: 5 });
+  b.cyl(pCuivre, .004, .034, 0, .038, .018, { vers: 'x+', seg: 6 });
+  b.boite(pSec, .004, .012, .014, -.022, .038, .078, { r: .001 });
+
+  // Barres d'action doubles
+  for (const sx of [-1, 1]) {
+    b.boite(pMetal, .003, .008, .18, sx * .022, .042, .18, { r: .001 });
+  }
+
+  // === 2. POIGNÉE PISTOLET (POUR PISTOLET SEUL OU CROSSE REPLIABLE) ===
+  if (modCrosse === 'poignee_pistolet_seule' || modCrosse === 'crosse_repliable_dessus') {
+    b.loft(pGrip, [
+      { y: -.096, rx: .016, rz: .025, dz: -.055, n: 2.3 },
+      { y: -.072, rx: .015, rz: .023, dz: -.045, n: 2.2 },
+      { y: -.048, rx: .0145, rz: .022, dz: -.035, n: 2.2 },
+      { y: -.038, rx: .015, rz: .024, dz: -.030, n: 2.3 },
+      { y: -.018, rx: .015, rz: .022, dz: -.024, n: 2.3 },
+      { y: .008, rx: .016, rz: .024, dz: -.016, n: 2.4 },
+      { y: .026, rx: .017, rz: .027, dz: -.010, n: 2.5 }
+    ], 0, 0, 0, { seg: 14 });
+    b.boite(pCaout, .032, .008, .050, 0, -.100, -.055, { r: .003 });
+    b.tore(pMetal, .008, .002, 0, -.104, -.055, { vers: 'x+', seg: 8, seg2: 4 });
+    for (const sx of [-1, 1]) {
+      b.boite(pSec, .003, .040, .026, sx * .016, -.042, -.040, { r: .002 });
+    }
+  }
+
+  // === 3. MODULE CROSSE ===
+  if (modCrosse === 'crosse_pleine_cartouchiere') {
+    b.prisme(pPpal, [[-.09, .085], [-.09, .025], [-.36, -.045], [-.38, -.045], [-.38, .085]], .040, 0, 0, 0, { plan: 'zy', lisse: true });
+    b.boite(pSec, .042, .025, .14, 0, .086, -.22, { r: .004 });
+    b.boite(pCaout, .044, .135, .018, 0, .020, -.388, { r: .005 });
+    for (let i = 0; i < 7; i++) {
+      b.boite(pCaout, .042, .004, .004, 0, -.035 + i * .018, -.398, { r: .001 });
+    }
+    for (let i = 0; i < 4; i++) {
+      const zc = -.16 - i * .035;
+      b.cyl(pCartouche, .010, .055, .026, .045, zc, { vers: 'z+', seg: 8 });
+      b.cyl(pCuivre, .0102, .014, .026, .045, zc - .02, { vers: 'z+', seg: 8 });
+    }
+  } else if (modCrosse === 'crosse_repliable_dessus') {
+    b.cyl(pMetal, .014, .036, 0, .088, -.07, { vers: 'x+', seg: 8 });
+    b.tuyau(pMetal, [[0, .090, -.07], [0, .092, -.26], [0, .050, -.34], [0, -.020, -.36]], .007, { coude: .02, seg: 5 });
+    b.tuyau(pSec, [[0, -.020, -.36], [0, -.045, -.33], [0, -.030, -.29]], .006, { coude: .015, seg: 5 });
+    b.boite(pCaout, .036, .095, .012, 0, .035, -.350, { r: .003 });
+  } else if (modCrosse === 'crosse_lourde_amortie') {
+    b.cyl(pMetal, .016, .26, 0, .058, -.19, { vers: 'z-', seg: 12 });
+    b.boite(pPpal, .042, .085, .16, 0, .050, -.26, { r: .005 });
+    b.boite(pSec, .044, .025, .12, 0, .095, -.26, { r: .003 });
+    b.cyl(pCuivre, .008, .040, 0, .025, -.26, { vers: 'z-', seg: 8 });
+    b.boite(pCaout, .044, .130, .016, 0, .045, -.355, { r: .005 });
+  }
+
+  // === 4. MODULE CANON ===
+  let zBouche = .52;
+  if (modCanon === 'double_superpose') {
+    zBouche = .58;
+    b.cyl(pMetal, .012, .36, 0, .078, .40, { vers: 'z+', seg: 12 });
+    b.cyl(pMetal, .012, .36, 0, .054, .40, { vers: 'z+', seg: 12 });
+    b.boite(pPpal, .032, .042, .32, 0, .066, .39, { r: .002 });
+  } else if (modCanon === 'lourd_ventile') {
+    zBouche = .62;
+    b.cyl(pMetal, .013, .40, 0, .072, .42, { vers: 'z+', seg: 12 });
+    b.cyl(pPpal, .017, .24, 0, .072, .38, { vers: 'z+', seg: 12 });
+    for (let i = 0; i < 8; i++) {
+      b.bague(pCuivre, .022, .0175, .003, 0, .072, .28 + i * .026, { vers: 'z+', seg: 12 });
+    }
+  } else if (modCanon === 'long_chasse') {
+    zBouche = .78;
+    b.cyl(pMetal, .0115, .56, 0, .072, .50, { vers: 'z+', seg: 10 });
+    b.boite(pSec, .010, .006, .54, 0, .086, .50, { r: .001 });
+    b.sphere(pLueurVert, .0025, 0, .091, .76, { seg: 6, seg2: 4 });
+  } else {
+    zBouche = .52;
+    b.cyl(pMetal, .0125, .30, 0, .072, .37, { vers: 'z+', seg: 12 });
+  }
+
+  // === 5. MODULE MAGASIN ===
+  if (modMagasin === 'tambour_rotatif_12') {
+    b.cyl(pMetal, .065, .075, 0, -.035, .14, { vers: 'z+', seg: 18, ch: .005 });
+    b.bague(pSec, .068, .060, .016, 0, -.035, .14, { vers: 'z+', seg: 18 });
+    for (let i = 0; i < 6; i++) {
+      const a = i * PI / 3;
+      b.cyl(pCuivre, .011, .015, Math.sin(a) * .042, -.035 + Math.cos(a) * .042, .10, { vers: 'z+', seg: 8 });
+    }
+  } else if (modMagasin === 'chargeur_boite_10') {
+    b.partie('chargeur', [0, .015, .13], c => {
+      c.loft(pMetal, [
+        { y: 0, rx: .015, rz: .040, dz: 0, n: 2.5 },
+        { y: -.050, rx: .015, rz: .040, dz: 0, n: 2.5 },
+        { y: -.110, rx: .015, rz: .040, dz: .010, n: 2.5 },
+        { y: -.170, rx: .015, rz: .040, dz: .024, n: 2.5 }
+      ], 0, 0, 0, { seg: 10 });
+      c.boite(pSec, .033, .045, .085, 0, -.110, .012, { r: .002 });
+      c.boite(pCaout, .034, .008, .086, 0, -.174, .024, { r: .003 });
+    }, 'y');
+  } else if (modMagasin === 'tube_etendu_8') {
+    const zTube = Math.min(zBouche - .02, .56);
+    b.cyl(pMetal, .012, .36, 0, .046, .36, { vers: 'z+', seg: 10 });
+    b.tour(pCuivre, [[.012, 0], [.0145, .005], [.0145, .020], [.011, .025]], 0, .046, zTube, { vers: 'z+', seg: 10, ferme: true });
+    b.boite(pPpal, .032, .048, .015, 0, .059, zTube - .03, { r: .003 });
+    b.cyl(pMetal, .003, .036, 0, .059, zTube - .03, { vers: 'x+', seg: 6 });
+  } else {
+    b.cyl(pMetal, .012, .24, 0, .046, .30, { vers: 'z+', seg: 10 });
+    b.bague(pCuivre, .014, .011, .015, 0, .046, .41, { vers: 'z+', seg: 10 });
+  }
+
+  // === 6. MODULE POMPE (ANIMABLE) ===
+  b.partie('pompe', [0, .046, .31], c => {
+    if (modPompe === 'pompe_poignee_verticale') {
+      c.cyl(pMetal, .018, .16, 0, 0, 0, { vers: 'z+', seg: 12 });
+      c.boite(pSec, .034, .012, .038, 0, -.018, 0, { r: .002 });
+      c.tour(pGrip, [[.011, 0], [.014, -.010], [.014, -.075], [.016, -.082], [.011, -.088], [0, -.088]], 0, -.022, 0, { vers: 'y-', seg: 12, ferme: true });
+      for (let i = 0; i < 4; i++) {
+        c.tore(pSec, .0145, .0018, 0, -.045 - i * .016, 0, { vers: 'y+', seg: 10, seg2: 4 });
+      }
+    } else if (modPompe === 'pompe_torche_integree') {
+      c.boite(pGrip, .038, .046, .17, 0, -.012, 0, { r: .004 });
+      c.cyl(pMetal, .016, .06, 0, -.028, .06, { vers: 'z+', seg: 12 });
+      c.cyl(pLueurCyan, .014, .004, 0, -.028, .092, { vers: 'z+', seg: 10 });
+      c.bague(pCuivre, .017, .015, .010, 0, -.028, .06, { vers: 'z+', seg: 10 });
+    } else if (modPompe === 'pompe_angulaire') {
+      c.prisme(pGrip, [[-.08, .015], [.08, .015], [.06, -.035], [-.05, -.030]], .038, 0, -.010, 0, { plan: 'zy', lisse: true });
+      c.boite(pSec, .034, .005, .12, 0, -.032, 0, { r: .001 });
+    } else {
+      c.cyl(pGrip, .023, .17, 0, 0, 0, { vers: 'z+', seg: 14 });
+      c.bague(pSec, .025, .022, .014, 0, 0, -.075, { vers: 'z+', seg: 14 });
+      c.bague(pSec, .025, .022, .014, 0, 0, .075, { vers: 'z+', seg: 14 });
+      for (let i = 0; i < 9; i++) {
+        c.tore(pMetal, .0235, .0022, 0, 0, -.055 + i * .014, { vers: 'z+', seg: 12, seg2: 4 });
+      }
+    }
+  }, 'tz');
+
+  // === 7. MODULE BOUCHE ===
+  if (modBouche === 'choke_dentele_breach') {
+    b.cyl(pMetal, .015, .055, 0, .072, zBouche + .025, { vers: 'z+', seg: 12 });
+    b.bague(pCuivre, .016, .014, .008, 0, .072, zBouche + .010, { vers: 'z+', seg: 12 });
+    for (let i = 0; i < 4; i++) {
+      const a = i * PI / 2;
+      b.boite(pMetal, .004, .004, .014, Math.sin(a) * .013, .072 + Math.cos(a) * .013, zBouche + .055, { r: 0 });
+    }
+  } else if (modBouche === 'silencieux_carre_salvo') {
+    const zSil = zBouche + .09;
+    b.boite(pMetal, .036, .056, .17, 0, .064, zSil, { r: .004 });
+    b.boite(pSec, .038, .012, .06, 0, .088, zSil - .02, { r: .002 });
+    for (let i = 0; i < 5; i++) {
+      b.boite(pPpal, .037, .054, .004, 0, .064, zSil - .05 + i * .026, { r: 0 });
+    }
+    b.cyl(pMetal, .011, .010, 0, .072, zSil + .085, { vers: 'z+', seg: 10 });
+  } else if (modBouche === 'frein_porte') {
+    b.cyl(pMetal, .016, .06, 0, .072, zBouche + .03, { vers: 'z+', seg: 12 });
+    for (let i = 0; i < 4; i++) {
+      b.boite(pPpal, .034, .006, .006, 0, .072, zBouche + .012 + i * .012, { r: 0 });
+    }
+  } else {
+    b.bague(pCuivre, .0135, .0115, .006, 0, .072, zBouche, { vers: 'z+', seg: 10 });
+  }
+
+  // === 8. MODULE OPTIQUE ===
+  if (modOptique === 'viseur_reflex_retro') {
+    b.boite(pMetal, .036, .008, .07, 0, .108, .04, { r: .002 });
+    b.boite(pPpal, .034, .022, .065, 0, .122, .04, { r: .003 });
+    b.tuyau(pSec, [[-.018, .115, .01], [-.018, .145, .01], [.018, .145, .01], [.018, .115, .01]], .003, { coude: .01, seg: 5 });
+    b.tuyau(pSec, [[-.018, .115, .07], [-.018, .145, .07], [.018, .145, .07], [.018, .115, .07]], .003, { coude: .01, seg: 5 });
+    b.boite(pVerre, .028, .022, .002, 0, .130, .04, { r: .001 });
+    b.sphere(pLueurOrange, .002, 0, .130, .04, { seg: 6, seg2: 4 });
+  } else if (modOptique === 'moniteur_crt_mini') {
+    b.boite(pMetal, .036, .008, .08, 0, .108, .04, { r: .002 });
+    b.prisme(pPpal, [[.0, .112], [.0, .150], [.075, .142], [.075, .116]], .038, 0, 0, 0, { plan: 'zy', lisse: true });
+    b.boite(pSec, .040, .030, .012, 0, .131, .005, { r: .002 });
+    b.sphere(pLueurVert, .018, 0, .131, .010, { s: [1, .8, .3], seg: 10, seg2: 6 });
+    b.tore(pLueurVert, .007, .0008, 0, .131, .012, { vers: 'z+', seg: 10, seg2: 3 });
+    b.cyl(pCuivre, .005, .005, .021, .135, .04, { vers: 'x+', seg: 8 });
+  } else if (modOptique === 'mire_ghost_ring') {
+    b.boite(pMetal, .028, .016, .022, 0, .110, -.04, { r: .002 });
+    b.tore(pCuivre, .005, .0018, 0, .122, -.04, { vers: 'z+', seg: 10, seg2: 4 });
+    b.boite(pMetal, .020, .020, .016, 0, .095, zBouche - .02, { r: .002 });
+    b.sphere(pLueurVert, .002, 0, .102, zBouche - .02, { seg: 6, seg2: 4 });
+  } else {
+    b.sphere(pCuivre, .0035, 0, .086, zBouche - .01, { seg: 6, seg2: 4 });
+  }
+
+  // === 9. MODULE LATÉRAL / ACCESSOIRE ===
+  if (modAccess === 'porte_cartouches_side_saddle') {
+    b.boite(pMetal, .006, .036, .15, -.024, .062, .05, { r: .002 });
+    for (let i = 0; i < 6; i++) {
+      const zc = -.01 + i * .024;
+      b.cyl(pCartouche, .0095, .058, -.032, .062, zc, { vers: 'y+', seg: 8 });
+      b.cyl(pCuivre, .0098, .014, -.032, .086, zc, { vers: 'y+', seg: 8 });
+    }
+  } else if (modAccess === 'bouclier_thermique') {
+    b.cyl(pSec, .016, .26, 0, .078, .36, { vers: 'z+', arc: [PI * .1, PI * .9], seg: 12 });
+    for (let i = 0; i < 8; i++) {
+      b.cyl(pMetal, .004, .034, 0, .092, .26 + i * .028, { vers: 'y+', seg: 6 });
+    }
+  } else if (modAccess === 'laser_retro_cylindre') {
+    b.cyl(pMetal, .008, .09, .025, .046, .24, { vers: 'z+', seg: 8 });
+    b.cyl(pLueurOrange, .004, .004, .025, .046, .286, { vers: 'z+', seg: 6 });
+    b.tuyau(pGrip, [[.025, .046, .20], [.020, .035, .15], [.018, .035, .09]], .0025, { coude: .012, seg: 5 });
+  }
+
+  // === 10. MARQUAGES INDUSTRIELS ARC-12 ===
+  b.plaque({ t: 'ARC-12 // BREACHER', style: 'pochoir', couleur: '#1a1b1d' }, .045, .007, .022, .072, .05, { rot: [0, PI/2, 0] });
+  b.plaque({ t: '12 GAUGE MAGNUM', style: 'pochoir', couleur: '#c82814' }, .042, .005, -.022, .072, .05, { rot: [0, -PI/2, 0] });
+});
+
+E('verrou_raider', Object.assign({ titre: 'Fusil de précision ARC-50 Deadeye (Rétro-Futur)', univers: [TK, GM, RF], parties: ['culasse'],
+  options: {
+    finition: ['arc_orange', 'survival_bronze', 'bunker_noir', 'signal_jaune'],
+    canon: ['lourd_cannelures', 'rail_antimatiere', 'silencieux_integre', 'flotteur_libre_chasse'],
+    bouche: ['frein_tanker_3chambres', 'silencieux_antimateriel', 'compensateur_harmonique', 'bague_filetee_nue'],
+    optique: ['lunette_balistique_lourde', 'moniteur_crt_balistique', 'optique_thermique_rect', 'mire_micrometrique'],
+    crosse: ['chassis_precision_reglable', 'squelette_allege_fil', 'crosse_lourde_batterie', 'crosse_bois_tactique'],
+    chargeur: ['chargeur_droit_10', 'cellule_condensateur', 'chargeur_court_5', 'plaque_monocoup'],
+    bipied: ['bipied_deploye', 'bipied_replie', 'poignee_bipied_grip', 'aucun'],
+    accessoire: ['ordinateur_balistique_pda', 'laser_telemetre_longue_portee', 'porte_cartouches_d_urgence', 'aucun']
+  },
+  points: { bouche: [0, .078, .74], ejection: [.018, .080, .05], garde: [0, .034, .30] } }, ARM), (b, o, m) => { b.sol = false;
+  // Thème de couleur & matériaux selon finition
+  const fin = o.finition || 'arc_orange';
+  let cPpal = '#d4d2c9', cSec = '#d94e18', cMetal = '#22252a', cGrip = '#1a1b1d';
+  if (fin === 'survival_bronze') {
+    cPpal = '#5c4836'; cSec = '#424838'; cMetal = '#282a2c'; cGrip = '#222320';
+  } else if (fin === 'bunker_noir') {
+    cPpal = '#1a1b1e'; cSec = '#b82424'; cMetal = '#121315'; cGrip = '#0e0f10';
+  } else if (fin === 'signal_jaune') {
+    cPpal = '#202124'; cSec = '#dca214'; cMetal = '#18191c'; cGrip = '#111213';
+  }
+
+  const pPpal = m('acier', { couleur: cPpal, rugosite: .48, metal: .65 }),
+        pSec = m('peinture', { couleur: cSec, rugosite: .52 }),
+        pMetal = m('acier_noir', { couleur: cMetal, rugosite: .35, metal: .85 }),
+        pGrip = m('polymere', { couleur: cGrip, rugosite: .78 }),
+        pCuivre = m('laiton', { couleur: '#b86d2f', rugosite: .28, metal: .9 }),
+        pCartouche = m('laiton', { couleur: '#d4af37', rugosite: .25, metal: .95 }),
+        pLueurCyan = m('lueur', { couleur: '#14e0d0', intensite: 3.5 }),
+        pLueurOrange = m('lueur', { couleur: '#ff5500', intensite: 3 }),
+        pLueurVert = m('lueur', { couleur: '#20e840', intensite: 3.2 }),
+        pVerre = m('verre', { opacite: .22, couleur: '#608890' }),
+        pCaout = m('caoutchouc', { couleur: '#141415', rugosite: .9 });
+
+  const modCanon = o.canon || 'lourd_cannelures',
+        modBouche = o.bouche || 'frein_tanker_3chambres',
+        modOptique = o.optique || 'lunette_balistique_lourde',
+        modCrosse = o.crosse || 'chassis_precision_reglable',
+        modChargeur = o.chargeur || 'chargeur_droit_10',
+        modBipied = o.bipied || 'bipied_deploye',
+        modAccess = o.accessoire || 'ordinateur_balistique_pda';
+
+  // === 1. CHÂSSIS & BOÎTIER DE CULASSE LOURD (RECEIVER) ===
+  b.boite(pPpal, .044, .058, .30, 0, .056, .05, { r: .005 });
+  b.cyl(pMetal, .018, .28, 0, .078, .05, { vers: 'z+', seg: 12 });
+  b.boite(pSec, .046, .012, .20, 0, .052, .06, { r: .003 });
+
+  // Rail supérieur 20 MOA usiné
+  b.boite(pMetal, .036, .012, .28, 0, .100, .05, { r: .001 });
+  for (let i = 0; i < 16; i++) {
+    b.boite(pPpal, .037, .003, .005, 0, .104, -.070 + i * .017, { r: 0 });
+  }
+
+  // Fenêtre d'éjection supérieure/droite
+  b.boite(pMetal, .012, .022, .095, .016, .080, .05, { r: .002 });
+  b.cyl(pCuivre, .013, .075, 0, .078, .05, { vers: 'z+', seg: 10 });
+
+  // Culasse mobile animable
+  b.partie('culasse', [0, .078, -.05], c => {
+    c.cyl(pMetal, .014, .12, 0, 0, 0, { vers: 'z+', seg: 10 });
+    for (let i = 0; i < 4; i++) {
+      const a = i * PI / 2;
+      c.cyl(pCuivre, .003, .09, Math.sin(a) * .013, Math.cos(a) * .013, 0, { vers: 'z+', seg: 6 });
+    }
+    c.tuyau(pMetal, [[0, 0, -.03], [-.035, -.012, -.03], [-.060, -.045, -.03]], .006, { coude: .014, seg: 5 });
+    c.tour(pSec, [[.008, 0], [.014, -.008], [.014, -.032], [.010, -.038]], -.060, -.045, -.03, { vers: 'y-', seg: 10, ferme: true });
+    c.tore(pCuivre, .0145, .002, -.060, -.060, -.03, { vers: 'y+', seg: 10, seg2: 4 });
+    c.sphere(pLueurOrange, .0025, 0, 0, -.062, { seg: 6, seg2: 4 });
+  }, 'tz');
+
+  // Pontet et détente match réglable
+  b.tuyau(pMetal, [[0, .026, .010], [0, -.018, .018], [0, -.018, .076], [0, .018, .084]], .0045, { coude: .012, seg: 5 });
+  b.boite(pSec, .004, .022, .005, 0, .010, .042, { r: .001 });
+  b.cyl(pCuivre, .003, .026, 0, .036, .018, { vers: 'x+', seg: 6 });
+  b.boite(pCuivre, .004, .012, .014, -.022, .046, .012, { r: .001 });
+
+  // Poignée pistolet ergonomique verticale
+  b.loft(pGrip, [
+    { y: -.100, rx: .016, rz: .025, dz: -.050, n: 2.3 },
+    { y: -.074, rx: .015, rz: .023, dz: -.042, n: 2.2 },
+    { y: -.048, rx: .0145, rz: .022, dz: -.034, n: 2.2 },
+    { y: -.036, rx: .015, rz: .024, dz: -.030, n: 2.3 },
+    { y: -.016, rx: .015, rz: .022, dz: -.026, n: 2.3 },
+    { y: .008, rx: .016, rz: .024, dz: -.020, n: 2.4 },
+    { y: .026, rx: .017, rz: .027, dz: -.012, n: 2.5 }
+  ], 0, 0, 0, { seg: 14 });
+  b.boite(pPpal, .036, .010, .056, 0, -.105, -.050, { r: .003 });
+  b.cyl(pCuivre, .006, .004, 0, -.108, -.050, { vers: 'y+', seg: 8 });
+  for (const sx of [-1, 1]) {
+    b.boite(pSec, .003, .044, .028, sx * .016, -.044, -.036, { r: .002 });
+  }
+
+  // === 2. MODULE CROSSE & CHÂSSIS ARRIÈRE ===
+  if (modCrosse === 'chassis_precision_reglable') {
+    b.cyl(pMetal, .016, .26, 0, .056, -.19, { vers: 'z-', seg: 12 });
+    b.boite(pPpal, .040, .085, .16, 0, .050, -.26, { r: .004 });
+    b.boite(pSec, .042, .026, .13, 0, .096, -.25, { r: .003 });
+    b.cyl(pCuivre, .010, .044, 0, .078, -.25, { vers: 'x+', seg: 10 });
+    b.cyl(pCuivre, .010, .044, 0, .042, -.33, { vers: 'x+', seg: 10 });
+    b.boite(pCaout, .042, .135, .018, 0, .045, -.358, { r: .005 });
+    for (let i = 0; i < 7; i++) {
+      b.boite(pCaout, .040, .004, .004, 0, -.010 + i * .018, -.368, { r: .001 });
+    }
+    b.cyl(pMetal, .007, .060, 0, -.010, -.31, { vers: 'y-', seg: 8 });
+    b.bague(pCuivre, .009, .007, .008, 0, -.035, -.31, { vers: 'y+', seg: 8 });
+  } else if (modCrosse === 'squelette_allege_fil') {
+    b.tuyau(pMetal, [[0, .056, -.06], [0, .068, -.22], [0, .068, -.34], [0, -.025, -.34], [0, .025, -.18], [0, .046, -.06]], .0065, { coude: .02, seg: 6 });
+    for (let i = 0; i < 10; i++) {
+      b.tore(pSec, .0092, .0022, 0, .068, -.22 - i * .011, { vers: 'z+', seg: 8, seg2: 4 });
+    }
+    b.boite(pCaout, .036, .11, .012, 0, .022, -.346, { r: .004 });
+  } else if (modCrosse === 'crosse_lourde_batterie') {
+    b.cyl(pMetal, .016, .26, 0, .056, -.19, { vers: 'z-', seg: 12 });
+    b.boite(pPpal, .044, .090, .16, 0, .045, -.26, { r: .005 });
+    b.boite(pSec, .046, .028, .12, 0, .095, -.26, { r: .004 });
+    b.cyl(pCuivre, .014, .13, 0, .025, -.26, { vers: 'z-', seg: 10 });
+    b.sphere(pLueurCyan, .004, 0, .025, -.33, { seg: 6, seg2: 4 });
+    b.boite(pCaout, .046, .130, .016, 0, .040, -.356, { r: .005 });
+  } else {
+    b.prisme(pPpal, [[-.08, .085], [-.08, .020], [-.35, -.040], [-.36, -.040], [-.36, .080]], .040, 0, 0, 0, { plan: 'zy', lisse: true });
+    b.boite(pSec, .042, .025, .14, 0, .090, -.23, { r: .004 });
+    b.boite(pCaout, .044, .130, .016, 0, .020, -.368, { r: .005 });
+  }
+
+  // === 3. MODULE CHARGEUR ===
+  b.partie('chargeur', [0, .020, .095], c => {
+    if (modChargeur === 'cellule_condensateur') {
+      c.boite(pMetal, .030, .12, .065, 0, -.065, 0, { r: .004 });
+      c.boite(pSec, .033, .018, .070, 0, -.025, 0, { r: .002 });
+      c.boite(pSec, .033, .014, .070, 0, -.128, 0, { r: .002 });
+      for (let i = 0; i < 4; i++) {
+        c.boite(pLueurCyan, .032, .004, .035, 0, -.055 - i * .015, 0, { r: .001 });
+      }
+    } else if (modChargeur === 'chargeur_court_5') {
+      c.boite(pMetal, .026, .048, .068, 0, -.028, 0, { r: .002 });
+      c.boite(pCuivre, .028, .006, .072, 0, -.052, 0, { r: .002 });
+    } else if (modChargeur === 'plaque_monocoup') {
+      c.boite(pPpal, .028, .018, .070, 0, -.010, 0, { r: .002 });
+      c.cyl(pCartouche, .007, .055, 0, 0, 0, { vers: 'z+', seg: 8 });
+    } else {
+      c.boite(pMetal, .028, .12, .072, 0, -.065, 0, { r: .003 });
+      c.boite(pSec, .030, .035, .074, 0, -.105, 0, { r: .002 });
+      c.boite(pCaout, .031, .008, .076, 0, -.128, 0, { r: .003 });
+      for (let i = 0; i < 3; i++) {
+        c.boite(pPpal, .029, .003, .050, 0, -.045 - i * .022, 0, { r: 0 });
+      }
+    }
+  }, 'y');
+
+  // === 4. MODULE CANON ===
+  let zBouche = .72;
+  if (modCanon === 'rail_antimatiere') {
+    zBouche = .76;
+    b.boite(pMetal, .012, .018, .52, 0, .095, .50, { r: .001 });
+    b.boite(pMetal, .012, .018, .52, 0, .061, .50, { r: .001 });
+    b.cyl(pLueurCyan, .006, .52, 0, .078, .50, { vers: 'z+', seg: 8 });
+    for (let i = 0; i < 5; i++) {
+      const z = .32 + i * .095;
+      b.tore(pCuivre, .025, .005, 0, .078, z, { vers: 'z+', seg: 14, seg2: 6 });
+      b.boite(pSec, .038, .038, .010, 0, .078, z, { r: .002 });
+    }
+    b.boite(pPpal, .040, .046, .018, 0, .078, .75, { r: .003 });
+  } else if (modCanon === 'silencieux_integre') {
+    zBouche = .74;
+    b.cyl(pMetal, .024, .54, 0, .078, .47, { vers: 'z+', seg: 14, ch: .003 });
+    b.cyl(pSec, .025, .14, 0, .078, .36, { vers: 'z+', seg: 14 });
+    for (let i = 0; i < 7; i++) {
+      b.bague(pPpal, .0245, .023, .004, 0, .078, .48 + i * .035, { vers: 'z+', seg: 12 });
+    }
+  } else if (modCanon === 'flotteur_libre_chasse') {
+    zBouche = .82;
+    b.cyl(pMetal, .012, .62, 0, .078, .51, { vers: 'z+', seg: 10 });
+    b.cyl(pPpal, .016, .22, 0, .078, .31, { vers: 'z+', seg: 12 });
+  } else {
+    zBouche = .72;
+    b.cyl(pMetal, .014, .52, 0, .078, .46, { vers: 'z+', seg: 12 });
+    b.cyl(pPpal, .018, .22, 0, .078, .31, { vers: 'z+', seg: 12 });
+    for (const z of [.45, .58]) {
+      b.bague(pCuivre, .021, .0145, .016, 0, .078, z, { vers: 'z+', seg: 12 });
+    }
+    for (const sx of [-1, 1]) {
+      b.tuyau(pCuivre, [[sx * .018, .078, .22], [sx * .020, .092, .38], [sx * .016, .086, .52]], .003, { coude: .02, seg: 5 });
+    }
+  }
+
+  // === 5. MODULE BOUCHE / FREIN DE BOUCHE ===
+  if (modBouche === 'frein_tanker_3chambres') {
+    b.boite(pMetal, .046, .032, .075, 0, .078, zBouche + .037, { r: .003 });
+    b.boite(pSec, .048, .008, .070, 0, .094, zBouche + .037, { r: .001 });
+    for (let i = 0; i < 3; i++) {
+      b.boite(pPpal, .050, .018, .008, 0, .078, zBouche + .018 + i * .020, { r: 0 });
+    }
+  } else if (modBouche === 'silencieux_antimateriel') {
+    const zSil = zBouche + .10;
+    b.tour(pMetal, [[.024, 0], [.026, .015], [.026, .185], [.020, .200], [.007, .200], [.006, 0]], 0, .078, zBouche, { vers: 'z+', seg: 6, ferme: true });
+    b.cyl(pSec, .027, .06, 0, .078, zSil, { vers: 'z+', seg: 12 });
+    b.tore(pCuivre, .0275, .0025, 0, .078, zBouche + .02, { vers: 'z+', seg: 12, seg2: 4 });
+  } else if (modBouche === 'compensateur_harmonique') {
+    b.cyl(pMetal, .018, .050, 0, .078, zBouche + .025, { vers: 'z+', seg: 12 });
+    b.bague(pCuivre, .019, .015, .010, 0, .078, zBouche + .010, { vers: 'z+', seg: 12 });
+    for (let i = 0; i < 4; i++) {
+      const a = i * PI / 2;
+      b.boite(pPpal, .004, .004, .030, Math.sin(a) * .016, .078 + Math.cos(a) * .016, zBouche + .030, { r: 0 });
+    }
+  } else {
+    b.bague(pCuivre, .015, .013, .012, 0, .078, zBouche + .006, { vers: 'z+', seg: 10 });
+  }
+
+  // === 6. MODULE OPTIQUE DE PRÉCISION ===
+  if (modOptique === 'lunette_balistique_lourde') {
+    b.boite(pMetal, .036, .012, .14, 0, .112, .05, { r: .002 });
+    b.cyl(pMetal, .017, .28, 0, .140, .05, { vers: 'z+', seg: 14 });
+    b.tour(pSec, [[.017, 0], [.026, .030], [.026, .085], [.021, .090]], 0, .140, .13, { vers: 'z+', seg: 14, ferme: true });
+    b.cyl(pVerre, .023, .003, 0, .140, .215, { vers: 'z+', seg: 12 });
+    b.cyl(pMetal, .014, .040, 0, .140, -.09, { vers: 'z-', seg: 12 });
+    b.cyl(pVerre, .013, .003, 0, .140, -.11, { vers: 'z-', seg: 12 });
+    b.cyl(pCuivre, .010, .012, 0, .162, .05, { vers: 'y+', seg: 12 });
+    b.cyl(pCuivre, .010, .012, .022, .140, .05, { vers: 'x+', seg: 12 });
+    b.cyl(pCuivre, .008, .008, -.021, .140, .05, { vers: 'x-', seg: 10 });
+    b.sphere(pLueurCyan, .0015, 0, .140, .05, { seg: 5, seg2: 3 });
+  } else if (modOptique === 'moniteur_crt_balistique') {
+    b.boite(pMetal, .036, .008, .09, 0, .110, .05, { r: .002 });
+    b.prisme(pPpal, [[.0, .114], [.0, .155], [.085, .148], [.085, .118]], .040, 0, 0, 0, { plan: 'zy', lisse: true });
+    b.boite(pSec, .042, .034, .014, 0, .134, .008, { r: .002 });
+    b.sphere(pLueurVert, .020, 0, .134, .014, { s: [1, .8, .3], seg: 10, seg2: 6 });
+    b.tore(pLueurVert, .008, .0008, 0, .134, .016, { vers: 'z+', seg: 12, seg2: 3 });
+    b.cyl(pCuivre, .005, .006, .023, .140, .05, { vers: 'x+', seg: 8 });
+    b.tuyau(pGrip, [[-.022, .125, .05], [-.028, .100, .03], [-.022, .085, -.02]], .003, { coude: .015, seg: 6 });
+  } else if (modOptique === 'optique_thermique_rect') {
+    b.boite(pMetal, .038, .010, .12, 0, .110, .05, { r: .002 });
+    b.boite(pPpal, .042, .046, .16, 0, .138, .05, { r: .004 });
+    b.cyl(pLueurOrange, .016, .006, 0, .138, .132, { vers: 'z+', seg: 12 });
+    b.bague(pCuivre, .018, .015, .008, 0, .138, .130, { vers: 'z+', seg: 12 });
+    b.tour(pCaout, [[.012, 0], [.016, -.010], [.014, -.018], [.018, -.028]], 0, .138, -.03, { vers: 'z-', seg: 10 });
+  } else {
+    b.boite(pMetal, .026, .028, .020, 0, .124, -.04, { r: .002 });
+    b.tore(pCuivre, .005, .0015, 0, .138, -.04, { vers: 'z+', seg: 8, seg2: 4 });
+    b.boite(pMetal, .018, .026, .014, 0, .095, zBouche - .03, { r: .002 });
+    b.sphere(pLueurVert, .002, 0, .108, zBouche - .03, { seg: 6, seg2: 4 });
+  }
+
+  // === 7. MODULE BIPIED / STABILITÉ ===
+  const zBip = .28;
+  if (modBipied === 'bipied_deploye') {
+    b.boite(pMetal, .034, .012, .032, 0, .028, zBip, { r: .002 });
+    b.cyl(pCuivre, .006, .038, 0, .028, zBip, { vers: 'x+', seg: 8 });
+    for (const [sx, sg] of [[-1, 'g'], [1, 'd']]) {
+      b.tuyau(pMetal, [[sx * .014, .026, zBip], [sx * .10, -.20, zBip + .04]], .0055, { coude: .01, seg: 5 });
+      b.boite(pPpal, .022, .006, .036, sx * .10, -.203, zBip + .04, { r: 0 });
+      b.bague(pCuivre, .0075, .0055, .012, sx * .06, -.08, zBip + .02, { vers: 'y+', seg: 8 });
+    }
+  } else if (modBipied === 'bipied_replie') {
+    b.boite(pMetal, .034, .012, .032, 0, .028, zBip, { r: .002 });
+    for (const sx of [-1, 1]) {
+      b.tuyau(pMetal, [[sx * .018, .032, zBip], [sx * .024, .046, zBip + .22]], .005, { coude: .01, seg: 5 });
+      b.boite(pPpal, .010, .018, .030, sx * .024, .046, zBip + .235, { r: .001 });
+    }
+  } else if (modBipied === 'poignee_bipied_grip') {
+    b.boite(pMetal, .032, .012, .034, 0, .028, zBip, { r: .002 });
+    b.cyl(pGrip, .014, .095, 0, -.025, zBip, { vers: 'y-', seg: 10 });
+    b.bague(pSec, .015, .013, .014, 0, -.030, zBip, { vers: 'y+', seg: 10 });
+    b.cyl(pCuivre, .005, .004, 0, -.080, zBip + .014, { vers: 'z+', seg: 6 });
+  }
+
+  // === 8. MODULE LATÉRAL / TÉLÉMÉTRIE ===
+  if (modAccess === 'ordinateur_balistique_pda') {
+    b.prisme(pMetal, [[-.018, .04], [-.018, .075], [.018, .070], [.018, .04]], .024, -.028, .090, .02, { plan: 'xy' });
+    b.boite(pSec, .004, .022, .032, -.040, .094, .02, { r: .001, rot: [0, 0, .3] });
+    b.boite(pLueurCyan, .002, .016, .026, -.041, .094, .02, { r: 0, rot: [0, 0, .3] });
+    b.plaque({ t: '984M', style: 'pochoir', couleur: '#063038' }, .018, .008, -.042, .094, .02, { rot: [0, -PI/2, .3] });
+    b.cyl(pCuivre, .0025, .006, -.036, .080, .03, { vers: 'x-', seg: 6 });
+  } else if (modAccess === 'laser_telemetre_longue_portee') {
+    b.boite(pSec, .018, .026, .085, .030, .078, .26, { r: .003 });
+    b.cyl(pLueurCyan, .006, .003, .030, .082, .303, { vers: 'z+', seg: 8 });
+    b.cyl(pLueurOrange, .004, .003, .030, .072, .303, { vers: 'z+', seg: 6 });
+    b.cyl(pCuivre, .006, .004, .040, .078, .25, { vers: 'x+', seg: 8 });
+  } else if (modAccess === 'porte_cartouches_d_urgence') {
+    b.boite(pMetal, .005, .022, .085, -.025, .060, .04, { r: .002 });
+    for (let i = 0; i < 2; i++) {
+      const zc = .02 + i * .040;
+      b.cyl(pCartouche, .007, .060, -.031, .060, zc, { vers: 'z+', seg: 8 });
+      b.cyl(pCuivre, .0075, .015, -.031, .060, zc - .022, { vers: 'z+', seg: 8 });
+    }
+  }
+
+  // === 9. MARQUAGES INDUSTRIELS ARC-50 ===
+  b.plaque({ t: 'ARC-50 // DEADEYE', style: 'pochoir', couleur: '#1a1b1d' }, .045, .007, .024, .068, .06, { rot: [0, PI/2, 0] });
+  b.plaque({ t: 'ANTI-MATERIEL CAL .50', style: 'pochoir', couleur: '#c82814' }, .046, .005, -.024, .068, .06, { rot: [0, -PI/2, 0] });
+});
+
+E('smg_raider', Object.assign({ titre: 'Mitraillette ARC-9 Wasp (Rétro-Futur)', univers: [TK, GM, RF], parties: ['culasse', 'chargeur'],
+  options: {
+    finition: ['arc_orange', 'survival_bronze', 'bunker_noir', 'signal_jaune'],
+    canon: ['court_compresse', 'silencieux_integre', 'double_canon_express', 'carabine_long'],
+    bouche: ['compensateur_fentes', 'frein_flash_hider', 'mini_silencieux', 'bouche_nue'],
+    chargeur: ['tambour_compact', 'stick_angle_30', 'double_couple', 'chargeur_court_15'],
+    crosse: ['fil_retractable', 'pliante_squelette', 'tampon_pdw', 'crosse_pleine_tactique'],
+    optique: ['mini_reflex', 'viseur_holo_crt', 'oculaire_rapide', 'sans_optique'],
+    accessoire: ['poignee_angulaire', 'poignee_verticale', 'combo_laser_lampe', 'aucun']
+  },
+  points: { bouche: [0, .046, .34], ejection: [.020, .050, .02], garde: [0, -.01, .14] } }, ARM), (b, o, m) => { b.sol = false;
+
+  // Thème de couleur & matériaux selon finition
+  const fin = o.finition || 'arc_orange';
+  let cPpal = '#d4d2c9', cSec = '#d94e18', cMetal = '#202226', cGrip = '#161719';
+  if (fin === 'survival_bronze') {
+    cPpal = '#584938'; cSec = '#7a5426'; cMetal = '#26282b'; cGrip = '#1f201d';
+  } else if (fin === 'bunker_noir') {
+    cPpal = '#1b1c1e'; cSec = '#b52222'; cMetal = '#111214'; cGrip = '#0d0d0f';
+  } else if (fin === 'signal_jaune') {
+    cPpal = '#222326'; cSec = '#dc9e12'; cMetal = '#17181a'; cGrip = '#101112';
+  }
+
+  const pPpal = m('acier', { couleur: cPpal, rugosite: .48, metal: .65 }),
+        pSec = m('peinture', { couleur: cSec, rugosite: .52 }),
+        pMetal = m('acier_noir', { couleur: cMetal, rugosite: .35, metal: .85 }),
+        pGrip = m('polymere', { couleur: cGrip, rugosite: .80 }),
+        pCuivre = m('laiton', { couleur: '#b86d2f', rugosite: .28, metal: .9 }),
+        pCartouche = m('laiton', { couleur: '#d4aa3b', rugosite: .22, metal: .95 }),
+        pLueurCyan = m('lueur', { couleur: '#14e0d0', intensite: 3.5 }),
+        pLueurOrange = m('lueur', { couleur: '#ff5500', intensite: 3 }),
+        pLueurVert = m('lueur', { couleur: '#22e842', intensite: 3.5 }),
+        pLueurRouge = m('lueur', { couleur: '#ff2020', intensite: 3 }),
+        pVerre = m('verre', { opacite: .28, couleur: '#507880' }),
+        pVerreAmbre = m('verre', { opacite: .55, couleur: '#c4821a' }),
+        pCaout = m('caoutchouc', { couleur: '#141415', rugosite: .9 });
+
+  const modCanon = o.canon || 'court_compresse',
+        modBouche = o.bouche || 'compensateur_fentes',
+        modChargeur = o.chargeur || 'tambour_compact',
+        modCrosse = o.crosse || 'fil_retractable',
+        modOptique = o.optique || 'mini_reflex',
+        modAccess = o.accessoire || 'poignee_angulaire';
+
+  // === 1. CARCASSE CENTRALE & BOÎTIER DE CULASSE (COMPACT SMG) ===
+  // Boîtier principal compact
+  b.boite(pPpal, .036, .056, .19, 0, .038, .01, { r: .003 });
+  b.boite(pMetal, .032, .026, .20, 0, .058, .015, { r: .002 });
+  // Flancs biseautés et plaques de renfort
+  b.boite(pSec, .038, .012, .14, 0, .046, .01, { r: .002 });
+  b.prisme(pMetal, [[-.08, .065], [.09, .065], [.10, .030], [-.08, .030]], .034, 0, 0, 0, { plan: 'zy', lisse: false });
+
+  // Rail Picatinny supérieur intégral
+  b.boite(pMetal, .026, .008, .21, 0, .074, .015, { r: .001 });
+  for (let i = 0; i < 12; i++) {
+    b.boite(pPpal, .028, .0025, .004, 0, .078, -.075 + i * .015, { r: 0 });
+  }
+
+  // Poignée pistolet ergonomique inclinée
+  b.groupe([0, -.050, -.015], [-0.22, 0, 0], bg => {
+    bg.boite(pGrip, .028, .085, .040, 0, 0, 0, { r: .006 });
+    // Plaques de préhension latérales et nervures
+    bg.boite(pSec, .030, .060, .028, 0, -.002, -.001, { r: .003 });
+    for (let j = 0; j < 5; j++) {
+      bg.boite(pMetal, .031, .003, .032, 0, -.025 + j * .011, 0, { r: .001 });
+    }
+    // Talon de chargeur / embase grip avec anneau dragonne
+    bg.boite(pMetal, .030, .010, .044, 0, -.044, 0, { r: .002 });
+    bg.tore(pMetal, .007, .002, 0, -.050, -.014, { vers: 'x+', seg: 8 });
+  });
+
+  // Pontet et queue de détente tactique droite
+  b.tuyau(pMetal, [[0, .010, -.005], [0, -.030, -.002], [0, -.032, .044], [0, .010, .048]], .003, { coude: .010, seg: 4 });
+  b.boite(pSec, .004, .022, .006, 0, -.012, .018, { rot: [0.15, 0, 0], r: .001 });
+
+  // Sélecteur de tir rotatif (SAFE, SEMI, BURST 1200)
+  b.cyl(pMetal, .007, .004, -.019, .035, -.015, { vers: 'x+', seg: 8 });
+  b.boite(pSec, .003, .004, .014, -.020, .037, -.015, { rot: [0, 0, 0.4], r: .001 });
+  b.cyl(pLueurRouge, .0018, .002, -.019, .043, -.018, { vers: 'x+', seg: 6 });
+  b.cyl(pLueurCyan, .0018, .002, -.019, .043, -.012, { vers: 'x+', seg: 6 });
+
+  // Fenêtre d'éjection droite et déflecteur
+  b.boite(pMetal, .004, .016, .042, .018, .056, .018, { r: .001 });
+  b.prisme(pCuivre, [[.006, -.008], [-.008, -.008], [-.002, .010]], .012, .020, .056, -.006, { plan: 'xy' });
+
+  // Culasse mobile animée (cycle ultra-rapide)
+  b.partie('culasse', [0, .056, 0], bc => {
+    bc.boite(pMetal, .018, .014, .040, .006, 0, .018, { r: .001 });
+    bc.cyl(pCuivre, .005, .018, .008, 0, .016, { vers: 'z+', seg: 6 });
+    // Levier d'armement latéral gauche moleté
+    bc.cyl(pMetal, .003, .016, -.024, .002, .012, { vers: 'x+', seg: 6 });
+    bc.cyl(pSec, .0055, .008, -.030, .002, .012, { vers: 'x+', seg: 8 });
+  }, 'tz');
+
+  // Puits de chargeur compact incliné
+  b.boite(pPpal, .034, .038, .048, 0, .008, .068, { r: .003 });
+  b.bague(pMetal, .018, .014, .006, 0, -.011, .068, { vers: 'y+', s: [.85, 1, 1.4], seg: 10 });
+  // Bouton de libération de chargeur surdimensionné
+  b.boite(pSec, .005, .010, .012, .018, .010, .062, { r: .001 });
+
+  // === 2. MODULE CHARGEUR (HAUTE CAPACITÉ / SPEED RELOAD) ===
+  b.partie('chargeur', [0, -.011, .068], bch => {
+    if (modChargeur === 'tambour_compact') {
+      // Tambour double galette 50 coups
+      bch.cyl(pMetal, .048, .044, 0, -.046, .005, { vers: 'x+', seg: 16 });
+      bch.cyl(pPpal, .042, .046, 0, -.046, .005, { vers: 'x+', seg: 16 });
+      // Face avant moletée avec jauge d'inspection ambrée
+      bch.cyl(pSec, .022, .006, 0, -.046, .030, { vers: 'z+', seg: 12 });
+      bch.cyl(pVerreAmbre, .028, .004, 0, -.046, -.019, { vers: 'z+', seg: 12 });
+      // Cartouches 9mm visibles dans la fente
+      for (let c = 0; c < 4; c++) {
+        const ang = -0.6 + c * 0.4;
+        bch.cyl(pCartouche, .004, .018, Math.cos(ang) * .028, -.046 + Math.sin(ang) * .028, -.018, { vers: 'z+', seg: 6 });
+      }
+      // Clé d'armement du ressort de tambour
+      bch.boite(pCuivre, .012, .026, .004, 0, -.046, .034, { r: .001 });
+    } else if (modChargeur === 'stick_angle_30') {
+      // Chargeur long courbe 30 coups type Vector / SMG tactique
+      bch.tuyau(pMetal, [[0, 0, 0], [0, -.070, -.008], [0, -.135, -.026]], [.014, .024], { coude: .04, seg: 6 });
+      bch.boite(pSec, .026, .012, .034, 0, -.140, -.028, { r: .002 });
+      // Fenêtre transparente latérale avec graduation
+      bch.boite(pVerreAmbre, .027, .070, .006, 0, -.070, -.008, { r: 0 });
+    } else if (modChargeur === 'double_couple') {
+      // Deux chargeurs droits liés par un clamp orange
+      for (const sg of [-1, 1]) {
+        bch.boite(pMetal, .016, .110, .030, sg * .014, -.050, -.002, { rot: [0.10, 0, 0], r: .002 });
+        bch.boite(pSec, .018, .008, .032, sg * .014, -.105, -.012, { r: .001 });
+      }
+      // Bride de couplage tactique et vis
+      bch.boite(pSec, .038, .022, .034, 0, -.045, -.002, { r: .002 });
+      bch.cyl(pMetal, .003, .040, 0, -.045, -.002, { vers: 'x+', seg: 6 });
+    } else { // chargeur_court_15
+      bch.boite(pMetal, .022, .050, .028, 0, -.020, 0, { rot: [0.08, 0, 0], r: .002 });
+      bch.boite(pSec, .026, .010, .032, 0, -.044, -.004, { r: .002 });
+    }
+  }, 'ty');
+
+  // === 3. GARDE-MAIN AVANT VENTILÉ (RETRO-FUTUR SHROUD) ===
+  const zGardeDeb = .10, zGardeFin = .19;
+  b.boite(pPpal, .034, .048, zGardeFin - zGardeDeb, 0, .040, (zGardeDeb + zGardeFin) / 2, { r: .003 });
+  b.boite(pMetal, .028, .006, zGardeFin - zGardeDeb, 0, .066, (zGardeDeb + zGardeFin) / 2, { r: .001 });
+  // Fentes de refroidissement latérales (M-LOK rétro)
+  for (let s = 0; s < 3; s++) {
+    const zs = zGardeDeb + .020 + s * .026;
+    b.boite(pMetal, .036, .006, .018, 0, .044, zs, { r: .001 });
+    b.boite(pCuivre, .035, .003, .012, 0, .032, zs, { r: 0 });
+  }
+  // Rail Picatinny inférieur pour accessoires
+  b.boite(pMetal, .022, .006, .070, 0, .014, .145, { r: .001 });
+
+  // === 4. MODULE CANON & CARÉNAGE ===
+  let zBouche = .22;
+  if (modCanon === 'silencieux_integre') {
+    // Énorme silencieux caréné intégral (façon MP5-SD / canon sous blindage)
+    zBouche = .29;
+    b.cyl(pMetal, .020, .140, 0, .044, .215, { vers: 'z+', seg: 14 });
+    // Manchon moleté strié et bagues thermiques
+    for (let k = 0; k < 6; k++) {
+      b.bague(pSec, .0215, .0198, .004, 0, .044, .160 + k * .020, { vers: 'z+', seg: 14 });
+    }
+    b.cyl(pCuivre, .016, .010, 0, .044, .285, { vers: 'z+', seg: 12 });
+  } else if (modCanon === 'double_canon_express') {
+    // Double canon vertical pour cadence démentielle
+    zBouche = .25;
+    b.cyl(pMetal, .008, .120, 0, .052, .190, { vers: 'z+', seg: 10 });
+    b.cyl(pMetal, .008, .120, 0, .036, .190, { vers: 'z+', seg: 10 });
+    // Bague de jumelage des tubes
+    b.boite(pSec, .022, .028, .018, 0, .044, .230, { r: .002 });
+    b.cyl(pLueurCyan, .004, .008, 0, .044, .230, { vers: 'x+', seg: 6 });
+  } else if (modCanon === 'carabine_long') {
+    // Canon carabine allongé précision
+    zBouche = .33;
+    b.cyl(pMetal, .009, .190, 0, .044, .235, { vers: 'z+', seg: 10 });
+    // Cannelures et bloc d'emprunt de gaz
+    b.boite(pPpal, .024, .018, .040, 0, .054, .240, { r: .002 });
+    b.cyl(pCuivre, .004, .080, 0, .058, .260, { vers: 'z+', seg: 6 });
+    b.bague(pSec, .012, .009, .008, 0, .044, .305, { vers: 'z+', seg: 10 });
+  } else { // court_compresse
+    zBouche = .22;
+    b.cyl(pMetal, .010, .080, 0, .044, .180, { vers: 'z+', seg: 10 });
+    b.bague(pSec, .013, .010, .008, 0, .044, .205, { vers: 'z+', seg: 10 });
+  }
+
+  // === 5. MODULE BOUCHE / FREIN / COMPENSATEUR ===
+  if (modCanon !== 'silencieux_integre') {
+    if (modBouche === 'compensateur_fentes') {
+      // Compensateur agressif relevé à 3 fentes
+      b.boite(pMetal, .018, .022, .028, 0, .045, zBouche + .014, { r: .002 });
+      for (let f = 0; f < 3; f++) {
+        b.boite(pSec, .020, .005, .004, 0, .054, zBouche + .006 + f * .008, { r: 0 });
+      }
+      b.cyl(pMetal, .005, .030, 0, .044, zBouche + .015, { vers: 'z+', seg: 8 });
+    } else if (modBouche === 'frein_flash_hider') {
+      // Cache-flamme en étoile cranté
+      b.cyl(pMetal, .012, .026, 0, .044, zBouche + .013, { vers: 'z+', seg: 12 });
+      for (let p = 0; p < 4; p++) {
+        b.boite(pSec, .003, .007, .016, Math.cos(p * PI/2) * .009, .044 + Math.sin(p * PI/2) * .009, zBouche + .018, { r: 0 });
+      }
+    } else if (modBouche === 'mini_silencieux') {
+      // Silencieux compact vissé
+      b.cyl(pMetal, .017, .065, 0, .044, zBouche + .0325, { vers: 'z+', seg: 12 });
+      b.bague(pSec, .018, .016, .012, 0, .044, zBouche + .010, { vers: 'z+', seg: 12 });
+      b.bague(pCuivre, .018, .016, .005, 0, .044, zBouche + .055, { vers: 'z+', seg: 12 });
+    } else { // bouche_nue
+      b.bague(pCuivre, .011, .0085, .010, 0, .044, zBouche + .005, { vers: 'z+', seg: 8 });
+    }
+  }
+
+  // === 6. MODULE CROSSE (COMPACT / TÉLESCOPIQUE / PDW) ===
+  const zArriere = -.085;
+  if (modCrosse === 'fil_retractable') {
+    // Tringle coulissante fil d'acier latérale et talon d'épaule
+    for (const sg of [-1, 1]) {
+      // Guide-tringle sur le boîtier
+      b.boite(pMetal, .006, .010, .080, sg * .019, .048, zArriere + .040, { r: .001 });
+      // Tringle télescopique
+      b.cyl(pCuivre, .0035, .160, sg * .019, .048, zArriere - .050, { vers: 'z+', seg: 6 });
+    }
+    // Plaque de crosse incurvée striée
+    b.boite(pMetal, .036, .070, .010, 0, .035, zArriere - .130, { r: .003 });
+    b.boite(pSec, .034, .055, .006, 0, .035, zArriere - .134, { r: .002 });
+    b.boite(pCaout, .032, .050, .006, 0, .035, zArriere - .137, { r: .001 });
+    // Verrou moleté de déverrouillage de crosse
+    b.cyl(pSec, .004, .012, 0, .062, zArriere - .005, { vers: 'y+', seg: 6 });
+  } else if (modCrosse === 'pliante_squelette') {
+    // Crosse squelette latérale repliée ou déployée
+    b.cyl(pMetal, .008, .035, -.018, .045, zArriere, { vers: 'y+', seg: 8 }); // Charnière
+    b.tuyau(pMetal, [[-.018, .052, zArriere], [-.012, .052, zArriere - .14], [-.008, .015, zArriere - .15], [-.015, .035, zArriere]], .005, { coude: .02, seg: 5 });
+    b.boite(pSec, .010, .060, .012, -.010, .035, zArriere - .150, { r: .002 });
+  } else if (modCrosse === 'crosse_pleine_tactique') {
+    // Crosse composite pleine tactique avec appui-joue
+    b.boite(pPpal, .032, .065, .130, 0, .025, zArriere - .065, { r: .005 });
+    b.boite(pSec, .028, .020, .080, 0, .062, zArriere - .055, { r: .004 }); // Appui-joue
+    b.boite(pCaout, .032, .068, .014, 0, .025, zArriere - .132, { r: .003 }); // Sabot
+    b.cyl(pMetal, .006, .034, 0, .015, zArriere - .090, { vers: 'x+', seg: 6 }); // Passe-sangle
+  } else { // tampon_pdw
+    // Bouchon arrière compact / tube buffer minimal avec anneau grenadière
+    b.cyl(pMetal, .014, .025, 0, .050, zArriere - .0125, { vers: 'z+', seg: 10 });
+    b.tore(pCuivre, .010, .003, 0, .050, zArriere - .025, { vers: 'x+', seg: 8 });
+    b.boite(pSec, .026, .016, .006, 0, .022, zArriere - .003, { r: .001 });
+  }
+
+  // === 7. MODULE OPTIQUE DE VISÉE ===
+  const zOpt = .030;
+  if (modOptique === 'mini_reflex') {
+    // Viseur point rouge compact (Micro RMR)
+    b.boite(pMetal, .024, .008, .036, 0, .082, zOpt, { r: .001 }); // Embase
+    // Cadre de lentille ultra-fin
+    b.boite(pMetal, .024, .022, .004, 0, .095, zOpt + .014, { r: .001 });
+    b.boite(pMetal, .024, .022, .004, 0, .095, zOpt - .014, { r: .001 });
+    b.boite(pMetal, .004, .022, .028, -.010, .095, zOpt, { r: .001 });
+    b.boite(pMetal, .004, .022, .028, .010, .095, zOpt, { r: .001 });
+    // Lentille teintée
+    b.boite(pVerre, .018, .018, .002, 0, .095, zOpt, { r: 0 });
+    // Réticule point rouge holographique flottant
+    b.sphere(pLueurRouge, .0025, 0, .095, zOpt, { seg: 6, seg2: 4 });
+    // Capuchon de pile bouton latérale
+    b.cyl(pSec, .006, .004, .013, .084, zOpt, { vers: 'x+', seg: 8 });
+  } else if (modOptique === 'viseur_holo_crt') {
+    // Micro écran cathodique CRT rétro-futuriste
+    b.boite(pMetal, .026, .028, .046, 0, .092, zOpt, { r: .003 });
+    b.cyl(pSec, .011, .006, 0, .092, zOpt - .024, { vers: 'z+', seg: 12 });
+    // Lentille phosphore vert bombée
+    b.sphere(pLueurVert, .009, 0, .092, zOpt - .024, { vers: 'z-', phi0: PI*0.6, seg: 8, seg2: 6 });
+    // Câblage spirale et potentiomètres
+    b.tuyau(pCuivre, [[.014, .085, zOpt - .010], [.018, .078, zOpt], [.015, .065, zOpt + .010]], .002, { coude: .008, seg: 4 });
+    b.cyl(pSec, .003, .003, -.014, .095, zOpt, { vers: 'x+', seg: 6 });
+  } else if (modOptique === 'oculaire_rapide') {
+    // Œilleton Ghost Ring combat rapide
+    b.boite(pMetal, .020, .014, .010, 0, .085, -.050, { r: .001 });
+    b.tore(pMetal, .008, .002, 0, .092, -.050, { vers: 'z+', seg: 10 });
+    b.cyl(pLueurVert, .0015, .002, 0, .092, -.050, { vers: 'z+', seg: 6 });
+    // Guidon avant surélevé avec point luminescent
+    b.boite(pMetal, .012, .018, .008, 0, .086, .170, { r: .001 });
+    b.cyl(pLueurVert, .0015, .003, 0, .093, .170, { vers: 'z+', seg: 6 });
+  } else { // sans_optique
+    // Mires pliantes discrètes
+    b.boite(pMetal, .014, .006, .015, 0, .081, -.060, { r: .001 });
+    b.boite(pMetal, .014, .006, .015, 0, .081, .170, { r: .001 });
+  }
+
+  // === 8. MODULE ACCESSOIRE AVANT (GRIP / LASER) ===
+  if (modAccess === 'poignee_angulaire') {
+    // Poignée inclinée AFG sous le garde-main pour tir rapide
+    b.prisme(pGrip, [[.115, .012], [.175, .012], [.170, -.025], [.125, -.005]], .024, 0, 0, 0, { plan: 'zy', lisse: false });
+    b.boite(pSec, .026, .004, .040, 0, .008, .145, { r: .001 });
+    // Stries de préhension
+    for (let g = 0; g < 4; g++) {
+      b.boite(pMetal, .025, .002, .004, 0, -.005 - g * .004, .135 + g * .008, { r: 0 });
+    }
+  } else if (modAccess === 'poignee_verticale') {
+    // Poignée verticale courte tactique
+    b.cyl(pGrip, .012, .060, 0, -.025, .145, { vers: 'y+', seg: 10 });
+    for (let v = 0; v < 4; v++) {
+      b.bague(pSec, .013, .0115, .003, 0, -.040 + v * .010, .145, { vers: 'y+', seg: 10 });
+    }
+    b.boite(pMetal, .024, .010, .025, 0, .008, .145, { r: .001 }); // Verrou rail
+  } else if (modAccess === 'combo_laser_lampe') {
+    // Boîtier PEQ déporté sur rail latéral droit
+    b.boite(pMetal, .016, .018, .050, .026, .045, .145, { r: .002 });
+    b.boite(pSec, .017, .008, .030, .026, .045, .145, { r: .001 });
+    // Lentille torche LED
+    b.cyl(pLueurCyan, .005, .004, .026, .050, .170, { vers: 'z+', seg: 8 });
+    // Diode laser de visée
+    b.cyl(pLueurRouge, .0025, .004, .026, .040, .170, { vers: 'z+', seg: 6 });
+    // Bouton poussoir déporté
+    b.cyl(pCuivre, .003, .003, .035, .045, .135, { vers: 'x+', seg: 6 });
+  }
+
+  // === 9. MARQUAGES INDUSTRIELS & STENCILS ARC-9 ===
+  b.plaque({ t: 'ARC-9 // WASP', style: 'pochoir', couleur: '#18191b' }, .036, .006, .019, .046, .02, { rot: [0, PI/2, 0] });
+  b.plaque({ t: 'AUTO 1200 RPM', style: 'pochoir', couleur: '#d94e18' }, .036, .004, -.019, .046, .02, { rot: [0, -PI/2, 0] });
+  b.plaque({ t: '9x19MM SUB', style: 'pochoir', couleur: '#8a8e94' }, .026, .004, .018, .006, .068, { rot: [0, PI/2, 0] });
+});
+
+// ============================================================================
+// === ARMES MODERNES TACTIQUES (MÊME NIVEAU DE DÉTAIL ET PERSONNALISATION M4A1) ===
+// ============================================================================
+
+// === 1. FUSIL À POMPE M870 TACTICAL ===
+E('m870', Object.assign({ titre: 'Fusil à pompe M870 Tactical', univers: [GM, TK], parties: ['pompe'],
+  options: {
+    crosse: ['tactique_m4', 'magpul_sga', 'compact_pgo'],
+    optique: ['eotech', 'point_rouge_t1', 'ghost_ring'],
+    choke: ['breacher_tactique', 'silencieux_salvo12', 'standard'],
+    porte_cartouches: [true, false],
+    lampe: [true, false]
+  },
+  points: { bouche: [0, .068, .66], ejection: [-.022, .065, .06], garde: [0, .036, .35] } }, ARM), (b, o, m) => { b.sol = false;
+
+  const ac = m('acier_noir', { couleur: '#1c1d1f', rugosite: .36 }),
+        al = m('acier', { couleur: '#282a2d', rugosite: .38 }),
+        po = m('polymere', { couleur: '#1a1a19', rugosite: .74 }),
+        ca = m('caoutchouc', { couleur: '#121213', rugosite: .9 }),
+        me = m('acier', { couleur: '#424548', rugosite: .3 }),
+        la = m('laiton', { couleur: '#b86d2f', rugosite: .25, metal: .95 }),
+        pRouge = m('peinture', { couleur: '#b82018', rugosite: .5 }),
+        pVerre = m('verre', { opacite: .3, couleur: '#507880' }),
+        pLueurR = m('lueur', { couleur: '#ff1818', intensite: 3.5 });
+
+  const modCrosse = o.crosse || 'tactique_m4',
+        modOptique = o.optique || 'eotech',
+        modChoke = o.choke || 'breacher_tactique';
+
+  // === 1. CARCASSE ACIER LOURDE (RECEIVER) ===
+  b.boite(ac, .038, .064, .24, 0, .056, .035, { r: .005 });
+  b.boite(al, .036, .012, .24, 0, .084, .035, { r: .002 }); // Dessus profilé
+
+  // Fenêtre d'éjection droite & palette élévatrice inférieure
+  b.boite(al, .004, .026, .072, .019, .064, .050, { r: .002 });
+  b.boite(me, .016, .008, .065, .015, .064, .050, { r: .001 }); // Culasse acier chromé
+  b.boite(me, .022, .006, .075, 0, .026, .055, { r: .001 }); // Palette élévatrice
+
+  // Pontet et bloc détente
+  b.boite(al, .034, .018, .085, 0, .020, .010, { r: .002 });
+  b.tuyau(ac, [[0, .016, -.005], [0, -.014, .005], [0, -.014, .055], [0, .016, .065]], .003, { coude: .010, seg: 5 });
+  b.tuyau(me, [[0, .016, .026], [0, .004, .022], [0, -.004, .028]], .003, { coude: .010, seg: 4 }); // Détente
+  b.cyl(pRouge, .0035, .004, -.018, .016, .004, { vers: 'x+', seg: 6 }); // Poussoir sécurité cross-bolt
+
+  // === 2. RAIL SUPÉRIEUR PICATINNY & OPTIQUE ===
+  b.boite(al, .026, .008, .16, 0, .092, .035, { r: .001 });
+  for (let i = 0; i < 9; i++) {
+    b.boite(ac, .028, .0025, .005, 0, .096, -.025 + i * .015, { r: 0 });
+  }
+
+  // Optique moderne
+  if (modOptique === 'eotech') {
+    b.boite(al, .028, .010, .060, 0, .100, .030, { r: .001 });
+    b.boite(al, .032, .032, .056, 0, .120, .030, { r: .003 });
+    b.boite(po, .034, .034, .040, 0, .121, .032, { r: .002 }); // Capot de protection
+    b.boite(pVerre, .022, .022, .003, 0, .120, .030, { r: 0 });
+    b.sphere(pLueurR, .003, 0, .120, .030, { seg: 6, seg2: 4 });
+  } else if (modOptique === 'point_rouge_t1') {
+    b.boite(al, .024, .016, .036, 0, .104, .030, { r: .001 }); // Embase haute
+    b.cyl(al, .015, .054, 0, .122, .030, { vers: 'z+', seg: 12 });
+    b.cyl(po, .007, .005, .014, .122, .030, { vers: 'x+', seg: 8 }); // Tourelle
+    b.cyl(pVerre, .012, .002, 0, .122, .055, { vers: 'z+', seg: 10 });
+    b.sphere(pLueurR, .0025, 0, .122, .030, { seg: 6, seg2: 4 });
+  } else { // ghost_ring
+    b.tore(al, .009, .0022, 0, .102, -.035, { vers: 'z+', seg: 10 });
+    b.boite(al, .016, .014, .008, 0, .096, -.035, { r: .001 });
+    // Guidon avant tactical
+    b.boite(al, .012, .016, .010, 0, .086, .600, { r: .001 });
+    b.cyl(pLueurR, .002, .004, 0, .091, .600, { vers: 'z+', seg: 6 });
+  }
+
+  // === 3. PORTE-CARTOUCHES LATÉRAL (SIDE SADDLE 6 COUPS) ===
+  if (o.porte_cartouches !== false) {
+    b.boite(po, .008, .044, .125, -.023, .058, .040, { r: .002 });
+    for (let c = 0; c < 6; c++) {
+      const zc = -.010 + c * .020;
+      b.cyl(pRouge, .0095, .054, -.029, .058, zc, { vers: 'y+', seg: 8 });
+      b.cyl(la, .010, .014, -.029, .081, zc, { vers: 'y+', seg: 8 });
+    }
+  }
+
+  // === 4. CANON 12 GAUGE & TUBE MAGASIN LONG (6+1 COUPS) ===
+  // Canon lourd 18.5"
+  b.cyl(ac, .012, .54, 0, .068, .36, { vers: 'z+', seg: 12 });
+  // Tube magasin long
+  b.cyl(al, .013, .48, 0, .040, .33, { vers: 'z+', seg: 10 });
+  b.cyl(al, .0145, .025, 0, .040, .565, { vers: 'z+', seg: 10 }); // Bouchon magasin moleté
+
+  // Bouclier thermique ventilé perforé (Heat Shield)
+  b.cyl(al, .016, .26, 0, .068, .27, { vers: 'z+', seg: 12, theta0: -PI*0.75, thetaL: PI*1.5 });
+  for (let h = 0; h < 6; h++) {
+    b.boite(al, .033, .003, .014, 0, .082, .17 + h * .035, { r: 0 });
+  }
+
+  // Bride de canon / magasin (Barrel Clamp) avec rail lampe
+  b.boite(al, .030, .038, .016, 0, .054, .520, { r: .002 });
+  b.cyl(me, .003, .034, 0, .054, .520, { vers: 'x+', seg: 6 });
+
+  // Lampe tactique déportée
+  if (o.lampe !== false) {
+    b.boite(al, .010, .012, .025, .022, .054, .520, { r: .001 });
+    b.cyl(al, .011, .075, .030, .054, .530, { vers: 'z+', seg: 10 });
+    b.cyl(m('lueur', { couleur: '#eef8ff', intensite: 4 }), .008, .004, .030, .054, .568, { vers: 'z+', seg: 8 });
+  }
+
+  // === 5. EMBOUT / CHOKE TACTIQUE ===
+  const zBouche = .63;
+  if (modChoke === 'breacher_tactique') {
+    b.cyl(ac, .014, .045, 0, .068, zBouche + .0225, { vers: 'z+', seg: 12 });
+    // Dents brise-vitre crantées
+    for (let d = 0; d < 6; d++) {
+      const ad = d * PI / 3;
+      b.boite(me, .003, .003, .008, Math.cos(ad) * .011, .068 + Math.sin(ad) * .011, zBouche + .046, { r: 0 });
+    }
+    // Évents de décompression
+    for (let e = 0; e < 3; e++) b.boite(al, .029, .004, .006, 0, .068, zBouche + .012 + e * .010, { r: 0 });
+  } else if (modChoke === 'silencieux_salvo12') {
+    // Silencieux rectangulaire SilencerCo Salvo 12
+    b.boite(al, .038, .055, .160, 0, .068, zBouche + .080, { r: .004 });
+    b.boite(ac, .036, .010, .155, 0, .092, zBouche + .080, { r: .002 });
+    b.cyl(me, .004, .042, 0, .068, zBouche + .030, { vers: 'x+', seg: 6 });
+  } else { // standard
+    b.cyl(al, .013, .015, 0, .068, zBouche + .0075, { vers: 'z+', seg: 10 });
+  }
+
+  // === 6. POMPE D'ARMEMENT MOBILE ANIMÉE ===
+  b.partie('pompe', [0, .040, .35], bp => {
+    // Tringles de commande doubles en acier
+    for (const sx of [-1, 1]) {
+      bp.boite(me, .003, .006, .18, sx * .017, .016, -.05, { r: 0 });
+    }
+    // Fût de pompe Magpul MOE nervuré
+    bp.tour(po, [[.014, -.090], [.024, -.082], [.026, .082], [.014, .090]], 0, 0, 0, { vers: 'z+', seg: 12, ferme: true });
+    for (let r = 0; r < 7; r++) {
+      bp.bague(ac, .0275, .025, .006, 0, 0, -.060 + r * .020, { vers: 'z+', seg: 12 });
+    }
+    // Mini rail sous la pompe
+    bp.boite(al, .020, .005, .080, 0, -.026, 0, { r: .001 });
+  }, 'tz');
+
+  // === 7. MODULE CROSSE TACTIQUE ===
+  const zArr = -.085;
+  if (modCrosse === 'tactique_m4') {
+    // Poignée pistolet ergonomique + tube buffer M4 + crosse Magpul CTR
+    b.groupe([0, -.020, zArr + .04], [-0.22, 0, 0], bg => {
+      bg.boite(po, .030, .090, .042, 0, -.035, 0, { r: .006 });
+      bg.boite(ca, .031, .010, .046, 0, -.080, 0, { r: .002 });
+    });
+    // Tube buffer métallique
+    b.cyl(al, .015, .170, 0, .044, zArr - .085, { vers: 'z+', seg: 10 });
+    // Crosse télescopique Magpul CTR
+    b.boite(po, .034, .080, .130, 0, .025, zArr - .110, { r: .005 });
+    b.boite(ca, .036, .085, .014, 0, .025, zArr - .175, { r: .003 }); // Sabot caoutchouc
+    b.tuyau(po, [[0, -.010, zArr - .05], [0, -.010, zArr - .15]], .006, { seg: 4 });
+  } else if (modCrosse === 'magpul_sga') {
+    // Crosse polymère monobloc Magpul SGA
+    b.loft(po, [
+      { y: .045, rx: .018, rz: .030, dz: zArr, n: 2.3 },
+      { y: .020, rx: .017, rz: .032, dz: zArr - .06, n: 2.3 },
+      { y: -.020, rx: .016, rz: .038, dz: zArr - .12, n: 2.2 },
+      { y: -.040, rx: .018, rz: .050, dz: zArr - .20, n: 2.3 }
+    ], 0, 0, 0, { seg: 12 });
+    b.boite(ca, .038, .110, .015, 0, -.010, zArr - .208, { r: .004 });
+  } else { // compact_pgo
+    // Poignée PGO (Pistol Grip Only) compacte pour le bréchage
+    b.groupe([0, -.010, zArr + .03], [-0.35, 0, 0], bg => {
+      bg.boite(po, .032, .085, .044, 0, -.035, 0, { r: .007 });
+      bg.boite(ca, .033, .012, .048, 0, -.078, 0, { r: .002 });
+      bg.tore(me, .009, .0025, 0, -.082, -.015, { vers: 'x+', seg: 8 });
+    });
+  }
+
+  // === 8. MARQUAGES RÉALISTES REMINGTON ===
+  b.plaque({ t: 'REMINGTON 870 TACTICAL', style: 'pochoir', couleur: '#7a8088' }, .046, .005, -.020, .068, .040, { rot: [0, -PI/2, 0] });
+  b.plaque({ t: '12 GA 2 3/4 OR 3 IN', style: 'pochoir', couleur: '#7a8088' }, .036, .0035, -.020, .058, .040, { rot: [0, -PI/2, 0] });
+});
+
+// === 2. FUSIL DE PRÉCISION AWP TACTICAL ===
+E('awp', Object.assign({ titre: 'Sniper AWP Tactical', univers: [GM, TK], parties: ['culasse'],
+  options: {
+    finition: ['vert_od', 'noir_tactique', 'desert_fde'],
+    silencieux: [false, true],
+    bipied: [true, false],
+    lunette: ['sniper_5_25x', 'optique_thermique']
+  },
+  points: { bouche: [0, .078, .86], ejection: [.024, .078, .05], garde: [0, .035, .32] } }, ARM), (b, o, m) => { b.sol = false;
+
+  const fin = o.finition || 'vert_od';
+  let cChassis = '#3a4435'; // OD Green standard Accuracy International
+  if (fin === 'noir_tactique') cChassis = '#1d1e20';
+  else if (fin === 'desert_fde') cChassis = '#877054';
+
+  const pChassis = m('polymere', { couleur: cChassis, rugosite: .68 }),
+        ac = m('acier_noir', { couleur: '#1a1b1d', rugosite: .35, metal: .85 }),
+        al = m('acier', { couleur: '#2d3034', rugosite: .38 }),
+        me = m('acier', { couleur: '#55585c', rugosite: .28, metal: .9 }),
+        ca = m('caoutchouc', { couleur: '#111213', rugosite: .92 }),
+        pVerre = m('verre', { opacite: .28, couleur: '#426875' }),
+        pLueurV = m('lueur', { couleur: '#10e040', intensite: 3.5 });
+
+  // === 1. CHÂSSIS INTÉGRAL ALUMINIUM / POLYMÈRE AI AVEC POIGNÉE THUMBHOLE ===
+  // Poutre centrale
+  b.boite(pChassis, .042, .060, .38, 0, .035, .15, { r: .005 });
+  // Garde-main avant étendu
+  b.boite(pChassis, .040, .046, .24, 0, .042, .38, { r: .004 });
+  // Poignée trou de pouce (Thumbhole stock)
+  b.prisme(pChassis, [[-.08, .06], [-.36, .06], [-.36, -.05], [-.26, -.06], [-.12, -.06], [-.08, .01]], .040, 0, 0, 0, { plan: 'zy', lisse: true });
+  // Évidement pour le pouce
+  b.cyl(m('acier_noir'), .024, .044, 0, .005, -.14, { vers: 'x+', seg: 12 });
+  // Appui-joue réglable avec molettes
+  b.boite(pChassis, .038, .026, .11, 0, .080, -.23, { r: .004 });
+  b.cyl(me, .005, .042, 0, .080, -.20, { vers: 'x+', seg: 8 });
+  b.cyl(me, .005, .042, 0, .080, -.26, { vers: 'x+', seg: 8 });
+  // Sabot amortisseur avec cales d'épaisseur
+  b.boite(al, .038, .100, .012, 0, .005, -.366, { r: .002 });
+  b.boite(ca, .040, .108, .016, 0, .005, -.380, { r: .004 });
+
+  // Pontet élargi hiver (gants) & détente match
+  b.tuyau(al, [[0, .020, -.03], [0, -.032, -.02], [0, -.032, .045], [0, .015, .055]], .0035, { coude: .012, seg: 5 });
+  b.tuyau(me, [[0, .016, .015], [0, .002, .010], [0, -.008, .018]], .003, { coude: .012, seg: 5 });
+
+  // === 2. BOÎTIER DE CULASSE ACIER & VERROU CYLINDRIQUE MOBILE ===
+  b.cyl(ac, .018, .24, 0, .078, .05, { vers: 'z+', seg: 12 });
+  b.boite(ac, .036, .024, .24, 0, .072, .05, { r: .003 });
+  b.boite(al, .005, .022, .068, .018, .080, .05, { r: .001 }); // Fenêtre d'éjection
+
+  // Verrou mobile animé (culasse)
+  b.partie('culasse', [0, .078, -.04], bc => {
+    bc.cyl(me, .013, .16, 0, 0, .04, { vers: 'z+', seg: 10 });
+    // Cannelures hélicoïdales de culasse
+    for (let c = 0; c < 3; c++) {
+      bc.boite(ac, .027, .003, .10, 0, 0, .04, { rot: [0, 0, c * PI / 3], r: 0 });
+    }
+    // Levier de culasse coudé avec boule de préhension
+    bc.tuyau(me, [[0, 0, -.04], [.025, 0, -.04], [.042, -.025, -.045]], .0045, { coude: .01, seg: 6 });
+    bc.sphere(pChassis, .011, .042, -.025, -.045, { seg: 8, seg2: 6 });
+    // Percuteur arrière avec témoin d'armement rouge
+    bc.cyl(al, .009, .018, 0, 0, -.049, { vers: 'z+', seg: 8 });
+    bc.sphere(m('lueur', { couleur: '#ff2020', intensite: 3 }), .0025, 0, 0, -.058, { seg: 6, seg2: 4 });
+  }, 'tz');
+
+  // Chargeur amovible AWP 10 coups (.338 Lapua / .308)
+  b.boite(ac, .026, .075, .080, 0, -.005, .065, { r: .002 });
+  b.boite(al, .028, .006, .084, 0, -.043, .065, { r: .002 }); // Talon
+  b.boite(me, .006, .014, .008, 0, .008, .022, { r: .001 }); // Levier d'éjection chargeur
+
+  // === 3. CANON LOURD MATCH FLÛTÉ & FREIN DE BOUCHE ===
+  let zBouche = .82;
+  b.cyl(ac, .0145, .50, 0, .078, .55, { vers: 'z+', seg: 12 });
+  // Cannelures de refroidissement longitudinales
+  for (let f = 0; f < 4; f++) {
+    b.boite(al, .030, .002, .32, 0, .078, .52, { rot: [0, 0, f * PI / 4], r: 0 });
+  }
+
+  // Frein de bouche double chambre ou silencieux sniper
+  if (o.silencieux) {
+    b.cyl(ac, .021, .18, 0, .078, zBouche + .09, { vers: 'z+', seg: 14 });
+    b.bague(me, .022, .019, .010, 0, .078, zBouche + .015, { vers: 'z+', seg: 12 });
+    b.bague(al, .022, .019, .008, 0, .078, zBouche + .165, { vers: 'z+', seg: 12 });
+  } else {
+    // Frein de bouche AI double chambre
+    b.cyl(ac, .016, .050, 0, .078, zBouche + .025, { vers: 'z+', seg: 12 });
+    for (let ch = 0; ch < 2; ch++) {
+      b.boite(al, .036, .010, .012, 0, .078, zBouche + .016 + ch * .018, { r: 0 });
+    }
+  }
+
+  // === 4. RAIL PICATINNY SUPÉRIEUR & LUNETTE TACTIQUE ===
+  b.boite(al, .028, .010, .22, 0, .095, .05, { r: .001 });
+  for (let i = 0; i < 14; i++) {
+    b.boite(ac, .030, .0025, .005, 0, .100, -.045 + i * .015, { r: 0 });
+  }
+
+  if (o.lunette === 'optique_thermique') {
+    // Viseur thermique militaire lourd
+    b.boite(ac, .042, .044, .16, 0, .124, .05, { r: .003 });
+    b.cyl(al, .022, .030, 0, .124, .145, { vers: 'z+', seg: 12 });
+    b.cyl(pVerre, .018, .002, 0, .124, .160, { vers: 'z+', seg: 10 });
+    b.sphere(pLueurV, .004, 0, .124, .05, { seg: 6, seg2: 4 });
+  } else { // sniper_5_25x (Schmidt & Bender 5-25x56)
+    // Embase monobloc haute 34mm avec colliers
+    for (const zc of [-.01, .11]) {
+      b.boite(al, .036, .018, .018, 0, .108, zc, { r: .001 });
+      b.tore(ac, .018, .003, 0, .126, zc, { vers: 'z+', seg: 12 });
+      b.cyl(me, .0025, .038, 0, .126, zc, { vers: 'x+', seg: 6 }); // Vis colliers
+    }
+    // Tube central 34mm
+    b.cyl(ac, .016, .28, 0, .126, .05, { vers: 'z+', seg: 12 });
+    // Cloche objectif avant 56mm
+    b.tour(ac, [[.016, 0], [.028, .05], [.028, .10]], 0, .126, .14, { vers: 'z+', seg: 14 });
+    b.cyl(pVerre, .025, .002, 0, .126, .238, { vers: 'z+', seg: 12 });
+    // Oculaire arrière avec bague de zoom
+    b.tour(ac, [[.016, 0], [.022, -.03], [.022, -.08]], 0, .126, -.04, { vers: 'z+', seg: 14 });
+    b.bague(ca, .023, .020, .014, 0, .126, -.075, { vers: 'z+', seg: 12 });
+    b.cyl(pVerre, .019, .002, 0, .126, -.118, { vers: 'z+', seg: 12 });
+    // Tourelles d'élévation & dérive micrométriques
+    b.cyl(al, .011, .014, 0, .147, .05, { vers: 'y+', seg: 10 }); // Élévation
+    b.cyl(al, .011, .014, .021, .126, .05, { vers: 'x+', seg: 10 }); // Dérive
+    b.cyl(al, .009, .012, -.020, .126, .05, { vers: 'x+', seg: 8 }); // Parallaxe
+  }
+
+  // === 5. BIPIED HARRIS DÉPLOYÉ ===
+  if (o.bipied !== false) {
+    b.boite(al, .026, .016, .030, 0, .014, .44, { r: .002 }); // Montage pivot
+    for (const sx of [-1, 1]) {
+      // Jambes télescopiques inclinées
+      b.tuyau(ac, [[sx * .012, .012, .44], [sx * .085, -.14, .47]], .0055, { seg: 6 });
+      b.cyl(ca, .009, .018, sx * .085, -.145, .47, { vers: 'y+', seg: 8 }); // Patin
+      // Ressort de rappel Harris
+      b.cyl(me, .003, .060, sx * .035, -.050, .45, { rot: [0, 0, sx * 0.45], seg: 6 });
+    }
+  }
+
+  // === 6. MARQUAGES RÉALISTES ACCURACY INTERNATIONAL ===
+  b.plaque({ t: 'ACCURACY INTL // AWP', style: 'pochoir', couleur: '#1c1e20' }, .046, .006, -.022, .038, .12, { rot: [0, -PI/2, 0] });
+  b.plaque({ t: 'CAL .338 LAPUA MAG', style: 'pochoir', couleur: '#1c1e20' }, .042, .004, -.022, .028, .12, { rot: [0, -PI/2, 0] });
+});
+
+// === 3. PISTOLET-MITRAILLEUR MP5 TACTICAL ===
+E('mp5', Object.assign({ titre: 'Pistolet-mitrailleur MP5 Tactical', univers: [GM, TK], parties: ['culasse', 'chargeur'],
+  options: {
+    crosse: ['retractable_a3', 'pleine_a2', 'sans_crosse'],
+    optique: ['aimpoint_t2', 'eotech', 'mire_tambour'],
+    garde_main: ['rail_kac_grip', 'surefire_lampe', 'standard_slim'],
+    silencieux: [false, true],
+    double_chargeur: [false, true]
+  },
+  points: { bouche: [0, .048, .36], ejection: [.020, .050, .04], garde: [0, .005, .16] } }, ARM), (b, o, m) => { b.sol = false;
+
+  const ac = m('acier_noir', { couleur: '#18191b', rugosite: .32, metal: .85 }),
+        al = m('acier', { couleur: '#25272a', rugosite: .38 }),
+        po = m('polymere', { couleur: '#151516', rugosite: .74 }),
+        me = m('acier', { couleur: '#484b50', rugosite: .28, metal: .9 }),
+        ca = m('caoutchouc', { couleur: '#101011', rugosite: .92 }),
+        pVerre = m('verre', { opacite: .3, couleur: '#426875' }),
+        pLueurR = m('lueur', { couleur: '#ff1818', intensite: 3.5 });
+
+  const modCrosse = o.crosse || 'retractable_a3',
+        modOptique = o.optique || 'aimpoint_t2',
+        modGarde = o.garde_main || 'rail_kac_grip';
+
+  // === 1. CARCASSE EN TÔLE D'ACIER EMBOUTIE & TUBE D'ARMEMENT MP5 ===
+  // Boîtier supérieur cylindrique embouti
+  b.cyl(ac, .016, .22, 0, .048, .02, { vers: 'z+', seg: 12 });
+  // Tube de guidage du levier d'armement au-dessus du canon
+  b.cyl(ac, .011, .19, 0, .070, .08, { vers: 'z+', seg: 10 });
+  b.boite(ac, .030, .032, .20, 0, .042, .01, { r: .003 });
+
+  // Encoche de verrouillage du levier "HK Slap"
+  b.boite(al, .005, .012, .010, -.012, .074, .165, { r: 0 });
+
+  // Fenêtre d'éjection droite et déflecteur
+  b.boite(al, .004, .018, .046, .016, .048, .035, { r: .001 });
+  b.boite(me, .012, .014, .040, .012, .048, .035, { r: .001 }); // Culasse à galets chromée
+
+  // Culasse mobile animée
+  b.partie('culasse', [0, .070, 0], bc => {
+    // Levier d'armement incliné vers le haut gauche
+    bc.tuyau(me, [[0, 0, .14], [-.018, .006, .14], [-.028, .012, .14]], .0035, { coude: .006, seg: 4 });
+    bc.cyl(po, .0055, .014, -.028, .012, .14, { vers: 'y+', seg: 8 });
+  }, 'tz');
+
+  // Bloc poignée / détente Navy SEF polymère
+  b.boite(po, .032, .038, .12, 0, .015, -.01, { r: .003 });
+  b.groupe([0, -.035, -.025], [-0.26, 0, 0], bg => {
+    bg.boite(po, .028, .085, .040, 0, 0, 0, { r: .006 });
+    bg.boite(ca, .029, .008, .044, 0, -.044, 0, { r: .002 });
+  });
+
+  // Pontet et queue de détente
+  b.tuyau(po, [[0, .010, -.015], [0, -.024, -.008], [0, -.024, .038], [0, .010, .045]], .003, { coude: .010, seg: 5 });
+  b.tuyau(me, [[0, .010, .015], [0, -.002, .010], [0, -.010, .016]], .003, { coude: .010, seg: 4 });
+
+  // Sélecteur de tir avec pictogrammes balle blanc / rouge
+  b.cyl(me, .006, .003, -.017, .024, -.015, { vers: 'x+', seg: 8 });
+  b.boite(po, .003, .004, .014, -.018, .026, -.015, { rot: [0, 0, 0.3], r: .001 });
+
+  // === 2. CHARGEUR BANANE 9MM COURBÉ HAUTE CAPACITÉ ===
+  b.partie('chargeur', [0, .002, .065], bch => {
+    const courbMag = [
+      { y: 0, rx: .011, rz: .022, dz: 0, n: 2.5 },
+      { y: -.045, rx: .011, rz: .022, dz: .004, n: 2.5 },
+      { y: -.090, rx: .011, rz: .022, dz: .012, n: 2.5 },
+      { y: -.135, rx: .011, rz: .022, dz: .024, n: 2.5 }
+    ];
+    if (o.double_chargeur) {
+      for (const sx of [-1, 1]) {
+        bch.groupe([sx * .014, 0, 0], [0, 0, 0], bg => {
+          bg.loft(ac, courbMag, 0, 0, 0, { seg: 10 });
+          bg.boite(al, .022, .006, .046, 0, -.138, .024, { r: .002 });
+        });
+      }
+      // Pince de couplage métallique
+      bch.boite(al, .038, .024, .040, 0, -.065, .008, { r: .002 });
+      bch.cyl(me, .003, .040, 0, -.065, .008, { vers: 'x+', seg: 6 });
+    } else {
+      bch.loft(ac, courbMag, 0, 0, 0, { seg: 10 });
+      bch.boite(al, .022, .006, .046, 0, -.138, .024, { r: .002 });
+      // Nervures de renfort transversales
+      for (let n = 0; n < 3; n++) {
+        bch.boite(al, .023, .002, .030, 0, -.035 - n * .035, .003 + n * .007, { r: 0 });
+      }
+    }
+  }, 'ty');
+
+  // Puits de chargeur droit et verrou paddle
+  b.boite(ac, .032, .035, .042, 0, .010, .065, { r: .002 });
+  b.boite(me, .004, .014, .008, 0, -.002, .042, { r: .001 }); // Palette levier
+
+  // === 3. GARDE-MAIN MODERNE / RAIL / LAMPE ===
+  const zGarde = .16;
+  if (modGarde === 'rail_kac_grip') {
+    // Garde-main tri-rail KAC RAS avec couvre-rails et poignée verticale
+    b.boite(al, .032, .042, .11, 0, .050, zGarde, { r: .003 });
+    // Rails latéraux & couvre-rail strié
+    for (const sx of [-1, 1]) {
+      b.boite(po, .004, .022, .09, sx * .018, .050, zGarde, { r: .001 });
+    }
+    // Poignée verticale courte KAC
+    b.cyl(po, .012, .070, 0, -.005, zGarde, { vers: 'y+', seg: 10 });
+    b.bague(al, .014, .011, .010, 0, .025, zGarde, { vers: 'y+', seg: 10 });
+  } else if (modGarde === 'surefire_lampe') {
+    // Garde-main SureFire 628 avec torche intégrée
+    b.boite(po, .034, .044, .11, 0, .046, zGarde, { r: .005 });
+    // Corps de lampe sous le canon
+    b.cyl(al, .013, .12, 0, .020, zGarde + .01, { vers: 'z+', seg: 12 });
+    b.cyl(m('lueur', { couleur: '#f0f6ff', intensite: 4 }), .010, .004, 0, .020, zGarde + .072, { vers: 'z+', seg: 10 });
+  } else { // standard_slim
+    // Garde-main slim classique noir tropical
+    b.tour(po, [[.014, -.055], [.020, -.045], [.019, .045], [.014, .055]], 0, .048, zGarde, { vers: 'z+', seg: 12 });
+  }
+
+  // === 4. CANON 9MM, 3-LUG ET SILENCIEUX TACTIQUE ===
+  let zBouche = .24;
+  b.cyl(ac, .0085, .10, 0, .048, zBouche + .02, { vers: 'z+', seg: 10 });
+  // Bague 3-lug HK
+  for (let l = 0; l < 3; l++) {
+    const alug = l * PI * 2 / 3;
+    b.boite(me, .0025, .0025, .008, Math.cos(alug) * .009, .048 + Math.sin(alug) * .009, zBouche + .045, { r: 0 });
+  }
+
+  if (o.silencieux) {
+    // Silencieux tactique KAC MP5-N Navy QD
+    b.cyl(ac, .017, .160, 0, .048, zBouche + .130, { vers: 'z+', seg: 14 });
+    b.bague(al, .0185, .016, .016, 0, .048, zBouche + .060, { vers: 'z+', seg: 12 });
+    b.bague(me, .018, .016, .006, 0, .048, zBouche + .200, { vers: 'z+', seg: 12 });
+  }
+
+  // Guidon avant en anneau emblématique MP5
+  b.tore(ac, .010, .002, 0, .074, .230, { vers: 'z+', seg: 12 });
+  b.cyl(me, .0015, .008, 0, .074, .230, { vers: 'y+', seg: 4 });
+
+  // === 5. MONTAGE OPTIQUE GRIFFE PROFILE BAS & VISEUR ===
+  if (modOptique !== 'mire_tambour') {
+    // Montage griffe Picatinny profil bas (Low-profile claw mount)
+    b.boite(al, .028, .008, .080, 0, .068, .020, { r: .001 });
+    for (const sx of [-1, 1]) {
+      b.boite(al, .004, .012, .060, sx * .016, .058, .020, { r: .001 });
+    }
+  }
+
+  if (modOptique === 'aimpoint_t2') {
+    // Viseur Aimpoint Micro T2 avec montage haut
+    b.boite(al, .022, .014, .036, 0, .078, .020, { r: .001 });
+    b.cyl(al, .014, .050, 0, .095, .020, { vers: 'z+', seg: 12 });
+    b.cyl(pVerre, .011, .002, 0, .095, .044, { vers: 'z+', seg: 10 });
+    b.sphere(pLueurR, .0025, 0, .095, .020, { seg: 6, seg2: 4 });
+  } else if (modOptique === 'eotech') {
+    // Viseur holographique EOTech XPS
+    b.boite(al, .026, .010, .055, 0, .076, .020, { r: .001 });
+    b.boite(al, .030, .028, .050, 0, .094, .020, { r: .003 });
+    b.boite(po, .032, .030, .036, 0, .095, .022, { r: .002 });
+    b.boite(pVerre, .020, .020, .002, 0, .094, .020, { r: 0 });
+    b.sphere(pLueurR, .0025, 0, .094, .020, { seg: 6, seg2: 4 });
+  } else { // mire_tambour
+    // Mire arrière tambour dioptrique rotative classique HK
+    b.cyl(al, .008, .012, 0, .068, -.050, { vers: 'y+', seg: 10 });
+    b.cyl(ac, .006, .014, 0, .072, -.050, { vers: 'z+', seg: 8 });
+  }
+
+  // === 6. MODULE CROSSE MP5 ===
+  const zArr = -.090;
+  if (modCrosse === 'retractable_a3') {
+    // Crosse rétractable coulissante A3 télescopique
+    for (const sx of [-1, 1]) {
+      b.boite(al, .005, .010, .070, sx * .018, .046, zArr + .035, { r: .001 });
+      b.cyl(me, .0035, .150, sx * .018, .046, zArr - .050, { vers: 'z+', seg: 6 });
+    }
+    // Plaque de crosse concave A3
+    b.boite(po, .034, .075, .012, 0, .035, zArr - .126, { r: .003 });
+    b.boite(ca, .032, .070, .006, 0, .035, zArr - .132, { r: .002 });
+    b.cyl(me, .004, .010, 0, .058, zArr - .005, { vers: 'y+', seg: 6 }); // Loquet
+  } else if (modCrosse === 'pleine_a2') {
+    // Crosse fixe pleine polymère A2
+    b.loft(po, [
+      { y: .045, rx: .017, rz: .020, dz: zArr, n: 2.3 },
+      { y: .030, rx: .017, rz: .035, dz: zArr - .06, n: 2.3 },
+      { y: .010, rx: .016, rz: .045, dz: zArr - .14, n: 2.2 },
+      { y: -.010, rx: .018, rz: .055, dz: zArr - .18, n: 2.3 }
+    ], 0, 0, 0, { seg: 12 });
+    b.boite(ca, .036, .110, .014, 0, .015, zArr - .188, { r: .003 });
+    b.cyl(me, .005, .036, 0, .005, zArr - .150, { vers: 'x+', seg: 6 }); // Attache sangle
+  } else { // sans_crosse
+    // Bouchon arrière avec anneau grenadière
+    b.cyl(al, .015, .015, 0, .046, zArr - .0075, { vers: 'z+', seg: 10 });
+    b.tore(me, .009, .0025, 0, .046, zArr - .018, { vers: 'x+', seg: 8 });
+  }
+
+  // === 7. MARQUAGES RÉALISTES HECKLER & KOCH ===
+  b.plaque({ t: 'HK MP5', style: 'pochoir', couleur: '#686e74' }, .026, .005, -.017, .048, -.010, { rot: [0, -PI/2, 0] });
+  b.plaque({ t: 'CAL. 9MMx19', style: 'pochoir', couleur: '#686e74' }, .034, .004, -.017, .040, -.010, { rot: [0, -PI/2, 0] });
+});
+
+// ============================================================================
+// === ÉQUIPEMENTS RÉTRO-FUTURISTES (CASQUE, MASQUE RESPIRATOIRE, LAMPE) ===
+// ============================================================================
+
+// === 1. CASQUE SCAPHANDRE RÉTRO-FUTUR ===
+E('casque_retro', { titre: 'Casque Scaphandre Rétro-Futur', univers: [TK, GM, RF], groupe: 'Équipement', pose: 'table',
+  options: {
+    finition: ['arc_orange', 'survival_bronze', 'bunker_noir', 'signal_jaune'],
+    visiere: ['teintee_or', 'verre_cyan', 'grille_blindee', 'relevee'],
+    accessoire: ['lampe_laterale', 'antenne_radio', 'double_module', 'aucun']
+  } }, (b, o, m) => { b.sol = false;
+
+  const fin = o.finition || 'arc_orange';
+  let cCoque = '#d6d2c4', cSec = '#d94e18', cMetal = '#22252a';
+  if (fin === 'survival_bronze') { cCoque = '#5a4a3a'; cSec = '#78562c'; cMetal = '#282b2e'; }
+  else if (fin === 'bunker_noir') { cCoque = '#1c1d1f'; cSec = '#b42222'; cMetal = '#121315'; }
+  else if (fin === 'signal_jaune') { cCoque = '#222428'; cSec = '#dba014'; cMetal = '#17191c'; }
+
+  const pCoque = m('acier', { couleur: cCoque, rugosite: .52, metal: .65 }),
+        pSec = m('peinture', { couleur: cSec, rugosite: .48 }),
+        pMetal = m('acier_noir', { couleur: cMetal, rugosite: .35, metal: .85 }),
+        pCaout = m('caoutchouc', { couleur: '#121214', rugosite: .9 }),
+        pCuivre = m('laiton', { couleur: '#b86d2f', rugosite: .28, metal: .9 }),
+        pLueurCyan = m('lueur', { couleur: '#14e4d4', intensite: 4 }),
+        pVerreOr = m('verre', { opacite: .5, couleur: '#d4aa30' }),
+        pVerreCyan = m('verre', { opacite: .4, couleur: '#20a8b4' });
+
+  const modVisiere = o.visiere || 'teintee_or',
+        modAcc = o.accessoire || 'lampe_laterale';
+
+  // 1. Calotte sphérique renforcée
+  b.sphere(pCoque, .135, 0, .14, -.01, { s: [1, 1.05, 1.15], seg: 18, seg2: 12 });
+  // Crête centrale nervurée
+  b.loft(pSec, [
+    { y: .04, rx: .018, rz: .04, dz: -.14, n: 2.2 },
+    { y: .22, rx: .020, rz: .05, dz: -.08, n: 2.2 },
+    { y: .27, rx: .022, rz: .06, dz: .01, n: 2.2 },
+    { y: .24, rx: .020, rz: .05, dz: .10, n: 2.2 },
+    { y: .16, rx: .016, rz: .03, dz: .14, n: 2.2 }
+  ], 0, 0, 0, { seg: 12 });
+
+  // Évents de surpression crâniens
+  for (let e = 0; e < 3; e++) {
+    b.boite(pMetal, .026, .005, .012, 0, .265 - e * .025, -.03 + e * .04, { r: .001 });
+  }
+
+  // 2. Collerette inférieure et joint d'étanchéité de cou
+  b.tore(pMetal, .128, .014, 0, .025, -.01, { vers: 'y+', s: [.95, 1, 1.1], seg: 18, seg2: 6 });
+  b.bague(pCaout, .132, .118, .016, 0, .015, -.01, { vers: 'y+', s: [.95, 1, 1.1], seg: 18 });
+  for (const sx of [-1, 1]) {
+    b.boite(pCuivre, .010, .018, .016, sx * .130, .025, -.01, { r: .002 });
+    b.cyl(pMetal, .003, .014, sx * .132, .025, -.01, { vers: 'y+', seg: 6 });
+  }
+
+  // 3. Cadre de visière et fenêtre faciale
+  b.boite(pMetal, .18, .095, .020, 0, .135, .125, { r: .010 });
+  b.boite(pCaout, .17, .085, .012, 0, .135, .130, { r: .008 });
+
+  if (modVisiere === 'teintee_or') {
+    b.sphere(pVerreOr, .120, 0, .135, .02, { s: [.92, .68, 1.05], phi0: PI * .35, phiL: PI * .3, theta0: -PI * .35, thetaL: PI * .7, seg: 16, seg2: 8 });
+    b.tore(pMetal, .09, .003, 0, .135, .136, { s: [1, .55, 1], seg: 16, seg2: 4 });
+  } else if (modVisiere === 'verre_cyan') {
+    b.sphere(pVerreCyan, .120, 0, .135, .02, { s: [.92, .68, 1.05], phi0: PI * .35, phiL: PI * .3, theta0: -PI * .35, thetaL: PI * .7, seg: 16, seg2: 8 });
+  } else if (modVisiere === 'grille_blindee') {
+    b.sphere(pVerreCyan, .118, 0, .135, .02, { s: [.92, .68, 1.05], phi0: PI * .35, phiL: PI * .3, theta0: -PI * .35, thetaL: PI * .7, seg: 16, seg2: 8 });
+    for (let g = 0; g < 5; g++) b.cyl(pMetal, .002, .070, -.06 + g * .03, .135, .138, { vers: 'y+', seg: 4 });
+    for (let g = 0; g < 3; g++) b.cyl(pMetal, .002, .140, 0, .11 + g * .025, .138, { vers: 'x+', seg: 4 });
+  } else { // relevee
+    b.sphere(pVerreOr, .125, 0, .185, .01, { s: [.92, .68, 1.05], rot: [-0.4, 0, 0], phi0: PI * .35, phiL: PI * .3, theta0: -PI * .35, thetaL: PI * .7, seg: 16, seg2: 8 });
+    b.cyl(pMetal, .008, .20, 0, .15, .04, { vers: 'x+', seg: 8 });
+  }
+
+  // 4. Modules latéraux (Lampe / Radio)
+  if (modAcc === 'lampe_laterale' || modAcc === 'double_module') {
+    b.boite(pMetal, .020, .026, .055, .138, .155, .05, { r: .003 });
+    b.cyl(pMetal, .014, .045, .142, .155, .08, { vers: 'z+', seg: 10 });
+    b.cyl(pLueurCyan, .011, .004, .142, .155, .103, { vers: 'z+', seg: 8 });
+    b.tuyau(pCuivre, [[.135, .14, .03], [.132, .11, -.01], [.130, .07, -.02]], .003, { coude: .01, seg: 4 });
+  }
+  if (modAcc === 'antenne_radio' || modAcc === 'double_module') {
+    b.cyl(pMetal, .026, .016, -.136, .135, -.01, { vers: 'x+', seg: 12 });
+    b.bague(pSec, .028, .025, .006, -.144, .135, -.01, { vers: 'x+', seg: 12 });
+    b.cyl(pMetal, .008, .010, -.146, .135, -.01, { vers: 'x+', seg: 8 });
+    b.tuyau(pMetal, [[-.138, .145, -.02], [-.145, .28, -.08]], .003, { seg: 4 });
+    b.sphere(pSec, .006, -.145, .28, -.08, { seg: 6, seg2: 4 });
+  }
+
+  // 5. Marquages industriels pochoir
+  b.plaque({ t: 'ARC-01 // HAZARD', style: 'pochoir', couleur: '#1a1b1d' }, .046, .006, .07, .23, .07, { rot: [0, 0.45, -0.2] });
+  b.plaque({ t: 'MAX P. 4.2 BAR', style: 'pochoir', couleur: '#d94e18' }, .036, .004, -.07, .23, .07, { rot: [0, -0.45, 0.2] });
+});
+
+// === 2. MASQUE RESPIRATOIRE RÉTRO-FUTUR ===
+E('masque_retro', { titre: 'Masque Respiratoire Rétro-Futur', univers: [TK, GM, RF], groupe: 'Équipement', pose: 'table',
+  options: {
+    finition: ['arc_orange', 'survival_bronze', 'bunker_noir', 'signal_jaune'],
+    filtre: ['double_cartouche', 'cartouche_frontale', 'recycleur_lourd'],
+    tuyaux: [true, false],
+    manometre: [true, false]
+  } }, (b, o, m) => { b.sol = false;
+
+  const fin = o.finition || 'arc_orange';
+  let cCorps = '#18191c', cSec = '#d94e18', cMetal = '#26292e';
+  if (fin === 'survival_bronze') { cCorps = '#222320'; cSec = '#8a6230'; cMetal = '#36332d'; }
+  else if (fin === 'bunker_noir') { cCorps = '#111213'; cSec = '#a82020'; cMetal = '#18191b'; }
+  else if (fin === 'signal_jaune') { cCorps = '#1a1b1e'; cSec = '#dba014'; cMetal = '#202226'; }
+
+  const pCaout = m('caoutchouc', { couleur: cCorps, rugosite: .88 }),
+        pSec = m('peinture', { couleur: cSec, rugosite: .5 }),
+        pMetal = m('acier_noir', { couleur: cMetal, rugosite: .35, metal: .85 }),
+        pCuivre = m('laiton', { couleur: '#b86d2f', rugosite: .28, metal: .9 }),
+        pVerre = m('verre', { opacite: .4, couleur: '#608890' }),
+        pCadran = m('peinture', { couleur: '#f0ece0', rugosite: .6 });
+
+  const modFiltre = o.filtre || 'double_cartouche';
+
+  // 1. Coque faciale moulée demi-masque ergonomique
+  b.loft(pCaout, [
+    { y: -.045, rx: .038, rz: .035, dz: .015, n: 2.4 },
+    { y: -.020, rx: .052, rz: .048, dz: .035, n: 2.3 },
+    { y: .015, rx: .046, rz: .052, dz: .055, n: 2.3 },
+    { y: .040, rx: .022, rz: .042, dz: .065, n: 2.4 }
+  ], 0, .05, 0, { seg: 16 });
+
+  b.tore(pCaout, .060, .006, 0, .05, -.01, { vers: 'z+', s: [.9, 1.15, 1], seg: 16, seg2: 6 });
+
+  // 2. Valve d'expiration frontale centrale avec grille
+  b.cyl(pMetal, .020, .018, 0, .040, .078, { vers: 'z+', seg: 14 });
+  b.bague(pSec, .0215, .019, .005, 0, .040, .088, { vers: 'z+', seg: 14 });
+  b.cyl(pCuivre, .014, .003, 0, .040, .090, { vers: 'z+', seg: 10 });
+  for (let s = 0; s < 4; s++) {
+    b.boite(pMetal, .003, .026, .004, 0, .040, .090, { rot: [0, 0, s * PI / 4], r: 0 });
+  }
+
+  // 3. Modules de filtration
+  if (modFiltre === 'double_cartouche') {
+    for (const sx of [-1, 1]) {
+      b.cyl(pMetal, .018, .014, sx * .055, .040, .045, { vers: 'x+', rot: [0, sx * 0.35, 0], seg: 12 });
+      b.cyl(pSec, .030, .045, sx * .085, .040, .035, { vers: 'x+', rot: [0, sx * 0.35, 0], seg: 16 });
+      b.bague(pMetal, .031, .029, .008, sx * .095, .040, .032, { vers: 'x+', rot: [0, sx * 0.35, 0], seg: 16 });
+      b.cyl(pMetal, .026, .004, sx * .110, .040, .026, { vers: 'x+', rot: [0, sx * 0.35, 0], seg: 12 });
+      b.plaque({ t: 'A2B2E2K2', style: 'pochoir', couleur: '#1c1d1f' }, .028, .005, sx * .090, .068, .035, { rot: [0, sx * PI / 2, 0] });
+    }
+  } else if (modFiltre === 'cartouche_frontale') {
+    b.cyl(pSec, .034, .065, 0, -.015, .068, { vers: 'y+', seg: 16 });
+    b.bague(pMetal, .035, .032, .012, 0, -.005, .068, { vers: 'y+', seg: 16 });
+    b.cyl(pCuivre, .028, .006, 0, -.048, .068, { vers: 'y+', seg: 14 });
+  } else { // recycleur_lourd
+    for (const sx of [-1, 1]) {
+      b.cyl(pCuivre, .016, .030, sx * .055, .035, .045, { vers: 'z-', seg: 10 });
+      b.bague(pMetal, .018, .015, .006, sx * .055, .035, .035, { vers: 'z+', seg: 10 });
+    }
+  }
+
+  // 4. Manomètre analogique de pression respiratoire
+  if (o.manometre !== false) {
+    b.boite(pMetal, .008, .012, .015, -.048, .072, .055, { r: .002 });
+    b.cyl(pCuivre, .014, .010, -.055, .075, .068, { vers: 'z+', rot: [-0.2, -0.4, 0], seg: 12 });
+    b.cyl(pCadran, .011, .002, -.055, .075, .074, { vers: 'z+', rot: [-0.2, -0.4, 0], seg: 10 });
+    b.cyl(pVerre, .012, .002, -.055, .075, .076, { vers: 'z+', rot: [-0.2, -0.4, 0], seg: 10 });
+    b.boite(m('peinture', { couleur: '#c82414' }), .0015, .008, .002, -.055, .075, .075, { rot: [0, 0, 0.6], r: 0 });
+  }
+
+  // 5. Tuyaux ondulés d'air
+  if (o.tuyaux !== false) {
+    for (const sx of [-1, 1]) {
+      b.tuyau(pCaout, [[sx * .035, .020, .050], [sx * .055, -.020, .030], [sx * .045, -.070, -.010]], .010, { coude: .025, seg: 6 });
+      for (let r = 0; r < 5; r++) {
+        b.bague(pMetal, .0115, .0095, .003, sx * (.040 + r * .003), -.005 - r * .012, .042 - r * .010, { vers: 'z+', seg: 8 });
+      }
+    }
+  }
+
+  // 6. Harnais 4 points de sangles élastiques
+  for (const sx of [-1, 1]) {
+    b.boite(pMetal, .004, .010, .015, sx * .050, .065, .020, { r: .001 });
+    b.boite(pMetal, .004, .010, .015, sx * .045, .010, .010, { r: .001 });
+    b.tuyau(pCaout, [[sx * .050, .065, .020], [sx * .070, .080, -.060], [0, .095, -.110]], .0045, { coude: .03, seg: 5 });
+    b.tuyau(pCaout, [[sx * .045, .010, .010], [sx * .065, .015, -.060], [0, .020, -.105]], .0045, { coude: .03, seg: 5 });
+  }
+  b.boite(pMetal, .035, .055, .005, 0, .055, -.110, { r: .003 });
+});
+
+// === 3. LAMPE D'EXPLORATION INDUSTRIELLE RETRO-FUTUR ===
+E('lampe_retro', { titre: 'Lampe d\'exploration ARC (Rétro-Futur)', univers: [TK, GM, RF], groupe: 'Équipement', surface: 'metal', prise: 'porte', pose: 'main',
+  options: {
+    finition: ['signal_jaune', 'arc_orange', 'bunker_noir', 'survival_bronze'],
+    grille: ['cage_acier', 'lentille_nue', 'pare_lumiere'],
+    allumee: [true, false],
+    poignee: ['anse_superieure', 'poignee_pistolet']
+  },
+  points: { faisceau: [0, .05, .22] } }, (b, o, m) => { b.sol = false;
+
+  const fin = o.finition || 'signal_jaune';
+  let cCorps = '#222326', cPeint = '#dba014', cMetal = '#2a2d32';
+  if (fin === 'arc_orange') { cCorps = '#d4d0c4'; cPeint = '#d94e18'; cMetal = '#22252a'; }
+  else if (fin === 'bunker_noir') { cCorps = '#151618'; cPeint = '#a82020'; cMetal = '#121315'; }
+  else if (fin === 'survival_bronze') { cCorps = '#4a3d2e'; cPeint = '#7a5426'; cMetal = '#282b2e'; }
+
+  const pCorps = m('acier', { couleur: cCorps, rugosite: .48, metal: .65 }),
+        pPeint = m('peinture', { couleur: cPeint, rugosite: .52 }),
+        pMetal = m('acier_noir', { couleur: cMetal, rugosite: .35, metal: .85 }),
+        pCaout = m('caoutchouc', { couleur: '#121213', rugosite: .9 }),
+        pCuivre = m('laiton', { couleur: '#b86d2f', rugosite: .28, metal: .9 }),
+        pVerre = m('verre', { opacite: .3, couleur: '#f4f6e8' }),
+        pLueurAmbre = m('lueur', { couleur: '#ffba42', intensite: 5 }),
+        pLueurEteinte = m('polymere', { couleur: '#3a3424', rugosite: .8 });
+
+  const modGrille = o.grille || 'cage_acier',
+        modPoignee = o.poignee || 'anse_superieure',
+        allumee = o.allumee !== false;
+
+  // 1. Corps principal cylindrique renforcé / Batterie de puissance
+  b.cyl(pCorps, .052, .15, 0, .05, 0, { vers: 'z+', seg: 16 });
+  b.bague(pPeint, .055, .051, .012, 0, .05, -.05, { vers: 'z+', seg: 16 });
+  b.bague(pPeint, .055, .051, .012, 0, .05, .05, { vers: 'z+', seg: 16 });
+  for (let a = 0; a < 6; a++) {
+    b.boite(pMetal, .004, .012, .12, Math.cos(a * PI / 3) * .053, .05 + Math.sin(a * PI / 3) * .053, 0, { rot: [0, 0, a * PI / 3], r: .001 });
+  }
+
+  // Culot arrière
+  b.cyl(pMetal, .046, .020, 0, .05, -.085, { vers: 'z+', seg: 14 });
+  b.cyl(pCuivre, .018, .008, 0, .05, -.098, { vers: 'z+', seg: 10 });
+
+  // 2. Tête optique parabolique élargie
+  b.tour(pPeint, [[.050, 0], [.074, .04], [.076, .08], [.068, .085]], 0, .05, .075, { vers: 'z+', seg: 18 });
+  b.bague(pMetal, .078, .073, .014, 0, .05, .155, { vers: 'z+', seg: 18 });
+  b.tour(m('acier_poli'), [[0, .08], [.065, .14], [.066, .15]], 0, .05, .075, { vers: 'z+', seg: 16 });
+  b.sphere(allumee ? pLueurAmbre : pLueurEteinte, .014, 0, .05, .12, { seg: 8, seg2: 6 });
+  if (allumee) {
+    b.cyl(pLueurAmbre, .060, .005, 0, .05, .155, { vers: 'z+', seg: 16 });
+  }
+  b.sphere(pVerre, .072, 0, .05, .10, { phi0: PI * .7, seg: 16, seg2: 6 });
+
+  // 3. Grille de protection / Cage acier
+  if (modGrille === 'cage_acier') {
+    b.tore(pMetal, .076, .004, 0, .05, .165, { vers: 'z+', seg: 18, seg2: 6 });
+    for (let c = 0; c < 4; c++) {
+      const ac = c * PI / 4;
+      b.cyl(pMetal, .0028, .145, Math.cos(ac) * .02, .05 + Math.sin(ac) * .02, .170, { rot: [0, 0, ac], vers: 'x+', seg: 6 });
+    }
+    for (let a = 0; a < 3; a++) {
+      const aa = a * PI * 2 / 3;
+      b.tuyau(pCuivre, [[Math.cos(aa) * .074, .05 + Math.sin(aa) * .074, .155], [Math.cos(aa) * .076, .05 + Math.sin(aa) * .076, .195], [0, .05, .205]], .003, { coude: .02, seg: 5 });
+    }
+  } else if (modGrille === 'pare_lumiere') {
+    b.prisme(pMetal, [[.075, .155], [.078, .210], [-.078, .210], [-.075, .155]], .030, 0, .095, 0, { plan: 'xz', lisse: false });
+  }
+
+  // 4. Poignée de maintien
+  if (modPoignee === 'anse_superieure') {
+    b.tuyau(pMetal, [[0, .105, -.04], [0, .150, -.03], [0, .150, .06], [0, .115, .07]], .006, { coude: .018, seg: 6 });
+    b.cyl(pCaout, .011, .075, 0, .150, .015, { vers: 'z+', seg: 10 });
+    for (let g = 0; g < 4; g++) {
+      b.bague(pMetal, .012, .010, .003, 0, .150, -.015 + g * .020, { vers: 'z+', seg: 8 });
+    }
+  } else { // poignee_pistolet
+    b.groupe([0, -.01, .01], [-0.25, 0, 0], bg => {
+      bg.boite(pCaout, .028, .095, .038, 0, 0, 0, { r: .006 });
+      bg.boite(pMetal, .030, .010, .042, 0, -.048, 0, { r: .002 });
+      bg.tuyau(pMetal, [[0, .03, .02], [0, 0, .04], [0, -.02, .02]], .003, { coude: .01, seg: 4 });
+    });
+  }
+
+  // 5. Interrupteur à bascule robuste et potentiomètre rhéostat
+  b.boite(pMetal, .024, .014, .036, -.050, .05, -.02, { r: .002 });
+  b.cyl(pCuivre, .003, .014, -.060, .05, -.02, { rot: [0, 0, allumee ? 0.35 : -0.35], vers: 'x-', seg: 6 });
+  b.cyl(pMetal, .008, .006, .052, .05, -.02, { vers: 'x+', seg: 8 });
+
+  // 6. Marquages industriels
+  b.plaque({ t: 'ARC FL-700 // LUMEN', style: 'pochoir', couleur: '#1a1b1d' }, .038, .005, 0, -.002, 0, { vers: 'y-' });
+  b.plaque({ t: 'BATTERY 24V DC', style: 'pochoir', couleur: '#c82814' }, .034, .004, 0, .103, 0, { vers: 'y+' });
+});
 
 E('epee', { titre: 'Épée', groupe: 'Armes', univers: [C, K, D], surface: 'metal', prise: 'porte', pose: 'main', points: { pointe: [0, 0, .9] } }, (b, o, m) => { b.sol = false;
   const ac = m('acier_poli'), la = m(o.garde || 'laiton');
@@ -2812,5 +5679,6 @@ const AUSSI = { crane: [FR], cercueil: [FR], tonneau: [FR, SH], chandelier: [FR,
 for (const n in AUSSI) { const c = fab.catalogue[n]; if (c) for (const u of AUSSI[n]) if (c.univers.indexOf(u) < 0) c.univers.push(u); }
 for (const n in fab.catalogue) { const c = fab.catalogue[n]; if (Array.isArray(c.parties)) c.parties = c.parties.join(', '); }
 });
+
 
 export default globalThis.FAB

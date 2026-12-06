@@ -5,7 +5,8 @@ export const flags = {
     grade: true,
     exposure: true,
     soft: true,
-    fab: true
+    fab: true,
+    anim: true
 };
 export const setFlags = (partial)=>{
     Object.assign(flags, partial);

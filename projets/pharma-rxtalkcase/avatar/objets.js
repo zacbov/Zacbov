@@ -3,6 +3,7 @@
    Familles : vaccination, TROD, constantes, inhalation, pansement, tique, réanimation, injection IV (hôpital), orthèses et dispositifs. */
 import * as THREE from 'three';
 import { ouvrirCoupeIM } from './coupe_im.js';
+import { lancer as lancerJeu } from './jeux/base.js';
 import { ITEMS, forearm, forearmSkin, foot, surfW, armOnTable, handsDown, handsOnThighs, P, V3, body } from './equip.js';
 
 /* ---------- repères du visage, des doigts, des bras ---------- */
@@ -189,7 +190,8 @@ const NEW = {
         faux: { nez: "L'abaisse-langue se pose sur la langue pour dégager la gorge." }, after: () => ({ geste: 'abaisse la langue avec un abaisse-langue' }) },
       { id: 'ecouvillon', node: 'ecouvillon', label: 'Écouvillon de gorge', ok: ['bouche'], pose: { axis: '-y', up: '+z', gap: -0.075 }, at: boucheOuverte(-0.05, 0.006), spin: { dur: 2, f: 14, a: 0.6 },
         faux: { nez: "Pour une angine, le prélèvement est pharyngé : on frotte les amygdales et le fond de gorge, pas le nez." },
-        after: (ctx) => ({ geste: `prélèvement pharyngé et TROD angine : résultat ${ctx.trod === 'positif' ? 'POSITIF (streptocoque A)' : 'NÉGATIF'}`, badge: `TROD : ${ctx.trod === 'positif' ? 'positif' : 'négatif'}`, msg: 'Prélèvement fait : lecture du test à 5 minutes.' }) },
+        coupe: (ctx, api) => lancerJeu('trod', document.getElementById('wrap') || document.body, { A: api, age: isFinite(ctx.age) ? ctx.age : undefined, resultat: ctx.trod === 'positif' ? 'positif' : 'negatif' }),   // mini-jeu : Mac Isaac, prélèvement, extraction, lecture
+        after: (ctx, api, P, co) => co && co.geste ? { geste: co.geste, badge: co.resultat ? `TROD : ${co.resultat === 'positif' ? 'positif' : 'négatif'}` : undefined, msg: co.msg } : ({ geste: `prélèvement pharyngé et TROD angine : résultat ${ctx.trod === 'positif' ? 'POSITIF (streptocoque A)' : 'NÉGATIF'}`, badge: `TROD : ${ctx.trod === 'positif' ? 'positif' : 'négatif'}`, msg: 'Prélèvement fait : lecture du test à 5 minutes.' }) },
     ],
   },
   trod_naso: {
@@ -573,6 +575,11 @@ export const RESERVE = [
   { id: 'balance', nom: 'Pèse-personne', famille: 'Constantes', fichier: 'balance.glb', pert: /poids|kg|obésit|imc|maigr|dénutrition|nourrisson|œdème|oedème|insuffisance cardiaque|diabète/i },
   { id: 'metre_ruban', nom: 'Mètre ruban', famille: 'Constantes', fichier: 'metre_ruban.glb', pert: /tour de taille|obésit|surpoids|syndrome métabolique|diabète|imc|poids/i },
   { id: 'glucometre', nom: 'Lecteur de glycémie', famille: 'Constantes', fichier: 'glucometre.glb', pert: /diabèt|glyc|insuline|hypoglyc|sucre|metformine/i },
+  { id: 'jeu_insuline', nom: "Stylo d'insuline", famille: 'Auto-injection', proc: 'stylo', jeu: 'insuline', pert: /insuline|diabète de type 1|lantus|toujeo|novorapid|humalog|insulatard|abasaglar|glargine|stylo injecteur/i },
+  { id: 'jeu_adrenaline', nom: "Stylo d'adrénaline", famille: 'Auto-injection', proc: 'styloAdre', jeu: 'adrenaline', pert: /anaphyla|œdème de quincke|oedème de quincke|allergie (?:grave|sévère)|piqûre d'(?:abeille|hyménoptère|guêpe)|guêpe|arachide|anapen|epipen|jext|adrénaline/i },
+  { id: 'jeu_inhalateur', nom: 'Aérosol doseur', famille: 'Inhalation', proc: 'aerosol', jeu: 'inhalateur', pert: /asthme|bpco|inhal|ventoline|salbutamol|aérosol|bronch|flixotide|seretide|symbicort|ventilastin/i },
+  { id: 'jeu_reconstitution', nom: 'Antibiotique buvable', famille: 'Conseil', proc: 'flaconBuvable', jeu: 'reconstitution', pert: /suspension buvable|poudre pour suspension|amoxicilline|clamoxyl|augmentin|sirop|antibiotique[^.]{0,40}enfant|enfant[^.]{0,40}antibiotique/i },
+  { id: 'jeu_seringue', nom: 'Seringues préparées (double contrôle)', famille: 'Hôpital', proc: 'seringues', jeu: 'seringue', pert: /préparation|injectable|seringue|perfusion|chimiothérapie|double contrôle|pousse-seringue/i, pop: 'hospitalier' },
   { id: 'chambre', nom: "Chambre d'inhalation", famille: 'Inhalation', proc: 'chambre', pert: /asthme|bpco|inhal|ventoline|salbutamol|aérosol|bronch/i },
   { id: 'nebuliseur', nom: 'Nébuliseur', famille: 'Inhalation', proc: 'nebuliseur', pert: /nébulis|aérosol|bronchiolite|bpco|mucovisc|asthme/i },
   { id: 'ppc', nom: 'Masque de PPC', famille: 'Inhalation', proc: 'ppc', pert: /apnée|ronfl|ppc|cpap|somnolence/i },
@@ -594,6 +601,15 @@ export function pertinent(id, cas) {
   return r.pert.test(txt);
 }
 export const ETONNEMENT = ["Vous êtes sûr ? Je ne vois pas trop le rapport avec ce qui m'amène…", "Euh… vous êtes sûr ? C'est pour quoi faire ?", "Vous êtes sûr ? Je ne pensais pas que c'était nécessaire.", "Ah bon ? Vous êtes sûr d'avoir besoin de ça ?"];
+
+/* ---------- objets des mini-jeux (silhouettes pour la réserve) ---------- */
+Object.assign(PROC, {
+  stylo: () => { const g = new THREE.Group(); const b = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 20), M(0xe9e6df)); g.add(b); const l = mesh(new THREE.CylinderGeometry(0.0082, 0.0082, 0.05, 20), M(0x6b4fa0)); l.position.y = 0.01; g.add(l); const c = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.02, 16), M(0x1d1b18)); c.position.y = 0.09; g.add(c); g.rotation.z = Math.PI / 2; return g; },
+  styloAdre: () => { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.15, 20), M(0xf4d23c))); const a = mesh(new THREE.CylinderGeometry(0.009, 0.007, 0.025, 20), M(0xef8a2c)); a.position.y = -0.087; g.add(a); const c = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.02, 16), M(0x2f6fb0)); c.position.y = 0.085; g.add(c); g.rotation.z = Math.PI / 2; return g; },
+  aerosol: () => { const g = new THREE.Group(); const c = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.06, 20), M(0x5a8fc9)); c.position.y = 0.05; g.add(c); g.add(mesh(new THREE.BoxGeometry(0.032, 0.05, 0.03), M(0xe9e6df))); const e = mesh(new THREE.BoxGeometry(0.03, 0.02, 0.026), M(0xe9e6df)); e.position.set(0.03, -0.015, 0); g.add(e); return g; },
+  flaconBuvable: () => { const g = new THREE.Group(); const f = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.08, 24), M(0xf6efe0, { transparent: true, opacity: 0.8 })); f.position.y = 0.04; g.add(f); const b = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 20), M(0xe9e6df)); b.position.y = 0.09; g.add(b); const e = mesh(new THREE.CylinderGeometry(0.0253, 0.0253, 0.035, 24), M(0xffffff)); e.position.y = 0.035; g.add(e); return g; },
+  seringues: () => { const g = new THREE.Group(); for (let i = 0; i < 3; i++) { const s = mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.09, 16), M(0xf4f8fa, { transparent: true, opacity: 0.85 })); s.rotation.z = Math.PI / 2; s.position.set(0, 0.006 + i * 0.013, 0); g.add(s); } return g; },
+});
 
 /* ---------- matériel porté par la patiente (couches du modèle 3D, révélées au geste) ---------- */
 Object.assign(PROC, {

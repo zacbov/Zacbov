@@ -132,3 +132,11 @@ l'enregistrement, puis s'envole avant le suivant.
   `libellule-leger.glb` (79 000 au lieu de 305 000), même scan simplifié. Scène complète en mode
   casque : environ 365 000 triangles (1,19 million sur ordinateur).
 - `?debug` dans l'adresse : `window.__pr` donne accès à la scène depuis la console.
+
+## Mise à jour du 2 décembre 2026 — fiche des oiseaux
+
+- **Tout en français.** Le titre vient de notre liste d'espèces (avant : nom anglais de Xeno-canto). Le type d'enregistrement (chant, cri d'alarme, tambourinage…), le sexe et l'âge, le pays (via les codes ISO du navigateur) et la date (« 17 avril 2021 ») sont traduits.
+- **Description de l'espèce** tirée de Wikipédia FR (2 à 3 phrases), avec la photo en 640 px. À défaut de page française : phrase sur l'enregistrement, et photo de la page anglaise (jamais de texte anglais).
+- **Nouveau design** façon guide de terrain : papier crème, titres en Fraunces (serif), étiquettes en JetBrains Mono, photo dans une fenêtre en arc, fiche technique (lieu, date, durée, qualité), sonogramme recoloré. La couleur d'accent est tirée de la photo de l'oiseau ; le badge prend la couleur du type de cri.
+- La fiche n'est plus ternie par l'éclairage de la scène (`toneMapped: false`, texture sRGB) et se rapproche un peu de l'oiseau.
+- Polices chargées depuis Google Fonts ; hors-ligne, repli sur Georgia et une police mono système.

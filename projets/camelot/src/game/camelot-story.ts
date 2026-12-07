@@ -1,7 +1,8 @@
-import { countBuildings, type KnightId, type BuildingId, type CityState, type Resources } from './camelot-rules'
+import { countBuildings, population, type KnightId, type BuildingId, type CityState, type Resources } from './camelot-rules'
 
 export const STORY_SAVE_KEY = 'camelot.story.v1'
-export const STORY_TICK_SECONDS = 24
+/** Intervalle entre deux événements, en secondes de jeu : les 100 événements s'étalent sur toute la campagne. */
+export const STORY_TICK_SECONDS = 36
 
 export type Gauges = { honneur: number; piete: number; concorde: number }
 export type StoryState = { era: number; gauges: Gauges; flags: string[]; seen: string[]; ending?: string }
@@ -21,20 +22,44 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 export const ENDINGS = ['avalon', 'apaise', 'salesbieres']
 /** Les cinq volumes du cycle, comme cinq chapitres de la partie. */
 export const CHAPTERS = [
-  { volume: 'Estoire del Saint Graal', title: 'Les premières pierres', goal: 'Achever une scierie et une carrière.' },
-  { volume: 'Estoire de Merlin', title: 'Le donjon d’Arthur', goal: 'Achever le donjon (Lancelot).' },
-  { volume: 'Lancelot en prose', title: 'La Table Ronde', goal: 'Achever la cathédrale (Galaad).' },
-  { volume: 'Queste del Saint Graal', title: 'La Queste', goal: 'Mener la Queste du Graal à son terme.' },
+  { volume: 'Estoire del Saint Graal', title: 'Les premières pierres', goal: 'Achever une scierie, une carrière, une ferme et quatre chaumières, puis laisser mûrir le règne.' },
+  { volume: 'Estoire de Merlin', title: 'Le donjon d’Arthur', goal: 'Achever le donjon (Lancelot), un marché et 30 habitants, puis laisser mûrir le règne.' },
+  { volume: 'Lancelot en prose', title: 'La Table Ronde', goal: 'Achever la cathédrale (Galaad), une taverne, la salle de la Table et 60 habitants, puis laisser mûrir le règne.' },
+  { volume: 'Queste del Saint Graal', title: 'La Queste', goal: 'Mener la Queste du Graal à son terme, puis laisser mûrir le règne.' },
   { volume: 'Mort le Roi Artu', title: 'Le crépuscule', goal: 'Traverser la chute du royaume jusqu’à Salesbières.' },
 ] as const
-/** Passe au chapitre suivant quand l'objectif du chapitre courant est atteint. */
+/**
+ * Cycle (10 s de jeu à vitesse ×1) avant lequel un chapitre ne peut pas s'ouvrir : même une cité bâtie en hâte doit laisser mûrir son règne.
+ * Une partie dure au moins ENDING_MIN_TICK cycles (90 min à vitesse normale ; 45 min à ×2).
+ */
+export const CHAPTER_MIN_TICK: Readonly<Record<number, number>> = { 2: 50, 3: 180, 4: 320, 5: 450 }
+export const ENDING_MIN_TICK = 540
+export const CYCLE_SECONDS = 10
+
+export type Objective = { label: string; done: boolean; note?: string }
+
+/** Objectifs du chapitre courant, dans l'ordre ; le dernier est le temps de maturation avant le chapitre suivant. */
+export function objectivesFor(story: StoryState, city: CityState): Objective[] {
+  const has = (kind: BuildingId, label: string, count = 1): Objective => ({ label, done: countBuildings(city, kind) >= count })
+  const people = (count: number): Objective => ({ label: `Atteindre ${count} habitants`, done: population(city) >= count, note: `${population(city)}/${count}` })
+  const tick = city.tick ?? 0
+  const gate = (era: number): Objective => {
+    const left = Math.max(0, (CHAPTER_MIN_TICK[era] ?? 0) - tick)
+    return { label: 'Laisser mûrir le règne', done: left === 0, note: left ? `≈ ${Math.ceil((left * CYCLE_SECONDS) / 60)} min` : undefined }
+  }
+  switch (story.era) {
+    case 1: return [has('sawmill', 'Établir une scierie'), has('quarry', 'Ouvrir une carrière'), has('farm', 'Cultiver une ferme'), has('cottage', 'Bâtir quatre chaumières', 4), gate(2)]
+    case 2: return [has('keep', 'Ériger le donjon'), has('market', 'Ouvrir un marché'), people(30), gate(3)]
+    case 3: return [has('cathedral', 'Élever la cathédrale'), has('tavern', 'Ouvrir une taverne'), has('hall', 'Dresser la salle de la Table'), people(60), gate(4)]
+    case 4: return [{ label: 'Mener la Queste du Graal à son terme', done: story.flags.includes('queste-achevee') }, gate(5)]
+    default: return [{ label: 'Traverser la chute du royaume', done: !!story.ending }]
+  }
+}
+
+/** Passe au chapitre suivant quand tous les objectifs du chapitre courant sont atteints (le dernier chapitre ne s'achève que par la fin du règne). */
 export function advanceChapter(story: StoryState, city: CityState): StoryState {
-  const done = story.era === 1 ? countBuildings(city, 'sawmill') > 0 && countBuildings(city, 'quarry') > 0
-    : story.era === 2 ? city.won
-    : story.era === 3 ? countBuildings(city, 'cathedral') > 0
-    : story.era === 4 ? story.flags.includes('queste-achevee')
-    : false
-  return done ? { ...story, era: story.era + 1 } : story
+  if (story.era >= CHAPTERS.length) return story
+  return objectivesFor(story, city).every(objective => objective.done) ? { ...story, era: story.era + 1 } : story
 }
 export function endingFor(story: StoryState): 'avalon' | 'apaise' | 'salesbieres' {
   if (story.flags.includes('graal-trouve') && story.flags.includes('verite-dite') && story.gauges.piete >= 60) return 'avalon'
@@ -46,6 +71,7 @@ export const initialStory = (): StoryState => ({ era: 1, gauges: { honneur: 50, 
 
 export function isEligible(event: StoryEvent, story: StoryState, city: CityState): boolean {
   if (story.seen.includes(event.id) || event.era > story.era) return false
+  if (event.choices.some(choice => choice.effects.ending) && (city.tick ?? 0) < ENDING_MIN_TICK) return false
   const need = event.requires ?? {}
   return Object.entries(need.buildings ?? {}).every(([kind, count]) => countBuildings(city, kind as BuildingId) >= (count ?? 0))
     && (need.flags ?? []).every(flag => story.flags.includes(flag))

@@ -102,7 +102,7 @@ export async function createGarden(materials,onStep){
   const w=new THREE.Mesh(new THREE.CircleGeometry(1,64),wm);w.rotation.x=-Math.PI/2;w.position.set(POND.x,-.1,POND.z);w.scale.set(POND.rx*1.15,POND.rz*1.15,1);group.add(w);own.push(wm);
   // Données du menu : carrés puis zones hors carrés, avec les espèces et un centre pour la caméra.
   const zones=[...BEDS.map(b=>({label:b.label,plants:[...new Set(b.items.map(i=>i[0]))],center:new THREE.Vector3(b.cx,1.5,b.cz),size:b.w})),...EXTRAS.map(e=>({label:e.label,plants:e.items,center:new THREE.Vector3(e.at[0],1.5,e.at[1]),size:14}))];
-  const mouse=createMouse({route:ROUTE,groundHeight,night});group.add(mouse.group);
+  const mouse=await createMouse({route:ROUTE,groundHeight,night});group.add(mouse.group);
   await step(1,'Jardin prêt');
   return {group,materials:own,night,lamps,mouse,where,zones};
 }

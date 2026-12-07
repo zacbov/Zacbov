@@ -96,6 +96,9 @@ function turn(city, story, policy, random) {
   if (story.era === 2 && count(city, 'keep') === 0 && people >= 24 && city.resources.gold >= 40 && net.gold >= 2) wants.unshift('keep')
   if (story.era === 3 && count(city, 'cathedral') === 0 && people >= 32 && city.resources.gold >= 40 && net.gold >= 4) wants.unshift('cathedral')
   if (net.gold < 1 && count(city, 'market') === 0) wants.unshift('market')
+  // Objectifs de chapitre qui ne dépendent que des bâtiments : un joueur attentif les remplit à mesure.
+  if (story.era >= 2 && count(city, 'market') === 0) wants.unshift('market')
+  if (story.era >= 3 && people >= 40) for (const kind of ['hall', 'tavern']) if (count(city, kind) === 0) wants.unshift(kind)
   wants.push('cottage', 'keep', 'market', 'hall', 'cathedral', 'tavern', 'farm', 'ramparts', 'bakery', 'pasture', 'warehouse', 'carpentry', 'sawmill', 'quarry', 'fishery')
   let built = 0
   for (const kind of wants) {

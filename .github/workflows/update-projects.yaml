@@ -1,0 +1,36 @@
+name: Mise à jour automatique des projets
+
+on:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - 'projects.json'
+  schedule:
+    # Tourne chaque nuit à 04h00 UTC pour capter les mises à jour de tes autres dépôts GitHub
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupération du dépôt avec historique complet
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Génération de projects.json
+        run: node scripts/update-projects.mjs
+
+      - name: Commit si changements
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add projects.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: mise à jour auto du catalogue [skip ci]"
+            git push
+          fi

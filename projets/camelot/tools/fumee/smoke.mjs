@@ -108,3 +108,33 @@ console.log(`MESURE (logique seule, sans GPU) : ${(spent / frames).toFixed(2)} m
   }
   console.log('BATAILLE OK : scène lancée, animée et terminée (assaut repoussé et assaut qui perce)')
 }
+
+// Contempler : aucun repère de construction (grille carrée, curseur, fantôme, voiles d'anneaux) même avec un calque actif.
+{
+  city.setOverlay('logistics')
+  city.setTool('build')
+  if (!city.tiles.visible) throw new Error('GRILLE : absente en mode Bâtir avec un calque')
+  city.setTool('view')
+  if (city.tiles.visible || city.hoverMarker.visible || city.lockRings.some(veil => veil.visible)) throw new Error('GRILLE : des repères de construction restent visibles en mode Contempler')
+  city.setOverlay('none')
+  console.log('CONTEMPLER OK : aucun repère de construction visible')
+}
+
+// Sauvegardes : écrire dans un emplacement, modifier la partie, charger, retrouver l'état sauvegardé ; l'ancienne partie est mise de côté.
+{
+  const wood = city.state.resources.wood, buildings = city.state.buildings.length, era = city.story.era
+  if (!city.saveToSlot('slot1', 'Test fumée')) throw new Error('SAUVEGARDE : écriture refusée')
+  city.state.resources.wood = 7; city.state.tick = (city.state.tick ?? 0) + 25
+  const envelope = city.readSave('slot1')
+  if (!envelope || envelope.city.resources.wood !== wood) throw new Error('SAUVEGARDE : relecture différente')
+  city.loadEnvelope(envelope)
+  if (city.state.resources.wood !== wood || city.state.buildings.length !== buildings || city.story.era !== era) throw new Error('SAUVEGARDE : le chargement n’a pas restitué la partie')
+  if (!city.listSaves().some(slot => slot.id === 'auto' && !slot.empty)) throw new Error('SAUVEGARDE : la partie en cours n’a pas été mise de côté avant le chargement')
+  for (let i = 0; i < 20; i += 1) { city.step(1); city.render(1, 0.016) }
+  uiClick({ action: 'saves' })
+  uiClick({ action: 'save-slot', slot: 'slot2' })
+  const load = { action: 'load-slot', slot: 'slot2' }; uiClick(load); uiClick(load)
+  const erase = { action: 'delete-slot', slot: 'slot2' }; uiClick(erase); uiClick(erase)
+  if (city.listSaves().find(slot => slot.id === 'slot2')?.empty !== true) throw new Error('SAUVEGARDE : emplacement non supprimé')
+  console.log('SAUVEGARDE OK : emplacement, chargement, mise de côté et suppression')
+}

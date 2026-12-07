@@ -471,5 +471,85 @@ export const FICHES={
 "molecule": "",
 "proprietes": "Boule blanche hérissée de pointes, libère un nuage de spores.",
 "usage": ""
+},
+"camomille": {
+"nom": "Camomille matricaire",
+"latin": "Matricaria chamomilla",
+"famille": "Astéracées",
+"molecule": "Bisabolol, chamazulène",
+"proprietes": "Anti-inflammatoire, antispasmodique, carminative, légèrement sédative. Capitules riches en huile essentielle bleue (chamazulène, α-bisabolol) et en flavonoïdes (apigénine).",
+"usage": "En infusion de capitules pour les spasmes digestifs, les ballonnements et la nervosité légère ; en bain de bouche ou compresse sur les irritations de la peau et des muqueuses. Allergie possible chez les personnes sensibles aux Astéracées."
+},
+"menthe": {
+"nom": "Menthe poivrée",
+"latin": "Mentha × piperita",
+"famille": "Lamiacées",
+"molecule": "Menthol",
+"proprietes": "Antispasmodique digestive, carminative, cholérétique, rafraîchissante et légèrement anesthésiante locale. Huile essentielle riche en menthol (30–55 %) et en menthone.",
+"usage": "Infusion ou gélules gastro-résistantes d'huile essentielle contre les ballonnements et les troubles du côlon irritable ; inhalation et application diluée contre les maux de tête. Huile essentielle déconseillée chez l'enfant de moins de 6 ans et pendant la grossesse."
+},
+"sauge": {
+"nom": "Sauge officinale",
+"latin": "Salvia officinalis",
+"famille": "Lamiacées",
+"molecule": "Thuyone, acide rosmarinique",
+"proprietes": "Antisudorale, antiseptique, astringente, œstrogénique légère. Feuilles riches en huile essentielle (thuyone, camphre, cinéole) et en acide rosmarinique antioxydant.",
+"usage": "Infusion de feuilles contre les sueurs excessives et les bouffées de chaleur ; gargarisme pour les maux de gorge et les aphtes. L'huile essentielle est neurotoxique (thuyone) : ne pas l'utiliser sans avis médical, ni pendant la grossesse ou l'allaitement."
+},
+"ortie": {
+"nom": "Ortie dioïque",
+"latin": "Urtica dioica",
+"famille": "Urticacées",
+"molecule": "Histamine, acide formique, flavonoïdes",
+"proprietes": "Diurétique, reminéralisante (fer, silice, calcium), anti-inflammatoire modérée. Les poils urticants injectent histamine, acétylcholine et acide formique. La racine agit sur la prostate (inhibition de la 5-α-réductase).",
+"usage": "Infusion ou jus de feuilles en cure de printemps, pour les douleurs articulaires et l'élimination rénale ; extrait de racine pour l'hypertrophie bénigne de la prostate. Les feuilles cuites ou séchées perdent leur pouvoir urticant."
+},
+"plantain": {
+"nom": "Plantain lancéolé",
+"latin": "Plantago lanceolata",
+"famille": "Plantaginacées",
+"molecule": "Aucubine, mucilages",
+"proprietes": "Émollient, anti-inflammatoire, légèrement antibactérien, expectorant doux. Feuilles riches en mucilages, en iridoïdes (aucubine, catalpol) et en tanins.",
+"usage": "Infusion ou sirop pour les toux sèches et les irritations de la gorge ; feuille fraîche écrasée sur piqûres d'insectes et petites plaies. Les graines du plantain voisin (P. ovata, psyllium) servent comme laxatif de lest."
+},
+"millepertuis": {
+"nom": "Millepertuis perforé",
+"latin": "Hypericum perforatum",
+"famille": "Hypericacées",
+"molecule": "Hypéricine, hyperforine",
+"proprietes": "Antidépresseur léger à modéré (inhibition de la recapture de la sérotonine, de la noradrénaline et de la dopamine), cicatrisant et anti-inflammatoire en usage externe. Inducteur enzymatique puissant (CYP3A4, P-glycoprotéine).",
+"usage": "Extraits standardisés pour les épisodes dépressifs légers à modérés ; huile rouge sur brûlures superficielles et douleurs nerveuses. Nombreuses interactions graves (contraceptifs oraux, anticoagulants, immunosuppresseurs, antirétroviraux, antidépresseurs) et photosensibilisation : avis médical obligatoire."
+},
+"souci": {
+"nom": "Souci officinal",
+"latin": "Calendula officinalis",
+"famille": "Astéracées",
+"molecule": "Faradiol, caroténoïdes",
+"proprietes": "Cicatrisant, anti-inflammatoire, antiseptique doux. Capitules riches en esters de triterpènes (faradiol), en flavonoïdes et en caroténoïdes responsables de la couleur orange.",
+"usage": "Crème, huile ou onguent de fleurs sur plaies superficielles, érythème fessier, gerçures, irritations cutanées ; compresse d'infusion sur la peau irritée ou les yeux fatigués. Peu toxique, allergie possible chez les sensibles aux Astéracées."
+},
+"belladone": {
+"nom": "Belladone",
+"latin": "Atropa belladonna",
+"famille": "Solanacées",
+"molecule": "Atropine, scopolamine, hyoscyamine",
+"proprietes": "Très toxique : alcaloïdes tropaniques anticholinergiques (atropine, scopolamine) provoquant dilatation pupillaire, sécheresse des muqueuses, tachycardie, agitation, hallucinations, délire. Quelques baies suffisent à tuer un enfant.",
+"usage": "Plante non utilisable en automédication. L'atropine purifiée sert en ophtalmologie (dilatation de la pupille), en anesthésie et comme antidote des intoxications aux organophosphorés. Autrefois utilisée comme cosmétique (d'où « belle dame »). En cas d'ingestion : centre antipoison ou urgences immédiatement."
+},
+"consoude": {
+"nom": "Grande consoude",
+"latin": "Symphytum officinale",
+"famille": "Boraginacées",
+"molecule": "Allantoïne, acide rosmarinique",
+"proprietes": "Cicatrisante, favorise la régénération des tissus (allantoïne), anti-inflammatoire locale. Contient aussi des alcaloïdes pyrrolizidiniques hépatotoxiques, surtout dans la racine.",
+"usage": "Usage externe uniquement (pommade, cataplasme) sur entorses, contusions, tendinites, sur peau saine. L'usage interne est déconseillé en raison de la toxicité hépatique des alcaloïdes pyrrolizidiniques."
+},
+"valeriane": {
+"nom": "Valériane officinale",
+"latin": "Valeriana officinalis",
+"famille": "Caprifoliacées",
+"molecule": "Acide valérénique, valépotriates",
+"proprietes": "Sédative et anxiolytique douce, favorise l'endormissement. La racine contient l'huile essentielle (acide valérénique, isovalérianate de bornyle) et des valépotriates ; l'odeur forte vient de l'acide isovalérique.",
+"usage": "Extrait ou tisane de racine pour la nervosité et les troubles légers du sommeil, en cure de quelques semaines. Peut provoquer somnolence ; prudence avec les sédatifs, l'alcool et la conduite."
 }
 };

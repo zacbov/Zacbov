@@ -1,24 +1,34 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { applyCityEffects, castSpell, initialCityState, produceResources, restoreCityState, seated } from '../src/game/camelot-rules'
-import { advanceChapter, applyChoice, endingFor, initialStory, isEligible, type StoryEvent } from '../src/game/camelot-story'
+import { CHAPTER_MIN_TICK, advanceChapter, applyChoice, endingFor, initialStory, isEligible, type StoryEvent } from '../src/game/camelot-story'
 
 const events: StoryEvent[] = JSON.parse(readFileSync('jeu/assets/data/evenements.json', 'utf8'))
 
 describe('récit : chapitres, chevaliers, Merlin, fins', () => {
-  it('les cinq chapitres avancent avec leurs objectifs', () => {
+  it('les cinq chapitres avancent avec leurs objectifs et leur temps de maturation', () => {
     const city = initialCityState()
     let story = initialStory()
+    let nextId = 100
+    const add = (kind: string, count = 1) => { for (let i = 0; i < count; i += 1) city.buildings.push({ id: nextId++, kind, x: 1 + (nextId % 9), z: 1 + (nextId % 7) } as never) }
     expect(advanceChapter(story, city).era).toBe(1)
-    city.buildings.push({ id: 90, kind: 'sawmill', x: 1, z: 1 }, { id: 91, kind: 'quarry', x: 2, z: 1 })
+    add('sawmill'); add('quarry'); add('farm'); add('cottage', 4)
+    city.tick = CHAPTER_MIN_TICK[2] - 1
+    expect(advanceChapter(story, city).era).toBe(1)
+    city.tick = CHAPTER_MIN_TICK[2]
     story = advanceChapter(story, city)
     expect(story.era).toBe(2)
-    city.won = true
+    city.won = true; add('keep'); add('market'); add('cottage', 8)
+    city.tick = CHAPTER_MIN_TICK[3] - 1
+    expect(advanceChapter(story, city).era).toBe(2)
+    city.tick = CHAPTER_MIN_TICK[3]
     story = advanceChapter(story, city)
     expect(story.era).toBe(3)
-    city.buildings.push({ id: 92, kind: 'cathedral', x: 3, z: 3 })
+    add('cathedral'); add('tavern'); add('hall'); add('cottage', 8)
+    city.tick = CHAPTER_MIN_TICK[4]
     story = advanceChapter(story, city)
     expect(story.era).toBe(4)
+    city.tick = CHAPTER_MIN_TICK[5]
     expect(advanceChapter(story, city).era).toBe(4)
     story.flags.push('queste-achevee')
     expect(advanceChapter(story, city).era).toBe(5)

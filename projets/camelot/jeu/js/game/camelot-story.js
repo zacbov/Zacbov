@@ -1,6 +1,6 @@
-import { countBuildings } from './camelot-rules.js';
+import { countBuildings, population } from './camelot-rules.js';
 export const STORY_SAVE_KEY = 'camelot.story.v1';
-export const STORY_TICK_SECONDS = 24;
+export const STORY_TICK_SECONDS = 36;
 const RESOURCES = [
     'wood',
     'stone',
@@ -22,22 +22,22 @@ export const CHAPTERS = [
     {
         volume: 'Estoire del Saint Graal',
         title: 'Les premières pierres',
-        goal: 'Achever une scierie et une carrière.'
+        goal: 'Achever une scierie, une carrière, une ferme et quatre chaumières, puis laisser mûrir le règne.'
     },
     {
         volume: 'Estoire de Merlin',
         title: 'Le donjon d’Arthur',
-        goal: 'Achever le donjon (Lancelot).'
+        goal: 'Achever le donjon (Lancelot), un marché et 30 habitants, puis laisser mûrir le règne.'
     },
     {
         volume: 'Lancelot en prose',
         title: 'La Table Ronde',
-        goal: 'Achever la cathédrale (Galaad).'
+        goal: 'Achever la cathédrale (Galaad), une taverne, la salle de la Table et 60 habitants, puis laisser mûrir le règne.'
     },
     {
         volume: 'Queste del Saint Graal',
         title: 'La Queste',
-        goal: 'Mener la Queste du Graal à son terme.'
+        goal: 'Mener la Queste du Graal à son terme, puis laisser mûrir le règne.'
     },
     {
         volume: 'Mort le Roi Artu',
@@ -45,9 +45,77 @@ export const CHAPTERS = [
         goal: 'Traverser la chute du royaume jusqu’à Salesbières.'
     }
 ];
+export const CHAPTER_MIN_TICK = {
+    2: 50,
+    3: 180,
+    4: 320,
+    5: 450
+};
+export const ENDING_MIN_TICK = 540;
+export const CYCLE_SECONDS = 10;
+export function objectivesFor(story, city) {
+    const has = (kind, label, count = 1)=>({
+            label,
+            done: countBuildings(city, kind) >= count
+        });
+    const people = (count)=>({
+            label: `Atteindre ${count} habitants`,
+            done: population(city) >= count,
+            note: `${population(city)}/${count}`
+        });
+    const tick = city.tick ?? 0;
+    const gate = (era)=>{
+        const left = Math.max(0, (CHAPTER_MIN_TICK[era] ?? 0) - tick);
+        return {
+            label: 'Laisser mûrir le règne',
+            done: left === 0,
+            note: left ? `≈ ${Math.ceil(left * CYCLE_SECONDS / 60)} min` : undefined
+        };
+    };
+    switch(story.era){
+        case 1:
+            return [
+                has('sawmill', 'Établir une scierie'),
+                has('quarry', 'Ouvrir une carrière'),
+                has('farm', 'Cultiver une ferme'),
+                has('cottage', 'Bâtir quatre chaumières', 4),
+                gate(2)
+            ];
+        case 2:
+            return [
+                has('keep', 'Ériger le donjon'),
+                has('market', 'Ouvrir un marché'),
+                people(30),
+                gate(3)
+            ];
+        case 3:
+            return [
+                has('cathedral', 'Élever la cathédrale'),
+                has('tavern', 'Ouvrir une taverne'),
+                has('hall', 'Dresser la salle de la Table'),
+                people(60),
+                gate(4)
+            ];
+        case 4:
+            return [
+                {
+                    label: 'Mener la Queste du Graal à son terme',
+                    done: story.flags.includes('queste-achevee')
+                },
+                gate(5)
+            ];
+        default:
+            return [
+                {
+                    label: 'Traverser la chute du royaume',
+                    done: !!story.ending
+                }
+            ];
+    }
+}
 export function advanceChapter(story, city) {
-    const done = story.era === 1 ? countBuildings(city, 'sawmill') > 0 && countBuildings(city, 'quarry') > 0 : story.era === 2 ? city.won : story.era === 3 ? countBuildings(city, 'cathedral') > 0 : story.era === 4 ? story.flags.includes('queste-achevee') : false;
-    return done ? {
+    if (story.era >= CHAPTERS.length) return story;
+    return objectivesFor(story, city).every((objective)=>objective.done) ? {
         ...story,
         era: story.era + 1
     } : story;
@@ -69,6 +137,7 @@ export const initialStory = ()=>({
     });
 export function isEligible(event, story, city) {
     if (story.seen.includes(event.id) || event.era > story.era) return false;
+    if (event.choices.some((choice)=>choice.effects.ending) && (city.tick ?? 0) < ENDING_MIN_TICK) return false;
     const need = event.requires ?? {};
     return Object.entries(need.buildings ?? {}).every(([kind, count])=>countBuildings(city, kind) >= (count ?? 0)) && (need.flags ?? []).every((flag)=>story.flags.includes(flag)) && (need.seen ?? []).every((id)=>story.seen.includes(id)) && !(need.notFlags ?? []).some((flag)=>story.flags.includes(flag));
 }

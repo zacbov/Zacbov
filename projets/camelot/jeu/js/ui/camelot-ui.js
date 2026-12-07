@@ -1,6 +1,8 @@
 import { BUILDINGS, countBuildings, definition, isUnlocked, population, storageCap, SEASONS, seasonOf, CRISES, LAWS, nextThreat, warningLead, KNIGHTS, KNIGHT_POWERS, SPELLS, seated, forecast, workforceInfo, SEATS, caravanIn, caravanOpen, marketPrice, tradeQuote, wearOf, DESTINATIONS, expeditionRisk, isAway, MAX_WALL_LEVEL, RECRUIT_COST, canGarrison, defense, garrisonCap, wallRepairCost, wallUpgradeCost } from '../game/camelot-rules.js';
 import { BUILDING_ICONS } from '../game/camelot-assets.js';
-import { CHAPTERS, canChoose as storyCanChoose } from '../game/camelot-story.js';
+import { CHAPTERS, canChoose as storyCanChoose, objectivesFor } from '../game/camelot-story.js';
+import { exportFileName, parseEnvelope, playTimeText, slotName, isSlotId } from '../game/camelot-saves.js';
+import { BUILD_CATEGORIES, GOVERN_ACTIONS, OVERLAY_LABELS, TOOL_BUTTONS, categoryOf, nextCategory, nextOverlay, visibleAlerts } from './camelot-menu.js';
 const RESOURCE_LABELS = {
     wood: 'Bois',
     stone: 'Pierre',
@@ -29,6 +31,9 @@ export class CamelotUI {
     root;
     city;
     toastTimer = 0;
+    openCategory = 'habitat';
+    restartTimer = 0;
+    pendingImport = null;
     constructor(root, city){
         this.root = root;
         this.city = city;
@@ -47,9 +52,12 @@ export class CamelotUI {
                 this.city.setSpeed(this.city.speed === 0 ? 1 : 0);
                 this.update();
             } else if (event.code === 'Escape') {
+                this.closeMenu();
                 this.city.setTool('view');
                 this.update();
-            } else if ([
+            } else if (event.code === 'KeyM') this.toggleMenu();
+            else if (event.code === 'KeyB') this.setCategory(nextCategory(this.openCategory));
+            else if ([
                 'Digit1',
                 'Digit2',
                 'Digit3'
@@ -89,6 +97,7 @@ export class CamelotUI {
     dispose() {
         this.root.removeEventListener('click', this.handleClick);
         window.clearTimeout(this.toastTimer);
+        window.clearTimeout(this.restartTimer);
     }
     update() {
         const state = this.city.state;
@@ -110,8 +119,8 @@ export class CamelotUI {
         }
         const chapter = CHAPTERS[this.city.story.era - 1], chapterNode = this.root.querySelector('[data-chapter]');
         if (chapterNode && chapter) {
-            chapterNode.textContent = `${this.city.story.era} · ${chapter.volume}`;
-            chapterNode.parentElement.title = chapter.goal;
+            chapterNode.textContent = String(this.city.story.era);
+            chapterNode.parentElement.title = `${chapter.volume} : ${chapter.goal}`;
         }
         const threatNode = this.root.querySelector('[data-threat]');
         if (threatNode) {
@@ -132,6 +141,9 @@ export class CamelotUI {
             }
         }
         this.root.querySelectorAll('[data-speed]').forEach((button)=>button.classList.toggle('is-active', Number(button.dataset.speed) === this.city.speed));
+        const overlayLabel = this.root.querySelector('[data-overlay-label]');
+        if (overlayLabel) overlayLabel.textContent = OVERLAY_LABELS[this.city.overlay] ?? 'Vue normale';
+        this.root.querySelector('.dock-view')?.classList.toggle('is-active', this.city.overlay !== 'none');
         this.root.querySelectorAll('[data-overlay]').forEach((button)=>button.classList.toggle('is-active', button.dataset.overlay === this.city.overlay));
         const runway = (stock, delta)=>delta < 0 ? Math.floor(stock / -delta) : Infinity;
         const alerts = [];
@@ -172,7 +184,8 @@ export class CamelotUI {
         const bar = this.root.querySelector('.alert-bar'), signature = alerts.map((alert)=>alert.join('|')).join(';');
         if (bar && bar.dataset.signature !== signature) {
             bar.dataset.signature = signature;
-            bar.innerHTML = alerts.map(([attribute, text])=>`<button class="alert-pill" type="button" ${attribute} data-nav>${text}</button>`).join('');
+            const { shown, hidden } = visibleAlerts(alerts, 3);
+            bar.innerHTML = shown.map(([attribute, text])=>`<button class="alert-pill" type="button" ${attribute} data-nav>${text}</button>`).join('') + (hidden ? `<button class="alert-pill" type="button" data-action="menu" data-nav>+${hidden}</button>` : '');
         }
         const work = workforceInfo(state), workNode = this.root.querySelector('[data-work]');
         if (workNode) {
@@ -231,23 +244,136 @@ export class CamelotUI {
             if (cost) cost.innerHTML = available ? this.costMarkup(building.id) : '<span class="cost-free">Démo partielle</span>';
             button.title = available ? `${building.description}${knightNote(building.id)}` : 'Le donjon n’est pas jouable dans cette version partielle.';
         }
-        const done = [
-            countBuildings(state, 'cottage') > 0,
-            countBuildings(state, 'sawmill') > 0,
-            countBuildings(state, 'quarry') > 0
-        ];
-        const progress = done.filter(Boolean).length;
-        const progressText = this.root.querySelector('[data-progress]');
-        if (progressText) progressText.textContent = state.won ? 'Cité établie' : `${progress}/3 fondations`;
+        this.updateObjectives();
+    }
+    objectivesSignature = '';
+    updateObjectives() {
+        const era = this.city.story.era, chapter = CHAPTERS[era - 1];
+        const steps = objectivesFor(this.city.story, this.city.state);
+        const signature = `${era}|${steps.map((step)=>`${step.label}:${step.done ? 1 : 0}:${step.note ?? ''}`).join('|')}`;
+        if (signature === this.objectivesSignature) return;
+        this.objectivesSignature = signature;
+        const setText = (selector, text)=>{
+            const node = this.root.querySelector(selector);
+            if (node) node.textContent = text;
+        };
+        setText('[data-objective-kicker]', `CHAPITRE ${era} · ${chapter.volume.toUpperCase()}`);
+        setText('[data-objective-title]', chapter.title);
+        const done = steps.filter((step)=>step.done).length;
+        setText('[data-progress]', era >= CHAPTERS.length ? 'Fin du règne' : `${done}/${steps.length}`);
         const fill = this.root.querySelector('.objective-fill');
-        if (fill) fill.style.transform = `scaleX(${state.won ? 1 : progress / 3})`;
-        for (const [index, complete] of done.entries()){
-            const row = this.root.querySelector(`[data-step="${index}"]`);
-            row?.classList.toggle('is-done', complete);
+        if (fill) fill.style.transform = `scaleX(${steps.length ? done / steps.length : 0})`;
+        const list = this.root.querySelector('[data-objective-steps]');
+        if (list) list.innerHTML = steps.map((step)=>`<div class="objective-step${step.done ? ' is-done' : ''}"><i></i><span>${step.label}</span><b>${step.done ? 'FAIT' : step.note ?? 'À FAIRE'}</b></div>`).join('');
+    }
+    showSaves(notice = '') {
+        const box = this.root.querySelector('.event-card');
+        if (!box) return;
+        const when = (iso)=>new Date(iso).toLocaleString('fr-FR', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        const line = (envelope)=>{
+            const summary = envelope.summary;
+            return summary ? `Chapitre ${summary.era} · ${summary.chapter} · ${summary.population} habitants · ${playTimeText(summary.playMinutes)} de jeu${summary.lost ? ' · perdue' : ''}` : '';
+        };
+        const row = (slot)=>{
+            const manual = slot.id.startsWith('slot');
+            const actions = [
+                manual ? `<button class="text-button" type="button" data-action="save-slot" data-slot="${slot.id}" data-nav>Sauvegarder ici</button>` : '',
+                slot.empty ? '' : `<button class="text-button" type="button" data-action="load-slot" data-slot="${slot.id}" data-nav>Charger</button>`,
+                slot.empty || !manual ? '' : `<button class="text-button danger" type="button" data-action="delete-slot" data-slot="${slot.id}" data-nav>Supprimer</button>`
+            ].join('');
+            return `<div class="save-row${slot.empty ? ' is-empty' : ''}"><div class="save-meta"><b>${slotName(slot.id)}</b>${slot.empty ? '<span>Vide</span>' : `<span>${line(slot)}</span><small>${slot.savedAt ? when(slot.savedAt) : ''}</small>`}</div><div class="save-actions">${actions}</div></div>`;
+        };
+        const imported = this.pendingImport ? `<div class="save-row is-import"><div class="save-meta"><b>Fichier importé</b><span>${line(this.pendingImport)}</span><small>${when(this.pendingImport.savedAt)}</small></div><div class="save-actions"><button class="text-button" type="button" data-action="load-slot" data-slot="import" data-nav>Charger</button><button class="text-button" type="button" data-action="save-slot" data-slot="import" data-nav>Ranger dans un emplacement libre</button></div></div>` : '';
+        box.innerHTML = `<span class="panel-kicker">SAUVEGARDES</span><h2>Chroniques du règne</h2><p>Camelot se sauvegarde seule toutes les deux minutes et à chaque chapitre, en gardant l’autosauvegarde précédente. Charger une partie met d’abord la vôtre de côté dans l’autosauvegarde.</p>${notice ? `<p class="save-notice">${notice}</p>` : ''}${imported}<div class="save-list">${this.city.listSaves().map(row).join('')}</div><div class="save-tools"><button class="text-button" type="button" data-action="export-save" data-nav>Exporter la partie (fichier)</button><button class="text-button" type="button" data-action="import-pick" data-nav>Importer un fichier</button><input type="file" accept=".json,application/json" data-import-file hidden></div><button class="text-button" type="button" data-action="close-card" data-nav>Fermer</button>`;
+        this.root.querySelector('[data-import-file]')?.addEventListener('change', (event)=>{
+            void this.importFile(event.target.files?.[0]);
+        });
+        this.root.querySelector('.event-overlay')?.classList.add('is-visible');
+    }
+    handleSaveAction(button) {
+        const action = button.dataset.action, id = button.dataset.slot;
+        const imported = id === 'import';
+        if (!imported && !isSlotId(id)) return;
+        const slot = id;
+        const existing = !imported && !!this.city.readSave(slot);
+        const needsConfirm = action === 'delete-slot' || action === 'load-slot' || action === 'save-slot' && existing;
+        if (needsConfirm && button.dataset.armed !== '1') {
+            const original = button.textContent ?? '';
+            button.dataset.armed = '1';
+            button.textContent = action === 'delete-slot' ? 'Effacer ?' : action === 'load-slot' ? 'Charger ? (la partie en cours est mise de côté)' : 'Écraser ?';
+            window.setTimeout(()=>{
+                button.dataset.armed = '';
+                button.textContent = original;
+            }, 3500);
+            return;
         }
-        const keepStep = this.root.querySelector('[data-step="3"]');
-        keepStep?.classList.toggle('is-done', state.won);
-        this.root.querySelector('.victory-overlay')?.classList.toggle('is-visible', state.won);
+        if (action === 'delete-slot') {
+            this.city.removeSlot(slot);
+            this.showSaves();
+            return;
+        }
+        if (action === 'load-slot') {
+            const envelope = imported ? this.pendingImport : this.city.readSave(slot);
+            if (!envelope) {
+                this.showSaves('Cette sauvegarde est illisible.');
+                return;
+            }
+            this.pendingImport = null;
+            this.root.querySelector('.event-overlay')?.classList.remove('is-visible');
+            this.city.loadEnvelope(envelope);
+            return;
+        }
+        if (imported) {
+            const free = [
+                'slot1',
+                'slot2',
+                'slot3'
+            ].find((candidate)=>!this.city.readSave(candidate));
+            if (!free || !this.pendingImport) {
+                this.showSaves('Aucun emplacement libre : supprimez-en un d’abord.');
+                return;
+            }
+            if (!this.city.putSave(free, this.pendingImport)) {
+                this.showSaves('Le stockage du navigateur est plein : libérez de la place.');
+                return;
+            }
+            this.pendingImport = null;
+            this.showSaves(`Fichier rangé dans ${slotName(free).toLowerCase()}.`);
+            return;
+        }
+        const story = this.city.story, chapter = CHAPTERS[story.era - 1];
+        this.city.saveToSlot(slot, `Chapitre ${story.era} · ${chapter.title}`);
+        this.showSaves();
+    }
+    exportSave() {
+        const envelope = this.city.snapshot('Export');
+        const url = URL.createObjectURL(new Blob([
+            JSON.stringify(envelope, null, 1)
+        ], {
+            type: 'application/json'
+        }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = exportFileName(envelope);
+        link.click();
+        window.setTimeout(()=>URL.revokeObjectURL(url), 2000);
+    }
+    async importFile(file) {
+        if (!file) return;
+        const result = parseEnvelope(await file.text());
+        if (!result.ok) {
+            this.pendingImport = null;
+            this.showSaves(result.reason);
+            return;
+        }
+        this.pendingImport = result.envelope;
+        this.showSaves('Fichier lu. Rien n’est changé tant que vous ne chargez pas.');
     }
     showCodex() {
         if (this.city.pendingEvent) {
@@ -424,12 +550,38 @@ export class CamelotUI {
         ].filter((resource)=>cost[resource] > 0).map((resource)=>`<span class="cost-chip"><i class="resource-mark ${resource}">${RESOURCE_MARKS[resource]}</i>${cost[resource]}</span>`).join('') || '<span class="cost-free">Sans coût</span>';
     }
     template() {
-        const cards = BUILDINGS.map((building)=>`
-      <button class="build-card" type="button" data-build="${building.id}" aria-pressed="false" data-nav>
-        <span class="building-icon">${BUILDING_ICONS[building.id]}</span>
-        <span class="build-copy"><b>${building.name}</b><small>${building.subtitle}</small><span class="build-cost"></span></span>
-        <span class="build-meta"><span class="build-count"></span><span class="build-status"></span></span>
-      </button>`).join('');
+        const card = (id)=>{
+            const building = BUILDINGS.find((entry)=>entry.id === id);
+            return `
+        <button class="build-card" type="button" data-build="${building.id}" aria-pressed="false" data-nav>
+          <span class="building-icon">${BUILDING_ICONS[building.id]}</span>
+          <span class="build-copy"><b>${building.name}</b><span class="build-cost"></span></span>
+          <span class="build-meta"><span class="build-count"></span><span class="build-status"></span></span>
+        </button>`;
+        };
+        const strips = BUILD_CATEGORIES.map((category)=>`<div class="build-strip${category.id === this.openCategory ? ' is-open' : ''}" data-strip="${category.id}" role="group" aria-label="${category.label}">${category.buildings.map(card).join('')}</div>`).join('');
+        const tabs = BUILD_CATEGORIES.map((category)=>`<button class="dock-tab${category.id === this.openCategory ? ' is-active' : ''}" type="button" data-category="${category.id}" aria-expanded="${category.id === this.openCategory}" data-nav><span class="dock-glyph" aria-hidden="true">${category.glyph}</span><span class="dock-label">${category.label}</span></button>`).join('');
+        const tools = TOOL_BUTTONS.map(([tool, glyph, label])=>`<button class="dock-tool" type="button" data-tool="${tool}" title="${label}" aria-label="${label}" data-nav>${glyph}</button>`).join('');
+        const govern = GOVERN_ACTIONS.map(([action, name, text])=>`<button class="realm-item" type="button" data-action="${action}" data-nav><b>${name}</b><small>${text}</small></button>`).join('');
+        const shares = [
+            [
+                0.25,
+                '25 %'
+            ],
+            [
+                0.5,
+                '50 %'
+            ],
+            [
+                0.75,
+                '75 %'
+            ]
+        ].map(([share, label])=>`<button class="tool-button" type="button" data-share="${share}" data-nav title="Part des habitants affectée aux chantiers">${label}</button>`).join('');
+        const priorities = [
+            'food',
+            'materials',
+            'services'
+        ].map((category)=>`<button class="tool-button" type="button" data-priority="${category}" data-nav title="Priorité des ouvriers en cas de pénurie : basse, normale ou haute"></button>`).join('');
         return `
       <div class="game-shell">
         <header class="topbar">
@@ -443,106 +595,105 @@ export class CamelotUI {
             'stone',
             'food',
             'gold'
-        ].map((resource)=>`<div class="resource-pill ${resource}" data-resource="${resource}"><i class="resource-mark ${resource}">${RESOURCE_MARKS[resource]}</i><span class="resource-label">${RESOURCE_LABELS[resource]}</span><b class="resource-amount">0</b><small class="trend" data-trend></small></div>`).join('')}
-            ${[
-            'honneur',
-            'piete',
-            'concorde'
-        ].map((gauge)=>`<div class="resource-pill"><i class="resource-mark">${gauge === 'honneur' ? 'H' : gauge === 'piete' ? '✝' : 'C'}</i><span class="resource-label">${gauge[0].toUpperCase() + gauge.slice(1)}</span><b class="resource-amount" data-gauge="${gauge}">50</b></div>`).join('')}<div class="resource-pill"><i class="resource-mark">☼</i><span class="resource-label">Saison</span><b class="resource-amount" data-season>Printemps</b></div><div class="resource-pill people"><i class="people-mark">✣</i><span class="resource-label">Âmes</span><b class="resource-amount" data-population>0</b></div>
+        ].map((resource)=>`<div class="resource-pill ${resource}" data-resource="${resource}" title="${RESOURCE_LABELS[resource]}"><i class="resource-mark ${resource}">${RESOURCE_MARKS[resource]}</i><b class="resource-amount">0</b><small class="trend" data-trend></small></div>`).join('')}
+            <div class="resource-pill people" title="Habitants"><i class="people-mark">✣</i><b class="resource-amount" data-population>0</b></div>
           </div>
-          <div class="top-actions"><button class="icon-button" type="button" data-action="restart" aria-label="Recommencer la cité" title="Recommencer" data-nav><span>↺</span></button></div>
-        </header>
-
-        <aside class="build-panel parchment-panel" aria-label="Bâtiments disponibles">
-          <div class="panel-kicker">BÂTISSEURS DE CAMELOT</div>
-          <div class="build-heading"><div><h1>Élever une cité</h1><p>Fondez le village, puis dressez le donjon.</p></div><span class="building-total"><b data-building-total>1</b><small>BÂTIS</small></span></div>
-          <div class="tool-row">${[
-            'view',
-            'build',
-            'upgrade',
-            'demolish',
-            'move',
-            'repair'
-        ].map((tool)=>`<button class="tool-button" type="button" data-tool="${tool}" data-nav>${tool === 'view' ? 'Contempler' : tool === 'build' ? 'Bâtir' : tool === 'upgrade' ? 'Améliorer' : tool === 'demolish' ? 'Démolir' : tool === 'move' ? 'Déplacer' : 'Réparer'}</button>`).join('')}<button class="tool-button" type="button" data-action="codex" data-nav>Codex</button><button class="tool-button" type="button" data-action="table" data-nav>Table</button><button class="tool-button" type="button" data-action="trade" data-nav>Commerce</button><button class="tool-button" type="button" data-action="expeditions" data-nav>Expéditions</button><button class="tool-button" type="button" data-action="defense" data-nav>Défense</button></div>
-          <div class="tool-row">${[
-            [
-                'none',
-                'Sans calque'
-            ],
-            [
-                'logistics',
-                'Trajets'
-            ],
-            [
-                'sectors',
-                'Secteurs'
-            ],
-            [
-                'resources',
-                'Réserves'
-            ],
-            [
-                'wear',
-                'Usure'
-            ]
-        ].map(([id, label])=>`<button class="tool-button" type="button" data-overlay="${id}" data-nav>${label}</button>`).join('')}</div>
-          <div class="tool-row">${[
-            [
-                0.25,
-                'Bâtisseurs 25 %'
-            ],
-            [
-                0.5,
-                '50 %'
-            ],
-            [
-                0.75,
-                '75 %'
-            ]
-        ].map(([share, label])=>`<button class="tool-button" type="button" data-share="${share}" data-nav title="Part des habitants affectée aux chantiers">${label}</button>`).join('')}</div>
-          <div class="tool-row">${[
-            'food',
-            'materials',
-            'services'
-        ].map((category)=>`<button class="tool-button" type="button" data-priority="${category}" data-nav title="Priorité des ouvriers en cas de pénurie : basse, normale ou haute"></button>`).join('')}</div>
-          <div class="building-list">${cards}</div>
-          <div class="panel-foot"><span class="foot-seal">✦</span><p><b>Comment bâtir</b><br>Posez un chantier : les villageois le bâtissent. Les trajets longs réduisent le rendement.</p></div>
-        </aside>
-
-        <section class="objective-panel parchment-panel" aria-label="Objectif de la partie">
-          <div class="objective-top"><div><span class="panel-kicker">VOTRE PREMIÈRE QUÊTE</span><h2>Le noyau fortifié</h2></div><span class="progress-label" data-progress>1/3 fondations</span></div>
-          <div class="objective-track"><i class="objective-fill"></i></div>
-          <div class="objective-steps">
-            <div class="objective-step" data-step="0"><i></i><span>Fonder le premier foyer</span><b>FAIT</b></div>
-            <div class="objective-step" data-step="1"><i></i><span>Établir une scierie</span><b>À BÂTIR</b></div>
-            <div class="objective-step" data-step="2"><i></i><span>Ouvrir une carrière</span><b>À BÂTIR</b></div>
-            <div class="objective-step" data-step="3"><i></i><span>Ériger le donjon</span><b>À BÂTIR</b></div>
-          </div>
-          <div class="objective-hint"><span class="hint-dot"></span>Les ateliers produisent des ressources à chaque cloche.</div>
-        </section>
-
-        <div class="map-controls" aria-label="Commandes de la carte"><span><kbd>Clic</kbd> bâtir</span><span><kbd>Molette</kbd> zoomer</span><span><kbd>Clic droit</kbd> déplacer</span></div>
-        <div class="save-note"><span></span>Partie sauvegardée sur cet appareil</div>
-        <div class="toast" aria-live="polite" role="status"></div>
-        <div class="loading-screen"><div class="loading-card parchment-panel"><div class="loading-seal">✦</div><span class="panel-kicker">UN ROYAUME PREND FORME</span><h2>Les plans de Camelot</h2><div class="loading-progress"><i></i></div><p class="loading-copy">Le conseil prépare les plans…</p><button class="loading-retry" type="button" hidden onclick="location.reload()">Réessayer</button></div></div>
-        <div class="speed-bar">${[
+          <div class="mood-pill" title="Espoir et colère du peuple : si l’un des deux atteint sa limite, Camelot succombe.">Espoir <b data-mood="hope">60</b><span class="mood-sep">·</span>Colère <b data-mood="discontent">10</b></div>
+          <div class="season-pill" title="Saison et chapitre en cours"><span data-season>Printemps</span><span class="mood-sep">·</span>Chap. <b data-chapter>1</b></div>
+          <div class="speed-bar">${[
             0,
             1,
             2,
             3
         ].map((n)=>`<button class="tool-button speed-button" type="button" data-speed="${n}" data-nav title="${n ? 'Vitesse ×' + n : 'Pause (Espace)'}">${n ? '×' + n : '⏸'}</button>`).join('')}</div>
+          <button class="menu-button" type="button" data-action="menu" aria-expanded="false" aria-label="Royaume" title="Royaume (M)" data-nav>☰</button>
+        </header>
+
+        <nav class="realm-menu parchment-panel" hidden aria-label="Royaume">
+          <span class="panel-kicker">GOUVERNER</span>
+          <div class="realm-grid">${govern}</div>
+          <button class="realm-item wide" type="button" data-action="saves" data-nav><b>Sauvegardes</b><small>Emplacements, export et import de fichier</small></button>
+          <span class="panel-kicker">GESTION</span>
+          <div class="realm-row"><span>Bâtisseurs</span><div class="tool-row">${shares}</div></div>
+          <div class="realm-row"><span>Priorités</span><div class="tool-row">${priorities}</div></div>
+          <div class="realm-stats">
+            <span title="Ouvriers disponibles / postes à pourvoir">Travail <b data-work>0/0</b></span>
+            <span>Menace <b data-threat>—</b></span>
+            ${[
+            'honneur',
+            'piete',
+            'concorde'
+        ].map((gauge)=>`<span>${gauge === 'piete' ? 'Piété' : gauge[0].toUpperCase() + gauge.slice(1)} <b data-gauge="${gauge}">50</b></span>`).join('')}
+          </div>
+          <div class="realm-foot">
+            <button class="text-button" type="button" data-action="help" data-nav>Aide</button>
+            <button class="text-button" type="button" data-action="restart-ask" data-nav>Recommencer</button>
+            <small>Sauvegarde automatique sur cet appareil</small>
+          </div>
+        </nav>
+
+        <section class="objective-panel parchment-panel" aria-label="Objectifs du chapitre">
+          <div class="objective-top"><div><span class="panel-kicker" data-objective-kicker>CHAPITRE 1</span><h2 data-objective-title>Les premières pierres</h2></div><span class="progress-label" data-progress>0/5</span></div>
+          <div class="objective-track"><i class="objective-fill"></i></div>
+          <div class="objective-steps" data-objective-steps></div>
+        </section>
         <div class="alert-bar"></div>
-        <div class="mood-bar"><div class="mood-pill">Espoir <b data-mood="hope">60</b></div><div class="mood-pill">Colère <b data-mood="discontent">10</b></div><div class="mood-pill">Menace <b data-threat>—</b></div><div class="mood-pill" title="Ouvriers disponibles / postes à pourvoir">Travail <b data-work>0/0</b></div><div class="mood-pill">Chap. <b data-chapter>1</b></div></div>
+
+        <div class="build-dock" role="region" aria-label="Construction">
+          <div class="dock-strips">${strips}</div>
+          <div class="dock-bar">
+            <div class="dock-tools" role="toolbar" aria-label="Outils">${tools}</div>
+            <div class="dock-tabs" role="tablist" aria-label="Catégories de bâtiments">${tabs}</div>
+            <button class="dock-view" type="button" data-action="cycle-overlay" title="Calques de la carte" data-nav>◎ <span data-overlay-label>Vue normale</span></button>
+          </div>
+        </div>
+
+        <div class="toast" aria-live="polite" role="status"></div>
+        <div class="loading-screen"><div class="loading-card parchment-panel"><div class="loading-seal">✦</div><span class="panel-kicker">UN ROYAUME PREND FORME</span><h2>Les plans de Camelot</h2><div class="loading-progress"><i></i></div><p class="loading-copy">Le conseil prépare les plans…</p><button class="loading-retry" type="button" hidden onclick="location.reload()">Réessayer</button></div></div>
         <div class="ghost-tip" hidden></div>
         <div class="event-overlay"><div class="event-card parchment-panel"></div></div>
-        <div class="victory-overlay" role="dialog" aria-modal="true" aria-labelledby="victory-title"><div class="victory-card parchment-panel"><span class="victory-crown">✦</span><span class="panel-kicker">LE PREMIER SERMENT EST TENU</span><h2 id="victory-title">Camelot est née.</h2><p>Un donjon veille désormais sur vos foyers. Le royaume n’en est qu’à sa première pierre.</p><button class="primary-button" type="button" data-action="continue">Poursuivre le règne <span>→</span></button><button class="text-button" type="button" data-action="restart">Tracer un nouveau plan</button></div></div>
-        <div class="help-popover" hidden><b>Un village devient royaume</b><p>Bâtissez une scierie et une carrière. Chaque atelier ajoute des ressources à la cloche. Avec assez de bois, de pierre et de vivres, le donjon se déverrouille.</p></div>
-        <button class="help-button" type="button" data-action="help" aria-label="Aide du jeu" data-nav>?</button>
+        <div class="help-popover" hidden><b>Un village devient royaume</b><p>Bâtissez une scierie et une carrière. Chaque atelier ajoute des ressources à la cloche. Avec assez de bois, de pierre et de vivres, le donjon se déverrouille.</p><p><b>Commandes</b> : clic gauche pour bâtir, molette pour zoomer, clic droit pour déplacer la vue. <b>Espace</b> pause, <b>1 2 3</b> vitesses, <b>B</b> catégories, <b>M</b> menu Royaume, <b>Échap</b> annuler.</p></div>
       </div>`;
     }
     handleClick = (event)=>{
-        const target = event.target.closest('[data-build], [data-action], [data-choice], [data-tool], [data-law], [data-spell], [data-speed], [data-overlay], [data-share], [data-trade], [data-expedition], [data-priority], [data-defense]');
+        const target = event.target.closest('[data-build], [data-category], [data-action], [data-choice], [data-tool], [data-law], [data-spell], [data-speed], [data-overlay], [data-share], [data-trade], [data-expedition], [data-priority], [data-defense]');
         if (!target) return;
+        if (target.dataset.category) {
+            const id = target.dataset.category;
+            this.setCategory(this.openCategory === id ? null : id);
+            return;
+        }
+        if (target.dataset.action === 'menu') {
+            this.toggleMenu();
+            return;
+        }
+        if (target.dataset.action === 'cycle-overlay') {
+            this.city.setOverlay(nextOverlay(this.city.overlay));
+            this.update();
+            return;
+        }
+        if (target.dataset.action === 'restart-ask') {
+            this.askRestart(target);
+            return;
+        }
+        if (GOVERN_ACTIONS.some(([action])=>action === target.dataset.action)) this.closeMenu();
+        if (target.dataset.action === 'saves') {
+            this.closeMenu();
+            this.showSaves();
+            return;
+        }
+        if (target.dataset.action === 'save-slot' || target.dataset.action === 'load-slot' || target.dataset.action === 'delete-slot') {
+            this.handleSaveAction(target);
+            return;
+        }
+        if (target.dataset.action === 'export-save') {
+            this.exportSave();
+            return;
+        }
+        if (target.dataset.action === 'import-pick') {
+            this.root.querySelector('[data-import-file]')?.click();
+            return;
+        }
         if (target.dataset.action === 'codex') {
             this.showCodex();
             return;
@@ -634,6 +785,8 @@ export class CamelotUI {
                 return;
             }
             this.city.selectBuilding(kind);
+            const owner = categoryOf(kind);
+            if (owner && owner !== this.openCategory) this.setCategory(owner);
             const building = definition(kind);
             this.toast(`${building.name} sélectionnée — choisissez une parcelle libre.`, 'good');
             return;
@@ -641,9 +794,6 @@ export class CamelotUI {
         switch(target.dataset.action){
             case 'restart':
                 this.city.reset();
-                break;
-            case 'continue':
-                this.root.querySelector('.victory-overlay')?.classList.remove('is-visible');
                 break;
             case 'help':
                 {
@@ -655,6 +805,47 @@ export class CamelotUI {
                 break;
         }
     };
+    setCategory(category) {
+        this.openCategory = category;
+        this.root.querySelectorAll('[data-strip]').forEach((strip)=>strip.classList.toggle('is-open', strip.dataset.strip === category));
+        this.root.querySelectorAll('[data-category]').forEach((tab)=>{
+            const active = tab.dataset.category === category;
+            tab.classList.toggle('is-active', active);
+            tab.setAttribute('aria-expanded', String(active));
+        });
+    }
+    toggleMenu() {
+        const menu = this.root.querySelector('.realm-menu');
+        if (!menu) return;
+        if (menu.hidden) this.openMenu(menu);
+        else this.closeMenu();
+    }
+    openMenu(menu) {
+        menu.hidden = false;
+        this.root.querySelector('.menu-button')?.setAttribute('aria-expanded', 'true');
+    }
+    closeMenu() {
+        const menu = this.root.querySelector('.realm-menu');
+        if (menu) menu.hidden = true;
+        this.root.querySelector('.menu-button')?.setAttribute('aria-expanded', 'false');
+        const help = this.root.querySelector('.help-popover');
+        if (help) help.hidden = true;
+    }
+    askRestart(button) {
+        if (this.restartTimer) {
+            window.clearTimeout(this.restartTimer);
+            this.restartTimer = 0;
+            button.textContent = 'Recommencer';
+            this.closeMenu();
+            this.city.reset();
+            return;
+        }
+        button.textContent = 'Confirmer : tout effacer ?';
+        this.restartTimer = window.setTimeout(()=>{
+            this.restartTimer = 0;
+            button.textContent = 'Recommencer';
+        }, 4000);
+    }
     toast(message, tone) {
         const toast = this.root.querySelector('.toast');
         if (!toast) return;

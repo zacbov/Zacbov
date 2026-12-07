@@ -11,6 +11,7 @@ import { seededRandom } from '../render/shapes.js';
 import { WeatherFx } from '../render/weatherFx.js';
 import { Ambient } from '../render/ambient.js';
 import { Battle } from '../render/battle.js';
+import { autosave, deleteSlot, listSlots, makeEnvelope, readSlot, writeSlot } from './camelot-saves.js';
 import { reliefHeight, reliefTint, sceneryTrees } from '../render/relief.js';
 import { planBattle } from './camelot-battle.js';
 import { applySurface } from '../render/surface.js';
@@ -320,6 +321,11 @@ export class CamelotCity {
         this.refreshOverlay();
         this.bus.emit('change');
     }
+    syncGrid() {
+        const gridOn = this.overlay !== 'none' && this.tool !== 'view';
+        if (this.tiles) this.tiles.visible = gridOn;
+        if (this.tilesFull) this.tilesFull.visible = !gridOn;
+    }
     refreshOverlay() {
         for (const child of [
             ...this.overlayGroup.children
@@ -329,9 +335,7 @@ export class CamelotCity {
             mesh.geometry.dispose();
             mesh.material.dispose();
         }
-        const gridOn = this.overlay !== 'none';
-        if (this.tiles) this.tiles.visible = gridOn;
-        if (this.tilesFull) this.tilesFull.visible = !gridOn;
+        this.syncGrid();
         for (const label of this.sectorLabels)label.visible = this.overlay === 'sectors';
         const paint = (color, opacity)=>new THREE.MeshBasicMaterial({
                 color,
@@ -492,6 +496,7 @@ export class CamelotCity {
             this.overlay = 'none';
             this.refreshOverlay();
         }
+        this.syncGrid();
         this.updateHover();
         this.bus.emit('change');
     }
@@ -501,6 +506,7 @@ export class CamelotCity {
         this.story = next;
         const chapter = CHAPTERS[next.era - 1];
         this.bus.emit('toast', `Chapitre ${next.era} : ${chapter.volume}. ${chapter.goal}`, 'good');
+        this.tickAutosave(0, true);
         return true;
     }
     castSpell(id) {
@@ -640,16 +646,21 @@ export class CamelotCity {
         Object.assign(this.state, initialCityState());
         delete this.state.lost;
         delete this.state.report;
+        this.state.won = false;
+        this.story = initialStory();
+        this.selectedBuilding = 'sawmill';
+        this.resetTransient();
+        this.bus.emit('toast', 'Un nouveau plan de ville vous attend.', 'good');
+    }
+    resetTransient() {
         this.lastReport = null;
         this.defeated = false;
         this.angry = false;
         this.caravan = null;
         this.season = -1;
-        this.state.won = false;
-        this.story = initialStory();
         this.pendingEvent = null;
-        this.selectedBuilding = 'sawmill';
         this.economyClock = 0;
+        this.storyClock = 0;
         for (const mesh of this.placedMeshes.values())this.scene.remove(mesh);
         for (const id of this.placedMeshes.keys())this.ambient?.unregister(id);
         this.placedMeshes.clear();
@@ -663,7 +674,60 @@ export class CamelotCity {
         this.save();
         this.updateHover();
         this.bus.emit('change');
-        this.bus.emit('toast', 'Un nouveau plan de ville vous attend.', 'good');
+    }
+    autosaveClock = 0;
+    store() {
+        try {
+            return localStorage;
+        } catch  {
+            return null;
+        }
+    }
+    listSaves() {
+        const store = this.store();
+        return store ? listSlots(store) : [];
+    }
+    snapshot(label) {
+        return makeEnvelope(this.state, this.story, label);
+    }
+    saveToSlot(id, label) {
+        const store = this.store();
+        const result = store ? writeSlot(store, id, this.snapshot(label)) : {
+            ok: false,
+            reason: 'Le stockage du navigateur est indisponible.'
+        };
+        this.bus.emit('toast', result.ok ? 'Partie sauvegardée.' : `Sauvegarde impossible : ${result.reason}`, result.ok ? 'good' : 'warn');
+        return result.ok;
+    }
+    putSave(id, envelope) {
+        const store = this.store();
+        return !!store && writeSlot(store, id, envelope).ok;
+    }
+    removeSlot(id) {
+        const store = this.store();
+        if (store) deleteSlot(store, id);
+    }
+    readSave(id) {
+        const store = this.store();
+        const read = store ? readSlot(store, id) : null;
+        return read && read.ok ? read.envelope : null;
+    }
+    loadEnvelope(envelope) {
+        const store = this.store();
+        if (store && !this.state.lost) autosave(store, this.state, this.story);
+        for (const key of Object.keys(this.state))delete this.state[key];
+        Object.assign(this.state, JSON.parse(JSON.stringify(envelope.city)));
+        this.story = JSON.parse(JSON.stringify(envelope.story));
+        this.selectedBuilding = 'sawmill';
+        this.resetTransient();
+        this.bus.emit('toast', `Partie chargée : chapitre ${envelope.summary.era}, ${envelope.summary.population} habitants.`, 'good');
+    }
+    tickAutosave(dt, force = false) {
+        this.autosaveClock += dt;
+        if (!force && this.autosaveClock < 120) return;
+        this.autosaveClock = 0;
+        const store = this.store();
+        if (store) autosave(store, this.state, this.story);
     }
     dispose() {
         this.sky?.dispose();
@@ -987,6 +1051,7 @@ export class CamelotCity {
         this.weatherIntensity = weather ? weather.intensity : 0;
         this.ambient?.update(dt, this.clock, this.dayLight, this.weatherIntensity);
         this.battle?.update(dt, this.clock);
+        this.tickAutosave(dt);
         this.updateGate(dt);
         this.waterMaterial?.color.setHSL(0.55, 0.38, 0.52 + 0.04 * Math.sin(this.clock * 1.4));
         stepSmoke(this.smoke, this.smokeSources, dt, 0.22 + 0.08 * Math.sin(this.clock * 0.3));

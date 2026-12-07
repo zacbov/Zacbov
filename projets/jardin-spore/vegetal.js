@@ -293,6 +293,60 @@ function species(id,rnd,bag){const R=(a,b)=>a+(b-a)*rnd();
     for(let i=0;i<6;i++){const x=R(-.25,.25),z=R(-.25,.25),h=R(1.1,1.6);stem(bag,curveOf([[x,0,z],[x+.03,h*.5,z],[x+.05,h,z]]),.007,.004,'#6a8a45','#8aa05a',{sides:5,n:8});
       if(i<4)bag.petal.push(at(sp,x+.05,h*.8,z));
       for(let b=0;b<2;b++)leafAt(sheet({L:R(1,1.4),W:.014,pf:pSword,nu:12,nv:3,fold:.5,droop:.8,par:5,c0:'#4a7a38',c1:'#7a9a50',cu:'#8fa868',cv:'#9ab870',under:.3,seed:rnd()*9}),x,0,z,rnd()*TAU,1.3,0,1)}}
+  // ---- cinquième série : plantes médicinales courantes (camomille, menthe, sauge, ortie, plantain, millepertuis, souci, belladone, consoude, valériane)
+  const bellG=(len,r,c0,c1,spot)=>{const a=rgb(c0),b=rgb(c1);return lathe([[.0015,0],[r*.5,len*.15],[r*.8,len*.5],[r,len*.85],[r*.9,len]],10,info=>{const t=clamp(info.y/len,0,1),m=.88+.24*noise3(info.x*300,info.y*300,info.z*300),c=mix3(a,b,t),d=spot?mix3(c,rgb(spot),sstep(.55,.95,t)*(noise3(info.x*500,info.y*500,info.z*500)>.55?.5:.15)):c;return[d[0]*m,d[1]*m,d[2]*m]})};
+  const berry=(r,c0,c1)=>{const a=rgb(c0),b=rgb(c1);return lathe([[.0003,0],[r*.75,r*.12],[r,r],[r*.75,r*1.88],[.0003,r*2]],8,info=>{const c=mix3(a,b,clamp(info.y/(r*2),0,1)),m=.85+.3*noise3(info.x*600,info.y*600,info.z*600);return[c[0]*m,c[1]*m,c[2]*m]})};
+  if(id==='camomille'){const fe=(x,y,z,az,el,s)=>leafAt(sheet({L:.011*s,W:.0014*s,pf:pLin,nu:3,nv:1,fold:.3,c0:'#4a8a3a',c1:'#7ab058',cu:'#a0c880',nl:1,seed:rnd()*9}),x,y,z,az,el,0,1);
+    const sub=(x,y,z,a,e,s)=>pinnate(bag,x,y,z,a,e,.03*s,3,.15,fe,'#5a8a40','#5a8a40');
+    for(let i=0;i<7;i++){const a=i*PHI;pinnate(bag,Math.sin(a)*.015,.015,Math.cos(a)*.015,a,R(.5,.8),R(.07,.1),5,.3,sub,'#5a8a40','#5a8a40')}
+    for(let n=0;n<5;n++){const cv=curveOf(axis(R(.3,.5),.25,n*1.3,.8));stem(bag,cv,.0022,.0011,'#7aa058','#a0b878',{sides:5,nodes:5,swell:.1});
+      for(let i=0;i<4;i++){const p=cv.getPointAt(.1+.5*i/3);pinnate(bag,p.x,p.y,p.z,i*PHI+n,.4,.07*(1-.3*i/4),5,.25,sub,'#5a8a40','#5a8a40')}
+      const c=cv.getPointAt(1);
+      bag.petal.push(at(lathe([[.0003,0],[.006,.003],[.0075,.012],[.005,.02],[.0003,.024]],10,info=>{const m=.85+.3*noise3(info.x*500,info.y*500,info.z*500),c2=mix3(rgb('#d8a010'),rgb('#f8d838'),clamp(info.y*40,0,1));return[c2[0]*m,c2[1]*m,c2[2]*m]}),c.x,c.y,c.z));
+      for(let q=0;q<15;q++)petalAt(sheet({L:.017,W:.0035,pf:pLanc,nu:4,nv:2,fold:.2,droop:.5,c0:'#f0f0e4',c1:'#ffffff',cv:'#e0e4d0',nl:1}),c.x,c.y+.002,c.z,q*TAU/15,-.3,0,1)}}
+  if(id==='menthe'){const lf=(s,x,y,z,a,e)=>leafAt(sheet({L:.07*s,W:.035*s,pf:pOvate,nu:8,nv:5,fold:.3,droop:.25,tooth:.35,nt:12,nl:6,latv:.5,mott:.14,nz:20,c0:'#2f5a30',c1:'#4f8a42',cv:'#8a6a8a',cu:'#7aa066',under:.5,seed:rnd()*9}),x,y,z,a,e,0,1);
+    for(let n=0;n<5;n++){const cv=curveOf(axis(R(.4,.6),.15,n*1.3,.5));stem(bag,cv,.0032,.0017,'#6a4a5a','#7a9a5a',{sides:4,nodes:7,swell:.2});
+      for(let i=0;i<7;i++){const t=.08+.62*i/6,p=cv.getPointAt(t),s=1-.45*t;for(const sg of [0,Math.PI])lf(s,p.x,p.y,p.z,i*1.57+n+sg,.45)}
+      for(let k=0;k<5;k++){const p=cv.getPointAt(.7+.3*k/4);for(let w=0;w<7;w++){const a=w*TAU/7+k;bag.petal.push(at(dome(.0035,.004,'#8a5ab0','#c8a0e0',rnd()*9),p.x+Math.sin(a)*.007,p.y,p.z+Math.cos(a)*.007))}}}}
+  if(id==='sauge'){const lf=(L,W,x,y,z,a,e)=>leafAt(sheet({L,W,pf:pOv,nu:9,nv:5,fold:.2,droop:.3,wave:.3,wk:14,nz:40,mott:.4,nl:9,latv:.5,c0:'#6f8f70',c1:'#a0b8a0',cv:'#d0dcc8',cu:'#c8d4c0',under:.55,seed:rnd()*9}),x,y,z,a,e,0,1);
+    rosette(7,(x,y,z,a)=>lf(R(.09,.13),.035,x,y,z,a,R(.3,.6)));
+    for(let n=0;n<3;n++){const cv=curveOf(axis(R(.5,.7),.12,n*2.1,.5));stem(bag,cv,.003,.0016,'#7a9a78','#a8bca0',{sides:4,nodes:4,swell:.15});
+      for(let i=0;i<4;i++){const p=cv.getPointAt(.1+.3*i/3);for(const sg of [0,Math.PI])lf(.07*(1-.3*i/4),.025,p.x,p.y,p.z,i*1.57+n+sg,.4)}
+      for(let k=0;k<6;k++){const p=cv.getPointAt(.55+.45*k/5);for(let w=0;w<2;w++){const a=w*Math.PI+k*.9;bag.petal.push(at(bellG(.022,.005,'#6a4ab0','#a890e0'),p.x,p.y,p.z,a,1,Math.PI*.38));bag.petal.push(at(dome(.006,.003,'#5a3a98','#8a6ad0',rnd()*9),p.x+Math.sin(a)*.014,p.y+.006,p.z+Math.cos(a)*.014))}}}}
+  if(id==='ortie'){const lf=(s,x,y,z,a,e)=>leafAt(sheet({L:.09*s,W:.055*s,pf:pCord,nu:8,nv:5,fold:.25,droop:.3,tooth:.6,nt:13,nl:6,latv:.5,mott:.16,nz:24,c0:'#2f5a28',c1:'#4f8a3a',cv:'#a0cc80',cu:'#7aa862',seed:rnd()*9}),x,y,z,a,e,0,1);
+    for(let n=0;n<3;n++){const cv=curveOf(axis(R(.7,1),.08,n*2.1,.5));stem(bag,cv,.0045,.0022,'#6a8a4a','#9aaa6a',{sides:4,nodes:7,swell:.2});
+      for(let i=0;i<7;i++){const t=.08+.8*i/6,p=cv.getPointAt(t),s=1-.4*t;for(const sg of [0,Math.PI]){const a=i*1.57+n+sg,q=petiole(p.x,p.y,p.z,a,.025*s,.012,'#6a8a4a','#8aaa5a');lf(s,q[0],q[1],q[2],a,.3);
+          if(i>2){const g=curveOf([[p.x,p.y,p.z],[p.x+Math.sin(a)*.03,p.y+.025,p.z+Math.cos(a)*.03],[p.x+Math.sin(a)*.045,p.y-.01,p.z+Math.cos(a)*.045],[p.x+Math.sin(a)*.05,p.y-.05,p.z+Math.cos(a)*.05]]);stem(bag,g,.0008,.0006,'#9ab070','#b8c888',{sides:3,n:8});
+            for(let k=0;k<10;k++){const q2=g.getPointAt(.25+.75*k/9);bag.petal.push(at(dome(.0025,.003,'#a8b868','#d0d890',rnd()*9),q2.x+R(-.003,.003),q2.y,q2.z+R(-.003,.003)))}}}}}}
+  if(id==='plantain'){rosette(6,(x,y,z,a)=>leafAt(sheet({L:R(.14,.2),W:.028,pf:pLanc,nu:12,nv:4,fold:.4,droop:.3,par:3,nl:1,c0:'#3a6a30',c1:'#6a9a48',cv:'#a8cc80',cu:'#8cb470',under:.3,seed:rnd()*9}),x,y,z,a,R(.45,.8),0,1));
+    for(let n=0;n<4;n++){const a=n*PHI,cv=curveOf(axis(R(.25,.38),.12,a,.3));stem(bag,cv,.0025,.0015,'#6a8a50','#8a9a68',{sides:5,n:10});const c=cv.getPointAt(1);
+      bag.petal.push(at(lathe([[.0003,0],[.006,.004],[.0075,.03],[.006,.055],[.0003,.062]],8,info=>{const m=.75+.5*noise3(info.x*500,info.y*500,info.z*500),c2=mix3(rgb('#4a3020'),rgb('#7a5a38'),clamp(info.y*14,0,1));return[c2[0]*m,c2[1]*m,c2[2]*m]}),c.x,c.y-.004,c.z));
+      for(let k=0;k<12;k++)tuft(c.x,c.y+.008+k*.004,c.z,3,'#e8e0c0','#fffaf0',.007,1.3,.0004)}}
+  if(id==='millepertuis'){for(let n=0;n<5;n++){const cv=curveOf(axis(R(.45,.65),.1,n*1.3,.4));stem(bag,cv,.0026,.0013,'#8a5a40','#8aaa58',{sides:4,nodes:6,swell:.1});
+      for(let i=0;i<9;i++){const t=.1+.7*i/8,p=cv.getPointAt(t);for(const sg of [0,Math.PI])leafAt(sheet({L:.03*(1-.3*t),W:.012,pf:pOv,nu:5,nv:3,fold:.3,droop:.2,nl:1,mott:.5,nz:70,c0:'#3a7a30',c1:'#5a9a40',cv:'#b0d888',cu:'#8cbc70',seed:rnd()*9}),p.x,p.y,p.z,i*1.57+n+sg,.35,0,1)}
+      for(let k=0;k<4;k++){const p=cv.getPointAt(.78+.22*k/3),a=k*PHI+n,fx=p.x+Math.sin(a)*.02,fz=p.z+Math.cos(a)*.02;petals(5,fx,p.y,fz,a,.012,.007,'#f0c010','#f8e040','#e0a808',.4);tuft(fx,p.y+.004,fz,16,'#e8b810','#f8e868',.012,.8,.0004)}}}
+  if(id==='souci'){rosette(7,(x,y,z,a)=>leafAt(sheet({L:R(.09,.12),W:.028,pf:pLanc,nu:8,nv:4,fold:.3,droop:.3,nl:4,mott:.14,c0:'#5a8a40',c1:'#8ab45a',cv:'#c0dc98',cu:'#a4c880',seed:rnd()*9}),x,y,z,a,R(.4,.7),0,1));
+    for(let n=0;n<4;n++){const cv=curveOf(axis(R(.3,.45),.2,n*1.6,.6));stem(bag,cv,.003,.0016,'#7a9a58','#a0b070',{sides:5,nodes:4,swell:.1});
+      for(let i=0;i<3;i++){const p=cv.getPointAt(.15+.4*i/2);leafAt(sheet({L:.06*(1-.3*i/3),W:.016,pf:pLanc,nu:6,nv:3,fold:.3,nl:3,c0:'#5a8a40',c1:'#8ab45a',cu:'#a4c880'}),p.x,p.y,p.z,i*PHI+n,.4,0,1)}
+      const c=cv.getPointAt(1);bag.petal.push(at(dome(.01,.008,'#a05010','#d88020',rnd()*9),c.x,c.y,c.z));
+      for(let r=0;r<2;r++){const m=r?22:30;for(let q=0;q<m;q++)petalAt(sheet({L:.027-.005*r,W:.0045,pf:pLanc,nu:4,nv:2,fold:.2,droop:.4,c0:'#e07010',c1:'#fab020',cv:'#d06008',nl:1}),c.x,c.y+.002*r,c.z,q*TAU/m+r*.1,.18+r*.25,0,1)}}}
+  if(id==='belladone'){const cv=curveOf(axis(.9,.06,R(0,6),.5));stem(bag,cv,.01,.004,'#6a4a4a','#7a9a5a',{sides:6,nodes:4,swell:.2});
+    for(let i=0;i<9;i++){const t=.18+.72*i/8,p=cv.getPointAt(t),a=i*PHI,s=1-.35*t,q=petiole(p.x,p.y,p.z,a,.05*s,.025,'#7a8a5a','#8aaa5a');
+      leafAt(sheet({L:.15*s,W:.07*s,pf:pOvate,nu:8,nv:5,fold:.2,droop:.3,nl:6,latv:.4,mott:.12,c0:'#3a6a34',c1:'#6a9a4a',cv:'#b0d890',cu:'#8cb872',seed:rnd()*9}),q[0],q[1],q[2],a,.25,0,1);
+      if(i>2){const b=a+2.2,fx=p.x+Math.sin(b)*.03,fz=p.z+Math.cos(b)*.03;
+        if(i%3)bag.petal.push(at(bellG(.028,.009,'#5a2a5a','#a07090','#3a1a3a'),fx,p.y-.005,fz,b,1,Math.PI*.8));
+        else{const by=p.y-.012;bag.petal.push(at(berry(.008,'#10060e','#3a2a40'),fx,by-.016,fz));for(let k=0;k<5;k++)petalAt(sheet({L:.01,W:.005,pf:pLanc,nu:3,nv:2,fold:.3,c0:'#4a7a38',c1:'#6a9a48',nl:1}),fx,by,fz,k*TAU/5,-.1,0,1)}}}}
+  if(id==='consoude'){const lf=(L,W,x,y,z,a,e)=>leafAt(sheet({L,W,pf:pLanc,nu:10,nv:5,fold:.25,droop:.3,wave:.2,nl:8,latv:.45,mott:.3,nz:36,c0:'#3f6a38',c1:'#6a9a58',cv:'#b0d098',cu:'#98b888',under:.5,seed:rnd()*9}),x,y,z,a,e,0,1);
+    rosette(6,(x,y,z,a)=>lf(R(.2,.28),.075,x,y,z,a,R(.35,.65)));
+    for(let n=0;n<2;n++){const cv=curveOf(axis(R(.6,.85),.12,n*3+R(0,1),.5));stem(bag,cv,.006,.003,'#7a9a5a','#a0b078',{sides:5,nodes:5,swell:.15});
+      for(let i=0;i<5;i++){const p=cv.getPointAt(.1+.4*i/4);lf(.14*(1-.5*i/5),.04,p.x,p.y,p.z,i*PHI+n,.45)}
+      for(let br=0;br<2;br++){const p=cv.getPointAt(.8+.12*br),ab=br*3+n,g2=curveOf([[p.x,p.y,p.z],[p.x+Math.sin(ab)*.03,p.y+.04,p.z+Math.cos(ab)*.03],[p.x+Math.sin(ab)*.06,p.y+.03,p.z+Math.cos(ab)*.06],[p.x+Math.sin(ab)*.075,p.y,p.z+Math.cos(ab)*.075]]);stem(bag,g2,.0016,.0009,'#8a9a68','#a8b888',{sides:4,n:8});
+        for(let k=0;k<8;k++){const q=g2.getPointAt(.15+.85*k/7);bag.petal.push(at(bellG(.016,.0045,'#9a5a9a','#d8b0d8'),q.x,q.y,q.z,k*2.4,1,Math.PI*.85))}}}}
+  if(id==='valeriane'){const fe=(x,y,z,az,el,s)=>leafAt(sheet({L:.045*s,W:.012*s,pf:pLanc,nu:5,nv:3,fold:.3,droop:.2,tooth:.4,nt:6,nl:3,c0:'#3a7a38',c1:'#6aa850',cv:'#b0dc90',cu:'#8cbc78',seed:rnd()*9}),x,y,z,az,el,0,1);
+    for(let i=0;i<5;i++){const a=i*PHI;pinnate(bag,Math.sin(a)*.02,.02,Math.cos(a)*.02,a,R(.5,.8),R(.2,.28),5,.35,fe,'#6a8a50','#5a7a45')}
+    const cv=curveOf(axis(1.2,.05,R(0,6),.4));stem(bag,cv,.0055,.0025,'#7a9a58','#a0b078',{sides:5,nodes:4,swell:.2});
+    for(let i=0;i<3;i++){const p=cv.getPointAt(.18+.2*i);for(const sg of [0,Math.PI])pinnate(bag,p.x,p.y,p.z,i*1.1+sg,.45,.16*(1-.2*i),4,.3,fe,'#6a8a50','#5a7a45')}
+    umbel(cv.getPointAt(1),12,.08,.035,8,'#f0c4d2','#fff0f4')}
 }
 
 export async function createHerbs(night,sssNode,own,tick){
@@ -302,6 +356,6 @@ export async function createHerbs(night,sssNode,own,tick){
   own.push(leafM,petalM,stemM);
   const make=(id,seed)=>{const bag={leaf:[],stem:[],petal:[]};species(id,mulberry32(seed),bag);const g=new THREE.Group();
     for(const [k,m] of [['leaf',leafM],['stem',stemM],['petal',petalM]])if(bag[k].length)g.add(new THREE.Mesh(mergeGeometries(bag[k]),m));return g};
-  const ids=['achillee','napel','lycoctonum','actee','thym','romarin','florence','dalmatie','pelargonium','viperine','rhubarbe','scille','aloes','marrube','rhodiole','sanguinaire','hydraste','piment','crotalaire','astragale','gelsemium','kalmia','noisetier','manioc','mimosa','hordeum','arabette','paturin','mercuriale','heliotrope','tribule','lycopode','lichen','schisandra','vanille','digitale','lavande','coquelicot','bleuet','tournesol','angelique','fenouil','prele','fougere','bourrache','echinacee','molene','pissenlit','chardon','roseau','saule','nenuphar','massette'],out={};
+  const ids=['achillee','napel','lycoctonum','actee','thym','romarin','florence','dalmatie','pelargonium','viperine','rhubarbe','scille','aloes','marrube','rhodiole','sanguinaire','hydraste','piment','crotalaire','astragale','gelsemium','kalmia','noisetier','manioc','mimosa','hordeum','arabette','paturin','mercuriale','heliotrope','tribule','lycopode','lichen','schisandra','vanille','digitale','lavande','coquelicot','bleuet','tournesol','angelique','fenouil','prele','fougere','bourrache','echinacee','molene','pissenlit','chardon','roseau','saule','nenuphar','massette','camomille','menthe','sauge','ortie','plantain','millepertuis','souci','belladone','consoude','valeriane'],out={};
   for(let i=0;i<ids.length;i++){const id=ids[i];out[id]=[make(id,100+id.length*13),make(id,900+id.length*29)];if(tick)await tick(id,i+1,ids.length)}
   return out}

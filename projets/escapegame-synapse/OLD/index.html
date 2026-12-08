@@ -26,18 +26,18 @@ aside{display:flex;flex-direction:column;gap:22px;min-height:0}
 .etapes li.cours{color:var(--texte)} .etapes li.cours::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:auto;align-self:center;box-shadow:0 0 10px var(--accent)}
 #journal{flex:1;overflow:auto;font-size:12px;color:var(--doux);border-top:1px solid var(--ligne);padding-top:12px;min-height:40px}
 #journal div{margin-bottom:6px} #journal i{color:var(--or);font-style:normal}
-main{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:18px}
-.holo{position:relative;width:100%;flex:1;min-height:260px;max-height:64vh}
+/* avatar à gauche, texte à droite : la hauteur du texte ne déplace plus le modèle */
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.8fr);align-items:stretch;min-height:0;gap:0 32px}
+.holo{position:relative;width:100%;height:100%;min-height:260px}
+.parole{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:18px;min-height:0;overflow:auto;padding:8px 0;border-left:1px solid var(--ligne);padding-left:28px}
 .holo canvas{position:absolute;inset:0;width:100%;height:100%;display:block;-webkit-mask-image:linear-gradient(to bottom,#000 72%,transparent 98%);mask-image:linear-gradient(to bottom,#000 72%,transparent 98%)}
 .anneaux{position:absolute;left:50%;top:50%;width:min(34vh,300px);aspect-ratio:1;translate:-50% -50%;display:none}
 .sans3d .anneaux{display:block}
 .anneaux i{position:absolute;inset:0;border-radius:50%;border:1px solid var(--accent);opacity:.35;transition:border-color .6s}
 .anneaux i:nth-child(2){inset:12%;opacity:.55} .anneaux i:nth-child(3){inset:26%;background:radial-gradient(circle,var(--accent) 0,transparent 70%);opacity:.25;border:0}
-.holo span{position:absolute;left:calc(50% + min(15vh,140px));top:14%;font:500 10px Inter;letter-spacing:.28em;color:var(--or);border-bottom:1px solid var(--or);padding:0 0 4px 30px;white-space:nowrap}
-.holo span::before{content:"";position:absolute;left:0;bottom:-1px;width:26px;border-bottom:1px solid var(--or);transform-origin:left;rotate:35deg}
 #chargement{position:absolute;left:50%;top:50%;translate:-50% -50%;font:500 10px Inter;letter-spacing:.28em;text-transform:uppercase;color:var(--doux);transition:opacity .8s}
 #chargement.fini{opacity:0;pointer-events:none}
-#soustitre{max-width:760px;min-height:3.2em;text-align:center;font:300 clamp(20px,2.1vw,28px)/1.35 "Cormorant Garamond",serif}
+#soustitre{max-width:640px;text-align:left;font:300 clamp(20px,2.1vw,28px)/1.35 "Cormorant Garamond",serif}
 footer{grid-column:1/3;display:flex;gap:12px;align-items:center;border-top:1px solid var(--ligne);padding-top:16px}
 input{flex:1;background:transparent;border:0;border-bottom:1px solid var(--ligne);color:var(--texte);font:300 17px Inter;padding:10px 2px;outline:none}
 input:focus{border-color:var(--accent)}
@@ -45,7 +45,7 @@ button{background:transparent;color:var(--texte);border:1px solid var(--ligne);p
 button:hover{border-color:var(--accent);color:var(--accent)} button.actif{background:var(--accent);color:#000;border-color:var(--accent)}
 button:disabled{opacity:.4;cursor:default}
 details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100%;margin-top:4px}
-@media (max-width:760px){body{overflow:auto}.cadre{grid-template-columns:1fr;padding:16px;height:auto}header,footer{grid-column:1}footer{flex-wrap:wrap}}
+@media (max-width:760px){body{overflow:auto}.cadre{grid-template-columns:1fr;padding:16px;height:auto}main{grid-template-columns:1fr}.holo{height:60vh}.parole{border-left:0;padding-left:0}header,footer{grid-column:1}footer{flex-wrap:wrap}}
 #liaison{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(2,3,6,.82);backdrop-filter:blur(4px);cursor:pointer;text-align:center}
 #liaison b{display:block;font:300 clamp(26px,3vw,40px)/1.2 "Cormorant Garamond",serif;margin:14px 0 10px;color:var(--texte)}
 #liaison small{font:500 11px Inter;letter-spacing:.28em;text-transform:uppercase;color:var(--cyan);animation:pulse 1.6s ease-in-out infinite}
@@ -60,14 +60,18 @@ details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100
 .moniteur .legende>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .moniteur.grand{position:fixed;z-index:15;left:50%;top:50%;width:min(92vw,calc((92vh - 80px) * 1.35));translate:-50% -50%;cursor:zoom-out;box-shadow:0 0 0 100vmax rgba(2,3,6,.8)}
 .moniteur.grand .bas{height:80px} .moniteur.grand .legende{font-size:12px;padding:8px 14px}
-#accueil{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:760px;text-align:center}
+#accueil{display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:640px;text-align:left}
 #accueil[hidden]{display:none}
-#accueil .puces{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#accueil .puces{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start}
 #accueil .puce{text-transform:none;letter-spacing:.04em;font:400 14px Inter;padding:9px 16px}
 #accueil .puce small{color:var(--doux);margin-left:8px;font-size:12px}
-#accueil .confirmer{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;font:300 20px/1.3 "Cormorant Garamond",serif}
+#accueil .confirmer{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-start;align-items:center;font:300 20px/1.3 "Cormorant Garamond",serif}
 #accueil .confirmer b{font-weight:400;color:var(--accent)}
 #accueil .note{font-size:12px;color:var(--doux)}
+#equipesSalle{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;align-items:center;font:500 10px Inter;letter-spacing:.2em;text-transform:uppercase;color:var(--doux)}
+#equipesSalle[hidden]{display:none}
+#equipesSalle button{text-transform:none;letter-spacing:.03em;font:400 13px Inter;padding:6px 14px}
+#equipesSalle button.parle{background:var(--accent);color:#000;border-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -87,9 +91,12 @@ details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100
     </details>
   </aside>
   <main>
-    <div class="holo" id="holo"><div class="anneaux" id="anneaux"><i></i><i></i><i></i></div><span>I.A. OBS</span><div id="chargement">Initialisation de l'hologramme</div></div>
-    <div id="soustitre">Je reste connectée à vos fréquences, équipage.</div>
-    <div id="accueil" hidden></div>
+    <div class="holo" id="holo"><div class="anneaux" id="anneaux"><i></i><i></i><i></i></div><div id="chargement">Initialisation de l'hologramme</div></div>
+    <div class="parole">
+      <div id="soustitre">Je reste connectée à vos fréquences, équipage.</div>
+      <div id="accueil" hidden></div>
+      <div id="equipesSalle" hidden></div>
+    </div>
   </main>
   <footer>
     <button id="go">Démarrer</button>
@@ -104,7 +111,8 @@ details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100
 const $ = (id) => document.getElementById(id);
 const SALLE = [1, 2, 3, 4].includes(Number(new URLSearchParams(location.search).get('salle'))) ? Number(new URLSearchParams(location.search).get('salle')) : 0;   // mode 4 salles : ?salle=1…4
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const NOMS = ['Flux sanguin', 'Bouclier P-gp', 'Réacteur Lithium-7', 'Extraction'];
+const NOMS = ['Flux sanguin', 'Bouclier P-gp', 'Réacteur Lithium-7', 'Message final'];
+const LIEUX = ['Galerie des pots', 'Espace Phi', 'Salons du Doyen', ''];   // où se joue chaque étape (console ?salle=N = étape N)
 const log = (t) => { const d = document.createElement('div'); d.innerHTML = t; $('journal').prepend(d); };
 function majEtapes() {
   const e = OBS.etat; $('etapes').innerHTML = NOMS.map((n, i) => `<li class="${e.valides.includes(i + 1) ? 'ok' : e.etape === i + 1 ? 'cours' : ''}"><b>0${i + 1}</b>${n}</li>`).join('');
@@ -116,11 +124,12 @@ $('url').onchange = $('secret').onchange = conf;
 OBS.configurer({
   url: $('url').value.trim(), secret: $('secret').value, salle: SALLE || null,
   onNomDicte: (t) => entrerNom(t.replace(/[.!?…]+$/, '')),
+  avantMessage: (t) => equipeNommee(t),
   onTexte: (t) => { $('soustitre').textContent = t; },
   onChrono: (s) => { $('chrono').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); document.body.classList.toggle('final', s <= 300 && OBS.etat.en_cours); },
   onEvenement: (e) => {
     dispatchEvent(new CustomEvent('obs-evenement', { detail: e }));   // Cynthia réagit (sourire, pensive, triste…)
-    const T = { code_valide: `Code validé · étape ${e.etape}`, indice: `Indice ${e.niveau}/3 · étape ${e.etape}${e.spontane ? ' (spontané)' : ''}`, extraction: 'Extraction lancée', victoire: 'Victoire', temps_ecoule: 'Temps écoulé', presque: 'Dose juste, code incomplet', debrief_fini: 'Débriefing terminé', mission_accomplie: 'Les 4 étapes sont réussies', salle_finie: 'Salle terminée : l\'équipe change de salle' };
+    const T = { code_valide: `Code validé · étape ${e.etape}`, indice: `Indice ${e.niveau}/3 · étape ${e.etape}${e.spontane ? ' (spontané)' : ''}`, extraction: 'Extraction lancée', victoire: 'Victoire', temps_ecoule: 'Temps écoulé', presque: 'Presque', faux: 'Réponse fausse', debrief_fini: 'Débriefing terminé', mission_accomplie: 'Les 4 étapes sont réussies', salle_finie: 'Salle terminée : l\'équipe change de salle' };
     log(`<i>${new Date().toLocaleTimeString('fr-FR')}</i> ${T[e.type] || e.type}`); majEtapes();
     if (SALLE && e.type === 'salle_finie') { $('msg').placeholder = 'Salle terminée : rejoignez une autre salle'; planifierSortie(45); }
     if (SALLE && e.type === 'debrief_fini') planifierSortie(120);
@@ -150,17 +159,49 @@ const ACCUEIL = 'Équipage, identifiez-vous : donnez-moi le nom de votre unité.
 let minuterieSortie = null, enEntree = false;
 const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 function planifierSortie(sec) { clearTimeout(minuterieSortie); minuterieSortie = setTimeout(sortirEquipe, sec * 1000); }
-async function sortirEquipe() { clearTimeout(minuterieSortie); if (window.AudioOBS) AudioOBS.arreter(); await OBS.sortir(); modeAccueil(); }
+async function sortirEquipe() {
+  clearTimeout(minuterieSortie); if (window.AudioOBS) AudioOBS.arreter();
+  const partie = (OBS.etat.equipe || '').toLowerCase(); await OBS.sortir();
+  const autre = dansSalle().find((q) => q.nom.toLowerCase() !== partie);
+  if (autre) { modeAccueil(); entrerNom(autre.nom); } else modeAccueil();
+}
 function modeAccueil() {
-  clearTimeout(minuterieSortie); $('journal').innerHTML = ''; $('soustitre').textContent = ACCUEIL;
+  clearTimeout(minuterieSortie); $('journal').innerHTML = ''; $('soustitre').textContent = ACCUEIL; majBarre();
   $('msg').placeholder = 'Nom de votre équipe, puis Entrée (ou micro)'; $('accueil').hidden = false; $('accueil').innerHTML = ''; majEtapes(); majEquipes();
 }
+/* plusieurs équipes dans la même salle : la barre « Équipe qui parle » passe de l'une à l'autre ; chacune garde
+   sa conversation, ses indices et son chrono. Une équipe qui commence sa phrase par son nom est choisie d'office. */
+let EQS = [];
+const dansSalle = () => EQS.filter((q) => q.salle === SALLE && !q.resultat && !(q.valides || []).includes(SALLE));   // une équipe qui a fini cette salle n'y est plus
+const cleNom = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function majBarre() {
+  const actif = OBS.etat.equipe, L = dansSalle();
+  if (!SALLE || !actif) { $('equipesSalle').hidden = true; return; }
+  if (!L.some((q) => q.nom.toLowerCase() === actif.toLowerCase())) L.unshift({ nom: actif });
+  $('equipesSalle').hidden = false;
+  $('equipesSalle').innerHTML = `<span>Équipe qui parle</span>${L.map((q) => `<button data-equipe="${esc(q.nom)}" class="${q.nom.toLowerCase() === actif.toLowerCase() ? 'parle' : ''}">${esc(q.nom)}</button>`).join('')}<button data-autre>+ Autre équipe</button>`;
+}
+$('equipesSalle').onclick = async (ev) => {
+  const b = ev.target.closest('button'); if (!b || enEntree) return;
+  if (b.dataset.autre !== undefined) { await OBS.sortir({ garder: true }); modeAccueil(); return; }
+  if (b.dataset.equipe && b.dataset.equipe.toLowerCase() !== (OBS.etat.equipe || '').toLowerCase()) changerEquipe(b.dataset.equipe);
+};
+async function changerEquipe(nom, discret = false) {
+  if (window.AudioOBS) AudioOBS.arreter(); OBS.arreterParole();
+  await OBS.sortir({ garder: true }); await entrerNom(nom, false, discret);
+}
+async function equipeNommee(t) {   // « Équipe Alpha : on pense que… » → c'est Alpha qui parle
+  const m = ' ' + cleNom(t) + ' ', actif = cleNom(OBS.etat.equipe);
+  const q = dansSalle().find((x) => cleNom(x.nom) !== actif && (m.startsWith(' ' + cleNom(x.nom) + ' ') || m.startsWith(' equipe ' + cleNom(x.nom) + ' ') || m.startsWith(' l equipe ' + cleNom(x.nom) + ' ')));
+  if (q) { log(`<i>Changement</i> c'est l'équipe ${esc(q.nom)} qui parle`); await changerEquipe(q.nom, true); }
+}
 async function majEquipes() {
-  if (!SALLE || OBS.etat.equipe || enEntree || $('accueil').querySelector('.confirmer')) return;
-  let L; try { L = await OBS.equipes(); } catch (e) { $('accueil').innerHTML = `<div class="note">Liaison avec le worker impossible (${esc(e.message)}) : vérifier « Réglages du worker ».</div>`; return; }
-  if (OBS.etat.equipe || $('accueil').querySelector('.confirmer')) return;
-  const en = L.filter((q) => !q.resultat);
-  $('accueil').innerHTML = en.length ? `<div class="surtitre">Équipes en mission : touchez la vôtre</div><div class="puces">${en.map((q) => `<button class="puce" data-nom="${esc(q.nom)}">${esc(q.nom)}<small>${q.valides.length}/4 · ${q.debut ? mmss(q.temps_restant) : 'pas commencé'}${q.salle && q.salle !== SALLE ? ' · salle ' + q.salle : ''}</small></button>`).join('')}</div>` : '';
+  if (!SALLE) return;
+  let L; try { L = await OBS.equipes(); EQS = L; } catch (e) { if (!OBS.etat.equipe) $('accueil').innerHTML = `<div class="note">Liaison avec le worker impossible (${esc(e.message)}) : vérifier « Réglages du worker ».</div>`; return; }
+  majBarre();
+  if (OBS.etat.equipe || enEntree || $('accueil').querySelector('.confirmer')) return;
+  const en = L.filter((q) => !q.resultat).sort((a, b) => (b.salle === SALLE) - (a.salle === SALLE));
+  $('accueil').innerHTML = en.length ? `<div class="surtitre">Équipes en mission : touchez la vôtre</div><div class="puces">${en.map((q) => `<button class="puce" data-nom="${esc(q.nom)}">${esc(q.nom)}<small>${q.valides.length}/4 · ${q.debut ? mmss(q.temps_restant) : 'pas commencé'}${q.salle === SALLE ? ' · dans cette salle' : q.salle ? ' · salle ' + q.salle : ''}</small></button>`).join('')}</div>` : '';
 }
 $('accueil').onclick = (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
@@ -168,7 +209,7 @@ $('accueil').onclick = (ev) => {
   if (b.dataset.creer) entrerNom(b.dataset.creer, true);
   if (b.dataset.annuler !== undefined) { $('accueil').innerHTML = ''; $('soustitre').textContent = ACCUEIL; majEquipes(); }
 };
-async function entrerNom(nom, creer = false) {
+async function entrerNom(nom, creer = false, discret = false) {
   nom = String(nom || '').trim().slice(0, 40); if (!SALLE || !nom || enEntree || OBS.etat.equipe) return;
   enEntree = true; conf(); if (window.AudioOBS && AudioOBS.debloquer) AudioOBS.debloquer();
   let R;
@@ -181,7 +222,7 @@ async function entrerNom(nom, creer = false) {
   }
   const q = R.equipe;
   $('accueil').hidden = true; $('accueil').innerHTML = ''; $('journal').innerHTML = ''; $('msg').placeholder = 'Parlez à OBS : un code, un calcul…';
-  log(`<i>Entrée</i> équipe ${esc(q.nom)} · ${q.valides.length}/4${R.nouvelle ? ' · nouvelle' : ''}`); majEtapes();
+  log(`<i>${R.deja ? 'Équipe' : 'Entrée'}</i> ${esc(q.nom)} · ${q.valides.length}/4${R.nouvelle ? ' · nouvelle' : ''}`); majEtapes(); majBarre(); majEquipes();
   if (q.resultat) { OBS.terminer(q.resultat); return; }   // temps écoulé pendant le trajet (ou mission déjà finie)
   if (!q.debut) {         // première salle : intro, compte à rebours (le chrono part), puis OBS présente la salle
     if (window.AudioOBS) await AudioOBS.introSalle();
@@ -190,6 +231,8 @@ async function entrerNom(nom, creer = false) {
     if (window.AudioOBS) await AudioOBS.lancement();
     if (OBS.etat.equipe !== q.nom) return;
     await OBS.arrivee({ premiere: true });
+  } else if (R.deja) {   // équipe déjà dans cette salle : on reprend sa conversation, sans nouvel accueil
+    $('soustitre').textContent = `Équipe ${q.nom}, je vous écoute.`; if (!discret) await OBS.dire(`Équipe ${q.nom}, je vous écoute.`);
   } else await OBS.arrivee();
   majEtapes();
 }
@@ -224,7 +267,7 @@ async function lireAnnonces() {
 }
 if (SALLE) {
   releverAnnonces(); setInterval(releverAnnonces, 3000); setInterval(lireAnnonces, 500);
-  document.querySelector('header .surtitre').textContent = `Protocole SYNAPSE-2144 · Salle ${SALLE} · ${NOMS[SALLE - 1]}`;
+  document.querySelector('header .surtitre').textContent = `Protocole SYNAPSE-2144 · Salle ${SALLE} · ${LIEUX[SALLE - 1] || NOMS[SALLE - 1]}`;
   $('go').textContent = 'Entrer'; $('raz').textContent = 'Équipe suivante'; $('raz').title = 'Libère la console (l\'équipe garde sa progression)';
   setInterval(majEquipes, 5000);
   if (OBS.etat.equipe) {  // page rechargée avec une équipe devant la console : on reprend sa room sans rien redire

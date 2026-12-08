@@ -33,6 +33,29 @@ window.AUDIO_OBS = {
     victoire: "Transmission générale. L'unité {equipe} a sauvé le Commandant Declèves. Les autres unités, il est encore temps.",
     defaite: "Transmission générale. Nous avons perdu le contact avec l'unité {equipe}.",
   },
+  /* les 6 équipes (noms fixes) : boutons d'accueil, et nom dit en mp3 dans les transmissions générales */
+  equipes: [
+    { nom: 'Les Mutants Anonymes', voix: 'equipe-mutants-anonymes.mp3' },
+    { nom: 'La Dernière Manip', voix: 'equipe-derniere-manip.mp3' },
+    { nom: 'Les Survivants du Labo', voix: 'equipe-survivants-du-labo.mp3' },
+    { nom: 'Manip ou Crève', voix: 'equipe-manip-ou-creve.mp3' },
+    { nom: 'Les Gants Percés', voix: 'equipe-gants-perces.mp3' },
+    { nom: "Les Pipettes de l'Extrême", voix: 'equipe-pipettes-extreme.mp3' },
+  ],
+  /* transmissions générales enregistrées en 3 morceaux : [début, nom de l'équipe, fin]. Les blancs au début et à la fin
+     de chaque fichier sont coupés et les morceaux s'enchaînent sans trou (annoncesBlanc ms entre deux morceaux).
+     Un morceau absent : toute la phrase est dite par la voix Piper. */
+  annoncesBlanc: 60,
+  annoncesMp3: {
+    depart: ['annonce-debut.mp3', '{equipe}', 'annonce-fin-depart.mp3'],
+    etape1: ['annonce-debut.mp3', '{equipe}', 'annonce-fin-etape1.mp3'],
+    etape2: ['annonce-debut.mp3', '{equipe}', 'annonce-fin-etape2.mp3'],
+    etape3: ['annonce-debut.mp3', '{equipe}', 'annonce-fin-etape3.mp3'],
+    etape4: ['annonce-debut.mp3', '{equipe}', 'annonce-fin-etape4.mp3'],
+    victoire: ['annonce-debut.mp3', '{equipe}', 'annonce-fin-victoire.mp3'],
+    dix_minutes: ['annonce-debut-dix-minutes.mp3', '{equipe}'],
+    defaite: ['annonce-debut-defaite.mp3', '{equipe}'],
+  },
   accueil: [{ voix: 'accueil-salle.mp3', texte: 'Équipage, identifiez-vous : donnez-moi le nom de votre unité.' }],   // mode salles, console libre
   lancement: [{ voix: 'lancement-compte-a-rebours.mp3', texte: 'Initialisation du compte à rebours… Soixante minutes… Bonne chance, équipage.' }],
   /* répliques d'humour quand l'équipe bloque : jouées juste avant la réponse d'OBS (fichier mp3, sinon voix Piper).
@@ -120,10 +143,58 @@ window.AUDIO_OBS = {
   /* passe par OBS : pendant le son, OBS « parle » (pas de relance, le débriefing attend, parler à OBS coupe le son) */
   const viaOBS = (liste) => { OBS.arreterParole(); const j = jouer(liste); return OBS.externe(j.p, arreter, ampli); };
 
+  /* transmission générale en morceaux (début + nom + fin) : décodés, blancs coupés, enchaînés à l'échantillon près */
+  const tampons = {};
+  const tampon = (f) => tampons[f] || (tampons[f] = fetch(CFG.dossier + f).then((r) => { if (!r.ok) throw new Error('absent'); return r.arrayBuffer(); })
+    .then((b) => contexte().decodeAudioData(b)).then(rogner).catch((e) => { console.warn('Annonce : morceau indisponible', f, e && e.message); delete tampons[f]; return null; }));
+  function rogner(buf) {   // coupe les blancs de début et de fin (seuil -46 dB), en gardant 25 ms de marge
+    const d = buf.getChannelData(0), seuil = 0.005, marge = Math.floor(buf.sampleRate * 0.025);
+    let i = 0, j = d.length - 1; while (i < j && Math.abs(d[i]) < seuil) i++; while (j > i && Math.abs(d[j]) < seuil) j--;
+    i = Math.max(0, i - marge); j = Math.min(d.length - 1, j + marge);
+    const out = contexte().createBuffer(buf.numberOfChannels, Math.max(1, j - i + 1), buf.sampleRate);
+    for (let c = 0; c < buf.numberOfChannels; c++) out.copyToChannel(buf.getChannelData(c).subarray(i, j + 1), c);
+    return out;
+  }
+  const cleNom = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const equipeFixe = (nom) => (CFG.equipes || []).find((q) => cleNom(q.nom) === cleNom(nom));
+  function suite(buffers) {   // lecteur compatible avec lecteur() (lèvres, halo) pour une suite de tampons
+    const c = contexte(), an = c.createAnalyser(); an.fftSize = 1024; an.connect(c.destination);
+    const buf = new Float32Array(an.fftSize), blanc = (CFG.annoncesBlanc ?? 60) / 1000, t0 = c.currentTime + 0.05;
+    let t = t0; const S = buffers.map((b) => { const s = c.createBufferSource(); s.buffer = b; s.connect(an); s.start(t); t += b.duration + blanc; return s; });
+    const total = t - blanc - t0; let fini;
+    const h = {
+      fin: new Promise((ok) => { fini = ok; S[S.length - 1].onended = () => ok(); }),
+      stop() { for (const s of S) { try { s.stop(); } catch {} } fini(); },
+      demarre: () => c.currentTime >= t0,
+      position: () => Math.min(1, Math.max(0, (c.currentTime - t0) / total)),
+      amp() { an.getFloatTimeDomainData(buf); let x = 0; for (let i = 0; i < buf.length; i++) x += buf[i] * buf[i]; return Math.sqrt(x / buf.length); },
+    };
+    return agc(h);
+  }
+  /* renvoie { fin } quand l'annonce part, null si un morceau manque (l'appelant fait dire la phrase par Piper) */
+  async function annonce(type, equipe, texte) {
+    const plan = (CFG.annoncesMp3 || {})[type], q = equipeFixe(equipe);
+    if (!plan || !q) return null;
+    const B = await Promise.all(plan.map((f) => tampon(f === '{equipe}' ? q.voix : f)));
+    if (B.some((b) => !b)) return null;
+    const id = ++seq;
+    const p = (async () => {
+      if (CFG.annonceVfx && (await verifier(CFG.annonceVfx)) && id === seq) { const h = lecteur(CFG.annonceVfx); enCours = h; await h.fin.catch(() => {}); await new Promise((r) => setTimeout(r, 150)); }
+      if (id !== seq) return;
+      if (texte && $('soustitre')) $('soustitre').textContent = texte;
+      const A = window.Cynthia;
+      if (A) { const piper = A.voixExterne; A.voixExterne = { active: () => true, parler: () => (enCours = suite(B)) }; try { await A.say(texte || '…'); } finally { A.voixExterne = piper; } }
+      else { const h = enCours = suite(B); await h.fin; }
+    })();
+    OBS.arreterParole(); return { fin: OBS.externe(p, arreter, ampli) };   // objet (pas une promesse) : l'appelant sait que c'est parti
+  }
+  for (const q of CFG.equipes || []) setTimeout(() => tampon(q.voix), 3000);   // préchargement
+  for (const f of new Set(Object.values(CFG.annoncesMp3 || {}).flat().filter((f) => f !== '{equipe}'))) setTimeout(() => tampon(f), 3000);
+
   const SALLE = Number(new URLSearchParams(location.search).get('salle')) || 0;
   window.AudioOBS = { agc, jouer: viaOBS, arreter, amplitude: ampli, intro: () => viaOBS(CFG.intro), lancement: () => viaOBS(CFG.lancement),
     introSalle: () => viaOBS(CFG.intro.filter((x) => x.voix !== 'demarrer.mp3')), accueil: () => viaOBS(CFG.accueil || []),
-    debloquer: async () => { try { await contexte().resume(); } catch {} } };
+    debloquer: async () => { try { await contexte().resume(); } catch {} }, annonce, equipeFixe, equipes: () => (CFG.equipes || []).map((q) => q.nom) };
 
   /* indices enregistrés : à la place du texte du worker */
   function choisirBlague(evts, etat) {

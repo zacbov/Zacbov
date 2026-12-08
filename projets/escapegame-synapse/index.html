@@ -201,7 +201,9 @@ async function majEquipes() {
   majBarre();
   if (OBS.etat.equipe || enEntree || $('accueil').querySelector('.confirmer')) return;
   const en = L.filter((q) => !q.resultat).sort((a, b) => (b.salle === SALLE) - (a.salle === SALLE));
+  const fixes = (window.AudioOBS && AudioOBS.equipes ? AudioOBS.equipes() : []).filter((n) => !L.some((q) => cleNom(q.nom) === cleNom(n)));
   $('accueil').innerHTML = en.length ? `<div class="surtitre">Équipes en mission : touchez la vôtre</div><div class="puces">${en.map((q) => `<button class="puce" data-nom="${esc(q.nom)}">${esc(q.nom)}<small>${q.valides.length}/4 · ${q.debut ? mmss(q.temps_restant) : 'pas commencé'}${q.salle === SALLE ? ' · dans cette salle' : q.salle ? ' · salle ' + q.salle : ''}</small></button>`).join('')}</div>` : '';
+  if (fixes.length) $('accueil').innerHTML += `<div class="surtitre">${en.length ? 'Pas encore parties' : 'Équipes : touchez la vôtre'}</div><div class="puces">${fixes.map((n) => `<button class="puce" data-nom="${esc(n)}">${esc(n)}</button>`).join('')}</div>`;
 }
 $('accueil').onclick = (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
@@ -211,6 +213,7 @@ $('accueil').onclick = (ev) => {
 };
 async function entrerNom(nom, creer = false, discret = false) {
   nom = String(nom || '').trim().slice(0, 40); if (!SALLE || !nom || enEntree || OBS.etat.equipe) return;
+  const fixe = window.AudioOBS && AudioOBS.equipeFixe && (AudioOBS.equipeFixe(nom) || AudioOBS.equipeFixe(nom.replace(/^(l'?)?[ée]quipe\s+/i, ''))); if (fixe) nom = fixe.nom;   // « mutants anonymes » dicté → « Les Mutants Anonymes »
   enEntree = true; conf(); if (window.AudioOBS && AudioOBS.debloquer) AudioOBS.debloquer();
   let R;
   try { R = await OBS.entrer(nom, { creer }); } catch (e) { log('⚠ ' + esc(e.message)); enEntree = false; return; }
@@ -261,7 +264,9 @@ async function lireAnnonces() {
       else if (present) await OBS.regie(a.genre === 'indice' ? { indice: true } : { consigne: a.texte });
     } else {
       const t = (((window.AUDIO_OBS && AUDIO_OBS.annonces) || {})[a.type === 'etape' ? 'etape' + a.etape : a.type] || '').replace(/\{equipe\}/g, a.equipe || '');
-      if (t) { log('<i>Annonce</i> ' + esc(t.replace(/^Transmission générale\. /, ''))); await direAnnonce(t, true); }
+      if (t) { log('<i>Annonce</i> ' + esc(t.replace(/^Transmission générale\. /, '')));
+        const enr = window.AudioOBS && AudioOBS.annonce && await AudioOBS.annonce(a.type === 'etape' ? 'etape' + a.etape : a.type, a.equipe, t);
+        if (enr) await enr.fin; else await direAnnonce(t, true); }
     }
   } catch (e) { log('⚠ ' + esc(e.message || e)); } finally { enAnnonce = false; majEtapes(); }
 }

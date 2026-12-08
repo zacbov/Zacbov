@@ -76,7 +76,7 @@ details{font-size:12px;color:var(--doux);margin-top:28px} details input{backgrou
 /* Régie : où est chaque équipe, ses étapes, ses indices et son chrono (rafraîchi toutes les 3 s).
    « Retirer » efface une room (ex. équipe créée par erreur). « Nouvelle session » efface toutes les rooms. */
 const $ = (id) => document.getElementById(id);
-const NOMS = ['Flux sanguin · Galerie des pots', 'Bouclier P-gp · Espace Phi', 'Réacteur Lithium-7 · Salons du Doyen', 'Message final'];
+const NOMS = ['Flux sanguin · Espace Phi', 'Bouclier P-gp · Galerie des pots', 'Réacteur Lithium-7 · Salons du Doyen', 'Message final'];
 let aConfirmer = null; /* { cle, t } : bouton en attente de confirmation, gardé hors du tableau qui est redessiné chaque seconde */
 const enAttente = (cle) => aConfirmer && aConfirmer.cle === cle && Date.now() - aConfirmer.t < 3000;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

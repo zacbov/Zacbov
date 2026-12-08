@@ -8109,7 +8109,7 @@ thermE.innerHTML='<div style="position:absolute;left:6%;top:9%;width:46px;height
 document.body.appendChild(thermE);
 const THM=new Map(),WARMM=new T.MeshBasicMaterial({color:0xff8a30});
 function coldMat(m){let c=THM.get(m);if(!c){const col=m.color||new T.Color(0x303040),lum=col.r*.3+col.g*.59+col.b*.11;c=new T.MeshBasicMaterial({map:m.map||null,color:new T.Color(.1+lum*.2,.12+lum*.25,.32+lum*.6),side:m.side,transparent:m.transparent,opacity:m.opacity,alphaTest:m.alphaTest||0});THM.set(m,c)}return c}
-function isWarm(o){if(o.userData&&o.userData.hot)return true;const mt=o.material;if(mt&&mt.isMeshBasicMaterial&&mt.color&&mt.color.r>.55&&mt.color.g>.25)return true;let q=o;while(q){if(q===hand||q===lhand)return true;q=q.parent}return false}
+function isWarm(o){if(o.userData&&o.userData.cold)return false;if(o.userData&&o.userData.hot)return true;const mt=o.material;if(mt&&mt.isMeshBasicMaterial&&mt.color&&mt.color.r>.55&&mt.color.g>.25)return true;let q=o;while(q){if(q===hand||q===lhand)return true;q=q.parent}return false}
 function applyThermal(){S.traverse(o=>{if(!o.isMesh||!o.material||o.userData._m)return;if(FXo&&FXo.QR&&o.parent===FXo.QR)return;o.userData._m=o.material;o.material=o.userData.hot?WARMM:isWarm(o)?(o.material.isMeshBasicMaterial?o.material:WARMM):coldMat(o.material)})}
 function setThermal(on){thermOn=on;if(on)applyThermal();else S.traverse(o=>{if(o.userData&&o.userData._m){o.material=o.userData._m;delete o.userData._m}});thermE.style.display=on?'block':'none'}
 const kvE=document.createElement('div');kvE.style.cssText='position:fixed;left:12px;bottom:12px;display:none;z-index:5;color:#9fe;font:13px monospace;text-shadow:0 0 6px #000';document.body.appendChild(kvE);
@@ -8518,6 +8518,11 @@ function makePortals(T,S,V,opt){
  info.ext=nExt;return info}
 
 var PORTALS=null;try{PORTALS=makePortals(T,S,VST)}catch(e){console.warn('[fenêtres] portails indisponibles',e)}
+/* panorama de fond à l'infini (cylindre centré sur le joueur) : une ouverture sans vue dédiée montre le paysage au lieu du vide noir ; les 4 vues à parallaxe restent prioritaires (portails) */
+{const pt=new T.TextureLoader().load(IMG.pano);pt.encoding=T.sRGBEncoding;pt.wrapS=T.MirroredRepeatWrapping;pt.wrapT=T.MirroredRepeatWrapping;pt.repeat.set(3.4,3);pt.offset.set(0,-1);pt.anisotropy=R.capabilities.getMaxAnisotropy();
+ const dm=new T.Mesh(new T.CylinderGeometry(80,80,190,48,1,true),new T.MeshBasicMaterial({map:pt,color:new T.Color(1.6,1.65,1.75),side:T.BackSide,fog:false,depthWrite:false}));
+ dm.name='panorama_fond';dm.renderOrder=-100;dm.frustumCulled=false;dm.userData.cold=true;dm.userData.fabSansOmbre=true;
+ dm.onBeforeRender=(r,sc,c)=>{dm.position.set(c.position.x,c.position.y+7,c.position.z);dm.updateMatrixWorld(true)};S.add(dm)}
 S.traverse(o=>{if(!o.isMesh||!o.material||o.userData.hot||o.userData.portal)return;const m=o.material;if(Array.isArray(m)||!m.isMeshBasicMaterial||m.fog===false||m.userData._hdr)return;const c=m.color;if(c.r>.85&&c.g>.55&&c.b<.9){c.multiplyScalar(3.5);m.userData._hdr=1}});
 /* ===== LUMIÈRE PRÉCALCULÉE DANS LES SOMMETS — étape 3 du plan LanternTown (salle du souper d'abord) =====
    Principe : un outil « cuisson » (BAKE.bake, lancé dans un navigateur sans écran) lance des rayons depuis chaque sommet de la salle :
@@ -8664,8 +8669,29 @@ const BAKE=(()=>{
  return {bake,apply,setOn,prepare,ROOMS,get state(){return state},K,SC}
 })();
 if(window.BAKE_DATA&&!/[?&]bake=0/.test(location.search))try{BAKE.apply(window.BAKE_DATA)}catch(e){console.warn('BAKE',e)}
-Math.random=__MR;window.__G={S,T,Y,zc,rx,rh,R,cam,BAKE,get lvl(){return lvl}};
+Math.random=__MR;window.__G={S,T,Y,zc,rx,rh,R,cam,BAKE,okAt,OKL,vDrop,usy,get lvl(){return lvl}};
 let last=performance.now();
+/* ===== Réserve de lumières : au lieu de 24 lumières ponctuelles évaluées pour chaque pixel de chaque surface (même à 30 m), le joueur n'en voit que 9
+   (les plus proches, avec fondu quand une source entre ou sort), plus la lumière à ombres du feu et la lampe portée à la main.
+   Le nombre de lumières de la scène reste constant : aucune recompilation de shader quand on change de pièce. ?pool=0 pour désactiver. ===== */
+const LPOOL=(()=>{
+ if(/[?&]pool=0/.test(location.search))return null;
+ const N=9,src=[];S.updateMatrixWorld(true);
+ S.traverse(o=>{if(!o.isPointLight||o.castShadow)return;for(let q=o.parent;q;q=q.parent)if(q===cam)return;const wp=new T.Vector3();o.getWorldPosition(wp);src.push({l:o,wp,par:o.parent,s:0})});
+ if(src.length<=N)return null;
+ src.forEach(e=>{if(e.par)e.par.remove(e.l)});
+ const slots=[];for(let i=0;i<N;i++){const p=new T.PointLight(0xffffff,0,1,1.5);p.userData.pool=true;p.userData.keep=true;S.add(p);slots.push({p,cur:null,fade:0})}
+ let t0=performance.now();
+ function tick(c){const now=performance.now(),dt=Math.min(.1,(now-t0)/1000);t0=now;const cp=c.position;
+  for(const e of src){const l=e.l;e.s=(l.visible&&l.intensity>.002)?(l.distance||1e3)-cp.distanceTo(e.wp):-1e9}
+  const cand=src.filter(e=>e.s>-14).sort((a,b)=>b.s-a.s).slice(0,N),used=new Set();
+  for(const s of slots){if(s.cur&&cand.includes(s.cur)){used.add(s.cur);s.fade=Math.min(1,s.fade+dt/.3)}else if(s.cur){s.fade=Math.max(0,s.fade-dt/.3);if(s.fade<=0)s.cur=null}}
+  for(const e of cand){if(used.has(e))continue;const s=slots.find(q=>!q.cur);if(!s)break;s.cur=e;s.fade=0;used.add(e)}
+  for(const s of slots){const e=s.cur,p=s.p;if(!e){p.intensity=0;continue}const l=e.l;p.position.copy(e.wp);p.color.copy(l.color);p.intensity=l.intensity*s.fade;p.distance=l.distance;p.decay=l.decay}}
+ const prev=S.onBeforeRender;S.onBeforeRender=function(r,sc,c,rt){if(prev)prev.call(this,r,sc,c,rt);tick(c)};
+ console.log('LPOOL : '+src.length+' lumières ponctuelles → '+N+' emplacements');
+ return {tick,slots,src}
+})();
 /* ===== Préchargement : pendant que le joueur scanne le QR code, le jeu prépare tout ce qui provoquait des gels au premier usage :
    sons décodés, shaders compilés (lampe torche allumée ET éteinte, ennemi inclus), textures envoyées au GPU, premiers rendus de plusieurs pièces.
    Le bouton « Commencer » reste grisé avec une barre de progression jusqu'à la fin (?preload=0 pour l'ignorer). ===== */

@@ -194,7 +194,12 @@ window.AUDIO_OBS = {
   const SALLE = Number(new URLSearchParams(location.search).get('salle')) || 0;
   window.AudioOBS = { agc, jouer: viaOBS, arreter, amplitude: ampli, intro: () => viaOBS(CFG.intro), lancement: () => viaOBS(CFG.lancement),
     introSalle: () => viaOBS(CFG.intro.filter((x) => x.voix !== 'demarrer.mp3')), accueil: () => viaOBS(CFG.accueil || []),
-    debloquer: async () => { try { await contexte().resume(); } catch {} }, annonce, equipeFixe, equipes: () => (CFG.equipes || []).map((q) => q.nom) };
+    debloquer: async () => { try { await contexte().resume(); } catch {} }, annonce, equipeFixe, equipes: () => (CFG.equipes || []).map((q) => q.nom),
+    fichiers: () => { const L = [], f = (x) => x && (x.voix || x.vfx) && L.push(...[x.vfx, x.voix].filter(Boolean));
+      for (const k of ['intro', 'accueil', 'lancement', 'victoire', 'defaite', 'blagues']) (CFG[k] || []).forEach(f);
+      Object.values(CFG.indices || {}).forEach((l) => l.forEach(f)); (CFG.equipes || []).forEach(f);
+      if (CFG.annonceVfx) L.push(CFG.annonceVfx); Object.values(CFG.annoncesMp3 || {}).flat().forEach((x) => x !== '{equipe}' && L.push(x));
+      return [...new Set(L)].filter((x) => SALLE ? x !== 'demarrer.mp3' : true); } };
 
   /* indices enregistrés : à la place du texte du worker */
   function choisirBlague(evts, etat) {

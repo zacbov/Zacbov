@@ -28,21 +28,42 @@ window.AUDIO_OBS = {
     etape1: "Transmission générale. L'unité {equipe} a stabilisé sa trajectoire dans le flux sanguin.",
     etape2: "Transmission générale. L'unité {equipe} vient de franchir la barrière hémato-encéphalique.",
     etape3: "Transmission générale. L'unité {equipe} a stabilisé le réacteur au Lithium-Sept.",
-    etape4: "Transmission générale. L'unité {equipe} a déclenché l'extraction par voie métabolique.",
+    etape4: "Transmission générale. L'unité {equipe} a reconstitué et transmis le message final.",
     dix_minutes: "Alerte générale. Il ne reste plus que dix minutes à l'unité {equipe}.",
     victoire: "Transmission générale. L'unité {equipe} a sauvé le Commandant Declèves. Les autres unités, il est encore temps.",
     defaite: "Transmission générale. Nous avons perdu le contact avec l'unité {equipe}.",
   },
   accueil: [{ voix: 'accueil-salle.mp3', texte: 'Équipage, identifiez-vous : donnez-moi le nom de votre unité.' }],   // mode salles, console libre
   lancement: [{ voix: 'lancement-compte-a-rebours.mp3', texte: 'Initialisation du compte à rebours… Soixante minutes… Bonne chance, équipage.' }],
+  /* répliques d'humour quand l'équipe bloque : jouées juste avant la réponse d'OBS (fichier mp3, sinon voix Piper).
+     etape : 0 = toutes les salles, sinon l'énigme visée. quand : 'faux' (mauvaise réponse), 'bloque' (silence ou indice
+     demandé), 'repete' (la même mauvaise réponse revient), 'urgence' (moins de 10 min). code : mauvaise réponse précise.
+     Au plus une réplique toutes les 2 min 30 par équipe, jamais deux fois la même pour une équipe. */
+  blaguesEcart: 150,
+  blagues: [
+    { voix: 'blague01.mp3', etape: 1, quand: 'faux', code: '7249', texte: "Vous classez les tubes du plus grand au plus petit ? Bravo. Le Commandant Declèves va dériver en orbite encore un moment, pendant que vous révisez l'ordre croissant." },
+    { voix: 'blague02.mp3', etape: 1, quand: 'bloque', texte: "Diviser la clairance par le volume de distribution, c'est censé être un échauffement de paillasse. Même la poubelle de la salle a déjà compris l'ordre des chiffres." },
+    { voix: 'blague03.mp3', etape: 2, quand: 'bloque', texte: "Vous cherchez la carte moléculaire dans des endroits où même un transporteur d'efflux n'irait pas fouiller." },
+    { voix: 'blague04.mp3', etape: 3, quand: 'faux', texte: "Vous êtes censés être experts pour franchir les barrières les plus sélectives du cerveau, et vous bloquez devant un code à trois chiffres ?" },
+    { voix: 'blague05.mp3', etape: 3, quand: 'bloque', texte: "Multiplier par vingt-quatre heures, ça ne veut pas dire passer vingt-quatre heures sur le calcul !" },
+    { voix: 'blague06.mp3', etape: 3, quand: 'bloque', texte: "On dirait un déficit ionique sévère en neurones actifs dans la salle. Il faudrait peut-être augmenter la dose de concentration." },
+    { voix: 'blague07.mp3', etape: 0, quand: 'repete', texte: "Attention, je détecte tous les biomarqueurs d'une rechute dans la même fausse piste qu'il y a dix minutes." },
+    { voix: 'blague08.mp3', etape: 0, quand: 'faux', texte: "Vous manipulez les objets avec beaucoup d'assurance, mais pour l'instant, votre stratégie a exactement la même efficacité qu'un placebo." },
+    { voix: 'blague09.mp3', etape: 0, quand: 'bloque', texte: "On parle d'optimisation thérapeutique à l'U M R onze-quarante-quatre, mais niveau optimisation du temps de réflexion, il va falloir revoir la posologie." },
+    { voix: 'blague10.mp3', etape: 0, quand: 'bloque', texte: "Alerte rouge : on assiste à une chute brutale du débit d'idées dans la salle. Quelqu'un a un thrombolytique pour déboucher la réflexion ?" },
+    { voix: 'blague11.mp3', etape: 0, quand: 'bloque', texte: "Ne vous agrégez pas tous comme des plaquettes devant la même boîte : vous êtes en train de provoquer un caillot dans l'avancée du jeu !" },
+    { voix: 'blague12.mp3', etape: 0, quand: 'bloque', texte: "Je vous rassure, il n'y a pas besoin de rédiger un dossier A N R de quarante pages pour comprendre l'énigme." },
+    { voix: 'blague13.mp3', etape: 0, quand: 'bloque', texte: "Ne cherchez pas une figure supplémentaire ou un contrôle négatif dans la pièce : il n'y a pas de reviewer à convaincre sur cette énigme." },
+    { voix: 'blague14.mp3', etape: 0, quand: 'urgence', texte: "Il reste moins de temps que pour faire passer un protocole en comité d'éthique : dépêchez-vous de trouver la solution !" },
+  ],
   niveauIndice: 1,   // l'indice enregistré remplace ce niveau de l'échelle d'indices du worker (1, 2 ou 3)
   indices: {
-    1: [{ vfx: 'indice1-vfx.mp3' }, { voix: 'indice1.mp3', texte: "Alerte de trajectoire, équipage. Vos calculs de propulsion semblent imprécis. Rappel des paramètres fondamentaux de pharmacocinétique : plus une molécule est éliminée rapidement, plus sa constante d'élimination k e est élevée, et plus sa demi-vie T un demi est courte. Calculez d'abord le rapport entre la clairance et le volume de distribution pour chaque propulseur, puis classez-les du plus petit temps au plus grand. Le temps presse." }],
-    2: [{ vfx: 'indice2-vfx.mp3' }, { voix: 'indice2.mp3', texte: "Attention, les drones P-gp repoussent toujours notre coque. N'essayez pas de forcer le passage avec un substrat classique. Pour franchir la barrière hémato-encéphalique, vous devez neutraliser la pompe d'efflux elle-même à l'aide d'un inhibiteur spécifique. Balayez la paroi endothéliale avec votre scanner à rayons gamma pour révéler les fréquences cachées." }],
-    3: [{ vfx: 'indice3-vfx.mp3' }, { voix: 'indice3.mp3', texte: "Instabilité neuronale détectée. Équipage, vérifiez vos unités de mesure pour le réacteur au Lithium-Sept. La clairance rénale est exprimée par heure, mais la dose d'entretien requise doit couvrir un cycle complet de vingt-quatre heures. Multipliez le débit horaire par vingt-quatre avant d'appliquer le facteur de conversion en milligrammes." }],
+    1: [{ vfx: 'indice1-vfx.mp3' }, { voix: 'indice1-v2.mp3', texte: "Alerte de trajectoire, équipage. Vos calculs de propulsion semblent imprécis. Pour chaque propulseur, divisez la clairance par le volume de distribution : vous obtenez sa constante d'élimination, k e. Classez ensuite les tubes du plus petit k e au plus grand, et relevez les chiffres cachés dans cet ordre. Le temps presse." }],
+    2: [{ vfx: 'indice2-vfx.mp3' }, { voix: 'indice2-v2.mp3', texte: "Attention, les drones P-gp repoussent toujours notre coque. N'essayez pas de forcer le passage avec un substrat classique : pour franchir la barrière hémato-encéphalique, il faut neutraliser la pompe d'efflux elle-même, avec un inhibiteur. Retrouvez les quatre fiches moléculaires cachées dans la pièce, et examinez bien celle de la molécule validée." }],
+    3: [{ vfx: 'indice3-vfx.mp3' }, { voix: 'indice3-v2.mp3', texte: "Instabilité neuronale détectée. Équipage, tout est sur votre fiche : la concentration cible, la clairance et la durée du traitement. Multipliez la concentration cible par la clairance, puis par vingt-quatre heures pour couvrir un cycle complet." }],
     4: [{ vfx: 'indice4-vfx.mp3' }, { voix: 'indice4.mp3', texte: "Commencez par ce que vous savez déjà : la toxine porte un nom, et ce mot composé occupe la plus longue case de la première ligne." }],
   },
-  victoire: [{ vfx: 'fin-victoire-vfx.mp3' }, { voix: 'fin-victoire.mp3', texte: "Phase Un et Phase Deux synchronisées. Extraction par voie métabolique réussie. Le nano submersible Synapse-Un a quitté l'organisme du Commandant Declèves. Ses constantes neuronales sont revenues à la normale et la stase cryogénique est levée. Félicitations, équipage de l'unité onze-quarante-quatre, vous avez sauvé le Commandant et la station Observatoire-Quatre. Fin de transmission." }],
+  victoire: [{ vfx: 'fin-victoire-vfx.mp3' }, { voix: 'fin-victoire-v2.mp3', texte: "Message final reçu. Le Xéno-Opioïde est éliminé, le cerveau du Commandant est sauvé. Le nano submersible Synapse-Un a quitté l'organisme du Commandant Declèves. Ses constantes neuronales sont revenues à la normale et la stase cryogénique est levée. Félicitations, équipage de l'unité onze-quarante-quatre, vous avez sauvé le Commandant et la station Observatoire-Quatre. Fin de transmission." }],
   defaite: [{ vfx: 'fin-defaite-vfx.mp3' }, { voix: 'fin-defaite.mp3', texte: 'Temps écoulé. Fin du cycle de stase cryogénique. La barrière hémato-encéphalique a cédé face au Xéno-Opioïde et le nano submersible est piégé dans le système nerveux central. Échec du protocole de sauvetage. Réinitialisation du système de simulation dans trois… deux… un…' }],
 };
 
@@ -105,7 +126,28 @@ window.AUDIO_OBS = {
     debloquer: async () => { try { await contexte().resume(); } catch {} } };
 
   /* indices enregistrés : à la place du texte du worker */
+  function choisirBlague(evts, etat) {
+    const L = CFG.blagues || []; if (!L.length || evts.some((x) => ['code_valide', 'extraction', 'mission_accomplie'].includes(x.type)) || etat.resultat) return null;
+    const perso = OBS.perso, dites = perso.blagues || (perso.blagues = []), maintenant = Date.now();
+    const faux = evts.find((x) => x.type === 'faux'), etape = OBS.etat.salle || etat.etape;
+    if (faux) { perso.fauxPrecedents = (perso.fauxPrecedents || []).concat(faux.valeur).slice(-6); }
+    if (maintenant - (perso.blagueT || 0) < (CFG.blaguesEcart || 150) * 1000) { OBS.sauver(); return null; }
+    const repete = faux && (perso.fauxPrecedents || []).slice(0, -1).includes(faux.valeur);
+    const spontane = evts.some((x) => x.type === 'indice' && x.spontane), indice = evts.find((x) => x.type === 'indice' && !x.spontane);
+    const presse = etat.temps_restant !== null && etat.temps_restant < 600;
+    let quand = repete ? ['repete', 'faux'] : faux ? ['faux'] : spontane || (indice && indice.niveau >= 2) || evts.some((x) => x.type === 'presque') ? ['bloque'] : null;
+    if (!quand) { OBS.sauver(); return null; }
+    if (!repete && !spontane && Math.random() < 0.4) { OBS.sauver(); return null; }   // pas à chaque fois
+    if (presse) quand = ['urgence', ...quand];
+    const libres = L.filter((b) => !dites.includes(b.voix) && (!b.etape || b.etape === etape));
+    const precis = faux && libres.find((b) => b.code && b.code === faux.valeur && b.etape === etape);
+    const b = precis || quand.map((q) => libres.filter((x) => x.quand === q && !x.code).sort((a, c) => (c.etape > 0) - (a.etape > 0))[0]).find(Boolean);
+    if (!b) { OBS.sauver(); return null; }
+    dites.push(b.voix); perso.blagueT = maintenant; OBS.sauver();
+    return { jouer: () => jouer([b]).p, stop: arreter, amp: ampli };
+  }
   OBS.configurer({
+    avantParole: choisirBlague,
     parlerSpecial: (evts) => {
       const e = evts.find((x) => x.type === 'indice' && x.niveau === CFG.niveauIndice && CFG.indices[x.etape]);
       if (!e) return null;

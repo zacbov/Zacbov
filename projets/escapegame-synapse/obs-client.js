@@ -29,13 +29,14 @@
     url: '', secret: '', voix: 'F-siwis', vitesse: 1,
     dureeMinutes: 60,
     relanceMinutes: 6,        // silence de l'équipe avant qu'OBS propose d'elle-même un indice (0 = jamais)
-    victoireApresSecondes: 8, // après « CLEARANCE MAXIMALE », délai du compte « trois, deux, un » avant l'évènement victoire
     debriefAuto: true,        // OBS fait le débriefing à la victoire et à la fin du temps…
     debriefApresSecondes: 6,  // …ce délai après la fin de l'audio de fin (victoire ou défaite) joué par la page
     parler: null, arreter: null,   // facultatif : (texte) => Promise, () => void — confie la parole à un avatar 3D
     parlerSpecial: null,           // facultatif : (evenements, texteDuWorker) => null | { texte, jouer: () => Promise, stop, amp } — ex. indice enregistré en mp3
     salle: null,                   // mode 4 salles : numéro de la salle de cette console (1 à 4)
     onNomDicte: null,              // mode salles : (texte) => … quand l'équipe dit son nom au micro avant d'être identifiée
+    avantMessage: null,            // facultatif : async (texte) => … avant d'envoyer un message (ex. changer d'équipe si elle se nomme)
+    avantParole: null,             // facultatif : (evenements, etat) => Promise | null, joué avant la réponse d'OBS (ex. réplique d'humour)
     onTexte() {}, onEvenement() {}, onChrono() {}, onParle() {}, onErreur(e) { console.warn('OBS :', e); },
   };
   const neuf = () => ({ debut: null, fin: null, decalage: 0, conclu: false, messages: [], etat: { etape: C.salle || 1, valides: [], indices: { 1: 0, 2: 0, 3: 0, 4: 0 }, equipe: '', resultat: '' } });
@@ -44,6 +45,12 @@
   const charger = () => { P = neuf(); try { const s = JSON.parse(localStorage.getItem(cle()) || 'null'); if (s && s.etat) P = s; } catch {} };
   charger();
   const sauver = () => { try { localStorage.setItem(cle(), JSON.stringify(P)); } catch {} };
+  /* mode salles, plusieurs équipes dans la même salle : chaque équipe garde sa conversation sur cette console */
+  const cleMemo = () => cle() + '-equipes';
+  const memo = { lire() { try { return JSON.parse(localStorage.getItem(cleMemo()) || '{}'); } catch { return {}; } },
+    garder() { const e = P.etat.equipe; if (!C.salle || !e) return; const M = memo.lire(); M[e.toLowerCase()] = { messages: P.messages.slice(-30), conclu: P.conclu, perso: P.perso || {}, t: Date.now() };
+      for (const k of Object.keys(M)) if (Date.now() - M[k].t > 4 * 3600e3) delete M[k]; try { localStorage.setItem(cleMemo(), JSON.stringify(M)); } catch {} },
+    reprendre(nom) { return memo.lire()[String(nom || '').toLowerCase()] || null; } };
 
   let occupe = false, parleur = null, ttsAmp = 0, dernierEchange = Date.now(), tick = null;
   let enCours = null;   // phrase en train d'être dite : { texte, position() } pour caler les lèvres (comme le patient)
@@ -122,11 +129,11 @@
     const victoire = C.salle && P.etat.resultat === 'victoire';
     for (const e of obs.evenements || []) {
       derniersEvts.push(e); C.onEvenement(e);
-      if (e.type === 'extraction' && (!C.salle || victoire)) setTimeout(() => terminer('victoire'), C.victoireApresSecondes * 1000);
-      else if (e.type === 'code_valide' && victoire) apresParole.push(() => terminer('victoire'));
+      const toutes = [1, 2, 3, 4].every((n) => P.etat.valides.includes(n));
+      if (e.type === 'extraction' && !C.salle && toutes) apresParole.push(() => terminer('victoire'));   // une seule salle : les 4 étapes, sans attendre
+      else if ((e.type === 'code_valide' || e.type === 'extraction') && victoire) apresParole.push(() => terminer('victoire'));
       else if ((e.type === 'code_valide' || e.type === 'extraction') && C.salle && !victoire) {
-        const fin = () => C.onEvenement({ type: 'salle_finie', salle: C.salle, valides: P.etat.valides.slice() });
-        apresParole.push(e.type === 'extraction' ? () => setTimeout(fin, C.victoireApresSecondes * 1000) : fin);
+        apresParole.push(() => C.onEvenement({ type: 'salle_finie', salle: C.salle, valides: P.etat.valides.slice() }));
       }
     }
   }
@@ -144,6 +151,8 @@
       if (sp) { out = sp.texte; C.onTexte(out); }
       if (out && mode !== 'debrief') { P.messages.push({ role: 'assistant', content: out }); sauver(); }
       occupe = false;
+      const avant = C.avantParole && mode !== 'debrief' ? C.avantParole(derniersEvts, { ...P.etat, temps_restant: restant() }) : null;   // ex. réplique d'humour
+      if (avant) await externe(avant.jouer(), avant.stop, avant.amp);
       if (sp) await externe(sp.jouer(), sp.stop, sp.amp); else await dire(out);
       const suite = apresParole; apresParole = []; for (const f of suite) f();
       return out;
@@ -196,6 +205,7 @@
     async terminer() {
       const t = (await window.DicteeLocale.terminer()).trim();
       if (t && C.salle && !P.etat.equipe) { if (C.onNomDicte) await C.onNomDicte(t); return t; }
+      if (t && C.avantMessage) await C.avantMessage(t);
       if (t) await echanger('chat', t); return t;
     },
     async basculer() { return this.enCours ? this.terminer() : this.commencer(); },
@@ -233,21 +243,25 @@
       if (R.inconnue) return R;
       const meme = P.etat.equipe && R.equipe && P.etat.equipe.toLowerCase() === R.equipe.nom.toLowerCase();
       if (parleur) parleur.stop(); clearInterval(tick);
-      const garde = meme ? P.messages : [], conclu = meme && P.conclu;
-      P = neuf(); P.messages = garde; P.conclu = conclu; prendre(R);
+      if (!meme) memo.garder();
+      const m = meme ? { messages: P.messages, conclu: P.conclu, perso: P.perso } : memo.reprendre(R.equipe.nom) || {};
+      P = neuf(); P.messages = m.messages || []; P.conclu = !!m.conclu; P.perso = m.perso || {}; prendre(R);
       dernierEchange = Date.now(); if (P.debut && !P.fin) boucle();
       return R;
     },
     arrivee: (o) => echanger('arrivee', '', o),
     regie: (o) => echanger('regie', '', o),          // mode salles : { consigne: '…' } ou { indice: true } venus de la régie
-    async sortir() {
+    async sortir(o = {}) {   // o.garder : l'équipe reste dans la salle (on laisse juste la console à une autre équipe)
       const e = P.etat.equipe; if (parleur) { parleur.stop(); parleur = null; } clearInterval(tick);
-      if (e) serveur('sortir', { equipe: e }).catch((x) => C.onErreur(x));
+      memo.garder();
+      if (e && !o.garder) serveur('sortir', { equipe: e }).catch((x) => C.onErreur(x));
       P = neuf(); sauver(); C.onChrono(restant());
     },
     equipes: () => serveur('equipes').then((R) => R.equipes),
     serveur,
-    envoyer: (texte) => echanger('chat', String(texte || '').trim()),
+    envoyer: async (texte) => { texte = String(texte || '').trim(); if (texte && C.avantMessage) await C.avantMessage(texte); return echanger('chat', texte); },
+    get perso() { return P.perso || (P.perso = {}); },   // petites données propres à l'équipe (ex. répliques d'humour déjà dites)
+    sauver,
     debrief: async () => { await silence(); const out = await echanger('debrief'); C.onEvenement({ type: 'debrief_fini' }); return out; },
     dire, externe, amplitude, parole, micro,
     arreterParole() { if (parleur) { parleur.stop(); parleur = null; C.onParle(false); } },

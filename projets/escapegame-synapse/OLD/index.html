@@ -24,7 +24,7 @@ aside{display:flex;flex-direction:column;gap:22px;min-height:0}
 .etapes li b{font:400 12px Inter;color:var(--or);width:18px}
 .etapes li.ok{color:var(--texte)} .etapes li.ok::after{content:"✓";color:var(--cyan);margin-left:auto}
 .etapes li.cours{color:var(--texte)} .etapes li.cours::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:auto;align-self:center;box-shadow:0 0 10px var(--accent)}
-#journal{flex:1;overflow:auto;font-size:12px;color:var(--doux);border-top:1px solid var(--ligne);padding-top:12px;min-height:80px}
+#journal{flex:1;overflow:auto;font-size:12px;color:var(--doux);border-top:1px solid var(--ligne);padding-top:12px;min-height:40px}
 #journal div{margin-bottom:6px} #journal i{color:var(--or);font-style:normal}
 main{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:18px}
 .holo{position:relative;width:100%;flex:1;min-height:260px;max-height:64vh}
@@ -50,6 +50,24 @@ details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100
 #liaison b{display:block;font:300 clamp(26px,3vw,40px)/1.2 "Cormorant Garamond",serif;margin:14px 0 10px;color:var(--texte)}
 #liaison small{font:500 11px Inter;letter-spacing:.28em;text-transform:uppercase;color:var(--cyan);animation:pulse 1.6s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
+.moniteur{position:relative;isolation:isolate;border:1px solid var(--ligne);border-radius:12px;overflow:hidden;cursor:zoom-in;background:#000;flex:none}
+.moniteur img{display:block;width:100%;aspect-ratio:1080/800;object-fit:cover;filter:saturate(.7) brightness(.72)}
+.moniteur canvas.organes{position:absolute;left:0;top:0;width:100%;aspect-ratio:1080/800;display:block;mix-blend-mode:screen}
+.moniteur .bas{position:relative;height:38px;border-top:1px solid var(--ligne);background:rgba(2,3,6,.92)}
+.moniteur canvas.ecg{position:absolute;inset:0;width:100%;height:100%}
+.moniteur .legende{position:absolute;inset:0;display:flex;gap:8px;justify-content:space-between;padding:4px 8px;font:500 8.5px/1.2 Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--doux);pointer-events:none}
+.moniteur .legende b{color:var(--or);font-weight:500}
+.moniteur .legende>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.moniteur.grand{position:fixed;z-index:15;left:50%;top:50%;width:min(92vw,calc((92vh - 80px) * 1.35));translate:-50% -50%;cursor:zoom-out;box-shadow:0 0 0 100vmax rgba(2,3,6,.8)}
+.moniteur.grand .bas{height:80px} .moniteur.grand .legende{font-size:12px;padding:8px 14px}
+#accueil{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:760px;text-align:center}
+#accueil[hidden]{display:none}
+#accueil .puces{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+#accueil .puce{text-transform:none;letter-spacing:.04em;font:400 14px Inter;padding:9px 16px}
+#accueil .puce small{color:var(--doux);margin-left:8px;font-size:12px}
+#accueil .confirmer{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;font:300 20px/1.3 "Cormorant Garamond",serif}
+#accueil .confirmer b{font-weight:400;color:var(--accent)}
+#accueil .note{font-size:12px;color:var(--doux)}
 </style>
 </head>
 <body>
@@ -61,6 +79,7 @@ details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100
   </header>
   <aside>
     <ol class="etapes" id="etapes"></ol>
+    <div class="moniteur" id="moniteur" title="Moniteur du Commandant (clic : agrandir)"></div>
     <div id="journal"></div>
     <details><summary>Réglages du worker</summary>
       <label>Adresse<input id="url" placeholder="https://obs-synapse.xxx.workers.dev/"></label>
@@ -70,6 +89,7 @@ details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100
   <main>
     <div class="holo" id="holo"><div class="anneaux" id="anneaux"><i></i><i></i><i></i></div><span>I.A. OBS</span><div id="chargement">Initialisation de l'hologramme</div></div>
     <div id="soustitre">Je reste connectée à vos fréquences, équipage.</div>
+    <div id="accueil" hidden></div>
   </main>
   <footer>
     <button id="go">Démarrer</button>
@@ -82,30 +102,38 @@ details{font-size:12px;color:var(--doux)} details input{font-size:13px;width:100
 <script src="obs-client.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+const SALLE = [1, 2, 3, 4].includes(Number(new URLSearchParams(location.search).get('salle'))) ? Number(new URLSearchParams(location.search).get('salle')) : 0;   // mode 4 salles : ?salle=1…4
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NOMS = ['Flux sanguin', 'Bouclier P-gp', 'Réacteur Lithium-7', 'Extraction'];
 const log = (t) => { const d = document.createElement('div'); d.innerHTML = t; $('journal').prepend(d); };
 function majEtapes() {
   const e = OBS.etat; $('etapes').innerHTML = NOMS.map((n, i) => `<li class="${e.valides.includes(i + 1) ? 'ok' : e.etape === i + 1 ? 'cours' : ''}"><b>0${i + 1}</b>${n}</li>`).join('');
-  document.body.classList.toggle('alerte', e.etape === 2 && !e.valides.includes(2));
+  document.body.classList.toggle('alerte', e.etape === 2 && !e.valides.includes(2) && (!SALLE || !!e.equipe));
 }
 try { $('url').value = localStorage.getItem('obs-url') || ''; $('secret').value = localStorage.getItem('obs-secret') || ''; } catch {}
 const conf = () => { try { localStorage.setItem('obs-url', $('url').value.trim()); localStorage.setItem('obs-secret', $('secret').value); } catch {} OBS.configurer({ url: $('url').value.trim(), secret: $('secret').value }); };
 $('url').onchange = $('secret').onchange = conf;
 OBS.configurer({
-  url: $('url').value.trim(), secret: $('secret').value,
+  url: $('url').value.trim(), secret: $('secret').value, salle: SALLE || null,
+  onNomDicte: (t) => entrerNom(t.replace(/[.!?…]+$/, '')),
   onTexte: (t) => { $('soustitre').textContent = t; },
   onChrono: (s) => { $('chrono').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); document.body.classList.toggle('final', s <= 300 && OBS.etat.en_cours); },
   onEvenement: (e) => {
     dispatchEvent(new CustomEvent('obs-evenement', { detail: e }));   // Cynthia réagit (sourire, pensive, triste…)
-    const T = { code_valide: `Code validé · étape ${e.etape}`, indice: `Indice ${e.niveau}/3 · étape ${e.etape}${e.spontane ? ' (spontané)' : ''}`, extraction: 'Extraction lancée', victoire: 'Victoire', temps_ecoule: 'Temps écoulé', presque: 'Dose juste, code incomplet', trop_tot: 'Extraction demandée trop tôt', debrief_fini: 'Débriefing terminé' };
+    const T = { code_valide: `Code validé · étape ${e.etape}`, indice: `Indice ${e.niveau}/3 · étape ${e.etape}${e.spontane ? ' (spontané)' : ''}`, extraction: 'Extraction lancée', victoire: 'Victoire', temps_ecoule: 'Temps écoulé', presque: 'Dose juste, code incomplet', debrief_fini: 'Débriefing terminé', mission_accomplie: 'Les 4 étapes sont réussies', salle_finie: 'Salle terminée : l\'équipe change de salle' };
     log(`<i>${new Date().toLocaleTimeString('fr-FR')}</i> ${T[e.type] || e.type}`); majEtapes();
+    if (SALLE && e.type === 'salle_finie') { $('msg').placeholder = 'Salle terminée : rejoignez une autre salle'; planifierSortie(45); }
+    if (SALLE && e.type === 'debrief_fini') planifierSortie(120);
   },
   onErreur: (e) => log('⚠ ' + (e.message || e)),
 });
 majEtapes();
-$('go').onclick = () => { conf(); const eq = $('msg').value.trim(); $('msg').value = ''; OBS.demarrer(eq); dispatchEvent(new Event('obs-demarre')); log('<i>Départ</i> chrono lancé' + (eq ? ' · équipe ' + eq.replace(/</g, '&lt;') : '')); };
-$('raz').onclick = () => { OBS.reinitialiser(); setTimeout(() => dispatchEvent(new Event('obs-raz')), 50); $('journal').innerHTML = ''; majEtapes(); $('soustitre').textContent = 'Je reste connectée à vos fréquences, équipage.'; };
-$('msg').onkeydown = async (ev) => { if (ev.key !== 'Enter' || !ev.target.value.trim()) return; const t = ev.target.value; ev.target.value = ''; log('<i>Équipage</i> ' + t.replace(/</g, '&lt;')); await OBS.envoyer(t); majEtapes(); };
+$('go').onclick = () => { if (SALLE) { const t = $('msg').value; $('msg').value = ''; if (!OBS.etat.equipe) entrerNom(t); return; } conf(); const eq = $('msg').value.trim(); $('msg').value = ''; OBS.demarrer(eq); dispatchEvent(new Event('obs-demarre')); log('<i>Départ</i> chrono lancé' + (eq ? ' · équipe ' + eq.replace(/</g, '&lt;') : '')); };
+$('raz').onclick = () => { if (SALLE) { sortirEquipe(); return; } OBS.reinitialiser(); setTimeout(() => dispatchEvent(new Event('obs-raz')), 50); $('journal').innerHTML = ''; majEtapes(); $('soustitre').textContent = 'Je reste connectée à vos fréquences, équipage.'; };
+$('msg').onkeydown = async (ev) => { if (ev.key !== 'Enter' || !ev.target.value.trim()) return;
+  if (SALLE && !OBS.etat.equipe) { const t = ev.target.value; ev.target.value = ''; entrerNom(t); return; }   // mode salles : le nom de l'équipe
+  if (!SALLE && !OBS.etat.en_cours && !OBS.etat.resultat) { $('go').click(); return; }   // nom d'équipe + Entrée = Démarrer
+  const t = ev.target.value; ev.target.value = ''; log('<i>Équipage</i> ' + t.replace(/</g, '&lt;')); await OBS.envoyer(t); majEtapes(); };
 async function micro(on) {
   if (!(await OBS.micro.disponible())) { log('⚠ Whisper absent : micro indisponible'); return; }
   if (on && !OBS.micro.enCours) { $('mic').classList.add('actif'); await OBS.micro.commencer(); }
@@ -114,6 +142,96 @@ async function micro(on) {
 $('mic').onclick = () => micro(!OBS.micro.enCours);
 addEventListener('keydown', (e) => { if (e.code === 'Space' && document.activeElement !== $('msg') && !e.repeat) { e.preventDefault(); micro(true); } });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && document.activeElement !== $('msg')) { e.preventDefault(); micro(false); } });
+/* ---------- Mode 4 salles : une console par salle, une room par équipe (gardée par le worker) ----------
+   L'équipe qui entre donne son nom (clavier, micro, ou bouton de son équipe). Nouveau nom : intro + compte à rebours
+   (son chrono de 60 min vaut pour les 4 salles). Nom connu : OBS l'accueille et reprend où elle en est.
+   Code de la salle trouvé : OBS indique les salles restantes, puis la console se libère pour l'équipe suivante. */
+const ACCUEIL = 'Équipage, identifiez-vous : donnez-moi le nom de votre unité.';
+let minuterieSortie = null, enEntree = false;
+const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+function planifierSortie(sec) { clearTimeout(minuterieSortie); minuterieSortie = setTimeout(sortirEquipe, sec * 1000); }
+async function sortirEquipe() { clearTimeout(minuterieSortie); if (window.AudioOBS) AudioOBS.arreter(); await OBS.sortir(); modeAccueil(); }
+function modeAccueil() {
+  clearTimeout(minuterieSortie); $('journal').innerHTML = ''; $('soustitre').textContent = ACCUEIL;
+  $('msg').placeholder = 'Nom de votre équipe, puis Entrée (ou micro)'; $('accueil').hidden = false; $('accueil').innerHTML = ''; majEtapes(); majEquipes();
+}
+async function majEquipes() {
+  if (!SALLE || OBS.etat.equipe || enEntree || $('accueil').querySelector('.confirmer')) return;
+  let L; try { L = await OBS.equipes(); } catch (e) { $('accueil').innerHTML = `<div class="note">Liaison avec le worker impossible (${esc(e.message)}) : vérifier « Réglages du worker ».</div>`; return; }
+  if (OBS.etat.equipe || $('accueil').querySelector('.confirmer')) return;
+  const en = L.filter((q) => !q.resultat);
+  $('accueil').innerHTML = en.length ? `<div class="surtitre">Équipes en mission : touchez la vôtre</div><div class="puces">${en.map((q) => `<button class="puce" data-nom="${esc(q.nom)}">${esc(q.nom)}<small>${q.valides.length}/4 · ${q.debut ? mmss(q.temps_restant) : 'pas commencé'}${q.salle && q.salle !== SALLE ? ' · salle ' + q.salle : ''}</small></button>`).join('')}</div>` : '';
+}
+$('accueil').onclick = (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.nom) entrerNom(b.dataset.nom);
+  if (b.dataset.creer) entrerNom(b.dataset.creer, true);
+  if (b.dataset.annuler !== undefined) { $('accueil').innerHTML = ''; $('soustitre').textContent = ACCUEIL; majEquipes(); }
+};
+async function entrerNom(nom, creer = false) {
+  nom = String(nom || '').trim().slice(0, 40); if (!SALLE || !nom || enEntree || OBS.etat.equipe) return;
+  enEntree = true; conf(); if (window.AudioOBS && AudioOBS.debloquer) AudioOBS.debloquer();
+  let R;
+  try { R = await OBS.entrer(nom, { creer }); } catch (e) { log('⚠ ' + esc(e.message)); enEntree = false; return; }
+  enEntree = false;
+  if (R.inconnue) {      // nom jamais vu : on confirme avant de lancer l'intro (évite une faute de frappe ou une dictée mal comprise)
+    $('soustitre').textContent = 'Nouvelle équipe ? Confirmez pour lancer la mission.';
+    $('accueil').innerHTML = `<div class="confirmer">Équipe <b>« ${esc(nom)} »</b><button data-creer="${esc(nom)}">Commencer la mission</button><button data-annuler>Ce n'est pas nous</button></div>`;
+    return;
+  }
+  const q = R.equipe;
+  $('accueil').hidden = true; $('accueil').innerHTML = ''; $('journal').innerHTML = ''; $('msg').placeholder = 'Parlez à OBS : un code, un calcul…';
+  log(`<i>Entrée</i> équipe ${esc(q.nom)} · ${q.valides.length}/4${R.nouvelle ? ' · nouvelle' : ''}`); majEtapes();
+  if (q.resultat) { OBS.terminer(q.resultat); return; }   // temps écoulé pendant le trajet (ou mission déjà finie)
+  if (!q.debut) {         // première salle : intro, compte à rebours (le chrono part), puis OBS présente la salle
+    if (window.AudioOBS) await AudioOBS.introSalle();
+    if (OBS.etat.equipe !== q.nom) return;
+    await OBS.demarrer().catch((e) => log('⚠ ' + esc(e.message))); log('<i>Départ</i> chrono lancé (60 min pour les 4 salles)');
+    if (window.AudioOBS) await AudioOBS.lancement();
+    if (OBS.etat.equipe !== q.nom) return;
+    await OBS.arrivee({ premiere: true });
+  } else await OBS.arrivee();
+  majEtapes();
+}
+/* transmissions générales (étapes des autres équipes, 10 min, victoire…) et messages de la régie, relevés toutes les 3 s */
+const fileAnnonces = []; let depuisAnnonce = -1, enAnnonce = false;
+async function releverAnnonces() {
+  try { const R = await OBS.serveur('annonces', { depuis: depuisAnnonce }); if (depuisAnnonce >= 0) for (const a of R.annonces) fileAnnonces.push({ ...a, recu: Date.now() }); depuisAnnonce = R.seq; } catch {}
+}
+async function direAnnonce(t, signal) {
+  if (signal && window.AudioOBS && AUDIO_OBS.annonceVfx) await AudioOBS.jouer([{ vfx: AUDIO_OBS.annonceVfx }]);
+  $('soustitre').textContent = t; await OBS.dire(t);
+}
+async function lireAnnonces() {
+  if (enAnnonce || !fileAnnonces.length || OBS.occupe || OBS.parle || enEntree) return;
+  const a = fileAnnonces.shift(), present = OBS.etat.equipe || '', memeEquipe = a.equipe && a.equipe.toLowerCase() === present.toLowerCase();
+  if (a.salle && a.salle !== SALLE) return;
+  if (a.type !== 'regie') {
+    if (!present || Date.now() - a.recu > 30000) return;                 // personne dans la salle, ou annonce trop ancienne
+    if (memeEquipe && a.type !== 'dix_minutes') return;                   // sa propre équipe : OBS lui en parle déjà
+  }
+  enAnnonce = true;
+  try {
+    if (a.type === 'regie') {
+      log(`<i>Régie</i> ${a.genre === 'indice' ? 'indice demandé' : esc(a.texte)}`);
+      if (a.genre === 'dire') await direAnnonce(a.texte, false);
+      else if (present) await OBS.regie(a.genre === 'indice' ? { indice: true } : { consigne: a.texte });
+    } else {
+      const t = (((window.AUDIO_OBS && AUDIO_OBS.annonces) || {})[a.type === 'etape' ? 'etape' + a.etape : a.type] || '').replace(/\{equipe\}/g, a.equipe || '');
+      if (t) { log('<i>Annonce</i> ' + esc(t.replace(/^Transmission générale\. /, ''))); await direAnnonce(t, true); }
+    }
+  } catch (e) { log('⚠ ' + esc(e.message || e)); } finally { enAnnonce = false; majEtapes(); }
+}
+if (SALLE) {
+  releverAnnonces(); setInterval(releverAnnonces, 3000); setInterval(lireAnnonces, 500);
+  document.querySelector('header .surtitre').textContent = `Protocole SYNAPSE-2144 · Salle ${SALLE} · ${NOMS[SALLE - 1]}`;
+  $('go').textContent = 'Entrer'; $('raz').textContent = 'Équipe suivante'; $('raz').title = 'Libère la console (l\'équipe garde sa progression)';
+  setInterval(majEquipes, 5000);
+  if (OBS.etat.equipe) {  // page rechargée avec une équipe devant la console : on reprend sa room sans rien redire
+    OBS.entrer(OBS.etat.equipe).then((R) => { if (R.inconnue) { OBS.sortir(); modeAccueil(); } else { $('accueil').hidden = true; $('msg').placeholder = 'Parlez à OBS : un code, un calcul…'; log('<i>Reprise</i> équipe ' + esc(R.equipe.nom)); majEtapes(); } })
+      .catch((e) => { log('⚠ ' + esc(e.message)); });
+  } else modeAccueil();
+}
 /* sans 3D (modèle introuvable, page ouverte en double-clic…) : les anneaux réagissent à la voix */
 (function anim() { if (document.body.classList.contains('sans3d')) { const a = OBS.amplitude(); $('anneaux').style.transform = `scale(${1 + a * 0.08})`; $('anneaux').style.filter = `brightness(${1 + a * 0.9})`; } requestAnimationFrame(anim); })();
 /* champ d'étoiles discret */
@@ -125,6 +243,14 @@ addEventListener('keyup', (e) => { if (e.code === 'Space' && document.activeElem
 <script src="audio/audio-obs.js"></script>
 <script src="obs-visage.js"></script>
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
+<script type="module">
+/* moniteur du Commandant (photo + cœur et cerveau en hologramme, liés à la partie) : commandant/commandant.js */
+const boiteCdt = document.getElementById('moniteur');
+if (new URLSearchParams(location.search).get('commandant') !== '0' && location.protocol !== 'file:') {
+  try { const { creerMoniteur } = await import('./commandant/commandant.js'); window.Commandant = await creerMoniteur(boiteCdt, { etat: () => OBS.etat }); }
+  catch (e) { console.warn('Moniteur du Commandant indisponible', e); boiteCdt.remove(); }
+} else boiteCdt.remove();
+</script>
 <script type="module">
 /* Cynthia : le corps en combinaison + la tête d'OBS (avatar/patient_cynthia.glb), animée par avatar.js comme les patients :
    voix Piper, lèvres, émotions, gestes des bras et mouvements capturés (avatar/gestes).
@@ -146,7 +272,12 @@ else try {
   let rendu = null;
   if (q.get('rendu') !== '0') try { rendu = (await import('./avatar/cynthia-rendu.js')).ameliorer(A); } catch (e) { console.warn('Rendu amélioré indisponible', e); }
   A.voixSexe = 'Femme';
-  if (window.VoixLocale) { A.voixExterne = VoixLocale; VoixLocale.forcer && VoixLocale.forcer('F-siwis'); }
+  A.boucheJaw = 1.5; A.levresVolume = 1;   // la tête d'OBS a peu de formes : on ouvre davantage la bouche sur la voix (avatar.js : 0,6)
+  if (window.VoixLocale) {   // voix Piper, avec le même gain automatique des lèvres que les mp3
+    VoixLocale.forcer && VoixLocale.forcer('F-siwis');
+    A.voixExterne = { active: () => VoixLocale.active(), desactiver: () => VoixLocale.desactiver && VoixLocale.desactiver(),
+      parler: (t, o) => { const h = VoixLocale.parler(t, o); return window.AudioOBS && h.amp ? AudioOBS.agc(h) : h; } };
+  }
 
   /* lumière de console : contre-jour cyan et halo de projecteur sous les pieds */
   const couleur = new THREE.Color('#7fe3ff'), voulue = new THREE.Color();

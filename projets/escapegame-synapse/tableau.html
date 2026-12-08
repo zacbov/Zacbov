@@ -76,7 +76,9 @@ details{font-size:12px;color:var(--doux);margin-top:28px} details input{backgrou
 /* Régie : où est chaque équipe, ses étapes, ses indices et son chrono (rafraîchi toutes les 3 s).
    « Retirer » efface une room (ex. équipe créée par erreur). « Nouvelle session » efface toutes les rooms. */
 const $ = (id) => document.getElementById(id);
-const NOMS = ['Flux sanguin', 'Bouclier P-gp', 'Réacteur Lithium-7', 'Extraction'];
+const NOMS = ['Flux sanguin · Galerie des pots', 'Bouclier P-gp · Espace Phi', 'Réacteur Lithium-7 · Salons du Doyen', 'Message final'];
+let aConfirmer = null; /* { cle, t } : bouton en attente de confirmation, gardé hors du tableau qui est redessiné chaque seconde */
+const enAttente = (cle) => aConfirmer && aConfirmer.cle === cle && Date.now() - aConfirmer.t < 3000;
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 try { $('url').value = localStorage.getItem('obs-url') || ''; $('secret').value = localStorage.getItem('obs-secret') || ''; } catch {}
@@ -95,20 +97,28 @@ function afficher() {
   if (!R) return;
   const dt = Math.floor((Date.now() - recu) / 1000), L = R.equipes;
   const reste = (q) => (q.debut && !q.fin && !q.resultat ? Math.max(0, q.temps_restant - dt) : q.temps_restant);
-  $('salles').innerHTML = [1, 2, 3, 4].map((n) => { const q = L.find((x) => x.salle === n && !x.resultat);
-    return `<div class="salle"><a href="index.html?salle=${n}" target="_blank">ouvrir</a><div class="n">${n}</div><div class="nom">${NOMS[n - 1]}</div>${q ? `<div class="eq">${esc(q.nom)}</div>` : '<div class="eq vide">libre</div>'}</div>`; }).join('');
+  $('salles').innerHTML = [1, 2, 3, 4].map((n) => { const Q = L.filter((x) => x.salle === n && !x.resultat);
+    return `<div class="salle"><a href="index.html?salle=${n}" target="_blank">ouvrir</a><div class="n">${n}</div><div class="nom">${NOMS[n - 1]}</div>${Q.length ? Q.map((q) => `<div class="eq">${esc(q.nom)}</div>`).join('') : '<div class="eq vide">libre</div>'}</div>`; }).join('');
   $('liste').innerHTML = L.length ? L.map((q) => { const s = reste(q);
     return `<tr><td>${esc(q.nom)}</td><td>${q.salle ? 'Salle ' + q.salle : q.resultat ? '' : '<span class="vide">en déplacement</span>'}</td>
       <td>${[1, 2, 3, 4].map((n) => `<span class="et ${q.valides.includes(n) ? 'ok' : ''}">${n}</span>`).join('')}</td>
       <td>${[1, 2, 3, 4].map((n) => q.indices[n]).join(' · ')}</td>
       <td class="t ${q.resultat ? 'fini' : s <= 300 && q.debut ? 'court' : ''}">${q.debut ? mmss(s) : '<span class="vide" style="font:300 13px Inter">intro</span>'}</td>
       <td class="res ${q.resultat}">${q.resultat === 'victoire' ? 'Victoire' : q.resultat === 'defaite' ? 'Défaite' : ''}</td>
-      <td><button data-retirer="${esc(q.nom)}">Retirer</button></td></tr>`; }).join('') : '<tr><td colspan="7" class="vide">Aucune équipe pour l\'instant.</td></tr>';
+      <td><button data-retirer="${esc(q.nom)}" class="${enAttente('r:' + q.nom) ? 'sur' : ''}">${enAttente('r:' + q.nom) ? 'Confirmer ?' : 'Retirer'}</button></td></tr>`; }).join('') : '<tr><td colspan="7" class="vide">Aucune équipe pour l\'instant.</td></tr>';
 }
 /* deux clics pour confirmer (pas de fenêtre du navigateur) */
-function deuxClics(b, f) { if (b.classList.contains('sur')) { b.classList.remove('sur'); f(); return; } const t = b.textContent; b.classList.add('sur'); b.textContent = 'Confirmer ?'; setTimeout(() => { b.classList.remove('sur'); b.textContent = t; }, 3000); }
-$('liste').onclick = (e) => { const b = e.target.closest('[data-retirer]'); if (b) deuxClics(b, () => action('supprimer', { equipe: b.dataset.retirer }).then(maj).catch((x) => ($('etat').textContent = '⚠ ' + x.message))); };
-$('toutEffacer').onclick = (e) => deuxClics(e.currentTarget, () => action('tout_effacer').then(maj).catch((x) => ($('etat').textContent = '⚠ ' + x.message)));
+function deuxClics(b, cle, f) {
+  if (enAttente(cle)) { aConfirmer = null; b.disabled = true; f(); return; }
+  aConfirmer = { cle, t: Date.now() }; b.classList.add('sur'); b.textContent = 'Confirmer ?';
+  setTimeout(() => { if (aConfirmer && aConfirmer.cle === cle && Date.now() - aConfirmer.t >= 2900) { aConfirmer = null; afficher(); majTout(); } }, 3050);
+}
+const tEff = $('toutEffacer').textContent;
+const majTout = () => { const b = $('toutEffacer'); const w = enAttente('tout'); b.classList.toggle('sur', w); b.textContent = w ? 'Confirmer ?' : tEff; };
+const erreur = (x) => ($('etat').textContent = '⚠ ' + x.message);
+$('liste').onclick = (e) => { const b = e.target.closest('[data-retirer]'); if (!b) return; const nom = b.dataset.retirer;
+  deuxClics(b, 'r:' + nom, () => action('supprimer', { equipe: nom }).then(maj).catch(erreur)); };
+$('toutEffacer').onclick = (e) => deuxClics(e.currentTarget, 'tout', () => action('tout_effacer').then(() => { majTout(); maj(); }).catch(erreur));
 /* régie : choix de la salle, puis envoi */
 let cible = 0;
 const choisir = (n) => { cible = n; for (const b of document.querySelectorAll('#cibles button')) b.classList.toggle('choisi', Number(b.dataset.salle) === n); };

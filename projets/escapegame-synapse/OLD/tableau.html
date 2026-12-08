@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tableau des équipes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--fond:#020306;--texte:#e9e6df;--doux:#8b8f99;--or:#c9a24a;--cyan:#7fe3ff;--rouge:#ff5a5f;--ambre:#ffb347;--ligne:rgba(201,162,74,.35)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--fond) radial-gradient(1200px 700px at 70% 30%,#0a1420 0,transparent 60%);color:var(--texte);font:300 15px/1.5 Inter,system-ui,sans-serif;padding:28px 36px}
+.surtitre{font:500 10px/1 Inter;letter-spacing:.28em;text-transform:uppercase;color:var(--or)}
+h1{font:300 clamp(28px,3.4vw,44px)/1.1 "Cormorant Garamond",serif;margin:8px 0 22px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;border-bottom:1px solid var(--ligne);padding-bottom:16px;margin-bottom:22px}
+.salles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px}
+.salle{border:1px solid var(--ligne);border-radius:14px;padding:16px 18px;min-height:110px}
+.salle .n{font:300 34px/1 "Cormorant Garamond",serif;color:var(--cyan)} .salle .nom{font-size:12px;color:var(--doux);margin:4px 0 10px}
+.salle .eq{font-size:16px} .salle .eq.vide{color:var(--doux);font-size:13px}
+.salle a{float:right;font-size:11px;color:var(--doux);letter-spacing:.12em;text-transform:uppercase}
+table{width:100%;border-collapse:collapse}
+th{font:500 10px Inter;letter-spacing:.2em;text-transform:uppercase;color:var(--or);text-align:left;padding:8px 10px;border-bottom:1px solid var(--ligne)}
+td{padding:12px 10px;border-bottom:1px solid rgba(201,162,74,.12);vertical-align:middle}
+.t{font:300 26px/1 "Cormorant Garamond",serif;font-variant-numeric:tabular-nums}
+.t.court{color:var(--ambre)} .t.fini{color:var(--doux)}
+.et{display:inline-block;width:26px;height:26px;border-radius:50%;border:1px solid var(--ligne);text-align:center;line-height:24px;font-size:12px;color:var(--doux);margin-right:4px}
+.et.ok{background:var(--cyan);border-color:var(--cyan);color:#000}
+.res.victoire{color:var(--cyan)} .res.defaite{color:var(--rouge)}
+button{background:transparent;color:var(--texte);border:1px solid var(--ligne);padding:8px 14px;font:500 10px Inter;letter-spacing:.18em;text-transform:uppercase;cursor:pointer;border-radius:999px}
+button:hover{border-color:var(--cyan);color:var(--cyan)} button.sur{border-color:var(--rouge);color:var(--rouge)}
+details{font-size:12px;color:var(--doux);margin-top:28px} details input{background:transparent;border:0;border-bottom:1px solid var(--ligne);color:var(--texte);font:300 14px Inter;padding:6px 2px;width:min(520px,100%);display:block;margin:4px 0 10px;outline:none}
+#etat{font-size:12px;color:var(--doux)} .vide{color:var(--doux)}
+.regie{display:grid;grid-template-columns:1fr 300px;gap:28px;margin-top:30px;border-top:1px solid var(--ligne);padding-top:22px}
+.regie h2{font:300 26px/1.1 "Cormorant Garamond",serif;margin:6px 0 14px}
+.regie .cibles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.regie .cibles button.choisi{background:var(--cyan);border-color:var(--cyan);color:#000}
+.regie textarea{width:100%;min-height:70px;background:transparent;border:1px solid var(--ligne);border-radius:10px;color:var(--texte);font:300 15px/1.4 Inter;padding:10px 12px;outline:none;resize:vertical}
+.regie textarea:focus{border-color:var(--cyan)}
+.regie .envoi{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.regie .aide{font-size:12px;color:var(--doux);margin-top:8px}
+#annonces{list-style:none;margin:0;padding:0;font-size:13px;color:var(--doux)} #annonces li{padding:6px 0;border-bottom:1px solid rgba(201,162,74,.12)} #annonces i{color:var(--or);font-style:normal;margin-right:6px}
+@media (max-width:760px){.regie{grid-template-columns:1fr}}
+@media (max-width:760px){body{padding:16px}.salles{grid-template-columns:1fr 1fr}table{font-size:13px}td,th{padding:8px 4px}.t{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="surtitre">Protocole SYNAPSE-2144 · régie</div><h1>Tableau des équipes</h1></div>
+  <div><span id="etat">…</span> &nbsp; <button id="toutEffacer">Nouvelle session</button></div>
+</header>
+<div class="salles" id="salles"></div>
+<table>
+  <thead><tr><th>Équipe</th><th>Salle actuelle</th><th>Étapes</th><th>Indices</th><th>Temps</th><th>Résultat</th><th></th></tr></thead>
+  <tbody id="liste"><tr><td colspan="7" class="vide">Chargement…</td></tr></tbody>
+</table>
+<section class="regie">
+  <div>
+    <div class="surtitre">Régie discrète</div><h2>Faire parler OBS dans une salle</h2>
+    <div class="cibles" id="cibles"><button data-salle="0">Toutes les salles</button><button data-salle="1">Salle 1</button><button data-salle="2">Salle 2</button><button data-salle="3">Salle 3</button><button data-salle="4">Salle 4</button></div>
+    <textarea id="texteRegie" placeholder="Ex. : Regardez sous le caisson, la lampe UV révèle quelque chose."></textarea>
+    <div class="envoi">
+      <button id="dire" title="OBS lit le texte tel quel">Dire mot pour mot</button>
+      <button id="consigne" title="OBS le reformule à sa façon, adressé à l'équipe présente">OBS le reformule</button>
+      <button id="indice" title="OBS donne l'indice suivant de la salle à l'équipe présente">Indice suivant</button>
+      <span id="retour" class="aide"></span>
+    </div>
+    <div class="aide">L'annonce passe dès qu'OBS a fini sa phrase en cours. « Reformuler » et « Indice suivant » ne servent que s'il y a une équipe dans la salle.</div>
+  </div>
+  <div><div class="surtitre">Dernières transmissions</div><ul id="annonces"><li>—</li></ul></div>
+</section>
+<details><summary>Réglages du worker (les mêmes que la console)</summary>
+  <label>Adresse<input id="url" placeholder="https://obs-synapse.xxx.workers.dev/"></label>
+  <label>Secret<input id="secret" type="password"></label>
+</details>
+<script>
+/* Régie : où est chaque équipe, ses étapes, ses indices et son chrono (rafraîchi toutes les 3 s).
+   « Retirer » efface une room (ex. équipe créée par erreur). « Nouvelle session » efface toutes les rooms. */
+const $ = (id) => document.getElementById(id);
+const NOMS = ['Flux sanguin', 'Bouclier P-gp', 'Réacteur Lithium-7', 'Extraction'];
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mmss = (s) => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+try { $('url').value = localStorage.getItem('obs-url') || ''; $('secret').value = localStorage.getItem('obs-secret') || ''; } catch {}
+$('url').onchange = $('secret').onchange = () => { try { localStorage.setItem('obs-url', $('url').value.trim()); localStorage.setItem('obs-secret', $('secret').value); } catch {} maj(); };
+async function action(a, args = {}) {
+  const r = await fetch($('url').value.trim(), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': $('secret').value }, body: JSON.stringify({ action: a, ...args }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Erreur ' + r.status); return j;
+}
+let R = null, recu = 0;
+async function maj() {
+  if (!$('url').value.trim()) { $('etat').textContent = 'Renseigner l\'adresse du worker en bas de page'; return; }
+  try { R = await action('equipes'); recu = Date.now(); $('etat').textContent = 'À jour ' + new Date().toLocaleTimeString('fr-FR'); afficher(); }
+  catch (e) { $('etat').textContent = '⚠ ' + e.message; }
+}
+function afficher() {
+  if (!R) return;
+  const dt = Math.floor((Date.now() - recu) / 1000), L = R.equipes;
+  const reste = (q) => (q.debut && !q.fin && !q.resultat ? Math.max(0, q.temps_restant - dt) : q.temps_restant);
+  $('salles').innerHTML = [1, 2, 3, 4].map((n) => { const q = L.find((x) => x.salle === n && !x.resultat);
+    return `<div class="salle"><a href="index.html?salle=${n}" target="_blank">ouvrir</a><div class="n">${n}</div><div class="nom">${NOMS[n - 1]}</div>${q ? `<div class="eq">${esc(q.nom)}</div>` : '<div class="eq vide">libre</div>'}</div>`; }).join('');
+  $('liste').innerHTML = L.length ? L.map((q) => { const s = reste(q);
+    return `<tr><td>${esc(q.nom)}</td><td>${q.salle ? 'Salle ' + q.salle : q.resultat ? '' : '<span class="vide">en déplacement</span>'}</td>
+      <td>${[1, 2, 3, 4].map((n) => `<span class="et ${q.valides.includes(n) ? 'ok' : ''}">${n}</span>`).join('')}</td>
+      <td>${[1, 2, 3, 4].map((n) => q.indices[n]).join(' · ')}</td>
+      <td class="t ${q.resultat ? 'fini' : s <= 300 && q.debut ? 'court' : ''}">${q.debut ? mmss(s) : '<span class="vide" style="font:300 13px Inter">intro</span>'}</td>
+      <td class="res ${q.resultat}">${q.resultat === 'victoire' ? 'Victoire' : q.resultat === 'defaite' ? 'Défaite' : ''}</td>
+      <td><button data-retirer="${esc(q.nom)}">Retirer</button></td></tr>`; }).join('') : '<tr><td colspan="7" class="vide">Aucune équipe pour l\'instant.</td></tr>';
+}
+/* deux clics pour confirmer (pas de fenêtre du navigateur) */
+function deuxClics(b, f) { if (b.classList.contains('sur')) { b.classList.remove('sur'); f(); return; } const t = b.textContent; b.classList.add('sur'); b.textContent = 'Confirmer ?'; setTimeout(() => { b.classList.remove('sur'); b.textContent = t; }, 3000); }
+$('liste').onclick = (e) => { const b = e.target.closest('[data-retirer]'); if (b) deuxClics(b, () => action('supprimer', { equipe: b.dataset.retirer }).then(maj).catch((x) => ($('etat').textContent = '⚠ ' + x.message))); };
+$('toutEffacer').onclick = (e) => deuxClics(e.currentTarget, () => action('tout_effacer').then(maj).catch((x) => ($('etat').textContent = '⚠ ' + x.message)));
+/* régie : choix de la salle, puis envoi */
+let cible = 0;
+const choisir = (n) => { cible = n; for (const b of document.querySelectorAll('#cibles button')) b.classList.toggle('choisi', Number(b.dataset.salle) === n); };
+$('cibles').onclick = (e) => { const b = e.target.closest('button'); if (b) choisir(Number(b.dataset.salle)); };
+choisir(0);
+async function envoyer(genre) {
+  const texte = $('texteRegie').value.trim();
+  if (genre !== 'indice' && !texte) { $('retour').textContent = 'Écrire le message d\'abord.'; return; }
+  if (genre !== 'dire' && !cible) { $('retour').textContent = 'Choisir une salle précise pour cette action.'; return; }
+  try { await action('regie', { genre, texte, salle: cible || null }); $('retour').textContent = `Envoyé ${cible ? 'en salle ' + cible : 'dans toutes les salles'} ✓`; if (genre !== 'indice') $('texteRegie').value = ''; maj(); }
+  catch (e) { $('retour').textContent = '⚠ ' + e.message; }
+}
+$('dire').onclick = () => envoyer('dire'); $('consigne').onclick = () => envoyer('consigne'); $('indice').onclick = () => envoyer('indice');
+const NOMS_ANNONCES = { depart: 'départ', etape: 'étape', dix_minutes: '10 min restantes', victoire: 'victoire', defaite: 'défaite', regie: 'régie' };
+const majAnnonces = () => { const L = (R && R.annonces) || []; $('annonces').innerHTML = L.length ? L.slice().reverse().map((a) => `<li><i>${new Date(a.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</i>${NOMS_ANNONCES[a.type] || a.type}${a.type === 'etape' ? ' ' + a.etape : ''} · ${esc(a.type === 'regie' ? (a.salle ? 'salle ' + a.salle : 'toutes') + (a.genre === 'indice' ? ' · indice' : ' · ' + a.texte) : a.equipe || '')}</li>`).join('') : '<li>—</li>'; };
+maj(); setInterval(() => maj().then(majAnnonces), 3000); setInterval(afficher, 1000);
+</script>
+</body>
+</html>

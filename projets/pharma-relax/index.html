@@ -636,11 +636,11 @@ function playPositionalSound(url, pos, volume=0.6, loop=false, fadeInDuration=0)
 // ---------- Chant d'oiseau Xeno-canto ----------
 // Xeno-canto n'envoie pas d'en-tête CORS sur ses fichiers audio : le navigateur interdit alors de les
 // décoder en Web Audio (son 3D + analyse pour le bec). Deux voies :
-//  - XC_AUDIO_PROXY renseigné (petit Worker Cloudflare, voir tools/xc-audio-proxy.js) : son spatialisé
+//  - XC_AUDIO_PROXY renseigné (Worker Cloudflare pharma-relax-audio, dossier workers/) : son spatialisé
 //    autour de la branche et bec synchronisé sur le vrai chant ;
 //  - sinon : lecture par un simple élément <audio> (autorisé sans CORS), non spatialisée, et le bec
 //    suit un rythme de phrases simulé.
-const XC_AUDIO_PROXY = ''; // ex. 'https://xc-audio.MON-COMPTE.workers.dev/?url='
+const XC_AUDIO_PROXY = 'https://pharma-relax-audio.zacharybov.workers.dev/?url='; // Worker « pharma-relax-audio » (dossier workers/)
 
 function playBirdSong(url, pos, volume = 0.5, fadeInDuration = 1.5) {
   const h = {
@@ -864,8 +864,14 @@ function loadImageCORS(url) {
       const proxied = new Image();
       proxied.crossOrigin = 'anonymous';
       proxied.onload = () => resolve(proxied);
-      proxied.onerror = () => resolve(null);
-      proxied.src = 'https://images.weserv.nl/?url=' + encodeURIComponent(url.replace(/^https?:\/\//, ''));
+      proxied.onerror = () => {
+        // Worker en panne : dernier essai par images.weserv.nl
+        if (viaWorker) { img.triedWorker = true; img.onerror(); } else resolve(null);
+      };
+      // Xeno-canto : notre Worker s'il est configuré ; sinon (ou autre site) le proxy public images.weserv.nl
+      const viaWorker = XC_AUDIO_PROXY && /xeno-canto\.org/.test(url) && !img.triedWorker;
+      proxied.src = viaWorker ? XC_AUDIO_PROXY + encodeURIComponent(url)
+        : 'https://images.weserv.nl/?url=' + encodeURIComponent(url.replace(/^https?:\/\//, ''));
     };
     // Xeno-canto n'envoie jamais ces en-têtes : on passe directement par le proxy (pas d'erreur CORS en console)
     if (/xeno-canto\.org/.test(url)) img.onerror();

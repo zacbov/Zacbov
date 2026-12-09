@@ -150,3 +150,10 @@ l'enregistrement, puis s'envole avant le suivant.
 - **Sonogramme** : grande taille Xeno-canto et niveaux automatiques (il était presque invisible).
 - **Description** : les phrases de nomenclature (orthographe, ancienne famille…) sont écartées.
 - Le grain du papier de la fiche est calculé une seule fois (redessin plus léger).
+
+## Mise à jour du 9 décembre 2026 (2) — Worker audio
+
+- Le relais Xeno-canto est un Worker Cloudflare : **pharma-relax-audio** (`https://pharma-relax-audio.zacharybov.workers.dev/`), code dans le dossier `workers/pharma-relax-audio/` (à déployer à part, pas sur GitHub Pages).
+- `index.html` l'utilise pour le chant (son 3D, bec synchronisé sur le vrai chant) et pour le sonogramme (plus besoin d'images.weserv.nl).
+- Worker en panne ou pas encore déployé : lecture simple du chant et proxy d'images public, automatiquement.
+- `tools/xc-audio-proxy.js` est remplacé par ce dossier : on peut le supprimer du dépôt.

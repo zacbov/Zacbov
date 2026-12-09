@@ -1,0 +1,23 @@
+// Test hors ligne du Worker (fetch de Xeno-canto simulé) : node test.mjs
+import worker from './src/index.js';
+const calls = [];
+globalThis.fetch = async (u, o) => { calls.push([u, o.headers.get('Range')]); const r = new Response('MP3', { status: 200, headers: { 'Content-Type': 'audio/mpeg', 'Set-Cookie': 'x=1' } }); Object.defineProperty(r, 'url', { value: u }); return r; };
+const W = 'https://pharma-relax-audio.zacharybov.workers.dev/';
+const run = (q, h = {}, method = 'GET') => worker.fetch(new Request(W + q, { method, headers: h }));
+const ok = (c, m) => { console.log((c ? 'OK   ' : 'ÉCHEC ') + m); if (!c) process.exitCode = 1; };
+const A = { Origin: 'https://zacbov.github.io' };
+let r = await run('?url=' + encodeURIComponent('https://xeno-canto.org/634424/download'), { ...A, Range: 'bytes=0-' });
+ok(r.status === 200 && r.headers.get('Access-Control-Allow-Origin') === A.Origin, 'chant relayé avec CORS');
+ok(calls.at(-1)[1] === 'bytes=0-', 'en-tête Range transmis');
+ok(!r.headers.get('Set-Cookie'), 'cookies retirés');
+ok(await r.text() === 'MP3', 'contenu intact');
+r = await run('?url=' + encodeURIComponent('https://evil.example/x.mp3'), A);
+ok(r.status === 403, 'autre site refusé');
+r = await run('?url=' + encodeURIComponent('https://xeno-canto.org.evil.com/x'), A);
+ok(r.status === 403, 'faux sous-domaine refusé');
+r = await run('?url=x', { Origin: 'https://autre-site.fr' });
+ok(r.status === 403, 'autre origine refusée');
+r = await run('', A, 'OPTIONS');
+ok(r.status === 204 && r.headers.get('Access-Control-Allow-Headers') === 'Range', 'pré-requête CORS');
+r = await run('?url=' + encodeURIComponent('https://xeno-canto.org/sounds/uploaded/ABC/XC1-sono.png'), A);
+ok(r.status === 200, 'sonogramme relayé');

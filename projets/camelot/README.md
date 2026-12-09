@@ -201,7 +201,7 @@ Les robots préparent l'hiver (réserves de vivres et de bois, entrepôts), épa
 ## Durée de la campagne
 - Constat : l'écran « Camelot est née » s'ouvrait dès le donjon achevé et le panneau d'objectif s'arrêtait là, alors que l'histoire continuait derrière. Il n'y a plus d'écran de victoire à mi-parcours : seule la fin du règne (Avalon, règne apaisé, Salesbières) conclut la partie.
 - Chaque chapitre a ses objectifs affichés dans le panneau (bâtiments, habitants) et un temps de maturation (`CHAPTER_MIN_TICK` dans `camelot-story.ts`, en cycles de 10 s) : chapitres 2 / 3 / 4 / 5 au plus tôt aux cycles 50 / 180 / 320 / 450 (8 min, 30 min, 53 min, 75 min). La fin du règne n'est jamais éligible avant `ENDING_MIN_TICK` = 540 cycles : 90 minutes à vitesse ×1, 45 à ×2, 30 à ×3. Construire tout d'un coup ne fait sauter aucun chapitre (testé).
-- Un événement toutes les 36 s de jeu (`STORY_TICK_SECONDS`) étale les 100 épisodes sur toute la partie. Pour allonger ou raccourcir la campagne, modifier ces trois constantes ; `tests/camelot-campagne.test.ts` garde les proportions.
+- Un événement toutes les 36 s de jeu (`STORY_TICK_SECONDS`) étale les 153 épisodes sur toute la partie. Pour allonger ou raccourcir la campagne, modifier ces trois constantes ; `tests/camelot-campagne.test.ts` garde les proportions.
 - Mesure du simulateur : les robots saturent leurs réserves (90 % des cycles) pendant l'attente, signe que le milieu de partie manque de dépenses utiles pour un humain ; des bâtiments chers, des améliorations ou des assauts plus nombreux le combleraient.
 
 ## Sauvegardes
@@ -209,3 +209,31 @@ Les robots préparent l'hiver (réserves de vivres et de bois, entrepôts), épa
 - Autosauvegarde toutes les deux minutes (temps réel) et à chaque chapitre, en deux exemplaires ; une partie perdue n'est jamais autosauvegardée. Charger une partie met d'abord la partie en cours de côté dans l'autosauvegarde : un chargement ne détruit rien. Écraser, charger et supprimer demandent un second clic.
 - Export en fichier `.json` (nom : chapitre, titre, date) et import : le fichier est assaini (`restoreCityState`, `restoreStory`) puis proposé au chargement, sans rien changer tant qu'on ne confirme pas ; il peut être rangé dans un emplacement libre.
 - Les clés de stockage sont `camelot.save.<emplacement>.v1` ; la partie courante garde ses clés historiques (`camelot.city.v2`, `camelot.story.v1`) pour reprendre au rechargement de la page.
+
+## Histoire étoffée (153 épisodes)
+- `jeu/assets/data/evenements.json` passe de 100 à 153 épisodes (16 / 37 / 38 / 37 / 25 par chapitre), au rythme d'un toutes les 36 s de jeu. Les nouveaux tirent du cycle arthurien libre de droits : Merlin enfant, Urien, Keu, Nimue, Morgane, Pellinore, Lot, Beaumains, le Chevalier vert, Yvain, Érec, Tristan et Iseut, le Siège périlleux, la nef de Salomon, le roi blessé, la lance sanglante, la vengeance de Gauvain, la comète, Bédivier.
+- Règles que `tests/camelot-events.test.ts` garde : deux choix par épisode, effets parmi la liste autorisée, drapeaux exigés posés par un autre épisode, identifiants uniques, au moins 150 épisodes et un minimum par chapitre.
+- Simulateur : les robots achètent maintenant au marché, gardent du bois pour l'hiver, multiplient scieries et fermes avec la population et gardent de la place pour la cathédrale. Limite connue : après ces changements ils n'atteignent plus tous la fin du règne (les robots remplissent la cité ou manquent de pierre), la dernière mesure complète de la fin de partie date d'avant ces réglages (4 parties sur 6 à Avalon, les pertes venant du froid).
+
+## Vue 3D : rotation, inclinaison, zoom
+- La caméra n'est plus fixée à l'angle isométrique : `src/game/camelot-camera.ts` (logique pure, testée) en fait une caméra orbitale autour d'un point visé. Vue d'origine inchangée (`DEFAULT_VIEW`, touche V ou bouton ⌂).
+- Souris : clic droit glissé = tourner et incliner ; Maj + clic droit, ou clic molette glissé = déplacer ; molette = zoom. Tactile : un doigt pour viser, deux doigts pour zoomer, tourner et déplacer. Clavier : Q et E tournent, R et F inclinent, + et − zooment, V revient à la vue d'origine ; ZQSD ou flèches déplacent en suivant la rotation. Sept boutons à droite de l'écran font la même chose.
+- Zoom : de 0,09 (environ 3 unités du point visé, un villageois en gros plan) à 2,3 (vue d'ensemble) ; avant, de 0,68 à 1,62. Inclinaison : de 11° à 83°. Le point visé reste à 18 unités du centre de la cité au plus. Réglages : `ZOOM_MIN`, `ZOOM_MAX`, `PITCH_MIN`, `PITCH_MAX`, `TARGET_RADIUS`.
+- Un geste à deux doigts, ou les 300 ms qui le suivent, ne pose aucun bâtiment par erreur.
+
+## Fiche de bâtiment
+- En mode Contempler (☞, ou Échap), un clic sur un bâtiment ouvre sa fiche (`src/game/camelot-inspect.ts`, logique pure et testée ; `updateInspector` dans `camelot-ui.ts`) : état ou avancement du chantier, usure, production estimée par cycle, consommation, rendement détaillé (niveau, route, personnel, usure, saison), gisement restant à proximité, logement, postes, entretien, et les actions Améliorer, Réparer, Démolir avec leur coût ou ce qu'elles rendent. Démolir demande un second clic. Cliquer le sol nu ou une route ferme la fiche.
+- La production affichée ignore les lois et les pénalités du royaume (famine, froid, deniers impayés) : c'est une estimation, d'où le « ≈ » à garder en tête.
+
+## Courbes du royaume et sélection
+- Menu ☰ puis « Courbes du royaume » : bois, pierre, vivres, deniers, habitants, espoir et colère dessinés sur les 240 derniers cycles (40 minutes de jeu à vitesse normale), avec la valeur actuelle, l'amplitude et une flèche de tendance sur douze cycles (`src/game/camelot-stats.ts`, logique pure et testée ; `showStats` dans `camelot-ui.ts`). L'historique est gardé dans `camelot.history.v1` et repart à zéro à la nouvelle partie ou au chargement d'une sauvegarde.
+- Le bâtiment dont la fiche est ouverte est entouré d'un anneau doré qui pulse (`updateSelection`, `camelot-world.ts`).
+
+## Niveaux d'amélioration (milieu de partie)
+- `MAX_LEVEL` passe de 3 à 5 (`camelot-rules.ts`) : les niveaux 1 à 3 restent libres, le niveau 4 exige un donjon achevé, le niveau 5 une cathédrale achevée (`upgradeRequirement`). Chaque niveau coûte 0,6 × niveau × le prix de base (de 1,8× au niveau 3 à 2,4× au niveau 4), augmente le rendement de 50 % du rendement de base et loge deux habitants de plus par chaumière. La fiche de bâtiment et le message de refus disent ce qui manque.
+- But : donner des dépenses utiles pendant les 90 minutes de la campagne, alors que les réserves saturaient. Les robots du simulateur n'améliorent rien : leur mesure ne montre donc pas encore cet effet.
+
+## Conseils contextuels (didacticiel)
+- 14 conseils (`src/game/camelot-tips.ts`, logique pure et testée) apparaissent un à la fois, chacun une seule fois, quand ils servent : premières pierres, routes, chaumières, fiche de bâtiment (☞), vue 3D, hiver qui approche, réserves pleines, vivres qui baissent, usure, assaut imminent, Table Ronde, améliorations, sauvegardes, chapitres.
+- Règles d'affichage (`maybeShowTip`, `camelot-ui.ts`) : jamais pendant un événement, une fenêtre ou le chargement, jamais après une défaite, au plus un toutes les 40 secondes réelles (`TIP_COOLDOWN`). Boutons « Compris » et « Plus de conseils » ; la mémoire est dans `camelot.tips.v1`.
+- Pour ajouter un conseil : une entrée dans `TIPS` avec sa condition ; `tests/camelot-tips.test.ts` garde l'unicité et la longueur des textes.

@@ -63,10 +63,11 @@ const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 const key = (x: number, z: number) => `${x},${z}`
 /** Nombre de cycles de travail pour achever un bâtiment (0 = immédiat). */
 export const BUILD_TIME: Record<BuildingId, number> = { road: 0, cottage: 2, farm: 3, sawmill: 3, quarry: 3, warehouse: 3, fishery: 3, pasture: 3, lodge: 3, bakery: 3, carpentry: 3, ramparts: 4, market: 3, tavern: 3, keep: 6, cathedral: 6, hall: 6 }
-export const MAX_LEVEL = 3
+/** Niveaux d'amélioration : 1 à 3 libres, le 4 exige un donjon, le 5 une cathédrale (de quoi dépenser en milieu de partie). */
+export const MAX_LEVEL = 5
 export const SEASONS = ['Printemps', 'Été', 'Automne', 'Hiver'] as const
 export const TICKS_PER_SEASON = 12
-const FARM_SEASON = [1, 1.3, 1.6, 0.25]
+export const FARM_SEASON = [1, 1.3, 1.6, 0.25]
 /** Entretien en deniers par cycle, pour chaque bâtiment achevé. */
 export const UPKEEP: Record<BuildingId, number> = { road: 0, cottage: 0, farm: 0, sawmill: 1, quarry: 1, warehouse: 1, fishery: 0, pasture: 0, lodge: 0, bakery: 1, carpentry: 1, ramparts: 2, keep: 3, cathedral: 3, tavern: 1, market: 0, hall: 2 }
 export const isComplete = (building: Building): boolean => (building.progress ?? BUILD_TIME[building.kind]) >= BUILD_TIME[building.kind]
@@ -500,11 +501,20 @@ export function demolishBuilding(state: CityState, id: number): { state: CitySta
 }
 export const upgradeCost = (building: Building): Resources => scaled(definition(building.kind).cost, 0.6 * levelOf(building))
 /** Améliore par paliers (niveau 3 maximum) : +50 % de production par niveau, +2 habitants pour une chaumière. */
-export function upgradeBuilding(state: CityState, id: number): { state: CityState; ok: boolean; reason?: 'kind' | 'site' | 'max' | 'resources' } {
+/** Bâtiment exigé pour passer au niveau suivant (null si rien n'est exigé ou si le niveau maximal est atteint). */
+export function upgradeRequirement(state: CityState, building: Building): 'keep' | 'cathedral' | null {
+  const next = levelOf(building) + 1
+  if (next === 4 && countBuildings(state, 'keep') === 0) return 'keep'
+  if (next === 5 && countBuildings(state, 'cathedral') === 0) return 'cathedral'
+  return null
+}
+
+export function upgradeBuilding(state: CityState, id: number): { state: CityState; ok: boolean; reason?: 'kind' | 'site' | 'max' | 'resources' | 'locked' } {
   const target = state.buildings.find(building => building.id === id)
   if (!target || target.kind === 'road') return { state, ok: false, reason: 'kind' }
   if (!isComplete(target)) return { state, ok: false, reason: 'site' }
   if (levelOf(target) >= MAX_LEVEL) return { state, ok: false, reason: 'max' }
+  if (upgradeRequirement(state, target)) return { state, ok: false, reason: 'locked' }
   const cost = upgradeCost(target)
   if (RES.some(resource => state.resources[resource] < cost[resource])) return { state, ok: false, reason: 'resources' }
   const next = copyState(state), built = next.buildings.find(building => building.id === id)!

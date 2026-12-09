@@ -7,51 +7,103 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clone as cloneSquelette } from 'three/addons/utils/SkeletonUtils.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export { THREE };
 export const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const cacheGlb = new Map();
 
+let styleOk = false;
+function styleKit() { if (styleOk) return; styleOk = true; const st = document.createElement('style'); st.textContent = `
+.k3-vue{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;align-items:center;z-index:3;pointer-events:none;flex-wrap:wrap;max-width:calc(100% - 20px)}
+.k3-vue button{pointer-events:auto;font:600 12px/1 'IBM Plex Mono',ui-monospace,monospace;padding:7px 10px;border:2px solid #1d1b18;background:#fffdf8;color:#1d1b18;border-radius:999px;cursor:pointer;box-shadow:2px 2px 0 #1d1b18}
+.k3-vue button:hover{background:#ffe7a8}.k3-vue button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #1d1b18}
+.k3-vue span{font:11px/1.3 'IBM Plex Mono',ui-monospace,monospace;color:#3b362f;background:rgba(255,253,248,.82);padding:4px 8px;border-radius:6px}
+@media (max-width:760px){.k3-vue span{display:none}}`; document.head.appendChild(st); }
+
 export async function kit3d(J, o = {}) {
   const hote = J.sc, R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping;
-  hote.prepend(R.domElement);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(o.fond || 0xe8e2d6);
+  R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+  R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.localClippingEnabled = true;
+  hote.prepend(R.domElement); styleKit();
+  const scene = new THREE.Scene();
   const pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.add(new THREE.HemisphereLight(0xfffbf2, 0x8a8174, 0.7));
-  const cle = new THREE.DirectionalLight(0xfff1de, 1.8); cle.position.set(-1.2, 3, 2.4); scene.add(cle);
-  const rim = new THREE.DirectionalLight(0xdfe8ff, 0.7); rim.position.set(1.5, 2, -2); scene.add(rim);
-  const cam = new THREE.PerspectiveCamera(o.fov || 32, 1, 0.01, 30); cam.position.set(0, 1.4, 2); const regard = V3(0, 1.1, 0);
-  const sol = new THREE.Mesh(new THREE.CircleGeometry(6, 48), new THREE.MeshStandardMaterial({ color: 0xcfc7b8, roughness: 0.9 })); sol.rotation.x = -Math.PI / 2; scene.add(sol);
-  const mur = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshStandardMaterial({ color: 0xe7ddc9, roughness: 0.95 })); mur.position.set(0, 3, -1.6); scene.add(mur);
+  scene.add(new THREE.HemisphereLight(0xfffbf2, 0x8a8174, 0.55));
+  /* lumière principale avec ombres portées (ombres de contact sur le comptoir, le sol, la peau) */
+  const cle = new THREE.DirectionalLight(0xfff1de, 2.1); cle.position.set(-1.2, 3.2, 2.4); cle.castShadow = true;
+  cle.shadow.mapSize.set(2048, 2048); Object.assign(cle.shadow.camera, { left: -1.3, right: 1.3, top: 1.3, bottom: -1.3, near: 0.5, far: 8 }); cle.shadow.bias = -0.0004; cle.shadow.normalBias = 0.015; cle.shadow.radius = 4;
+  cle.target.position.set(0, 0.9, 0.2); scene.add(cle, cle.target);
+  const rim = new THREE.DirectionalLight(0xdfe8ff, 0.8); rim.position.set(1.5, 2.2, -2); scene.add(rim);
+  const fill = new THREE.DirectionalLight(0xffe9d6, 0.35); fill.position.set(2, 1.2, 2.5); scene.add(fill);
+  const cam = new THREE.PerspectiveCamera(o.fov || 32, 1, 0.005, 30); cam.position.set(0, 1.4, 2); const regard = V3(0, 1.1, 0);
+  /* décor : sol carrelé, fond photo de l'officine (comptoir) ou dégradé (préparation) */
+  const fondCv = document.createElement('canvas'); fondCv.width = 4; fondCv.height = 256; { const g = fondCv.getContext('2d'), d = g.createLinearGradient(0, 0, 0, 256), c = new THREE.Color(o.fond || 0xe8e2d6);
+    d.addColorStop(0, '#' + c.clone().offsetHSL(0, -0.05, 0.06).getHexString()); d.addColorStop(1, '#' + c.clone().offsetHSL(0, 0, -0.1).getHexString()); g.fillStyle = d; g.fillRect(0, 0, 4, 256); }
+  const fondTex = new THREE.CanvasTexture(fondCv); fondTex.colorSpace = THREE.SRGBColorSpace; scene.background = fondTex;
+  const solCv = document.createElement('canvas'); solCv.width = solCv.height = 256; { const g = solCv.getContext('2d'); g.fillStyle = o.fond ? '#d9dde0' : '#d8d0c2'; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(80,70,60,.16)'; g.lineWidth = 2; g.strokeRect(1, 1, 254, 254);
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '90,80,70'},${Math.random() * 0.05})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 5, 2 + Math.random() * 5); } }
+  const solTex = new THREE.CanvasTexture(solCv); solTex.colorSpace = THREE.SRGBColorSpace; solTex.wrapS = solTex.wrapT = THREE.RepeatWrapping; solTex.repeat.set(16, 16); solTex.anisotropy = 8;
+  const sol = new THREE.Mesh(new THREE.CircleGeometry(8, 64), new THREE.MeshStandardMaterial({ map: solTex, roughness: 0.55, metalness: 0 })); sol.rotation.x = -Math.PI / 2; sol.receiveShadow = true; sol.userData.decor = true; scene.add(sol);
+  if (!o.fond) { const tex = new THREE.TextureLoader().load(new URL('../decor_pharmacie.webp', import.meta.url).href); tex.colorSpace = THREE.SRGBColorSpace;
+    const mur = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 4.6, 48, 1, true, Math.PI * 0.62, Math.PI * 0.76), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, color: 0xd9d4cc, toneMapped: true }));
+    mur.position.set(0, 1.85, 0.6); mur.userData.decor = true; scene.add(mur); }
+  else { const mur = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshStandardMaterial({ color: o.fond, roughness: 0.95 })); mur.position.set(0, 3, -1.8); mur.receiveShadow = true; mur.userData.decor = true; scene.add(mur); }
+  /* ombres : tout objet ajouté porte et reçoit des ombres (sauf décor, repères, cavités marquées ombre:false) */
+  const ombrer = () => scene.traverse((x) => { if (!x.isMesh || x.userData.decor) return; let non = false; for (let y = x; y; y = y.parent) if (y.userData && y.userData.ombre === false) { non = true; break; }
+    const m = Array.isArray(x.material) ? x.material[0] : x.material; const ok = !non && m && !m.isMeshBasicMaterial && m.visible !== false && m.depthTest !== false && !(m.transparent && m.opacity < 0.5);
+    x.castShadow = ok; x.receiveShadow = !non; });
   const taille = () => { const w = hote.clientWidth || 600, h = hote.clientHeight || 400; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   const ro = new ResizeObserver(taille); ro.observe(hote); taille();
-  const ticks = new Set(); let tw = [], last = performance.now(), vivant = true;
+  const ticks = new Set(); let tw = [], last = performance.now(), vivant = true, tOmbre = 0, nCam = 0;
+  /* caméra pilotable comme dans les TP : glisser dans le vide ou clic droit = tourner, molette = zoom, Maj + glisser = déplacer */
+  const el = R.domElement;
+  const ctl = new OrbitControls(cam, el); ctl.target = regard; ctl.enableDamping = true; ctl.dampingFactor = 0.12; ctl.minDistance = 0.025; ctl.maxDistance = 4.5; ctl.zoomSpeed = 0.9; ctl.rotateSpeed = 0.7; ctl.screenSpacePanning = true;
+  ctl.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }; ctl.maxPolarAngle = Math.PI * 0.92;
   R.setAnimationLoop((t) => { if (!vivant) return; const dt = Math.min(0.05, (t - last) / 1000); last = t;
     for (let i = tw.length - 1; i >= 0; i--) { const w = tw[i]; w.t += dt; const k = Math.min(1, w.t / w.d), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; w.f(e); if (k >= 1) { tw.splice(i, 1); w.ok(); } }
-    ticks.forEach((f) => f(dt, t / 1000)); cam.lookAt(regard); R.render(scene, cam); });
-  const K = { THREE, scene, cam, R, regard, ticks, o: {} }; window.__K = K;   /* essais */
+    ticks.forEach((f) => f(dt, t / 1000)); if ((tOmbre -= dt) <= 0) { tOmbre = 0.5; ombrer(); }
+    if (nCam > 0) cam.lookAt(regard); else ctl.update(); R.render(scene, cam); });
+  const K = { THREE, scene, cam, R, regard, ticks, ctl, cle, o: {} }; window.__K = K;   /* essais */
   K.tween = (d, f) => new Promise((ok) => tw.push({ t: 0, d, f, ok }));
   K.attendre = (s) => K.tween(s, () => {});
-  K.vers = (pos, look, d = 0.8) => { const p0 = cam.position.clone(), l0 = regard.clone(); return K.tween(d, (e) => { cam.position.lerpVectors(p0, pos, e); regard.lerpVectors(l0, look, e); }); };
+  /* déplacement de caméra guidé ; la vue d'arrivée devient la vue « Recentrer » */
+  K.vue = { pos: cam.position.clone(), look: regard.clone() };
+  K.vers = (pos, look, d = 0.8) => { K.vue = { pos: pos.clone(), look: look.clone() }; const p0 = cam.position.clone(), l0 = regard.clone(); nCam++; ctl.enabled = false;
+    return K.tween(d, (e) => { cam.position.lerpVectors(p0, pos, e); regard.lerpVectors(l0, look, e); }).then(() => { nCam--; if (!nCam && !prise) ctl.enabled = true; }); };
   K.add = (obj) => { scene.add(obj); return obj; };
-  K.fermer = () => { vivant = false; ro.disconnect(); R.setAnimationLoop(null); R.dispose(); pm.dispose(); };
+  K.recentrer = () => K.vers(K.vue.pos, K.vue.look, 0.5);
+  /* commandes de vue en surimpression */
+  const barre = document.createElement('div'); barre.className = 'k3-vue';
+  barre.innerHTML = '<button type="button" data-a="c" title="Revenir à la vue du geste">⟲ Recentrer</button><button type="button" data-a="p" title="Zoom avant">+</button><button type="button" data-a="m" title="Zoom arrière">−</button><span>glisser dans le vide ou clic droit : tourner · molette : zoom · Maj + glisser : déplacer</span>';
+  hote.appendChild(barre);
+  const zoom = (k) => { const d = cam.position.clone().sub(regard), n = Math.min(ctl.maxDistance, Math.max(ctl.minDistance, d.length() * k)); const p = regard.clone().add(d.setLength(n)); K.tween(0.25, ((p0) => (e) => cam.position.lerpVectors(p0, p, e))(cam.position.clone())); };
+  barre.addEventListener('click', (e) => { const a = e.target.closest('button'); if (!a) return; if (a.dataset.a === 'c') K.recentrer(); if (a.dataset.a === 'p') zoom(0.8); if (a.dataset.a === 'm') zoom(1.25); });
+  K.fermer = () => { vivant = false; ro.disconnect(); ctl.dispose(); R.setAnimationLoop(null); R.dispose(); pm.dispose(); barre.remove(); };
   const f0 = J.fermer; J.fermer = (r) => { K.fermer(); f0(r); };
 
   /* ---------- souris : objets cibles, plans, écran ---------- */
-  const rc = new THREE.Raycaster(), ndc = new THREE.Vector2(), el = R.domElement;
+  const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
   K.rayon = (e) => { const r = el.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); rc.setFromCamera(ndc, cam); return rc; };
   K.touche = (e, objs) => K.rayon(e).intersectObjects(Array.isArray(objs) ? objs : [objs], true)[0] || null;
   K.surPlan = (e, plan) => { const p = V3(0, 0, 0); return K.rayon(e).ray.intersectPlane(plan, p) ? p : null; };
   K.planVue = (point) => new THREE.Plane().setFromNormalAndCoplanarPoint(cam.getWorldDirection(V3(0, 0, 0)).negate(), point);
   K.ecran = (v) => { const r = el.getBoundingClientRect(), s = v.clone().project(cam); return { x: (s.x + 1) / 2 * r.width, y: (1 - s.y) / 2 * r.height }; };
   const cibles = []; let prise = null;
-  /* cible(obj, f) : f(e, hit) → { move(e), up(e) } pour glisser, ou rien (simple clic) ; retirée par la fonction renvoyée */
-  K.cible = (obj, f, prio = 0) => { const c = { obj, f, prio }; cibles.push(c); return () => { const i = cibles.indexOf(c); if (i >= 0) cibles.splice(i, 1); }; };
-  el.addEventListener('pointerdown', (e) => { let best = null; for (const c of cibles) { if (!visibleRec(c.obj)) continue; const h = K.touche(e, c.obj); if (h && (!best || c.prio > best.c.prio || (c.prio === best.c.prio && h.distance < best.h.distance))) best = { c, h }; }
-    if (!best) return; const g = best.c.f(e, best.h); if (g) { prise = g; el.setPointerCapture(e.pointerId); e.preventDefault(); } });
-  el.addEventListener('pointermove', (e) => { if (prise && prise.move) prise.move(e); });
-  const fin = (e) => { if (prise) { const p = prise; prise = null; p.up && p.up(e); } }; el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin);
+  /* cible(obj, f) : f(e, hit) → { move(e), up(e) } pour glisser, ou rien (simple clic) ; retirée par la fonction renvoyée.
+     Les objets manipulables ont priorité sur la caméra : un clic gauche sur une cible ne fait pas tourner la vue. */
+  K.cible = (obj, f, prio = 0) => { const c = { obj, f, prio }; cibles.push(c); return () => { const i = cibles.indexOf(c); if (i >= 0) cibles.splice(i, 1); if (survol && survol.c === c) surligner(null); }; };
+  const meilleure = (e) => { let best = null; for (const c of cibles) { if (!visibleRec(c.obj)) continue; const h = K.touche(e, c.obj); if (h && (!best || c.prio > best.c.prio || (c.prio === best.c.prio && h.distance < best.h.distance))) best = { c, h }; } return best; };
+  el.addEventListener('pointerdown', (e) => { if (e.button !== 0 || e.shiftKey) return; const best = meilleure(e); if (!best) return; ctl.enabled = false; surligner(null);
+    const g = best.c.f(e, best.h); if (g) { prise = g; el.setPointerCapture(e.pointerId); e.preventDefault(); el.style.cursor = 'grabbing'; } else if (!nCam) setTimeout(() => { if (!prise && !nCam) ctl.enabled = true; }, 0); }, { capture: true });   /* capture : passe avant OrbitControls, qui écoute le même élément */
+  /* survol : curseur et léger éclairage de l'objet manipulable */
+  let survol = null, tSurvol = 0;
+  const surligner = (b) => { if (survol && survol.mats) survol.mats.forEach(([m, h]) => m.emissive.setHex(h)); survol = b;
+    if (!b) { el.style.cursor = ''; return; } el.style.cursor = b.c.prio < 0 ? 'crosshair' : 'grab'; if (b.c.prio < 0) return;
+    b.mats = []; b.c.obj.traverse((x) => { if (!x.isMesh || x.isSkinnedMesh) return; const m = x.material; if (m && m.emissive && m.visible !== false && !b.mats.some(([y]) => y === m)) { b.mats.push([m, m.emissive.getHex()]); m.emissive.setHex(0x3b2a12); } }); };
+  el.addEventListener('pointermove', (e) => { if (prise) { prise.move && prise.move(e); return; } if (e.buttons) return; const t = performance.now(); if (t - tSurvol < 60) return; tSurvol = t;
+    const b = meilleure(e); if ((b && b.c) !== (survol && survol.c)) surligner(b); });
+  el.addEventListener('pointerleave', () => { if (!prise) surligner(null); });
+  const fin = (e) => { if (prise) { const p = prise; prise = null; el.style.cursor = ''; p.up && p.up(e); } if (!nCam) ctl.enabled = true; }; el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin);
   const visibleRec = (o2) => { for (let x = o2; x; x = x.parent) if (!x.visible) return false; return true; };
   K.clic = (map) => new Promise((r) => { const off = []; for (const [k, obj] of Object.entries(map)) off.push(K.cible(obj, (e, h) => { const res = map.__filtre ? map.__filtre(k, h) : true; if (res === false) return; off.forEach((f) => f()); r({ cle: k, hit: h }); })); });
   K.maintenir = (obj, tick) => new Promise((r) => { const off = K.cible(obj, () => { const t0 = performance.now(); let on = true; const f = () => { if (!on) return; tick && tick(performance.now() - t0); requestAnimationFrame(f); }; f();
@@ -60,7 +112,7 @@ export async function kit3d(J, o = {}) {
     return { move: (ev) => { if (fini) return; const v = axe === 'x' ? ev.clientX : ev.clientY, d = Math.sign(v - ext); onPas && onPas(c, (v - ext) / 60, false);
       if (dir === 0 && Math.abs(v - ext) > amp) { dir = d; ext = v; return; } if (d === dir) ext = v; else if (Math.abs(v - ext) > amp) { dir = -dir; ext = v; c++; onPas && onPas(c, 0, true); if (c >= n) { fini = true; off(); r(c); } } } }; }); });
   K.tourner = (obj, centre, { n = 1, onAngle } = {}) => new Promise((r) => { const off = K.cible(obj, (e) => { const c = K.ecran(centre); const r0 = el.getBoundingClientRect(); let a0 = Math.atan2(e.clientY - r0.top - c.y, e.clientX - r0.left - c.x), cum = 0;
-    return { move: (ev) => { const a = Math.atan2(ev.clientY - r0.top - c.y, ev.clientX - r0.left - c.x); let d = a - a0; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; a0 = a; cum += d; onAngle && onAngle(cum); if (Math.abs(cum) >= n * 2 * Math.PI) { off(); prise = null; r(cum); } } }; }); });
+    return { move: (ev) => { const a = Math.atan2(ev.clientY - r0.top - c.y, ev.clientX - r0.left - c.x); let d = a - a0; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; a0 = a; cum += d; onAngle && onAngle(cum); if (Math.abs(cum) >= n * 2 * Math.PI) { off(); prise = null; if (!nCam) ctl.enabled = true; el.style.cursor = ''; r(cum); } } }; }); });
   /* glisser un objet sur un plan ; contraintes par la fonction lim(p) → p ; fini quand ok(p) au relâchement */
   K.glisserSur = (obj, plan, { lim = (p) => p, ok = () => true, decal = null, move } = {}) => new Promise((r) => { const off = K.cible(obj, (e) => { const p0 = K.surPlan(e, plan); if (!p0) return null; const d = obj.position.clone().sub(obj.parent.worldToLocal(p0.clone()));
     return { move: (ev) => { const p = K.surPlan(ev, plan); if (!p) return; obj.position.copy(lim(obj.parent.worldToLocal(p).add(decal || d))); move && move(obj.position); }, up: () => { if (ok(obj.position)) { off(); r(obj.position.clone()); } } }; }); });
@@ -80,7 +132,10 @@ export async function kit3d(J, o = {}) {
       racine = cloneSquelette(g.scene);
     }
     racine.position.set(0, 0, 0); racine.rotation.set(0, 0, 0); racine.scale.setScalar(1); scene.add(racine);
-    const os = {}, meshes = []; racine.traverse((x) => { if (x.isBone) os[x.name.replace(/^mixamorig[_:]?/, '')] = x; if (x.isMesh) { meshes.push(x); x.frustumCulled = false; } });
+    racine.updateMatrixWorld(true);
+    function gonfler(mesh, m, metres) { const k = metres / Math.max(1e-6, mesh.matrixWorld.getMaxScaleOnAxis()); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n transformed += normalize(objectNormal) * ${k.toFixed(6)};`); }; m.customProgramCacheKey = () => 'gonfle' + k.toFixed(6); m.needsUpdate = true; }
+    const os = {}, meshes = []; racine.traverse((x) => { if (x.isBone) os[x.name.replace(/^mixamorig[_:]?/, '')] = x; if (x.isMesh) { meshes.push(x); x.frustumCulled = false; x.material = Array.isArray(x.material) ? x.material.map((m) => m.clone()) : x.material.clone();
+      if (/^(Maillot|Shirt|Sweatshirt|Debardeur)/.test(x.name)) for (const m of [].concat(x.material)) { Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 }); gonfler(x, m, 0.0035); } } });   /* vêtements tirés vers l'avant : évite que la peau perce le tissu quand le bras ou le dos bougent */   /* matériaux propres au jeu (découpe de la bouche, etc.) */
     /* repos : la pose de liaison (T) */
     racine.traverse((x) => { if (x.isSkinnedMesh) { x.skeleton.pose(); } });
     racine.updateMatrixWorld(true);
@@ -125,6 +180,23 @@ export async function kit3d(J, o = {}) {
       return { point: h.point, normal: n.transformDirection(h.object.matrixWorld).normalize(), mesh: h.object }; };
     P.cliquerPeau = (filtre = () => true) => new Promise((r) => { const vis = () => meshes.filter((m) => m.visible && filtre(m)); const off = K.cible(racine, (e) => { vis().forEach((m) => { if (m.isSkinnedMesh) m.computeBoundingSphere(); });
       const h = K.rayon(e).intersectObjects(vis(), false)[0]; if (!h) return null; return { up: () => { const res = { point: h.point, normal: (h.face ? h.face.normal.clone() : V3(0, 0, 1)).transformDirection(h.object.matrixWorld).normalize(), mesh: h.object, fin: () => off() }; r(res); } }; }, -1); });
+    /* bouche ouverte : repère l'ouverture réelle du modèle (lancer de rayons sur une copie figée de la tête, morphs et squelette appliqués)
+       → { centre, largeur, hauteur, zLevres, zFond } en coordonnées monde (patient face à +z) */
+    P.bouche = () => { racine.updateMatrixWorld(true); const hd = P.os('Head'), v = V3(0, 0, 0), tri = [];
+      for (const m of meshes) { if (!m.visible || !m.geometry.attributes.position) continue; const pos = m.geometry.attributes.position, n = pos.count, w = new Float32Array(n * 3), dedans = new Uint8Array(n);
+        for (let i = 0; i < n; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); w[i * 3] = v.x; w[i * 3 + 1] = v.y; w[i * 3 + 2] = v.z; dedans[i] = Math.abs(v.x - hd.x) < 0.07 && v.y > hd.y - 0.13 && v.y < hd.y + 0.07 && v.z > hd.z - 0.03 ? 1 : 0; }
+        const idx = m.geometry.index; const nt = idx ? idx.count / 3 : n / 3;
+        for (let t = 0; t < nt; t++) { const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2; if (dedans[a] && dedans[b] && dedans[c]) for (const k of [a, b, c]) tri.push(w[k * 3], w[k * 3 + 1], w[k * 3 + 2]); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)); const tete = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+      const r = new THREE.Raycaster(), pas = 0.003, grille = [];
+      for (let j = 0, dy = 0.04; dy >= -0.09; dy -= pas, j++) { grille[j] = []; for (let dx = -0.033; dx <= 0.0331; dx += pas) { r.set(V3(hd.x + dx, hd.y + dy, hd.z + 0.5), V3(0, 0, -1)); const h = r.intersectObject(tete, false)[0]; grille[j].push(h ? h.point.z : -1); } }
+      const nx = grille[0].length, ic = Math.floor(nx / 2), k = Math.round(0.024 / pas); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, zf = 1e9, zl = [];
+      grille.forEach((row, j) => { for (let i = k; i < nx - k; i++) { const ref = Math.min(row[i - k], row[i + k]); if (row[i] > 0 && ref > 0 && row[i] < ref - 0.015 && Math.abs(i - ic) < k) { const x = hd.x - 0.033 + i * pas, y = hd.y + 0.04 - j * pas; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); zf = Math.min(zf, row[i]); zl.push(ref); } } });
+      g.dispose(); if (x0 > x1) return null; zl.sort((a, b) => a - b);
+      return { centre: V3((x0 + x1) / 2, (y0 + y1) / 2, zl[Math.floor(zl.length / 2)]), largeur: x1 - x0 + pas, hauteur: y1 - y0 + pas, zLevres: zl[Math.floor(zl.length / 2)], zFond: zf }; };
+    /* découpe une boîte dans le patient (intérieur de la bouche remplacé par un modèle détaillé) ; null pour annuler */
+    P.decouper = (boite) => { const pl = boite ? [new THREE.Plane(V3(-1, 0, 0), boite.min.x), new THREE.Plane(V3(1, 0, 0), -boite.max.x), new THREE.Plane(V3(0, -1, 0), boite.min.y), new THREE.Plane(V3(0, 1, 0), -boite.max.y), new THREE.Plane(V3(0, 0, -1), boite.min.z), new THREE.Plane(V3(0, 0, 1), -boite.max.z)] : null;
+      for (const m of meshes) for (const mt of [].concat(m.material)) { mt.clippingPlanes = pl; mt.clipIntersection = !!pl; mt.clipShadows = !!pl; mt.needsUpdate = true; } };
     P.pose('debout'); P.tenue('habille');
     K.P = P; return P;
   };

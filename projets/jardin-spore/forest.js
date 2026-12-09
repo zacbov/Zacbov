@@ -4,7 +4,7 @@ import { createTuftGeometry, createAccentGeometry } from './botany.js';
 import { randomSeed, noise } from './random.js';
 import { createMossDetailLevels, createMossLODMaterials, mossLODReady } from './moss-lod.js';
 import { cushions, groundHeight, pondField } from './terrain.js';
-import { inBed } from './layout.js';
+import { inBed, GROUND } from './layout.js';
 import { MUSHROOMS, stemRadius } from './mushrooms.js';
 import { createSubstrate } from './substrate.js';
 export { groundHeight, mossHeight } from './terrain.js';
@@ -59,7 +59,7 @@ function placeLeafClearOfStems(leaf){
 export async function createForest(materials) {
   await mossLODReady;
   const group=new THREE.Group();group.name='Forest floor';
-  const geo=new THREE.PlaneGeometry(70,70,360,360);geo.rotateX(-Math.PI/2);
+  const geo=new THREE.PlaneGeometry(GROUND.w,GROUND.d,Math.round(GROUND.w*4),Math.round(GROUND.d*4));geo.rotateX(-Math.PI/2);geo.translate(GROUND.cx,0,GROUND.cz);   // le sol englobe tous les carrés (layout.js)
   const p=geo.attributes.position;
   for(let i=0;i<p.count;i++)p.setY(i,groundHeight(p.getX(i),p.getZ(i)));
   geo.computeVertexNormals();const floor=new THREE.Mesh(geo,materials.ground);group.add(floor);

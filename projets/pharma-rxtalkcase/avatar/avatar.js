@@ -713,7 +713,7 @@ export async function createAvatar(el, opts = {}) {
   API.boucheJaw = names.includes('BoucheOuverte') && !byName('Tete') ? 0.6 : 0;
   gltf.scene.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) if (/^Tissu_Bas/.test(mt.name)) { mt.roughness = 1; mt.metalness = 0; if ('specularIntensity' in mt) mt.specularIntensity = 0.15; } });   // bas en tricot : mat
   if (API.boucheJaw) gltf.scene.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) if (mt.name === 'Bouche') mt.color.setScalar(0.82); });   // dents un peu moins blanches   // v37 : intérieur de bouche refait (cavité sombre), la parole ouvre vraiment la bouche
-  if (API.corps) for (const n of ['CorpsHaut']) { const o = byName(n); if (o) o.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) mt.side = THREE.DoubleSide; }); }   // bord coupé de l'avant-bras sous la manche : l'intérieur rend couleur peau (plus de dents sombres)   // patient homme v31 : corps complet sous les vêtements
+  if (API.corps) for (const n of ['CorpsHaut', 'Sweatshirt']) { const o = byName(n); if (o) o.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) mt.side = THREE.DoubleSide; }); }   // bord coupé de l'avant-bras sous la manche : l'intérieur rend couleur peau (plus de dents sombres)   // patient homme v31 : corps complet sous les vêtements
   {                                                                      // culotte de la couleur du soutien-gorge (bleue comme le pantalon, elle passait pour un reste de pantalon)
     const mats = (n) => { const r = []; const o_ = byName(n); if (o_) o_.traverse((m) => { if (m.isMesh) r.push(m); }); return r; };
     const sg = mats('SoutienGorge')[0];
@@ -820,8 +820,16 @@ export async function createAvatar(el, opts = {}) {
     const surBras = (i) => { if (poidsBras(i) < 0.5) return false; v.fromBufferAttribute(P, i); return ax.some(([S, E]) => { const d = E.clone().sub(S), L = d.length(); d.normalize(); return v.clone().sub(S).dot(d) / L > 0.04; }); };
     for (let t = 0; t < idx.length; t += 3) if (!(surBras(idx[t]) || surBras(idx[t + 1]) || surBras(idx[t + 2]))) keep.push(idx[t], idx[t + 1], idx[t + 2]);
     const ng = g.clone(); ng.setIndex(keep);
-    mancheM = new THREE.SkinnedMesh(ng, src.material); mancheM.position.copy(src.position); mancheM.quaternion.copy(src.quaternion); mancheM.scale.copy(src.scale);
+    /* emmanchures nettes : en plus des triangles retirés, deux plans de coupe liés au tronc (épaule, axe des épaules incliné vers le haut)
+       coupent ce qui dépasse — plus de bords en dents de scie ni de lambeaux de manche sous l'aisselle quand le bras est baissé */
+    const mats = [].concat(src.material).map((m) => { const c = m.clone(); c.clippingPlanes = [new THREE.Plane(), new THREE.Plane()]; c.clipShadows = true; return c; });
+    mancheM = new THREE.SkinnedMesh(ng, Array.isArray(src.material) ? mats : mats[0]); mancheM.position.copy(src.position); mancheM.quaternion.copy(src.quaternion); mancheM.scale.copy(src.scale);
     mancheM.bind(src.skeleton, src.bindMatrix); mancheM.frustumCulled = false; mancheM.visible = false; mancheM.name = 'ShirtSansManches'; src.parent.add(mancheM);
+    const pw = (n) => rig.bones[n] ? rig.bones[n].getWorldPosition(new THREE.Vector3()) : null;
+    API.extras.push(() => { if (!mancheM.visible) return; const L = pw('LeftArm'), R = pw('RightArm'), S2 = pw('Spine2'), N = pw('Neck'); if (!L || !R || !S2 || !N) return;
+      const X = L.clone().sub(R).normalize(), U = N.clone().sub(S2).normalize(), ec = L.distanceTo(R) * 0.06;
+      [[L, X], [R, X.clone().negate()]].forEach(([A, x], k) => { const n = x.clone().addScaledVector(U, 0.3).normalize(), P0 = A.clone().addScaledVector(x, -ec);
+        for (const m of mats) m.clippingPlanes[k].set(n.clone().negate(), n.dot(P0)); }); });
     if (src.morphTargetInfluences) { mancheM.morphTargetInfluences = src.morphTargetInfluences; mancheM.morphTargetDictionary = src.morphTargetDictionary; }
     return mancheM;
   }

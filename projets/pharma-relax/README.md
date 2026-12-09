@@ -140,3 +140,13 @@ l'enregistrement, puis s'envole avant le suivant.
 - **Nouveau design** façon guide de terrain : papier crème, titres en Fraunces (serif), étiquettes en JetBrains Mono, photo dans une fenêtre en arc, fiche technique (lieu, date, durée, qualité), sonogramme recoloré. La couleur d'accent est tirée de la photo de l'oiseau ; le badge prend la couleur du type de cri.
 - La fiche n'est plus ternie par l'éclairage de la scène (`toneMapped: false`, texture sRGB) et se rapproche un peu de l'oiseau.
 - Polices chargées depuis Google Fonts ; hors-ligne, repli sur Georgia et une police mono système.
+
+## Mise à jour du 9 décembre 2026 — chant, photos, sonogramme
+
+- **Le chant ne jouait plus** : Xeno-canto n'envoie pas d'en-tête CORS sur ses fichiers audio, donc le chargement Web Audio échouait. Le chant passe maintenant par un simple élément `<audio>` (autorisé sans CORS) : il joue toujours, mais n'est plus spatialisé et le bec suit un rythme simulé.
+- **Pour retrouver le son 3D et le bec synchronisé** : déployer `tools/xc-audio-proxy.js` comme Worker Cloudflare (gratuit), puis renseigner `XC_AUDIO_PROXY` dans `index.html`. En cas d'échec du proxy, retour automatique à la lecture simple.
+- **Choix de l'enregistrement** : un vrai « song » (A ou B) en priorité ; « subsong » (babil) n'est plus pris pour un chant.
+- **Photos** : Wikimedia ne sert plus que des largeurs standard ; on demande 500 px (avant : 640 px, refusé avec une erreur 400), et plus de passage inutile par le proxy d'images.
+- **Sonogramme** : grande taille Xeno-canto et niveaux automatiques (il était presque invisible).
+- **Description** : les phrases de nomenclature (orthographe, ancienne famille…) sont écartées.
+- Le grain du papier de la fiche est calculé une seule fois (redessin plus léger).

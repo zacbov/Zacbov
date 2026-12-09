@@ -354,7 +354,7 @@ export const BUILD_TIME = {
     cathedral: 6,
     hall: 6
 };
-export const MAX_LEVEL = 3;
+export const MAX_LEVEL = 5;
 export const SEASONS = [
     'Printemps',
     'Été',
@@ -362,7 +362,7 @@ export const SEASONS = [
     'Hiver'
 ];
 export const TICKS_PER_SEASON = 12;
-const FARM_SEASON = [
+export const FARM_SEASON = [
     1,
     1.3,
     1.6,
@@ -1182,6 +1182,12 @@ export function demolishBuilding(state, id) {
     };
 }
 export const upgradeCost = (building)=>scaled(definition(building.kind).cost, 0.6 * levelOf(building));
+export function upgradeRequirement(state, building) {
+    const next = levelOf(building) + 1;
+    if (next === 4 && countBuildings(state, 'keep') === 0) return 'keep';
+    if (next === 5 && countBuildings(state, 'cathedral') === 0) return 'cathedral';
+    return null;
+}
 export function upgradeBuilding(state, id) {
     const target = state.buildings.find((building)=>building.id === id);
     if (!target || target.kind === 'road') return {
@@ -1198,6 +1204,11 @@ export function upgradeBuilding(state, id) {
         state,
         ok: false,
         reason: 'max'
+    };
+    if (upgradeRequirement(state, target)) return {
+        state,
+        ok: false,
+        reason: 'locked'
     };
     const cost = upgradeCost(target);
     if (RES.some((resource)=>state.resources[resource] < cost[resource])) return {

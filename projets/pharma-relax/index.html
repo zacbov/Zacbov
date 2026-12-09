@@ -633,6 +633,51 @@ function playPositionalSound(url, pos, volume=0.6, loop=false, fadeInDuration=0)
   return sound;
 }
 
+// ---------- Chant d'oiseau Xeno-canto ----------
+// Xeno-canto n'envoie pas d'en-tête CORS sur ses fichiers audio : le navigateur interdit alors de les
+// décoder en Web Audio (son 3D + analyse pour le bec). Deux voies :
+//  - XC_AUDIO_PROXY renseigné (petit Worker Cloudflare, voir tools/xc-audio-proxy.js) : son spatialisé
+//    autour de la branche et bec synchronisé sur le vrai chant ;
+//  - sinon : lecture par un simple élément <audio> (autorisé sans CORS), non spatialisée, et le bec
+//    suit un rythme de phrases simulé.
+const XC_AUDIO_PROXY = ''; // ex. 'https://xc-audio.MON-COMPTE.workers.dev/?url='
+
+function playBirdSong(url, pos, volume = 0.5, fadeInDuration = 1.5) {
+  const h = {
+    sound: null, el: null, vol: 0, stopped: false, spatial: false,
+    setVolume(v) { this.vol = v; if (this.sound) this.sound.setVolume(v); if (this.el) this.el.volume = Math.max(0, Math.min(1, v)); },
+    getVolume() { return this.vol; },
+    get isPlaying() { return !this.stopped; }, // vrai aussi pendant le chargement, pour que l'arrêt s'applique
+    stop() {
+      this.stopped = true;
+      if (this.sound && this.sound.isPlaying) this.sound.stop();
+      if (this.el) { this.el.pause(); this.el.removeAttribute('src'); this.el.load(); }
+    },
+  };
+  const start = () => { if (fadeInDuration > 0) fadeInSound(h, volume, fadeInDuration); else h.setVolume(volume); };
+  const plain = () => {
+    if (h.stopped) return;
+    const el = new Audio();
+    el.loop = true; el.preload = 'auto'; el.volume = 0; el.src = url;
+    h.el = el;
+    el.play().then(start).catch((e) => log('Lecture du chant impossible : ' + e.message));
+  };
+  if (!XC_AUDIO_PROXY) { plain(); return h; }
+  const sound = new THREE.PositionalAudio(listener);
+  const holder = new THREE.Object3D();
+  holder.position.copy(pos);
+  holder.add(sound);
+  scene.add(holder);
+  audioLoader.load(XC_AUDIO_PROXY + encodeURIComponent(url), (buffer) => {
+    if (h.stopped) return;
+    sound.setBuffer(buffer); sound.setRefDistance(2); sound.setLoop(true); sound.setVolume(0); sound.play();
+    h.sound = sound; h.spatial = true;
+    try { birdAnalyser = new THREE.AudioAnalyser(sound, 1024); birdLevelPeak = 0.02; } catch (e) { birdAnalyser = null; }
+    start();
+  }, undefined, () => { log('Proxy audio injoignable : lecture simple du chant'); plain(); });
+  return h;
+}
+
 // Ambiance de fond — sons CC0 (BigSoundBank), à déposer dans assets/audio/ :
 // - foret-ambiance.mp3 : https://bigsoundbank.com/UPLOAD/mp3/0100.mp3
 // - foret-ruisseau.mp3 : https://bigsoundbank.com/UPLOAD/mp3/2713.mp3
@@ -813,6 +858,7 @@ function loadImageCORS(url) {
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => {
+      if (/wikimedia\.org/.test(url)) { resolve(null); return; } // Wikimedia envoie le CORS : un échec ici est définitif
       // Repli : certains serveurs (ex. Xeno-canto) ne renvoient pas d'en-têtes CORS. On repasse
       // par un proxy d'image public gratuit (images.weserv.nl) qui ajoute ces en-têtes.
       const proxied = new Image();
@@ -932,9 +978,20 @@ function inkSonogram(img, color, w, h) {
   try {
     const id = g.getImageData(0, 0, w, h), d = id.data;
     const R = parseInt(color.slice(1, 3), 16), G = parseInt(color.slice(3, 5), 16), B = parseInt(color.slice(5, 7), 16);
-    for (let i = 0; i < d.length; i += 4) {
-      const ink = 1 - (d[i] * 0.3 + d[i+1] * 0.59 + d[i+2] * 0.11) / 255;
-      d[i] = R; d[i+1] = G; d[i+2] = B; d[i+3] = Math.min(255, Math.max(0, (ink - 0.06) * 1.4) * 255);
+    // niveaux automatiques : le fond (valeur la plus fréquente) devient transparent, le 99e centile devient l'encre pleine
+    const ink = new Float32Array(d.length / 4), hist = new Uint32Array(256);
+    for (let i = 0, k = 0; i < d.length; i += 4, k++) {
+      const v = Math.round(255 - (d[i] * 0.3 + d[i+1] * 0.59 + d[i+2] * 0.11));
+      ink[k] = v; hist[v]++;
+    }
+    let floor = 0;
+    for (let v = 1; v < 256; v++) if (hist[v] > hist[floor]) floor = v;
+    let acc = 0, top = 255;
+    for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > ink.length * 0.01) { top = v; break; } }
+    const span = Math.max(12, top - floor - 4);
+    for (let i = 0, k = 0; i < d.length; i += 4, k++) {
+      const a = Math.max(0, Math.min(1, (ink[k] - floor - 4) / span));
+      d[i] = R; d[i+1] = G; d[i+2] = B; d[i+3] = Math.pow(a, 0.75) * 255;
     }
     g.putImageData(id, 0, 0);
     return c;
@@ -977,6 +1034,18 @@ function fitText(ctx, text, maxWidth) {
   while (t.length > 1 && ctx.measureText(t + '…').width > maxWidth) t = t.slice(0, -1);
   return t.trimEnd() + '…';
 }
+let paperGrainCanvas = null;
+function paperGrain() {
+  if (paperGrainCanvas) return paperGrainCanvas;
+  const c = paperGrainCanvas = document.createElement('canvas');
+  c.width = CARD_W; c.height = CARD_H;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 1400; i++) {
+    g.fillStyle = `rgba(90,70,40,${0.025 + Math.random() * 0.03})`;
+    g.fillRect(16 + Math.random() * (CARD_W-32), 12 + Math.random() * (CARD_H-34), 1.6, 1.6);
+  }
+  return c;
+}
 function setSpacing(ctx, px) { if ('letterSpacing' in ctx) ctx.letterSpacing = px + 'px'; }
 
 /**
@@ -1000,11 +1069,8 @@ function drawInfoPanel(panel, card) {
   ctx.restore();
   ctx.save();
   roundRect(ctx, 16, 12, W-32, H-34, 34); ctx.clip();
-  // grain léger du papier
-  for (let i = 0; i < 1400; i++) {
-    ctx.fillStyle = `rgba(90,70,40,${0.025 + Math.random() * 0.03})`;
-    ctx.fillRect(16 + Math.random() * (W-32), 12 + Math.random() * (H-34), 1.6, 1.6);
-  }
+  // grain léger du papier (dessiné une fois, réutilisé)
+  ctx.drawImage(paperGrain(), 0, 0);
   // bandeau de couleur à gauche
   ctx.fillStyle = accent;
   ctx.fillRect(16, 12, 14, H-34);
@@ -1187,14 +1253,15 @@ async function fetchBirdSong(scientificName) {
     const data = await res.json();
     if (data.recordings && data.recordings.length) {
       // On privilégie une qualité correcte (grade A ou B) et un chant type "song"
-      const best = data.recordings.find(r => (r.q === 'A' || r.q === 'B') && r.type?.includes('song')) 
-                 || data.recordings[0];
+      const isSong = (r) => String(r.type || '').toLowerCase().split(',').some((t) => t.trim() === 'song');
+      const good = (r) => r.q === 'A' || r.q === 'B';
+      const best = data.recordings.find((r) => good(r) && isSong(r))
+                 || data.recordings.find(isSong) || data.recordings.find(good) || data.recordings[0];
       best.fileUrl = best.file.startsWith('http') ? best.file : 'https:' + best.file;
       // Sonogramme (spectrogramme) fourni directement par Xeno-canto — aucune API
       // supplémentaire nécessaire pour ça, juste normaliser l'URL (parfois sans protocole).
-      if (best.sono && best.sono.med) {
-        best.sonoUrl = best.sono.med.startsWith('http') ? best.sono.med : 'https:' + best.sono.med;
-      }
+      const sono = best.sono && (best.sono.large || best.sono.med);
+      if (sono) best.sonoUrl = sono.startsWith('http') ? sono : 'https:' + sono;
       return best; // enregistrement complet (métadonnées + URL audio + sonogramme)
     }
   } catch(e) { log('Xeno-canto indisponible: ' + e.message); }
@@ -1224,16 +1291,20 @@ async function fetchSpeciesInfo(commonFr, scientificName) {
   wikiCache.set(key, info);
   return info;
 }
-// Vignette Wikimedia en 640 px (la fiche est grande dans le casque) au lieu de 320
+// Vignette Wikimedia en 500 px au lieu de 320. Wikimedia ne sert plus que des largeurs standard
+// (250, 330, 500, 960…) : toute autre largeur répond 400.
 function biggerThumb(url) {
-  return url ? url.replace(/\/(\d+)px-([^/]+)$/, (m, n, f) => '/' + Math.max(+n, 640) + 'px-' + f) : null;
+  return url ? url.replace(/\/(\d+)px-([^/?]+)/, (m, n, f) => '/' + Math.max(+n, 500) + 'px-' + f) : null;
 }
 // Garde 2 à 3 phrases, sans la parenthèse du nom scientifique (déjà affiché) ni les crochets de notes
 function cleanExtract(text, scientificName) {
   if (!text) return '';
   let t = text.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
   t = t.replace(/\s*\(([^()]|\([^()]*\))*\)/, (m) => (m.includes(scientificName.split(' ')[0]) || /\d{4}/.test(m) ? '' : m));
-  const sentences = t.match(/[^.!?]+[.!?]+(\s|$)/g) || [t];
+  const all = t.match(/[^.!?]+[.!?]+(\s|$)/g) || [t];
+  // La 1re phrase reste ; les suivantes qui parlent de classification ou d'orthographe sont écartées
+  const dull = /orthograph|commission|nomenclature|taxinom|taxonom|classification|auparavant (placé|classé)|anciennement|sous-espèces?|synonyme|décrit(e)? (par|en)|protonyme|famille des/i;
+  const sentences = all.filter((s, i) => i === 0 || !dull.test(s));
   let out = '';
   for (const s of sentences) { if ((out + s).length > 330 && out) break; out += s; }
   return out.trim();
@@ -1313,7 +1384,15 @@ createButterflies(renderer, { plant: fraxinelle, species: BUTTERFLY_SPECIES, lit
 let birdAnalyser = null, birdLevelPeak = 0.02;
 const birdLevelData = new Uint8Array(512);
 function birdVoiceLevel(dt) {
-  if (!birdAnalyser || !birdSongSound || !birdSongSound.isPlaying) return 0;
+  if (!birdSongSound || birdSongSound.stopped) return 0;
+  if (!birdAnalyser) {
+    // lecture simple (sans analyse possible) : phrases de ~2,5 s séparées de silences, notes rapides
+    const el = birdSongSound.el;
+    if (!el || el.paused) return 0;
+    const t = el.currentTime, ph = t % 4.2;
+    if (ph > 2.6) return 0;
+    return (0.3 + 0.7 * Math.abs(Math.sin(t * 13) * Math.sin(t * 4.1 + 1))) * Math.min(1, ph * 4, (2.6 - ph) * 4);
+  }
   birdAnalyser.analyser.getByteTimeDomainData(birdLevelData);
   let sum = 0;
   for (let i = 0; i < birdLevelData.length; i++) { const v = (birdLevelData[i] - 128) / 128; sum += v * v; }
@@ -1392,8 +1471,8 @@ async function showNextBird() {
   if (perch && !modelled) log('Pas encore de modèle 3D pour ' + species.common);
   placePerch();
 
-  birdSongSound = playPositionalSound(rec.fileUrl, bird.position, 0.5, true, 1.5); // fondu d'entrée du chant
-  try { birdAnalyser = new THREE.AudioAnalyser(birdSongSound, 1024); birdLevelPeak = 0.02; } catch (e) { birdAnalyser = null; }
+  birdAnalyser = null;
+  birdSongSound = playBirdSong(rec.fileUrl, bird.position, 0.5, 1.5); // fondu d'entrée du chant
   log('Chant réel chargé : ' + species.common + ' (Xeno-canto)');
 
   const card = { common: species.common, scientific: species.scientific, rec, wiki: null, photoImg: null, sonoImg: null };
@@ -1776,7 +1855,7 @@ renderer.domElement.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 // ?debug dans l'adresse : accès console aux objets de la scène (window.__pr)
-if (new URLSearchParams(location.search).has('debug')) window.__pr = { THREE, scene, camera, renderer, flyingCreatures, deskLook, rigBase, get fraxinelle() { return fraxinelle; }, get butterflies() { return butterflies; }, get perch() { return perch; }, birdInfoPanel };
+if (new URLSearchParams(location.search).has('debug')) window.__pr = { THREE, scene, camera, renderer, flyingCreatures, deskLook, rigBase, get fraxinelle() { return fraxinelle; }, get butterflies() { return butterflies; }, get perch() { return perch; }, birdInfoPanel, get song() { return birdSongSound; }, birdVoiceLevel };
 
 // ===================== ANIMATION =====================
 const clock = new THREE.Clock();

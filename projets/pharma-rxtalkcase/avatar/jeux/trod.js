@@ -1,11 +1,11 @@
-/* TROD angine, en 3D : score de Mac Isaac devant le patient, prélèvement dans une gorge 3D (frotter les deux amygdales avec
+/* TROD angine, en 3D : score de Mac Isaac devant le patient, prélèvement dans la bouche ouverte du patient, vue de l'intérieur (frotter les deux amygdales avec
    l'écouvillon sans toucher la langue ni la luette), extraction sur la paillasse (gouttes A puis B, 10 rotations, écouvillon
    pressé), bandelette lue au bon moment, interprétation, conduite à tenir.
    Le nombre de gouttes et le temps de lecture sont ceux d'un kit d'exemple : suivre la notice du kit utilisé.
    Repères : VIDAL Recommandations « Angine » (score de Mac Isaac) ; ministère de la Santé, TROD angine à l'officine. */
 import { cadre, clamp } from './base.js';
 import { kit3d, THREE, V3 } from './kit3d.js';
-import { gorge, ecouvillon, tube, flaconGouttes, bandelette } from './instruments3d.js';
+import { cavite, ecouvillon, tube, flaconGouttes, bandelette } from './instruments3d.js';
 
 export async function jouer(hote, o = {}) {
   const age = o.age ?? [8, 23, 31, 52][Math.floor(Math.random() * 4)];
@@ -34,27 +34,51 @@ Toux : ${C.toux ? 'oui, avec le nez qui coule' : 'non'}</p><p>Score de Mac Isaac
   J.ok(0); J.fait(`score de Mac Isaac ${score}, test ${indique ? 'indiqué' : 'non indiqué'}`);
   if (!indique) { J.dire("Pas de test : traitement symptomatique (paracétamol), reconsulter si la fièvre persiste plus de 3 jours ou si l'état s'aggrave.", 'info');
     return J.bilan(`score ${score}, TROD non indiqué.`, { geste: `angine : ${J.faits.join(' ; ')} ; pas de TROD, conseils symptomatiques` }); }
-  /* ---------- 2. prélèvement dans la gorge 3D ---------- */
-  J.etape(1); P.morph('MouthOpen', 1); P.morph('Jaw_Down', 0.8); await K.attendre(0.4);
-  const G = gorge(); G.position.set(3, 1.3, 0); G.scale.setScalar(2.2); K.add(G);
-  if (C.exsudat) for (const a of [G.userData.G, G.userData.D]) for (let i = 0; i < 7; i++) { const d = new THREE.Mesh(new THREE.SphereGeometry(0.0018, 8, 6), new THREE.MeshStandardMaterial({ color: 0xf3ead2 })); const t = Math.random() * Math.PI * 2, f = Math.random() * 0.8; d.position.set(Math.cos(t) * 0.007 * f, Math.sin(t) * 0.011 * f, 0.008); a.add(d); }
-  await K.vers(V3(3, 1.3 + 0.03, 0.42), V3(3, 1.3, -0.06), 0.8);
-  J.vider('Prélèvement', "<p>Abaisse-langue en place. Frottez <b>les deux amygdales</b> avec l'écouvillon (cliquez-glissez sur elles), sans toucher la langue, la luette ni les joues.</p>");
-  const ec = ecouvillon(); ec.rotation.x = -Math.PI / 2 + 0.3; ec.position.set(3, 1.24, 0.25); K.add(ec);
-  const plan = new THREE.Plane(V3(0, 0, 1), -(-0.028 * 2.2 + 0.006));   // plan des amygdales (z ≈ −0,056)
-  const wG = G.userData.G.getWorldPosition(V3(0, 0, 0)), wD = G.userData.D.getWorldPosition(V3(0, 0, 0)), wL = G.userData.lu.getWorldPosition(V3(0, 0, 0));
-  const cov = { G: new Set(), D: new Set() }; let salive = false;
-  await new Promise((r) => { const zone = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.3), new THREE.MeshBasicMaterial({ visible: false })); zone.position.set(3, 1.3, -0.05); K.add(zone);
-    const off = K.cible(zone, () => ({ move: (ev) => { const p = K.surPlan(ev, plan); if (!p) return; ec.position.copy(p).add(V3(0, -0.003, 0)).addScaledVector(V3(0, Math.sin(0.3), Math.cos(0.3)), 0.0);
-      const bt = ec.userData.bout.getWorldPosition(V3(0, 0, 0)), cle = `${Math.round(bt.x / 0.004)},${Math.round(bt.y / 0.004)}`;
-      if (bt.distanceTo(wG) < 0.03) cov.G.add(cle); else if (bt.distanceTo(wD) < 0.03) cov.D.add(cle);
-      else if (!salive && bt.distanceTo(wL) < 0.02) { salive = true; J.faute('La luette a été touchée : réflexe nauséeux et prélèvement salivaire.', 'luette'); }
-      else if (!salive && bt.y < 1.3 - 0.045 && Math.abs(bt.x - 3) < 0.07) { salive = true; J.faute("L'écouvillon a touché la langue : la salive dilue le prélèvement (faux négatif). On ne frotte que les amygdales et le fond de gorge.", 'langue'); }
-      J.hud(`amygdale gauche ${Math.min(100, cov.D.size * 8)} %\namygdale droite ${Math.min(100, cov.G.size * 8)} %`);
-      if (cov.G.size >= 13 && cov.D.size >= 13) { off(); r(); } } }), 3); });
-  J.hud(''); J.ok(1); J.fait('frotte les deux amygdales'); P.morph('MouthOpen', 0); P.morph('Jaw_Down', 0);
+  /* ---------- 2. prélèvement dans la bouche du patient ---------- */
+  J.etape(1); await K.vers(V3(hd.x + 0.06, hd.y - 0.01, 0.5), V3(hd.x, hd.y - 0.035, 0.06), 0.8);
+  J.vider('Prélèvement', "<p>Patient assis ou debout face à la lumière, la tête légèrement en arrière. Que lui demandez-vous ?</p>");
+  await J.choix([{ k: 'ouvre', t: '« Ouvrez grand la bouche et respirez par la bouche »' }, { k: 'langue', t: '« Tirez la langue le plus loin possible »', pourquoi: "La langue tirée remonte sa base et cache le fond de gorge : on l'abaisse avec l'abaisse-langue." }], { bon: 'ouvre' });
+  await K.tween(0.7, (e) => { P.morph('MouthOpen', e); P.morph('Jaw_Down', 0.85 * e); P.morph('BoucheOuverte', e); });
+  let BO = P.bouche(); if (!BO) BO = { centre: V3(hd.x, hd.y - 0.012, hd.z + 0.1), largeur: 0.03, hauteur: 0.036, zLevres: hd.z + 0.1, zFond: hd.z + 0.03 };
+  BO.zCoupe = BO.zLevres - 0.016; const c0 = BO.centre, zL = BO.zLevres;
+  P.decouper(new THREE.Box3(V3(c0.x - 0.034, c0.y - 0.036, BO.zFond - 0.09), V3(c0.x + 0.034, c0.y + 0.034, BO.zCoupe)));
+  const V = cavite(BO, { exsudat: C.exsudat, rouge: C.exsudat || C.fievre }); V.position.set(c0.x, c0.y, zL); K.add(V); K.o.cavite = V; K.o.bouche = BO;
+  const U = V.userData, loc = (p) => V.worldToLocal(p.clone()), monde = (x, y, z) => V.localToWorld(V3(x, y, z));
+  /* lampe d'examen tenue par le pharmacien (suit la caméra) */
+  const lampe = new THREE.PointLight(0xfff1d8, 0.05, 0.5, 2); K.add(lampe); const suit = () => lampe.position.copy(K.cam.position).add(V3(0, 0.01, 0)); K.ticks.add(suit);
+  J.vider('Prélèvement', "<p>Abaisse-langue en place, lampe allumée : on regarde <b>dans la bouche du patient</b>.</p>");
+  await K.vers(monde(0, 0.012, 0.115), monde(0, -0.001, -0.045), 1.1);
+  J.ajout("<p>Frottez <b>les deux amygdales</b> (et le fond de gorge) avec l'écouvillon : cliquez-glissez dans la gorge. Sans toucher la langue, la luette ni les joues.</p><p class=\"src\">Vous pouvez tourner la vue (glisser dans le vide, clic droit) et zoomer (molette).</p>");
+  const ec = ecouvillon(); K.add(ec); K.o.ec = ec; const Q = monde(0, -0.004, 0.012);
+  const placer = (T) => { ec.position.copy(T); ec.quaternion.setFromUnitVectors(V3(0, 1, 0), Q.clone().sub(T).normalize()); };
+  placer(monde(0, -0.002, -0.025));
+  const zPlan = U.zA - 0.004, plan = new THREE.Plane().setFromNormalAndCoplanarPoint(V3(0, 0, 1), monde(0, 0, zPlan));
+  const zone = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.09), new THREE.MeshBasicMaterial({ visible: false })); zone.position.copy(monde(0, 0, zPlan)); K.add(zone);
+  const cov = { G: new Set(), D: new Set() }; let faute = false; const BUT = 12, rT = 0.003, luP = U.lu.position;
+  const dans = (a, x, y, m = 1) => ((x - a.position.x) / (a.userData.r.x + rT * m)) ** 2 + ((y - a.position.y) / (a.userData.r.y + rT * m)) ** 2;
+  const fauteUne = (t, k) => { if (faute) return; faute = true; J.faute(t, k); };
+  J.hud('amygdale droite 0 %\namygdale gauche 0 %');
+  await new Promise((r) => { const off = K.cible(zone, () => ({ move: (ev) => { const p = K.surPlan(ev, plan); if (!p) return;
+      const l = loc(p); l.x = clamp(l.x, -U.W * 0.92, U.W * 0.92); l.y = clamp(l.y, U.yLangue - 0.004, U.H * 0.85);
+      /* profondeur : contre l'amygdale, contre la paroi du pharynx, ou en avant */
+      let z = zPlan; for (const a of [U.G, U.D]) { const d = dans(a, l.x, l.y, 0); if (d < 1) z = Math.max(z, a.position.z + a.userData.r.z * Math.sqrt(1 - d) + rT * 0.6); }
+      if (Math.abs(l.x) < U.W * 0.35 && l.y < U.H * 0.5 && l.y > U.yLangue + 0.003) z = Math.min(z, U.zP + rT + 0.001);
+      l.z = z; placer(V.localToWorld(l.clone()));
+      const cle = `${Math.round(l.x / 0.0015)},${Math.round(l.y / 0.0015)}`;
+      if (dans(U.G, l.x, l.y) < 1.25) cov.G.add(cle); else if (dans(U.D, l.x, l.y) < 1.25) cov.D.add(cle);
+      else if (Math.hypot(l.x - luP.x, (l.y - luP.y) * 0.6) < 0.0055) fauteUne('La luette a été touchée : réflexe nauséeux, et le prélèvement se charge de salive.', 'luette');
+      else if (l.y < U.yLangue + 0.0015) fauteUne("L'écouvillon a touché la langue : la salive dilue le prélèvement (faux négatif). On ne frotte que les amygdales et le fond de gorge.", 'langue');
+      else if (Math.abs(l.x) > U.W * 0.9) fauteUne("L'écouvillon a frotté la joue : prélèvement contaminé par la flore buccale.", 'joue');
+      J.hud(`amygdale droite ${Math.min(100, Math.round(cov.D.size * 100 / BUT))} %\namygdale gauche ${Math.min(100, Math.round(cov.G.size * 100 / BUT))} %`);
+      if (cov.G.size >= BUT && cov.D.size >= BUT) { off(); r(); } } }), 3); });
+  K.scene.remove(zone); J.hud(''); J.ok(1); J.fait('frotte les deux amygdales');
+  { const s0 = ec.position.clone(), sortie = monde(0, 0.004, 0.09); await K.tween(0.6, (e) => placer(s0.clone().lerp(sortie, e))); }
+  await K.vers(V3(c0.x + 0.06, c0.y + 0.02, zL + 0.38), V3(c0.x, c0.y - 0.02, zL), 0.7);
+  K.scene.remove(V); P.decouper(null); K.ticks.delete(suit); K.scene.remove(lampe);
+  await K.tween(0.5, (e) => { const f = 1 - e; P.morph('MouthOpen', f); P.morph('Jaw_Down', 0.85 * f); P.morph('BoucheOuverte', f); });
   /* ---------- 3. extraction sur la paillasse ---------- */
-  J.etape(2); const B0 = V3(-3, 0.9, 0); const pail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.03, 0.4), new THREE.MeshStandardMaterial({ color: 0xdfe6ea, roughness: 0.4 })); pail.position.copy(B0).add(V3(0, -0.015, 0)); K.add(pail);
+  J.etape(2); const B0 = V3(0.72, 0.9, 0.62); const pail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.03, 0.4), new THREE.MeshStandardMaterial({ color: 0xdfe6ea, roughness: 0.4 })); pail.position.copy(B0).add(V3(0, -0.015, 0)); K.add(pail);
+  for (const [dx, dz] of [[-0.27, -0.17], [0.27, -0.17], [-0.27, 0.17], [0.27, 0.17]]) { const pied = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, B0.y - 0.03, 12), new THREE.MeshStandardMaterial({ color: 0x9aa4ab, metalness: 0.6, roughness: 0.35 })); pied.position.set(B0.x + dx, (B0.y - 0.03) / 2, B0.z + dz); K.add(pied); }
   const tb = tube(); tb.position.copy(B0); K.add(tb); const fa = flaconGouttes('A', 0xc0392b), fb = flaconGouttes('B', 0x2c6fb0); fa.position.copy(B0).add(V3(-0.1, 0, 0.02)); fb.position.copy(B0).add(V3(0.1, 0, 0.02)); K.add(fa); K.add(fb);
   ec.position.copy(B0).add(V3(0.18, 0.005, 0.08)); ec.rotation.set(0, 0, Math.PI / 2);
   await K.vers(B0.clone().add(V3(0.02, 0.2, 0.36)), B0.clone().add(V3(0, 0.04, 0)), 0.9);

@@ -14,6 +14,8 @@ import type { WeatherKind } from '../render/weather'
 import { WeatherFx } from '../render/weatherFx'
 import { Ambient } from '../render/ambient'
 import { Battle } from '../render/battle'
+import { HISTORY_KEY, recordSample, sanitizeHistory, type Sample } from './camelot-stats'
+import { DEFAULT_VIEW, clampTarget, clampView, dragPan, pinch, rotateView, stickPan, cameraOffset, zoomView, type CameraView, type Touches } from './camelot-camera'
 import { autosave, deleteSlot, listSlots, makeEnvelope, readSlot, writeSlot, type KeyValueStore, type SaveEnvelope, type SlotId, type SlotInfo } from './camelot-saves'
 import { reliefHeight, reliefTint, sceneryTrees } from '../render/relief'
 import { planBattle } from './camelot-battle'
@@ -28,7 +30,7 @@ import {
   canAfford, checkPlacement, definition, initialCityState, isUnlocked,
   placeBuilding, population, produceResources, restoreCityState,
   LAWS, SEASONS, SPELLS, adoptLaw, applyCityEffects, castSpell as castSpellRule, type SpellId, seasonOf, type TickReport,
-  BUILD_TIME, CENTER, DEPOSITS, fortifyWalls, mendWalls, recruitSoldier, setStance, type JobCategory, type Stance, DESTINATIONS, sendExpedition as sendRule, type ExpeditionId, type KnightId, caravanOpen, checkMove, repairBuilding, repairCost, trade as tradeRule, wearOf, depositAt, efficiency, moveBuilding, moveCost, roadDistances, MAX_LEVEL, accessCell, advanceConstruction, demolishBuilding, isComplete, levelOf, roadPath, upgradeBuilding, upgradeCost,
+  upgradeRequirement, BUILD_TIME, CENTER, DEPOSITS, fortifyWalls, mendWalls, recruitSoldier, setStance, type JobCategory, type Stance, DESTINATIONS, sendExpedition as sendRule, type ExpeditionId, type KnightId, caravanOpen, checkMove, repairBuilding, repairCost, trade as tradeRule, wearOf, depositAt, efficiency, moveBuilding, moveCost, roadDistances, MAX_LEVEL, accessCell, advanceConstruction, demolishBuilding, isComplete, levelOf, roadPath, upgradeBuilding, upgradeCost,
   KNIGHTS, RADIUS, countBuildings, seated as seatedRule, nextThreat, ringOf, ringUnlocked, sectorOf, terrainAt,
   type Building, type BuildingId, type CityState, type PlacementCheck,
 } from './camelot-rules'
@@ -150,7 +152,7 @@ export class CamelotCity {
   private readonly hoverMarker: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   private readonly target = new THREE.Vector3(0, 0, 0)
   private hoverCell: { x: number; z: number } | null = null
-  private zoom = 1.45
+  view: CameraView = { ...DEFAULT_VIEW }
   private economyClock = 0
   private ready = false
   private saveTimer = 0
@@ -403,7 +405,7 @@ export class CamelotCity {
     const view = views[name]
     if (!view) return
     this.target.set(view[0], 0, view[1])
-    this.zoom = view[2]
+    this.view = clampView({ ...DEFAULT_VIEW, zoom: view[2] })
     this.updateCamera()
     if (name === 'batiments') this.showcase()
   }
@@ -525,6 +527,7 @@ export class CamelotCity {
       this.caravan = open
       while (this.checkChapter()) { /* chapitres */ }
       this.lastReport = report ?? null
+      this.recordHistory()
       this.syncMeshes()
       if (finished.length || produced.wood || produced.stone || produced.food) {
         this.save()
@@ -542,8 +545,8 @@ export class CamelotCity {
   render(_alpha: number, frameSeconds: number): void {
     if (this.input.move.x || this.input.move.y) {
       const speed = CONFIG.camera.panSpeed * frameSeconds
-      this.target.x += this.input.move.x * speed
-      this.target.z -= this.input.move.y * speed
+      const step = stickPan(this.view, this.input.move.x, this.input.move.y, speed)
+      this.moveTarget(step.x, step.z)
       this.updateCamera()
     }
     guard('villageois', () => this.moveVillagers(frameSeconds * this.speed))
@@ -575,6 +578,8 @@ export class CamelotCity {
     this.caravan = null
     this.season = -1
     this.pendingEvent = null
+    this.inspectedId = null
+    this.history = []
     this.economyClock = 0
     this.storyClock = 0
     for (const mesh of this.placedMeshes.values()) this.scene.remove(mesh)
@@ -663,6 +668,7 @@ export class CamelotCity {
     this.canvas.removeEventListener('wheel', this.handleWheel)
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown)
     this.canvas.removeEventListener('pointerup', this.handlePointerUp)
+    this.canvas.removeEventListener('pointercancel', this.handlePointerUp)
     this.canvas.removeEventListener('contextmenu', this.preventContextMenu)
     this.input.dispose()
   }
@@ -911,6 +917,7 @@ export class CamelotCity {
     this.weatherIntensity = weather ? weather.intensity : 0
     this.ambient?.update(dt, this.clock, this.dayLight, this.weatherIntensity)
     this.battle?.update(dt, this.clock)
+    if (this.selectionMarker?.visible) (this.selectionMarker.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.14 * Math.sin(this.clock * 3.2)
     this.tickAutosave(dt)
     this.updateGate(dt)
     this.waterMaterial?.color.setHSL(0.55, 0.38, 0.52 + 0.04 * Math.sin(this.clock * 1.4))
@@ -1168,6 +1175,56 @@ export class CamelotCity {
   }
 
   /** Démolir ou améliorer le bâtiment sous le curseur. */
+  // ----- Fiche de bâtiment (mode Contempler) -----
+  inspectedId: number | null = null
+  private selectionMarker: THREE.Mesh | null = null
+
+  /** Anneau doré autour du bâtiment de la fiche, qui pulse doucement. */
+  private updateSelection(): void {
+    const building = this.inspected()
+    if (!building || this.tool !== 'view') { if (this.selectionMarker) this.selectionMarker.visible = false; return }
+    if (!this.selectionMarker) {
+      this.selectionMarker = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#e6c872', transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }))
+      this.selectionMarker.rotation.x = -Math.PI / 2
+      this.scene.add(this.selectionMarker)
+    }
+    const size = definition(building.kind).footprint
+    this.selectionMarker.scale.set(size * CELL + 0.12, size * CELL + 0.12, 1)
+    this.selectionMarker.position.copy(this.cellCenter(building.x, building.z, size)).setY(0.07)
+    this.selectionMarker.visible = true
+  }
+
+  // ----- Courbes du royaume -----
+  history: Sample[] = sanitizeHistory((() => { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]') } catch { return [] } })())
+
+  private recordHistory(): void {
+    this.history = recordSample(this.history, { tick: this.state.tick ?? 0, wood: this.state.resources.wood, stone: this.state.resources.stone, food: this.state.resources.food, gold: this.state.resources.gold, pop: population(this.state), hope: this.state.mood.hope, anger: this.state.mood.discontent })
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(this.history)) } catch { /* stockage indisponible : les courbes restent en mémoire */ }
+  }
+
+  /** Sélectionne le bâtiment sous le curseur (ou rien, sur le sol nu) pour afficher sa fiche. */
+  inspectCell(cell: { x: number; z: number } | null): void {
+    const found = cell ? this.buildingAt(cell.x, cell.z) : undefined
+    this.inspectedId = found && found.kind !== 'road' ? found.id : null
+    this.bus.emit('change')
+  }
+
+  inspected(): Building | null {
+    return this.inspectedId === null ? null : this.state.buildings.find(building => building.id === this.inspectedId) ?? null
+  }
+
+  /** Améliorer, réparer ou démolir le bâtiment de la fiche, avec les mêmes règles que les outils. */
+  actOnInspected(action: 'upgrade' | 'repair' | 'demolish'): void {
+    const building = this.inspected()
+    if (!building || this.state.lost) return
+    const previous = this.tool
+    this.tool = action
+    this.useTool({ x: building.x, z: building.z })
+    this.tool = previous
+    if (action === 'demolish') this.inspectedId = null
+    this.bus.emit('change')
+  }
+
   private useTool(cell: { x: number; z: number }): void {
     if (this.tool === 'move') { this.useMove(cell); return }
     const target = this.buildingAt(cell.x, cell.z)
@@ -1191,7 +1248,7 @@ export class CamelotCity {
     } else {
       const result = upgradeBuilding(this.state, target.id)
       if (!result.ok) {
-        const reasons = { max: 'Niveau maximal atteint.', site: 'Le chantier n’est pas terminé.', kind: 'Une route ne s’améliore pas.', resources: 'Les réserves sont insuffisantes.' }
+        const reasons = { max: 'Niveau maximal atteint.', locked: upgradeRequirement(this.state, target) === 'keep' ? 'Le niveau 4 exige un donjon achevé.' : 'Le niveau 5 exige une cathédrale achevée.', site: 'Le chantier n’est pas terminé.', kind: 'Une route ne s’améliore pas.', resources: 'Les réserves sont insuffisantes.' }
         this.bus.emit('toast', reasons[result.reason ?? 'resources'], 'warn')
         return
       }
@@ -1408,7 +1465,9 @@ export class CamelotCity {
   }
 
   private readonly handleCanvasClick = (event: MouseEvent): void => {
-    if (!this.ready || event.button !== 0 || !this.hoverCell || this.state.lost || this.tool === 'view') return
+    if (!this.ready || event.button !== 0 || this.state.lost || performance.now() < this.suppressClickUntil) return
+    if (this.tool === 'view') { this.inspectCell(this.hoverCell); return }
+    if (!this.hoverCell) return
     const cell = this.hoverCell
     if (this.tool !== 'build') { this.useTool(cell); return }
     const result = placeBuilding(this.state, this.selectedBuilding, cell.x, cell.z)
@@ -1429,32 +1488,90 @@ export class CamelotCity {
 
   private readonly handleWheel = (event: WheelEvent): void => {
     event.preventDefault()
-    this.zoom = clamp(this.zoom * Math.exp(event.deltaY * 0.0012 * CONFIG.camera.zoomSpeed), 0.68, 1.62)
+    this.view = zoomView(this.view, Math.exp(event.deltaY * 0.0012 * CONFIG.camera.zoomSpeed))
     this.updateCamera()
   }
 
-  private dragging = false
+  /** Déplace le point visé sans jamais sortir du disque autour de la cité. */
+  private moveTarget(dx: number, dz: number): void {
+    const next = clampTarget(this.target.x + dx, this.target.z + dz)
+    this.target.x = next.x
+    this.target.z = next.z
+  }
+
+  /**
+   * Commandes de caméra (boutons à l'écran, clavier) : tourner, incliner, zoomer, revenir à la vue d'origine.
+   * Souris : clic droit glissé = tourner et incliner, Maj + clic droit ou clic molette glissé = déplacer, molette = zoom.
+   * Tactile : un doigt = viser, deux doigts = zoomer, tourner et déplacer.
+   */
+  cameraCommand(command: 'rotate-left' | 'rotate-right' | 'tilt-up' | 'tilt-down' | 'zoom-in' | 'zoom-out' | 'reset'): void {
+    const turn = Math.PI / 12
+    if (command === 'rotate-left') this.view = rotateView(this.view, -turn)
+    else if (command === 'rotate-right') this.view = rotateView(this.view, turn)
+    else if (command === 'tilt-up') this.view = rotateView(this.view, 0, 0.1)
+    else if (command === 'tilt-down') this.view = rotateView(this.view, 0, -0.1)
+    else if (command === 'zoom-in') this.view = zoomView(this.view, 0.72)
+    else if (command === 'zoom-out') this.view = zoomView(this.view, 1.38)
+    else { this.view = { ...DEFAULT_VIEW }; this.target.set(0, 0, 0) }
+    this.updateCamera()
+  }
+
+  private dragMode: 'rotate' | 'pan' | null = null
   private dragStart = { x: 0, y: 0 }
+  private suppressClickUntil = 0
+  private readonly touches = new Map<number, { x: number; y: number }>()
+  private gesture: Touches | null = null
+
+  private touchState(): Touches | null {
+    const points = [...this.touches.values()]
+    if (points.length < 2) return null
+    const [a, b] = points
+    return { distance: Math.hypot(b.x - a.x, b.y - a.y), angle: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }
+  }
+
   private readonly handlePointerDown = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch') {
+      this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      this.gesture = this.touchState()
+      if (this.gesture) this.suppressClickUntil = performance.now() + 400
+      return
+    }
     if (event.button === 2 || event.button === 1) {
-      this.dragging = true
+      this.dragMode = event.button === 1 || event.shiftKey ? 'pan' : 'rotate'
       this.dragStart = { x: event.clientX, y: event.clientY }
       this.canvas.setPointerCapture?.(event.pointerId)
       this.canvas.classList.add('is-panning')
     }
   }
-  private readonly handlePointerUp = (): void => {
-    this.dragging = false
+  private readonly handlePointerUp = (event?: PointerEvent): void => {
+    if (event && event.pointerType === 'touch') {
+      this.touches.delete(event.pointerId)
+      if (this.gesture) this.suppressClickUntil = performance.now() + 300
+      this.gesture = this.touchState()
+    }
+    this.dragMode = null
     this.canvas.classList.remove('is-panning')
   }
   private readonly handleDragMove = (event: PointerEvent): void => {
-    if (!this.dragging) return
+    if (event.pointerType === 'touch' && this.touches.has(event.pointerId)) {
+      this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      const now = this.touchState()
+      if (now && this.gesture) {
+        const result = pinch(this.view, this.gesture, now)
+        this.view = result.view
+        this.moveTarget(result.pan.x, result.pan.z)
+        this.gesture = now
+        this.suppressClickUntil = performance.now() + 300
+        this.updateCamera()
+      }
+      return
+    }
+    if (!this.dragMode) return
     const dx = event.clientX - this.dragStart.x
     const dy = event.clientY - this.dragStart.y
     this.dragStart = { x: event.clientX, y: event.clientY }
-    const scale = 0.014 * this.zoom
-    this.target.x -= dx * scale
-    this.target.z -= dy * scale
+    if (this.dragMode === 'rotate') this.view = rotateView(this.view, dx * 0.006, dy * 0.005)
+    else { const pan = dragPan(this.view, dx, dy); this.moveTarget(pan.x, pan.z) }
     this.updateCamera()
   }
   private readonly preventContextMenu = (event: Event): void => event.preventDefault()
@@ -1465,11 +1582,13 @@ export class CamelotCity {
     this.canvas.addEventListener('wheel', this.handleWheel, { passive: false })
     this.canvas.addEventListener('pointerdown', this.handlePointerDown)
     this.canvas.addEventListener('pointerup', this.handlePointerUp)
+    this.canvas.addEventListener('pointercancel', this.handlePointerUp)
     this.canvas.addEventListener('contextmenu', this.preventContextMenu)
     this.canvas.addEventListener('pointermove', this.handleDragMove)
   }
 
   private updateHover(): void {
+    this.updateSelection()
     this.lockRings.forEach((veil, index) => { veil.visible = this.tool !== 'view' && !ringUnlocked(this.state, index + 2) })
     if (this.tool === 'view') {
       this.hoverMarker.visible = false
@@ -1563,8 +1682,8 @@ export class CamelotCity {
   }
 
   private updateCamera(): void {
-    const distance = 1.0 * this.zoom
-    this.camera.position.set(this.target.x + 15.5 * distance, this.target.y + 23.5 * distance, this.target.z + 17.5 * distance)
+    const offset = cameraOffset(this.view)
+    this.camera.position.set(this.target.x + offset.x, this.target.y + offset.y, this.target.z + offset.z)
     this.camera.lookAt(this.target)
   }
 

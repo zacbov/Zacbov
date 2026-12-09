@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { initialCityState } from '../src/game/camelot-rules'
-import { applyChoice, canChoose, initialStory, pickEvent, restoreStory, type StoryEvent } from '../src/game/camelot-story'
+import { applyChoice, canChoose, initialStory, isEligible, pickEvent, restoreStory, type StoryEvent } from '../src/game/camelot-story'
 
 const events: StoryEvent[] = JSON.parse(readFileSync('jeu/assets/data/evenements.json', 'utf8'))
 const broke = { wood: 0, stone: 0, food: 0, gold: 0 }
@@ -26,7 +26,7 @@ describe('récit de Camelot', () => {
     story.seen = events.filter(event => event.era === 1).map(event => event.id)
     const next = pickEvent(events, story, city, () => 0)
     expect(next?.era).toBe(2)
-    story.seen = events.filter(event => event.era <= 2 && !(event.requires?.buildings)).map(event => event.id)
+    story.seen = [...story.seen, ...events.filter(event => event.era <= 2 && isEligible(event, { ...story, era: 2 }, city)).map(event => event.id)]
     expect(pickEvent(events, story, city, () => 0)?.era ?? 9).toBeGreaterThan(1)
   })
 

@@ -21,7 +21,7 @@ export function nextCategory(current: BuildCategory | null): BuildCategory | nul
 }
 
 export const TOOL_BUTTONS = [
-  ['view', '☞', 'Contempler (Échap)'],
+  ['view', '☞', 'Contempler : cliquer un bâtiment pour sa fiche (Échap)'],
   ['upgrade', '⇧', 'Améliorer un bâtiment'],
   ['move', '✥', 'Déplacer un bâtiment'],
   ['repair', '⚒', 'Réparer un bâtiment usé'],

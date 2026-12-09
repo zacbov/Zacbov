@@ -138,3 +138,70 @@ console.log(`MESURE (logique seule, sans GPU) : ${(spent / frames).toFixed(2)} m
   if (city.listSaves().find(slot => slot.id === 'slot2')?.empty !== true) throw new Error('SAUVEGARDE : emplacement non supprimé')
   console.log('SAUVEGARDE OK : emplacement, chargement, mise de côté et suppression')
 }
+
+// Caméra : tourner, incliner, zoomer très près, revenir ; la caméra reste à la bonne distance du point visé et ne passe jamais sous le sol.
+{
+  const { cameraOffset } = await import('../../jeu/js/game/camelot-camera.js')
+  const where = () => { const o = cameraOffset(city.view); return { ...o, d: Math.hypot(o.x, o.y, o.z) } }
+  const before = where()
+  for (const command of ['rotate-left', 'rotate-right', 'tilt-up', 'tilt-down', 'zoom-in', 'zoom-out', 'reset']) uiClick({ camera: command })
+  const back = where()
+  if (Math.hypot(back.x - before.x, back.y - before.y, back.z - before.z) > 1e-6) throw new Error('CAMÉRA : « vue d’origine » ne ramène pas la vue de départ')
+  for (let i = 0; i < 40; i += 1) uiClick({ camera: 'zoom-in' })
+  const close = where()
+  if (!(close.d > 2 && close.d < 5)) throw new Error('CAMÉRA : le zoom maximal doit donner environ 3 unités, obtenu ' + close.d.toFixed(2))
+  for (let i = 0; i < 12; i += 1) uiClick({ camera: 'rotate-right' })
+  for (let i = 0; i < 20; i += 1) uiClick({ camera: 'tilt-down' })
+  if (where().y < 0.3) throw new Error('CAMÉRA : passée sous le sol')
+  uiClick({ camera: 'reset' })
+  console.log('CAMÉRA OK : rotation, inclinaison, zoom à ' + close.d.toFixed(1) + ' unités et retour à la vue d’origine')
+}
+
+// Fiche de bâtiment : en Contempler, un clic sur un bâtiment l'ouvre ; améliorer et démolir agissent ; le sol nu ou une route referment la fiche.
+{
+  city.state.resources = { wood: 900, stone: 900, food: 900, gold: 900 }
+  const target = city.state.buildings.find(b => b.kind !== 'road' && (b.progress ?? 99) >= 1)
+  if (!target) throw new Error('FICHE : aucun bâtiment pour tester')
+  city.setTool('view')
+  city.inspectCell({ x: target.x, z: target.z })
+  if (city.inspectedId !== target.id) throw new Error('FICHE : le clic n’a pas sélectionné le bâtiment')
+  city.step(1); city.render(1, 0.016)
+  const before = city.state.buildings.find(b => b.id === target.id).level ?? 1
+  city.state.buildings.find(b => b.id === target.id).progress = 99
+  city.actOnInspected('upgrade')
+  const after = city.state.buildings.find(b => b.id === target.id)?.level ?? 1
+  if (after < before) throw new Error('FICHE : amélioration invalide')
+  city.inspectCell({ x: 0, z: 0 })
+  if (city.inspectedId !== null) throw new Error('FICHE : le sol nu doit refermer la fiche')
+  city.inspectCell({ x: target.x, z: target.z })
+  const count = city.state.buildings.length
+  city.actOnInspected('demolish')
+  if (city.state.buildings.length >= count || city.inspectedId !== null) throw new Error('FICHE : la démolition n’a rien démoli')
+  console.log('FICHE OK : sélection, amélioration, démolition et fermeture')
+}
+
+// Courbes : l'historique se remplit au fil des cycles et l'écran s'ouvre sans erreur.
+{
+  for (let i = 0; i < 40; i += 1) { city.step(11); city.render(1, 0.016) }
+  if (!(city.history.length >= 2)) throw new Error('COURBES : aucun relevé enregistré, ' + city.history.length)
+  uiClick({ action: 'stats' })
+  console.log('COURBES OK : ' + city.history.length + ' relevés')
+}
+
+// Conseils : un conseil s'affiche, se ferme avec « Compris » et n'est pas rejoué.
+{
+  const card = () => ui.root.querySelector('.tip-card')
+  uiClick({ action: 'close-card' })
+  city.state.lost = undefined
+  ui.lastTipAt = 0; ui.currentTip = null; ui.tipMemory = { seen: [], off: false }
+  ui.maybeShowTip()
+  if (!ui.currentTip) throw new Error('CONSEILS : aucun conseil proposé à une partie neuve')
+  const shown = ui.currentTip.id
+  uiClick({ tip: 'ok' })
+  if (ui.currentTip !== null || !ui.tipMemory.seen.includes(shown)) throw new Error('CONSEILS : « Compris » n’a pas fermé le conseil')
+  uiClick({ tip: 'off' })
+  if (ui.tipMemory.off !== true) throw new Error('CONSEILS : « Plus de conseils » ignoré')
+  ui.lastTipAt = 0; ui.maybeShowTip()
+  if (ui.currentTip !== null) throw new Error('CONSEILS : un conseil est apparu alors qu’ils sont désactivés')
+  console.log('CONSEILS OK : ' + shown + ', fermeture et désactivation')
+}

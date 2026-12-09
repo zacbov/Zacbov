@@ -1,3 +1,4 @@
+import { PJM, PJ_IDS } from './plantes-json.js';
 import * as THREE from 'three/webgpu';
 import { vertexColor, positionLocal, time, vec3, sin, cos, float } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -347,6 +348,117 @@ function species(id,rnd,bag){const R=(a,b)=>a+(b-a)*rnd();
     const cv=curveOf(axis(1.2,.05,R(0,6),.4));stem(bag,cv,.0055,.0025,'#7a9a58','#a0b078',{sides:5,nodes:4,swell:.2});
     for(let i=0;i<3;i++){const p=cv.getPointAt(.18+.2*i);for(const sg of [0,Math.PI])pinnate(bag,p.x,p.y,p.z,i*1.1+sg,.45,.16*(1-.2*i),4,.3,fe,'#6a8a50','#5a7a45')}
     umbel(cv.getPointAt(1),12,.08,.035,8,'#f0c4d2','#fff0f4')}
+  // ---- sixième série : plantes de Plantes.json, par archétypes paramétrés (plantes-json.js : h, lc, fc, lt, ls, s…)
+  const PJA=PJM[id];
+  if(PJA){const h=PJA.h,[l0,l1]=PJA.lc,[f0,f1]=PJA.fc||['#e8e8e0','#ffffff'],ls=PJA.ls||.08,q=clamp(h/.6,.5,1.8),s=PJA.s,fs=PJA.fs,lt=PJA.lt||'ov';
+    const SHP={ov:pOv,la:pLanc,li:pLin,co:pCord},RAT={ov:.55,la:.28,li:.1,co:.85,lobe:.9,holly:.45};
+    const fe=(x,y,z,az,el,sc)=>leafAt(sheet({L:ls*.3*sc,W:ls*.07*sc,pf:pLanc,nu:4,nv:2,fold:.3,droop:.2,tooth:.3,nt:5,nl:3,c0:l0,c1:l1,cv:'#b8d898',cu:l1,seed:rnd()*9}),x,y,z,az,el,0,1);
+    const leafOf=(sc,x,y,z,a,e)=>{if(lt==='pin')return pinnate(bag,x,y,z,a,e,ls*sc,5,.3,fe,'#6a8a50','#5a7a45');
+      const L=ls*sc,lobed=lt==='lobe',holly=PJA.leaf==='holly';
+      return leafAt(sheet({L,W:L*(RAT[lt]||.5),pf:lobed?pCord:(SHP[lt]||pOv),nu:8,nv:5,fold:.25,droop:.25,nl:5,latv:.5,mott:.12,nz:24,tooth:lobed?.8:holly?.9:(PJA.tooth||0),nt:lobed?5:holly?9:9,c0:l0,c1:l1,cv:'#b8d898',cu:l1,under:.4,seed:rnd()*9}),x,y,z,a,e,0,1)};
+    const stm=(H,lean,az,r0,r1,c0='#7a9a58',c1='#a0b078',nodes=5)=>{const cv=curveOf(axis(H,lean,az,.5));stem(bag,cv,r0,r1,c0,c1,{sides:5,nodes,swell:.15});return cv};
+    const ball=(c,r,n,c0_,c1_,dr)=>{for(let i=0;i<n;i++){const y=1-2*(i+.5)/n,rr=Math.sqrt(1-y*y),a=i*2.39996;bag.petal.push(at(dome(dr,dr*1.1,c0_,c1_,rnd()*9),c.x+Math.cos(a)*rr*r,c.y+y*r*.9,c.z+Math.sin(a)*rr*r))}};
+    const umb=(c,R0,rays,nf,a0,a1,hh)=>{for(let r=0;r<rays;r++){const a=r*PHI,rr=R0*(.55+.45*((r%3)/2)),ex=c.x+Math.sin(a)*rr,ez=c.z+Math.cos(a)*rr,ey=c.y+hh-Math.pow(rr/R0,2)*hh*.5;
+      stem(bag,curveOf([[c.x,c.y,c.z],[(c.x+ex)/2,c.y+hh*.6,(c.z+ez)/2],[ex,ey,ez]]),.0012+R0*.004,.0006+R0*.002,'#9aaa7a','#b8c898',{sides:4,n:5});
+      for(let f=0;f<nf;f++){const b=f*PHI,rf=R0*.2*Math.sqrt(f/nf);bag.petal.push(at(dome(R0*.04+.002,R0*.04+.002,a0,a1,rnd()*9),ex+Math.sin(b)*rf,ey+.004,ez+Math.cos(b)*rf))}}};
+    const A=PJA.a,pl=(x,y,z,a,sz,n=5,el=.45)=>petals(n,x,y,z,a,sz,sz*.55,f0,f1,f0,el);
+    if(A==='lami'){const n=s==='wool'?3:4;
+      if(s==='wool'||PJA.wool)rosette(8,(x,y,z,a)=>leafOf(R(.8,1.1),x,y,z,a,R(.3,.6)));
+      for(let k=0;k<n;k++){const cv=stm(h*R(.85,1.05),.1,k*2.1+R(0,1),.0034*q,.0017*q,'#6a8a58','#a0b078',6);
+        if(s!=='wool')for(let i=0;i<6;i++){const t=.1+.6*i/5,p=cv.getPointAt(t);for(const sg of [0,Math.PI])leafOf(1-.4*t,p.x,p.y,p.z,i*1.57+k+sg,.45)}
+        const wh=(t,m,rr)=>{const p=cv.getPointAt(t);for(let w=0;w<m;w++){const a=w*TAU/m+t*9;bag.petal.push(at(dome(.0035*q,.004*q,f0,f1,rnd()*9),p.x+Math.sin(a)*rr,p.y,p.z+Math.cos(a)*rr))}};
+        if(s==='spike')for(let j=0;j<7;j++)wh(.62+.38*j/6,6,.007*q);
+        else if(s==='head'){const p=cv.getPointAt(1);for(let w=0;w<16;w++){const a=w*PHI;bag.petal.push(at(dome(.004*q,.005*q,f0,f1,rnd()*9),p.x+Math.sin(a)*.012*q*Math.sqrt(w/16),p.y+.004*q*(1-w/20),p.z+Math.cos(a)*.012*q*Math.sqrt(w/16)))}}
+        else for(const t of [.5,.66,.82,.97])wh(t,8,.012*q)}}
+    else if(A==='tapis'){const r0=PJA.r||.1+h,small=PJA.leaf==='small'||PJA.leaf==='narrow'||!PJA.leaf;
+      for(let k=0;k<14;k++){const a=k*PHI,L=r0*R(.7,1.2),pts=[[0,.004,0],[Math.sin(a)*L*.4,.01+h*.4,Math.cos(a)*L*.4],[Math.sin(a)*L*.8,.012+h*.6,Math.cos(a)*L*.8],[Math.sin(a)*L,.008+h*.5,Math.cos(a)*L]],cv=curveOf(pts);
+        stem(bag,cv,.0012,.0006,'#7a6a50','#8a9a58',{sides:4,n:8});
+        for(let i=0;i<6;i++){const p=cv.getPointAt(.15+.85*i/5);for(const sg of [0,Math.PI])leafAt(sheet({L:PJA.leaf==='narrow'?.02:.011,W:PJA.leaf==='narrow'?.003:.006,pf:pOv,nu:4,nv:3,fold:.3,droop:.2,nl:1,c0:l0,c1:l1,cv:l1,cu:l1,seed:rnd()*9}),p.x,p.y,p.z,a+sg+i*.5,.5,0,1)}
+        const e=cv.getPointAt(1);bag.petal.push(PJA.berry&&k%2?at(berry(.0035,PJA.berry,PJA.berry),e.x,e.y-.003,e.z):at(dome(.004,.0045,f0,f1,rnd()*9),e.x,e.y,e.z))}}
+    else if(A==='allium'){const nl=PJA.leaf==='flat'?5:7;
+      for(let i=0;i<nl;i++){const a=i*PHI;leafAt(sheet({L:h*R(.6,.95),W:PJA.leaf==='flat'?.012:.006,pf:pLin,nu:10,nv:2,fold:.5,droop:.4,par:3,nl:1,c0:l0,c1:l1,cv:l1,cu:l1,under:.3,seed:rnd()*9}),Math.sin(a)*.006,.004,Math.cos(a)*.006,a,R(.9,1.3),0,1)}
+      for(let k=0;k<(h<.4?3:2);k++){const cv=stm(h*R(.85,1.05),.08,k*2.4,.0025,.0016,'#7a9a58','#a0b078',3),c=cv.getPointAt(1),r=PJA.ball||.03;
+        bag.petal.push(at(dome(.004,.006,'#9aa878','#b8c098',rnd()*9),c.x,c.y-.008,c.z));ball(new THREE.Vector3(c.x,c.y+r*.9,c.z),r,70,f0,f1,.0032)}}
+    else if(A==='bulbe'){const nl=s==='crocus'?5:6;
+      for(let i=0;i<nl;i++){const a=i*PHI;leafAt(sheet({L:s==='crocus'?.12:h*R(.35,.6),W:s==='crocus'?.004:.014,pf:pLin,nu:10,nv:2,fold:.5,droop:.5,par:3,nl:1,c0:l0,c1:l1,cv:l1,cu:l1,under:.3,seed:rnd()*9}),Math.sin(a)*.008,.004,Math.cos(a)*.008,a,R(.8,1.2),0,1)}
+      if(s==='crocus')for(let k=0;k<3;k++){const a=k*2.1,x=Math.sin(a)*.012,z=Math.cos(a)*.012;stem(bag,curveOf([[x,.002,z],[x,.05,z],[x,.09,z]]),.0018,.0012,'#e8f0d8','#d8e8c8',{sides:4,n:6});petals(6,x,.09,z,a,.032,.012,f0,f1,'#5a2a8a',.9);tuft(x,.092,z,3,'#e83a18','#f06a30',.02,.6,.0007)}
+      else{const cv=stm(h,.06,R(0,6),.004*q,.0022*q,'#8aa868','#a8bc80',4),top=s==='spike'?.5:s==='star'?.9:.55,n=s==='spike'?60:s==='star'?6:12;
+        for(let j=0;j<n;j++){const t=1-top+top*j/n,p=cv.getPointAt(t),a=j*PHI,rr=.01*q;
+          if(s==='spike')bag.petal.push(at(dome(.0045,.005,f0,f1,rnd()*9),p.x+Math.sin(a)*.008,p.y,p.z+Math.cos(a)*.008));else pl(p.x+Math.sin(a)*rr,p.y,p.z+Math.cos(a)*rr,a,s==='star'?.016:.022,6,.7)}}}
+    else if(A==='ombelle'){const sz=PJA.size||.08;
+      for(let i=0;i<5;i++){const a=i*PHI;leafOf(R(.85,1.1),Math.sin(a)*.02,.02,Math.cos(a)*.02,a,R(.5,.9))}
+      const cv=stm(h,.05,R(0,6),.006*q,.0028*q,'#8aaa68','#aab882',5);
+      for(let i=0;i<3;i++){const p=cv.getPointAt(.25+.18*i);leafOf(1-.2*i,p.x,p.y,p.z,i*2.1,.6)}
+      for(let b=0;b<3;b++){const t=.55+.1*b,p=cv.getPointAt(t),a=b*2.1+1,e=[p.x+Math.sin(a)*sz*1.2,p.y+h*.1,p.z+Math.cos(a)*sz*1.2],g=curveOf([[p.x,p.y,p.z],[(p.x+e[0])/2,p.y+h*.12,(p.z+e[2])/2],e]);stem(bag,g,.003*q,.0016*q,'#8aaa68','#aab882',{sides:4,n:8});umb(new THREE.Vector3(...e),sz*.55,10,8,f0,f1,sz*.2)}
+      umb(cv.getPointAt(1),sz,16,12,f0,f1,sz*.35)}
+    else if(A==='compo'){
+      rosette(6,(x,y,z,a)=>leafOf(R(.8,1.1),x,y,z,a,R(.3,.65)));
+      if(s==='petasites'){for(let i=0;i<4;i++){const a=i*PHI*1.3,x=Math.sin(a)*.1,z=Math.cos(a)*.1,t=stem(bag,curveOf([[x,.01,z],[x,h*.5,z],[x,h*.85,z]]),.004,.003,'#8aa868','#a0b078',{sides:5,n:8});
+          leafAt(sheet({L:.25,W:.23,pf:pCord,nu:10,nv:6,fold:.1,droop:.3,tooth:.3,nt:14,nl:8,latv:.4,mott:.1,nz:20,c0:l0,c1:l1,cv:'#b8d898',cu:'#c8d4b8',under:.6,seed:rnd()*9}),x,h*.85,z,a,-.15,0,1)}
+        const cv=stm(h*.55,.05,1,.007,.005,'#8a6a60','#a08878',3);for(let j=0;j<16;j++){const p=cv.getPointAt(.4+.6*j/16),a=j*PHI;ball(new THREE.Vector3(p.x+Math.sin(a)*.015,p.y,p.z+Math.cos(a)*.015),.01,10,f0,f1,.003)}}
+      else for(let k=0;k<4;k++){const cv=stm(h*R(.7,1.05),.2,k*1.6,.003*q,.0016*q,'#7a9a58','#a0b070',4);
+        for(let i=0;i<4;i++){const p=cv.getPointAt(.15+.5*i/3);leafOf(.8*(1-.3*i/4),p.x,p.y,p.z,i*PHI+k,.4)}
+        const c=cv.getPointAt(1);
+        if(s==='daisy'){bag.petal.push(at(dome(.01,.008,'#d8a010','#f8d838',rnd()*9),c.x,c.y,c.z));for(let m=0;m<22;m++)petalAt(sheet({L:.026,W:.0045,pf:pLanc,nu:4,nv:2,fold:.2,droop:.4,c0:f0,c1:f1,cv:f0,nl:1}),c.x,c.y+.002,c.z,m*TAU/22,.2,0,1)}
+        else if(s==='button'){for(let m=0;m<10;m++){const a=m*PHI,rr=.02*Math.sqrt(m/10),e=[c.x+Math.sin(a)*rr,c.y+.01,c.z+Math.cos(a)*rr];stem(bag,curveOf([[c.x,c.y-.01,c.z],e]),.0008,.0006,'#8aa868','#a0b078',{sides:3,n:3});bag.petal.push(at(dome(.0055,.005,f0,f1,rnd()*9),e[0],e[1],e[2]))}}
+        else if(s==='thistle'){bag.petal.push(at(dome(.013,.012,'#6a8a50','#8aa868',rnd()*9),c.x,c.y-.008,c.z));tuft(c.x,c.y+.004,c.z,60,f0,f1,.03,.9,.0007)}
+        else{for(let m=0;m<8;m++){const p=cv.getPointAt(.55+.45*m/7),a=m*PHI;stem(bag,curveOf([[p.x,p.y,p.z],[p.x+Math.sin(a)*.025,p.y+.01,p.z+Math.cos(a)*.025],[p.x+Math.sin(a)*.045,p.y-.004,p.z+Math.cos(a)*.045]]),.0009,.0006,'#8aa060','#a0b078',{sides:3,n:5});for(let j=0;j<3;j++)bag.petal.push(at(dome(.0035,.0035,f0,f1,rnd()*9),p.x+Math.sin(a)*(.02+.012*j),p.y+.002-.003*j,p.z+Math.cos(a)*(.02+.012*j)))}}}}
+    else if(A==='arbuste'){const ns=PJA.leaf==='none'?9:4,rad=.012*Math.sqrt(h);
+      for(let k=0;k<ns;k++){const cv=curveOf(axis(h*R(.7,1),.25,k*PHI*1.7,.5));stem(bag,cv,rad,rad*.35,'#6a5040','#8a7058',{sides:5,nodes:4,swell:.1});
+        if(PJA.leaf==='none'){for(let i=0;i<10;i++){const p=cv.getPointAt(.15+.85*i/9);stem(bag,curveOf([[p.x,p.y,p.z],[p.x+Math.sin(i+k)*.05,p.y+.05,p.z+Math.cos(i+k)*.05]]),.0018,.001,'#5a8a40','#98c068',{sides:3,n:4})}continue}
+        for(let b=0;b<3;b++){const t0=.4+.22*b,p=cv.getPointAt(t0),a=k*2.1+b*2.2,Lb=h*.28,e=[p.x+Math.sin(a)*Lb,p.y+Lb*.35,p.z+Math.cos(a)*Lb],g=curveOf([[p.x,p.y,p.z],[(p.x+e[0])/2,p.y+Lb*.3,(p.z+e[2])/2],e]);
+          stem(bag,g,rad*.4,rad*.15,'#7a6048','#8a7a58',{sides:4,n:8});
+          const nL=lt==='pin'?6:12;for(let i=0;i<nL;i++){const u=g.getPointAt(.1+.9*i/(nL-1));if(PJA.leaf==='needle')tuft(u.x,u.y,u.z,12,l0,l1,.05,.4,.0007);else leafOf((.9+.3*(i%2))*1.6,u.x,u.y,u.z,i*PHI+k,.5)}
+          const e2=g.getPointAt(1);
+          if(fs==='bell')for(let j=0;j<3;j++){bag.petal.push(at(bellG(.014,.0055,f0,f1),e2.x+Math.sin(j*PHI)*.012,e2.y-.003*j,e2.z+Math.cos(j*PHI)*.012,j*PHI,1,Math.PI*.8))}
+          else if(fs==='cluster'){ball(new THREE.Vector3(e2.x,e2.y+.012,e2.z),.012,6,f0,f1,.0045)}
+          else if(fs==='umbel')ball(new THREE.Vector3(e2.x,e2.y+.02,e2.z),.03,12,f0,f1,.0085);
+          else if(fs==='star')pl(e2.x,e2.y,e2.z,a,.014,5,.4);
+          else if(fs==='cup')pl(e2.x,e2.y+.01,e2.z,a,.03,5,.6);
+          if(PJA.berry)for(let j=0;j<4;j++){const u=g.getPointAt(.4+.18*j);bag.petal.push(at(berry(.0065,PJA.berry,PJA.berry),u.x+Math.sin(j*2)*.006,u.y-.012,u.z+Math.cos(j*2)*.006))}}}}
+    else if(A==='arbre'){const H=h,rad=.022*Math.sqrt(H),conifer=PJA.leaf==='needle';
+      const cv=curveOf(axis(H*(conifer?.95:.6),.05,R(0,6),.5));stem(bag,cv,rad,rad*(conifer?.2:.5),'#5a4a3a','#7a6a58',{sides:6,nodes:5,swell:.15});
+      if(conifer){for(let i=0;i<12;i++){const t=.12+.88*i/11,p=cv.getPointAt(t),rr=H*.3*(1-t*.88);for(let b=0;b<9;b++){const a=b*TAU/9+i*.7,ex=p.x+Math.sin(a)*rr,ez=p.z+Math.cos(a)*rr,ey=p.y-rr*.22;
+          stem(bag,curveOf([[p.x,p.y,p.z],[(p.x+ex)/2,p.y+.01,(p.z+ez)/2],[ex,ey,ez]]),rad*.18,rad*.06,'#5a4a3a','#6a5a48',{sides:3,n:4});tuft(ex,ey,ez,30,l0,l1,rr*.45+.06,.15,.0009);tuft((p.x+ex)/2,p.y-rr*.08,(p.z+ez)/2,22,l0,l1,rr*.38+.05,.2,.0009);tuft(p.x+(ex-p.x)*.2,p.y,p.z+(ez-p.z)*.2,12,l0,l1,rr*.25+.04,.3,.0009)}}}
+      else for(let b=0;b<7;b++){const t=.5+.5*b/6,p=cv.getPointAt(t),a=b*PHI*1.7,Lb=H*.32*(1.1-.5*t),e=[p.x+Math.sin(a)*Lb,p.y+Lb*.3,p.z+Math.cos(a)*Lb],g=curveOf([[p.x,p.y,p.z],[(p.x+e[0])/2,p.y+Lb*.25,(p.z+e[2])/2],e]);
+        stem(bag,g,rad*.45,rad*.14,'#6a5a48','#8a7a60',{sides:4,n:8});
+        const nL=lt==='pin'?8:16;for(let i=0;i<nL;i++){const u=g.getPointAt(.15+.85*i/(nL-1));leafOf((1+.25*(i%2))*(lt==='pin'?1.7:1.4),u.x,u.y,u.z,i*PHI+b,.5)}
+        if(PJA.berry)for(let j=0;j<3;j++){const u=g.getPointAt(.5+.15*j);bag.petal.push(at(berry(.008,PJA.berry,PJA.berry),u.x,u.y-.014,u.z))}}}
+    else if(A==='fougere'){
+      if(s==='prele'){for(let i=0;i<10;i++){const a=i*PHI,cv=curveOf(axis(h*R(.6,1),.05,a,.3));stem(bag,cv,.0025,.0015,'#7a9a58','#a0b878',{sides:6,nodes:9,swell:.35});
+          for(let j=1;j<9;j++){const p=cv.getPointAt(j/9);for(let w=0;w<6;w++){const aa=w*TAU/6;stem(bag,curveOf([[p.x,p.y,p.z],[p.x+Math.sin(aa)*.03*(1-j/10),p.y+.006,p.z+Math.cos(aa)*.03*(1-j/10)]]),.0007,.0004,'#7a9a58','#98b068',{sides:3,n:3})}}}}
+      else for(let i=0;i<8;i++){const a=i*PHI,ll=h*R(.8,1.1);
+        if(s==='tongue')leafAt(sheet({L:ll,W:ll*.13,pf:pLanc,nu:12,nv:3,fold:.3,droop:.5,nl:1,c0:l0,c1:l1,cv:l1,cu:l1,under:.3,seed:rnd()*9}),Math.sin(a)*.01,.01,Math.cos(a)*.01,a,R(.7,1),0,1);
+        else pinnate(bag,Math.sin(a)*.01,.01,Math.cos(a)*.01,a,R(.7,1.1),ll,9,.35,fe,'#4a6a3a','#5a7a45')}}
+    else if(A==='coussin'){const r=.06+h;for(let i=0;i<130;i++){const a=i*2.39996,rr=r*Math.sqrt(i/130),hh=(h+.01)*(1-.5*Math.pow(rr/r,2));
+        leafAt(sheet({L:hh*R(.8,1.2),W:.004,pf:pLin,nu:3,nv:1,fold:.4,droop:.3,nl:1,c0:l0,c1:l1,cv:l1,cu:l1,seed:rnd()*9}),Math.sin(a)*rr,.002,Math.cos(a)*rr,a,R(1,1.4),0,1)}}
+    else if(A==='herbe'){for(let i=0;i<34;i++){const a=i*PHI;leafAt(sheet({L:h*R(.5,1.1),W:.006,pf:pLin,nu:10,nv:2,fold:.4,droop:.55,par:3,nl:1,c0:l0,c1:l1,cv:l1,cu:l1,under:.3,seed:rnd()*9}),Math.sin(a)*.012,.005,Math.cos(a)*.012,a,R(.7,1.2),0,1)}
+      for(let n=0;n<6;n++){const cv=stm(h*R(.8,1.1),.2,n*PHI,.0012,.0008,'#8aa860','#c8c890',3),c=cv.getPointAt(1);
+        if(s==='umbel')for(let r=0;r<7;r++){const a=r*PHI;stem(bag,curveOf([[c.x,c.y,c.z],[c.x+Math.sin(a)*.02,c.y+.02,c.z+Math.cos(a)*.02],[c.x+Math.sin(a)*.045,c.y+.01,c.z+Math.cos(a)*.045]]),.0007,.0005,'#a08850','#c8a060',{sides:3,n:5});bag.petal.push(at(dome(.003,.012,'#a8782a','#c89a48',rnd()*9),c.x+Math.sin(a)*.045,c.y+.01,c.z+Math.cos(a)*.045))}
+        else tuft(c.x,c.y,c.z,36,'#d8d0a0','#b8b080',.04,1.2,.0004)}}
+    else if(A==='liane'){const cv=vine(h,5,.04,'#6a8a50','#7a9a58');
+      for(let i=0;i<38;i++){const p=cv.getPointAt(.06+.94*i/37);leafOf(1.35*(1-.35*(i/37)),p.x,p.y,p.z,i*2.4,.4)}
+      for(let i=0;i<5;i++){const p=cv.getPointAt(.45+.1*i),a=i*2.4;
+        if(s==='passion'){const x=p.x+Math.sin(a)*.03,z=p.z+Math.cos(a)*.03;petals(10,x,p.y,z,a,.035,.012,'#f4f0f8','#ffffff','#d8d0e8',.15);tuft(x,p.y+.003,z,26,'#4a2a98','#a888e0',.02,.7,.0006)}
+        else if(s==='grape')for(let j=0;j<40;j++){const b=j*PHI,hh=j/40;bag.petal.push(at(berry(.006*(1-.4*hh),f0,f1),p.x+Math.sin(b)*.02*(1-hh*.6),p.y-.01-hh*.12,p.z+Math.cos(b)*.02*(1-hh*.6)))}
+        else if(s==='gloriosa')petals(6,p.x,p.y,p.z,a,.05,.012,f0,f1,f0,1.3)}}
+    else{ // vivace
+      const nr=s==='bract'||s==='bells'?7:5;
+      if(s!=='spathe'&&s!=='umbrella')rosette(nr,(x,y,z,a)=>leafOf(R(.8,1.15),x,y,z,a,R(.35,.7)));
+      if(s==='umbrella'){const cv=stm(h*.6,.05,0,.003,.002,'#8a8a60','#a09878',3),c=cv.getPointAt(1);for(const sg of [1,-1])leafAt(sheet({L:ls*1.2,W:ls*1.1,pf:pCord,nu:9,nv:6,fold:.1,droop:.3,tooth:.9,nt:6,nl:7,latv:.4,mott:.12,c0:l0,c1:l1,cv:'#b8d898',cu:l1,seed:rnd()*9}),c.x,c.y,c.z,sg>0?0:Math.PI,-.1,0,1);bag.petal.push(at(bellG(.02,.012,f0,f1),c.x,c.y-.012,c.z,0,1,Math.PI*.85))}
+      else if(s==='spathe'){const cv=stm(h,.03,0,.012,.008,'#7a5a58','#a08878',4),c=cv.getPointAt(1);
+        leafAt(sheet({L:ls*1.6,W:ls*.55,pf:pLanc,nu:10,nv:5,fold:.5,droop:.1,c0:f0,c1:f1,cv:'#6a2a58',nl:3,seed:1}),c.x,c.y-.2*h,c.z,0,.9,0,1);stem(bag,curveOf([[c.x,c.y-.15*h,c.z],[c.x,c.y+.05*h,c.z]]),.01,.004,'#2a1018','#4a1a2a',{sides:6,n:6});
+        for(let i=0;i<4;i++){const a=i*PHI,p=cv.getPointAt(.15+.2*i);leafOf(1-.2*i,p.x,p.y,p.z,a,.4)}}
+      else for(let k=0;k<(s==='bells'||s==='spike'||s==='panicle'?2:3);k++){const cv=stm(h*R(.85,1.05),.12,k*2.2+R(0,1),.004*q,.002*q,'#7a9a58','#a0b078',5);
+        for(let i=0;i<5;i++){const p=cv.getPointAt(.12+.5*i/4);leafOf(.7*(1-.3*i/5),p.x,p.y,p.z,i*PHI+k,.45)}
+        const top=cv.getPointAt(1);
+        if(s==='bells')for(let j=0;j<10;j++){const p=cv.getPointAt(.55+.45*j/9);bag.petal.push(at(bellG(.022,.008,f0,f1,'#6a3a28'),p.x+Math.sin(k)*.008,p.y,p.z+Math.cos(k)*.008,k+j*.4,1,Math.PI*.8))}
+        else if(s==='spike')for(let j=0;j<36;j++){const p=cv.getPointAt(.6+.4*j/36),a=j*PHI;pl(p.x+Math.sin(a)*.008,p.y,p.z+Math.cos(a)*.008,a,.014,5,.5)}
+        else if(s==='raceme')for(let j=0;j<14;j++){const p=cv.getPointAt(.55+.45*j/14),a=j*PHI,e=[p.x+Math.sin(a)*.025,p.y+.008,p.z+Math.cos(a)*.025];stem(bag,curveOf([[p.x,p.y,p.z],e]),.0008,.0006,'#a0aa80','#b8c098',{sides:3,n:3});if(PJA.berry&&j%2)bag.petal.push(at(berry(.005,PJA.berry,PJA.berry),e[0],e[1],e[2]));else pl(e[0],e[1],e[2],a,.012,5,.5)}
+        else if(s==='panicle')for(let j=0;j<7;j++){const p=cv.getPointAt(.5+.5*j/7),a=j*PHI;stem(bag,curveOf([[p.x,p.y,p.z],[p.x+Math.sin(a)*.04,p.y+.03,p.z+Math.cos(a)*.04]]),.0012,.0008,'#8a7058','#a08868',{sides:3,n:4});for(let m=0;m<6;m++)bag.petal.push(at(dome(.004,.004,f0,f1,rnd()*9),p.x+Math.sin(a)*(.01+.007*m),p.y+.007*m,p.z+Math.cos(a)*(.01+.007*m)))}
+        else if(s==='cup')for(let j=0;j<3;j++){const p=cv.getPointAt(.78+.11*j),a=j*2.1;pl(p.x+Math.sin(a)*.02,p.y,p.z+Math.cos(a)*.02,a,.02,5,.55);tuft(p.x+Math.sin(a)*.02,p.y+.003,p.z+Math.cos(a)*.02,10,'#e8c010','#f8e460',.008,.8,.0004)}
+        else if(s==='bract')for(let j=0;j<6;j++){const p=cv.getPointAt(.7+.3*j/5),a=j*PHI;for(const sg of [0,Math.PI])leafAt(sheet({L:.03,W:.022,pf:pOv,nu:5,nv:4,fold:.2,droop:.2,c0:f0,c1:f1,cv:f1,cu:f1,nl:2,seed:rnd()*9}),p.x,p.y,p.z,a+sg,.7,0,1);bag.petal.push(at(dome(.004,.004,'#d8c820','#f0e060',rnd()*9),p.x+Math.sin(a)*.004,p.y+.006,p.z+Math.cos(a)*.004))}
+        else if(s==='cone'){bag.petal.push(at(lathe([[.0005,0],[.012,.006],[.014,.03],[.008,.05],[.0005,.058]],8,info=>{const m=.8+.4*noise3(info.x*400,info.y*400,info.z*400),c2=mix3(rgb(f0),rgb('#a83028'),clamp(info.y*14,0,1));return[c2[0]*m,c2[1]*m,c2[2]*m]}),top.x,top.y-.02,top.z))}}}}
 }
 
 export async function createHerbs(night,sssNode,own,tick){
@@ -356,6 +468,6 @@ export async function createHerbs(night,sssNode,own,tick){
   own.push(leafM,petalM,stemM);
   const make=(id,seed)=>{const bag={leaf:[],stem:[],petal:[]};species(id,mulberry32(seed),bag);const g=new THREE.Group();
     for(const [k,m] of [['leaf',leafM],['stem',stemM],['petal',petalM]])if(bag[k].length)g.add(new THREE.Mesh(mergeGeometries(bag[k]),m));return g};
-  const ids=['achillee','napel','lycoctonum','actee','thym','romarin','florence','dalmatie','pelargonium','viperine','rhubarbe','scille','aloes','marrube','rhodiole','sanguinaire','hydraste','piment','crotalaire','astragale','gelsemium','kalmia','noisetier','manioc','mimosa','hordeum','arabette','paturin','mercuriale','heliotrope','tribule','lycopode','lichen','schisandra','vanille','digitale','lavande','coquelicot','bleuet','tournesol','angelique','fenouil','prele','fougere','bourrache','echinacee','molene','pissenlit','chardon','roseau','saule','nenuphar','massette','camomille','menthe','sauge','ortie','plantain','millepertuis','souci','belladone','consoude','valeriane'],out={};
-  for(let i=0;i<ids.length;i++){const id=ids[i];out[id]=[make(id,100+id.length*13),make(id,900+id.length*29)];if(tick)await tick(id,i+1,ids.length)}
+  const ids=['achillee','napel','lycoctonum','actee','thym','romarin','florence','dalmatie','pelargonium','viperine','rhubarbe','scille','aloes','marrube','rhodiole','sanguinaire','hydraste','piment','crotalaire','astragale','gelsemium','kalmia','noisetier','manioc','mimosa','hordeum','arabette','paturin','mercuriale','heliotrope','tribule','lycopode','lichen','schisandra','vanille','digitale','lavande','coquelicot','bleuet','tournesol','angelique','fenouil','prele','fougere','bourrache','echinacee','molene','pissenlit','chardon','roseau','saule','nenuphar','massette','camomille','menthe','sauge','ortie','plantain','millepertuis','souci','belladone','consoude','valeriane',...PJ_IDS],out={};
+  for(let i=0;i<ids.length;i++){const id=ids[i];out[id]=PJM[id]?[make(id,100+id.length*13)]:[make(id,100+id.length*13),make(id,900+id.length*29)];if(tick)await tick(id,i+1,ids.length)}
   return out}

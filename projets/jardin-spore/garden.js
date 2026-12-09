@@ -6,6 +6,7 @@ import { createHerbs } from './vegetal.js';
 import { BEDS, EXTRAS, ROUTE } from './layout.js';
 import { FICHES } from './fiches.js';
 import { createMouse } from './souris.js';
+import { PJM } from './plantes-json.js';
 import { Tree } from './eztree/index.js';   // EZ-Tree (MIT, Daniel Greenheck) : arbres procéduraux avec écorce et feuilles texturées
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -40,7 +41,8 @@ export async function createGarden(materials,onStep){
   const MUSH=['amanita','coprinus','morchella','inocybe','ganoderma','lycoperdon'],SM=.22,SP=5.5;
   for(const k of MUSH)tpl[k]=[esp[k]];
   for(const id of Object.keys(tpl))tpl[id].forEach(o=>{o.userData.pid=id;o.userData.h0=new THREE.Box3().setFromObject(o).max.y});
-  const scaleOf=id=>MUSH.includes(id)?SM:SP;
+  // Les plantes de Plantes.json plus hautes que 1,6 m (arbustes, lianes, grandes ombellifères) sont montrées en jeunes sujets : les carrés ne font que 12 unités de large.
+  const scaleOf=id=>MUSH.includes(id)?SM:SP*(PJM[id]?Math.min(1,1.6/PJM[id].h):1);
   // ---- Jardinet : carrés de culture (plan dans layout.js) bordés de planches, avec terre, panneau et plantes en deux rangs
   // (hautes au fond, basses devant). 1 m = SP unités pour les plantes, SM pour les champignons (en cm).
   const wood=new THREE.MeshStandardNodeMaterial({color:'#6a4a30',roughness:.85}),soil=new THREE.MeshStandardNodeMaterial({color:'#2a1a10',roughness:.97});own.push(wood,soil);

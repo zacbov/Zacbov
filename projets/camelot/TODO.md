@@ -39,3 +39,16 @@
 - [x] Campagne allongée : plus d'écran de victoire au donjon, objectifs par chapitre (bâtiments, habitants) et temps de maturation ; fin du règne au plus tôt après 90 min à vitesse ×1 ; un événement toutes les 36 s
 - [x] Sauvegardes : 3 emplacements, autosauvegarde en deux exemplaires toutes les 2 min et à chaque chapitre, export et import de fichier, chargement qui met la partie en cours de côté
 - [ ] Milieu de partie : plus de dépenses utiles (bâtiments chers, améliorations, assauts plus nombreux), les réserves saturent pendant l'attente ; à ajuster avec un vrai joueur
+- [x] Histoire étoffée : 53 nouveaux épisodes (153 au total), répartis sur les cinq chapitres
+- [ ] Simulateur : les robots ne finissent plus la partie (cité trop pleine, pierre épuisée, hall et taverne manqués) ; à corriger pour remesurer la fin du règne avec les 153 épisodes
+- [ ] Pierre : les carrières épuisent leurs gisements sur une partie de 90 minutes ; à tester avec un vrai joueur (achat au marché possible)
+- [x] Vue 3D orbitale : rotation, inclinaison, zoom jusqu'au gros plan, gestes tactiles, boutons et raccourcis — à valider sur navigateur : sensibilité de la souris, sens de rotation, gestes à deux doigts, qualité des modèles en gros plan
+- [ ] Gros plan : ombres du soleil (cadre fixe de 28 unités) et détails des modèles à vérifier de très près ; ajouter si besoin un niveau de détail
+- [x] Fiche de bâtiment en mode Contempler : production, rendement, entretien, gisement, actions — à valider sur navigateur : position du panneau, lisibilité sur téléphone, surbrillance du bâtiment sélectionné (absente)
+- [ ] Pistes « citybuilder AAA » restantes : courbes d'économie (historique des réserves), didacticiel guidé, surbrillance des bâtiments sélectionnés, musique et sons, bâtiments et dépenses de milieu de partie
+- [x] Courbes du royaume et anneau de sélection — à valider sur navigateur : lisibilité des courbes, couleur et pulsation de l'anneau
+- [ ] Courbes : l'historique n'est pas dans les sauvegardes nommées (il repart à zéro au chargement)
+- [x] Cinq niveaux d'amélioration (donjon exigé au 4, cathédrale au 5) comme dépense de milieu de partie — à valider avec un vrai joueur : la production ×3 au niveau 5 ne rend-elle pas la partie trop facile ?
+- [ ] Simulateur : apprendre aux robots à améliorer leurs bâtiments pour mesurer l'effet sur l'équilibre
+- [x] Conseils contextuels (14) avec « Compris » et « Plus de conseils » — à valider sur navigateur : moment d'apparition, position sur téléphone, ton des textes
+- [ ] Musique et sons : le jeu est muet ; piste procédurale (WebAudio : vent, oiseaux, cloches, bruits de chantier et de bataille) avec bouton muet

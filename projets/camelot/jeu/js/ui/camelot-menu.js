@@ -55,7 +55,7 @@ export const TOOL_BUTTONS = [
     [
         'view',
         '☞',
-        'Contempler (Échap)'
+        'Contempler : cliquer un bâtiment pour sa fiche (Échap)'
     ],
     [
         'upgrade',

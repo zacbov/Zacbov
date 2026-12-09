@@ -45,7 +45,7 @@ describe('chantiers, logistique et gestion', () => {
     produceResources(up.state)
     expect(up.state.resources.food).toBe(54)
     const second = upgradeBuilding(up.state, farm.id)
-    expect(upgradeBuilding(second.state, farm.id)).toMatchObject({ ok: false, reason: 'max' })
+    expect(upgradeBuilding(second.state, farm.id)).toMatchObject({ ok: false, reason: 'locked' })
     const gone = demolishBuilding(up.state, farm.id)
     expect(gone.ok).toBe(true)
     expect(gone.state.buildings.some(building => building.id === farm.id)).toBe(false)

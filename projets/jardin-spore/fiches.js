@@ -553,3 +553,7 @@ export const FICHES={
 "usage": "Extrait ou tisane de racine pour la nervosité et les troubles légers du sommeil, en cure de quelques semaines. Peut provoquer somnolence ; prudence avec les sédatifs, l'alcool et la conduite."
 }
 };
+
+// Fiches des plantes de Plantes.json (générées par scripts/build_plantes_json.py)
+import { FICHES_JSON } from './fiches-json.js';
+Object.assign(FICHES, FICHES_JSON);

@@ -1,8 +1,9 @@
 /* Instruments des gestes, dessinés en code (taille réelle, mètres). Axe principal le long de x sauf indication. */
 import { THREE, V3 } from './kit3d.js';
 
-const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.05, ...o });
-const Verre = (o = {}) => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0.0, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, ...o });
+/* plastiques et métaux : vernis léger (reflets nets du studio), sauf matières mates (roughness ≥ 0,8 : bois, coton, carton) */
+const M = (c, o = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.42, metalness: 0.05, clearcoat: (o.roughness ?? 0.42) >= 0.8 ? 0 : 0.35, clearcoatRoughness: 0.25, ...o });
+const Verre = (o = {}) => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, transmission: 0.0, transparent: true, opacity: 0.26, clearcoat: 1, clearcoatRoughness: 0.05, ior: 1.5, specularIntensity: 1, depthWrite: false, side: THREE.DoubleSide, ...o });
 const mesh = (g, m, p, r) => { const x = new THREE.Mesh(g, m); if (p) x.position.set(...p); if (r) x.rotation.set(...r); return x; };
 const cylX = (r, l, m, x = 0, seg = 28) => { const c = mesh(new THREE.CylinderGeometry(r, r, l, seg), m); c.rotation.z = Math.PI / 2; c.position.x = x; return c; };
 export function canevas(w, h, px, dessin) { const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.round(px * h / w); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const set = (...a) => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); dessin(g, cv.width, cv.height, ...a); t.needsUpdate = true; }; set(); return { t, set, cv }; }
@@ -70,6 +71,40 @@ export function gorge() {
   const dents = new THREE.Group(); for (let i = -5; i <= 5; i++) { const a = i * 0.13; dents.add(mesh(new THREE.BoxGeometry(0.006, 0.008, 0.005), M(0xf5f1e6), [Math.sin(a) * 0.045, 0.032, Math.cos(a) * 0.045 - 0.006])); dents.add(mesh(new THREE.BoxGeometry(0.006, 0.007, 0.005), M(0xf5f1e6), [Math.sin(a) * 0.043, -0.03, Math.cos(a) * 0.043 - 0.006])); } g.add(dents);
   const levres = mesh(new THREE.TorusGeometry(0.05, 0.009, 12, 40), M(0xc77a72)); levres.scale.set(1, 0.78, 1); levres.position.z = 0.04; g.add(levres);
   Object.assign(g.userData, { G, D, lu, langue }); return g;
+}
+/* Intérieur de la bouche à placer derrière les dents du patient (repère : centre de l'ouverture au plan des lèvres, −z vers la gorge).
+   B = mesure de P.bouche(). Palais, langue abaissée, piliers, luette, amygdales, paroi du pharynx ; muqueuse humide (vernis). */
+export function cavite(B, { exsudat = false, rouge = true } = {}) {
+  const g = new THREE.Group(); g.userData.ombre = false;
+  const W = Math.max(0.026, B.largeur * 0.95), H = Math.max(0.022, B.hauteur * 0.62), zc = -(B.zLevres - B.zCoupe);
+  const muq = (c, o = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.18, ...o });
+  /* voûte et joues : demi-ellipsoïde ouvert vers l'avant */
+  const voute = mesh(new THREE.SphereGeometry(1, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2), muq(0xb4545c, { side: THREE.BackSide }), [0, 0, zc]); voute.rotation.x = -Math.PI / 2; voute.scale.set(W, 0.075, H); g.add(voute);
+  /* raphé du palais */
+  const raphe = mesh(new THREE.BoxGeometry(0.0012, 0.0006, 0.03), muq(0xd07c82), [0, H * 0.93, zc - 0.022]); raphe.rotation.x = 0.35; g.add(raphe);
+  /* langue abaissée */
+  const yL = -H * 0.42, langue = mesh(new THREE.SphereGeometry(1, 40, 20), muq(0xd47b7f, { roughness: 0.55, clearcoat: 0.5 }), [0, yL - 0.011, zc - 0.03]); langue.scale.set(W * 0.86, 0.012, 0.05); g.add(langue);
+  const sillon = mesh(new THREE.BoxGeometry(0.0014, 0.0008, 0.05), muq(0xb8606a), [0, yL + 0.0003, zc - 0.03]); g.add(sillon);
+  /* paroi postérieure du pharynx et entrée de la gorge */
+  const zP = zc - 0.062, paroi = mesh(new THREE.CircleGeometry(1, 40), muq(rouge ? 0xa8353f : 0xb4525a), [0, -0.002, zP]); paroi.scale.set(W * 0.62, H * 0.95, 1); g.add(paroi);
+  for (let i = 0; i < 14; i++) { const f = mesh(new THREE.SphereGeometry(0.0008 + Math.random() * 0.0005, 10, 6), muq(rouge ? 0xb63e48 : 0xbc6066, { clearcoat: 0.4 }), [(Math.random() - 0.5) * W * 0.9, (Math.random() - 0.3) * H * 0.9, zP + 0.0002]); f.scale.z = 0.22; g.add(f); }
+  const trou = mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: 0x1e0507 }), [0, yL - 0.003, zP + 0.001]); trou.scale.set(W * 0.34, 0.0045, 1); g.add(trou);
+  /* piliers antérieurs (arcade) et voile */
+  const zA = zc - 0.044, rA = W * 0.62, arc = mesh(new THREE.TorusGeometry(1, 0.085, 10, 48, Math.PI), muq(rouge ? 0xb84650 : 0xc0646a, { roughness: 0.45, clearcoat: 0.5 }), [0, yL - 0.002, zA]); arc.scale.set(rA, H * 1.2, rA * 2.2); g.add(arc);
+  /* luette */
+  const yLu = yL + H * 1.2 - 0.013, lu = new THREE.Group(); lu.position.set(0, yLu, zA - 0.006); const tige = mesh(new THREE.SphereGeometry(1, 20, 14), muq(rouge ? 0xbc4a54 : 0xc4646a, { roughness: 0.45 })); tige.scale.set(0.0019, 0.0062, 0.0017); { const pp = tige.geometry.attributes.position; for (let i = 0; i < pp.count; i++) { const y = pp.getY(i); const k = 0.75 + 0.35 * (1 - y) / 2; pp.setX(i, pp.getX(i) * k); pp.setZ(i, pp.getZ(i) * k); } tige.geometry.computeVertexNormals(); } lu.add(tige); g.add(lu);
+  /* amygdales (loges entre piliers) */
+  const amy = (s) => { const a = new THREE.Group(); a.position.set(s * rA * 0.78, yL + H * 0.42, zA - 0.009);
+    const geo = new THREE.SphereGeometry(1, 40, 28), pp = geo.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i), k = 1 + 0.05 * Math.sin(x * 9 + y * 5) * Math.cos(y * 11 - z * 7) + 0.03 * Math.sin(z * 17 + x * 13); pp.setXYZ(i, x * k, y * k, z * k); } geo.computeVertexNormals();
+    const m = mesh(geo, muq(rouge ? 0xbd3540 : 0xc8676c, { roughness: 0.5, clearcoat: 0.55 })); m.scale.set(0.0068, 0.0095, 0.0062); a.add(m);
+    for (let i = 0; i < 4; i++) { const c = mesh(new THREE.SphereGeometry(0.0009, 8, 6), muq(0x8d1f28), [(Math.random() - 0.5) * 0.008, (Math.random() - 0.5) * 0.012, 0.0057]); c.scale.z = 0.4; a.add(c); }
+    if (exsudat) for (let i = 0; i < 8; i++) { const t = Math.random() * Math.PI * 2, f = Math.sqrt(Math.random()) * 0.8, d = mesh(new THREE.SphereGeometry(0.001 + Math.random() * 0.0008, 12, 8), muq(0xeadfbf, { roughness: 0.75, clearcoat: 0.1 }), [Math.cos(t) * 0.0055 * f, Math.sin(t) * 0.008 * f, 0.0054 * Math.sqrt(1 - f * f * 0.6)]); d.scale.set(1.5, 0.9, 0.22); d.rotation.z = Math.random() * 3; d.lookAt(d.position.clone().multiply(V3(1 / 0.0068 ** 2, 1 / 0.0095 ** 2, 1 / 0.0062 ** 2)).add(d.position)); a.add(d); }
+    a.userData.r = V3(0.0068, 0.0095, 0.0062); g.add(a); return a; };
+  const G = amy(1), D = amy(-1);   /* G = amygdale gauche du patient (à droite à l'écran) */
+  /* abaisse-langue en bois, sorti de la bouche */
+  const ab = mesh(new THREE.BoxGeometry(0.018, 0.0018, 0.15), M(0xdcc191, { roughness: 0.85 }), [0, yL + 0.0012, zc - 0.035 + 0.075]); ab.rotation.x = -0.08; g.add(ab);
+  Object.assign(g.userData, { G, D, lu, langue, yLangue: yL, W, H, zA, zP, ab });
+  return g;
 }
 export function ecouvillon() { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.0012, 0.0012, 0.15, 10), M(0xf4f4f0), [0, 0.075, 0])); const b = mesh(new THREE.SphereGeometry(0.003, 12, 10), M(0xffffff, { roughness: 0.95 }), [0, 0.001, 0]); b.scale.set(1, 2.2, 1); g.add(b); g.userData.bout = b; return g; }
 export function tube(liqCouleur = 0xe9d98a) { const g = new THREE.Group(); const pts = [V3(0.004, 0, 0), V3(0.0075, 0.006, 0), V3(0.0075, 0.08, 0)].map((v) => new THREE.Vector2(v.x, v.y)); g.add(mesh(new THREE.LatheGeometry(pts, 28), Verre({ opacity: 0.3 }))); const l = mesh(new THREE.CylinderGeometry(0.007, 0.0045, 0.012, 20), M(liqCouleur, { transparent: true, opacity: 0.8 }), [0, 0.008, 0]); l.scale.y = 0.001; g.add(l); g.userData.liq = l; return g; }

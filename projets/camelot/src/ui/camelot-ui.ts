@@ -2,6 +2,9 @@ import { BUILDINGS, countBuildings, definition, isUnlocked, population, type Bui
 import { BUILDING_ICONS } from '../game/camelot-assets'
 import { CHAPTERS, canChoose as storyCanChoose, objectivesFor, type StoryEvent } from '../game/camelot-story'
 import type { CamelotCity } from '../game/camelot-world'
+import { TIPS_KEY, TIP_COOLDOWN, nextTip, sanitizeTips, type Tip, type TipsMemory } from '../game/camelot-tips'
+import { seriesOf, sparkPath, trendArrow, type Sample } from '../game/camelot-stats'
+import { RESOURCE_NAMES, costText, inspectBuilding, signedList } from '../game/camelot-inspect'
 import { exportFileName, parseEnvelope, playTimeText, slotName, isSlotId, type SaveEnvelope, type SlotId, type SlotInfo } from '../game/camelot-saves'
 import { BUILD_CATEGORIES, GOVERN_ACTIONS, OVERLAY_LABELS, TOOL_BUTTONS, categoryOf, nextCategory, nextOverlay, visibleAlerts, type BuildCategory } from './camelot-menu'
 
@@ -20,6 +23,9 @@ export class CamelotUI {
   private openCategory: BuildCategory | null = 'habitat'
   private restartTimer = 0
   private pendingImport: SaveEnvelope | null = null
+  private tipMemory: TipsMemory = sanitizeTips((() => { try { return JSON.parse(localStorage.getItem(TIPS_KEY) ?? 'null') } catch { return null } })())
+  private currentTip: Tip | null = null
+  private lastTipAt = 0
 
   constructor(private readonly root: HTMLElement, private readonly city: CamelotCity) {
     this.root.innerHTML = this.template()
@@ -35,6 +41,13 @@ export class CamelotUI {
       if (event.code === 'Space') { event.preventDefault(); this.city.setSpeed(this.city.speed === 0 ? 1 : 0); this.update() }
       else if (event.code === 'Escape') { this.closeMenu(); this.city.setTool('view'); this.update() }
       else if (event.code === 'KeyM') this.toggleMenu()
+      else if (event.code === 'KeyQ') this.city.cameraCommand('rotate-left')
+      else if (event.code === 'KeyE') this.city.cameraCommand('rotate-right')
+      else if (event.code === 'KeyR') this.city.cameraCommand('tilt-up')
+      else if (event.code === 'KeyF') this.city.cameraCommand('tilt-down')
+      else if (event.code === 'KeyV' || event.code === 'Home') this.city.cameraCommand('reset')
+      else if (event.code === 'Equal' || event.code === 'NumpadAdd') this.city.cameraCommand('zoom-in')
+      else if (event.code === 'Minus' || event.code === 'NumpadSubtract') this.city.cameraCommand('zoom-out')
       else if (event.code === 'KeyB') this.setCategory(nextCategory(this.openCategory))
       else if (['Digit1', 'Digit2', 'Digit3'].includes(event.code)) { this.city.setSpeed(Number(event.code.slice(5))); this.update() }
     })
@@ -160,6 +173,8 @@ export class CamelotUI {
     }
 
     this.updateObjectives()
+    this.updateInspector()
+    this.maybeShowTip()
   }
 
   /** Objectifs du chapitre courant : le panneau ne se reconstruit que si son contenu change. */
@@ -179,6 +194,90 @@ export class CamelotUI {
     if (fill) fill.style.transform = `scaleX(${steps.length ? done / steps.length : 0})`
     const list = this.root.querySelector<HTMLElement>('[data-objective-steps]')
     if (list) list.innerHTML = steps.map(step => `<div class="objective-step${step.done ? ' is-done' : ''}"><i></i><span>${step.label}</span><b>${step.done ? 'FAIT' : step.note ?? 'À FAIRE'}</b></div>`).join('')
+  }
+
+  // ----- Conseils contextuels -----
+  private saveTips(): void {
+    try { localStorage.setItem(TIPS_KEY, JSON.stringify(this.tipMemory)) } catch { /* conseils non mémorisés */ }
+  }
+
+  /** Un conseil à la fois, jamais pendant un événement ou une fenêtre, et au plus un toutes les 40 secondes. */
+  private maybeShowTip(): void {
+    const card = this.root.querySelector<HTMLElement>('.tip-card')
+    if (this.currentTip || this.city.state.lost) return
+    const now = performance.now()
+    if (this.lastTipAt && now - this.lastTipAt < TIP_COOLDOWN * 1000) return
+    if (this.root.querySelector('.event-overlay')?.classList.contains('is-visible') === true) return
+    if (this.root.querySelector('.loading-screen')?.classList.contains('is-hidden') === false) return
+    const tip = nextTip(this.city.state, this.city.story, this.tipMemory)
+    if (!tip) return
+    this.currentTip = tip
+    if (!card) return
+    card.innerHTML = `<span class="panel-kicker">CONSEIL</span><h2>${tip.title}</h2><p>${tip.text}</p><div class="tip-actions"><button class="text-button" type="button" data-tip="ok" data-nav>Compris</button><button class="text-button" type="button" data-tip="off" data-nav>Plus de conseils</button></div>`
+    card.hidden = false
+  }
+
+  private dismissTip(disableAll: boolean): void {
+    if (this.currentTip && !this.tipMemory.seen.includes(this.currentTip.id)) this.tipMemory.seen.push(this.currentTip.id)
+    if (disableAll) this.tipMemory.off = true
+    this.saveTips()
+    this.currentTip = null
+    this.lastTipAt = performance.now()
+    const card = this.root.querySelector<HTMLElement>('.tip-card')
+    if (card) card.hidden = true
+  }
+
+  // ----- Fiche de bâtiment -----
+  private inspectorSignature = ''
+  private updateInspector(): void {
+    const panel = this.root.querySelector<HTMLElement>('.inspector')
+    if (!panel) return
+    const building = this.city.inspected()
+    if (!building) { if (!panel.hidden) panel.hidden = true; this.inspectorSignature = ''; return }
+    const info = inspectBuilding(this.city.state, building)
+    const number = (value: number) => value.toFixed(2).replace('.', ',')
+    const rows: Array<[string, string]> = []
+    rows.push(['État', !info.built ? `Chantier : ${info.progress} %` : info.wear > 0 ? `Usé à ${info.wear} %` : 'En bon état'])
+    if (info.built && Object.keys(info.output).length) rows.push(['Produit', `${signedList(info.output)} par cycle`])
+    if (info.built && Object.keys(info.input).length) rows.push(['Consomme', `${Object.entries(info.input).map(([resource, amount]) => `${amount} ${RESOURCE_NAMES[resource as keyof typeof RESOURCE_NAMES]}`).join(', ')} par cycle`])
+    if (info.built && Object.keys(info.output).length) rows.push(['Rendement', `×${number(info.factors.level * info.factors.road * info.factors.staff * info.factors.wear * info.factors.season)} (route ×${number(info.factors.road)}, personnel ×${number(info.factors.staff)}, usure ×${number(info.factors.wear)}${info.factors.season !== 1 ? `, saison ×${number(info.factors.season)}` : ''})`])
+    if (info.deposit) rows.push(['Gisement', `${info.deposit.stock} ${info.deposit.resource} restants à proximité`])
+    if (info.housing) rows.push(['Logement', `${info.housing} habitants`])
+    if (info.jobs) rows.push(['Postes', String(info.jobs)])
+    if (info.upkeep) rows.push(['Entretien', `${info.upkeep} denier${info.upkeep > 1 ? 's' : ''} par cycle`])
+    if (info.upgradeLock) rows.push(['Amélioration', info.upgradeLock])
+    const html = `<span class="panel-kicker">${info.subtitle}</span><h2>${info.name} <small>niveau ${info.level}/${info.maxLevel}</small></h2><p class="inspector-desc">${info.description}</p><dl class="inspector-rows">${rows.map(([label, value]) => `<dt>${label}</dt><dd>${value}</dd>`).join('')}</dl><div class="inspector-actions"><button class="text-button" type="button" data-inspect="upgrade" data-nav ${info.upgrade ? '' : 'disabled'} title="${info.upgrade ? `Coût : ${costText(info.upgrade)}` : info.upgradeLock ?? 'Aucune amélioration possible'}">Améliorer${info.upgrade ? ` · ${costText(info.upgrade)}` : ''}</button><button class="text-button" type="button" data-inspect="repair" data-nav ${info.repair ? '' : 'disabled'} title="${info.repair ? `Coût : ${costText(info.repair)}` : 'Rien à réparer'}">Réparer${info.repair ? ` · ${costText(info.repair)}` : ''}</button><button class="text-button danger" type="button" data-inspect="demolish" data-nav title="Rend ${costText(info.refund)}">Démolir</button><button class="text-button" type="button" data-inspect="close" data-nav>Fermer</button></div>`
+    const signature = `${building.id}|${html}`
+    if (signature !== this.inspectorSignature) { this.inspectorSignature = signature; panel.innerHTML = html }
+    panel.hidden = false
+  }
+
+  private handleInspect(button: HTMLElement): void {
+    const action = button.dataset.inspect
+    if (action === 'close') { this.city.inspectedId = null; this.update(); return }
+    if (action !== 'upgrade' && action !== 'repair' && action !== 'demolish') return
+    if (action === 'demolish' && button.dataset.armed !== '1') {
+      button.dataset.armed = '1'
+      button.textContent = 'Démolir ? (récupère la moitié)'
+      window.setTimeout(() => { button.dataset.armed = ''; button.textContent = 'Démolir' }, 3500)
+      return
+    }
+    this.city.actOnInspected(action)
+  }
+
+  // ----- Courbes du royaume -----
+  private showStats(): void {
+    const box = this.root.querySelector<HTMLElement>('.event-card')
+    if (!box) return
+    const history = this.city.history
+    const rows: Array<[string, Exclude<keyof Sample, 'tick'>, string]> = [['Bois', 'wood', '#9a6b35'], ['Pierre', 'stone', '#7d8793'], ['Vivres', 'food', '#6f9a4a'], ['Deniers', 'gold', '#c9a23f'], ['Habitants', 'pop', '#4a7aa0'], ['Espoir', 'hope', '#5f9a8a'], ['Colère', 'anger', '#b5503f']]
+    const minutes = history.length ? Math.round((history[history.length - 1].tick - history[0].tick) * 10 / 60) : 0
+    const line = ([label, field, color]: [string, Exclude<keyof Sample, 'tick'>, string]): string => {
+      const series = seriesOf(history, field), path = sparkPath(series.values, 220, 36)
+      return `<div class="stat-row"><span class="stat-name">${label}</span><svg class="stat-spark" viewBox="0 0 220 36" role="img" aria-label="Courbe : ${label}">${path ? `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}</svg><span class="stat-value"><b>${Math.round(series.last)}</b> <i class="stat-trend">${path ? trendArrow(series) : ''}</i></span><small>${path ? `${Math.round(series.min)} – ${Math.round(series.max)}` : ''}</small></div>`
+    }
+    box.innerHTML = `<span class="panel-kicker">COURBES DU ROYAUME</span><h2>Chroniques de l’économie</h2><p>${history.length > 1 ? `Les ${minutes} dernières minutes de jeu, un relevé par cycle. La flèche compare aux douze derniers cycles.` : 'Les courbes se dessinent à mesure que les cycles passent.'}</p><div class="stat-list">${rows.map(line).join('')}</div><button class="text-button" type="button" data-action="close-card" data-nav>Fermer</button>`
+    this.root.querySelector('.event-overlay')?.classList.add('is-visible')
   }
 
   // ----- Écran des sauvegardes -----
@@ -417,6 +516,7 @@ export class CamelotUI {
           <span class="panel-kicker">GOUVERNER</span>
           <div class="realm-grid">${govern}</div>
           <button class="realm-item wide" type="button" data-action="saves" data-nav><b>Sauvegardes</b><small>Emplacements, export et import de fichier</small></button>
+          <button class="realm-item wide" type="button" data-action="stats" data-nav><b>Courbes du royaume</b><small>Réserves, habitants, espoir et colère dans le temps</small></button>
           <span class="panel-kicker">GESTION</span>
           <div class="realm-row"><span>Bâtisseurs</span><div class="tool-row">${shares}</div></div>
           <div class="realm-row"><span>Priorités</span><div class="tool-row">${priorities}</div></div>
@@ -439,6 +539,14 @@ export class CamelotUI {
         </section>
         <div class="alert-bar"></div>
 
+        <aside class="tip-card parchment-panel" hidden role="status" aria-live="polite"></aside>
+
+        <aside class="inspector parchment-panel" hidden aria-label="Fiche du bâtiment"></aside>
+
+        <div class="camera-rail" role="group" aria-label="Caméra">
+          ${([['zoom-in', '＋', 'Rapprocher (+ ou molette)'], ['zoom-out', '－', 'Éloigner (− ou molette)'], ['rotate-left', '↺', 'Tourner à gauche (Q)'], ['rotate-right', '↻', 'Tourner à droite (E)'], ['tilt-up', '▲', 'Plus à la verticale (R)'], ['tilt-down', '▼', 'Plus rasant (F)'], ['reset', '⌂', 'Vue d’origine (V)']] as const).map(([command, glyph, label]) => `<button class="camera-button" type="button" data-camera="${command}" title="${label}" aria-label="${label}" data-nav>${glyph}</button>`).join('')}
+        </div>
+
         <div class="build-dock" role="region" aria-label="Construction">
           <div class="dock-strips">${strips}</div>
           <div class="dock-bar">
@@ -452,18 +560,22 @@ export class CamelotUI {
         <div class="loading-screen"><div class="loading-card parchment-panel"><div class="loading-seal">✦</div><span class="panel-kicker">UN ROYAUME PREND FORME</span><h2>Les plans de Camelot</h2><div class="loading-progress"><i></i></div><p class="loading-copy">Le conseil prépare les plans…</p><button class="loading-retry" type="button" hidden onclick="location.reload()">Réessayer</button></div></div>
         <div class="ghost-tip" hidden></div>
         <div class="event-overlay"><div class="event-card parchment-panel"></div></div>
-        <div class="help-popover" hidden><b>Un village devient royaume</b><p>Bâtissez une scierie et une carrière. Chaque atelier ajoute des ressources à la cloche. Avec assez de bois, de pierre et de vivres, le donjon se déverrouille.</p><p><b>Commandes</b> : clic gauche pour bâtir, molette pour zoomer, clic droit pour déplacer la vue. <b>Espace</b> pause, <b>1 2 3</b> vitesses, <b>B</b> catégories, <b>M</b> menu Royaume, <b>Échap</b> annuler.</p></div>
+        <div class="help-popover" hidden><b>Un village devient royaume</b><p>Bâtissez une scierie et une carrière. Chaque atelier ajoute des ressources à la cloche. Avec assez de bois, de pierre et de vivres, le donjon se déverrouille.</p><p><b>Vue 3D</b> : clic droit glissé pour tourner et incliner, Maj + clic droit (ou clic molette) glissé pour déplacer, molette pour zoomer jusqu’au gros plan ; au tactile, deux doigts pour zoomer, tourner et déplacer ; boutons à droite de l’écran, ou <b>Q E</b> tourner, <b>R F</b> incliner, <b>+ −</b> zoomer, <b>V</b> vue d’origine. <b>Commandes</b> : clic gauche pour bâtir, <b>Espace</b> pause, <b>1 2 3</b> vitesses, <b>B</b> catégories, <b>M</b> menu Royaume, <b>Échap</b> annuler.</p></div>
       </div>`
   }
 
   private readonly handleClick = (event: MouseEvent): void => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-build], [data-category], [data-action], [data-choice], [data-tool], [data-law], [data-spell], [data-speed], [data-overlay], [data-share], [data-trade], [data-expedition], [data-priority], [data-defense]')
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-build], [data-tip], [data-inspect], [data-camera], [data-category], [data-action], [data-choice], [data-tool], [data-law], [data-spell], [data-speed], [data-overlay], [data-share], [data-trade], [data-expedition], [data-priority], [data-defense]')
     if (!target) return
+    if (target.dataset.tip) { this.dismissTip(target.dataset.tip === 'off'); return }
+    if (target.dataset.inspect) { this.handleInspect(target); return }
+    if (target.dataset.camera) { this.city.cameraCommand(target.dataset.camera as Parameters<CamelotCity['cameraCommand']>[0]); return }
     if (target.dataset.category) { const id = target.dataset.category as BuildCategory; this.setCategory(this.openCategory === id ? null : id); return }
     if (target.dataset.action === 'menu') { this.toggleMenu(); return }
     if (target.dataset.action === 'cycle-overlay') { this.city.setOverlay(nextOverlay(this.city.overlay)); this.update(); return }
     if (target.dataset.action === 'restart-ask') { this.askRestart(target); return }
     if (GOVERN_ACTIONS.some(([action]) => action === target.dataset.action)) this.closeMenu()
+    if (target.dataset.action === 'stats') { this.closeMenu(); this.showStats(); return }
     if (target.dataset.action === 'saves') { this.closeMenu(); this.showSaves(); return }
     if (target.dataset.action === 'save-slot' || target.dataset.action === 'load-slot' || target.dataset.action === 'delete-slot') { this.handleSaveAction(target); return }
     if (target.dataset.action === 'export-save') { this.exportSave(); return }

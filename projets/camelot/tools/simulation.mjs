@@ -47,8 +47,17 @@ function connect(city, kind, target) {
   }
   return null
 }
+const failures = new WeakMap()
 function build(city, kind) {
   if (!R.isUnlocked(city, kind) || !R.canAfford(city, kind)) return false
+  // Un emplacement introuvable ne se cherche pas à chaque cycle (la recherche de routes est coûteuse).
+  const failed = failures.get(city) ?? {}
+  if (failed[kind] !== undefined && (city.tick ?? 0) - failed[kind] < 6) return false
+  const done = tryBuild(city, kind)
+  if (!done) { failed[kind] = city.tick ?? 0; failures.set(city, failed) }
+  return done
+}
+function tryBuild(city, kind) {
   // Plusieurs parcelles candidates : la plus proche peut être enclavée par d'autres bâtiments, on essaie les suivantes.
   let tried = 0
   for (const [x, z] of cells) {
@@ -80,12 +89,23 @@ const strengthOf = city => 20 + 12 * city.crises
 function turn(city, story, policy, random) {
   const net = R.forecast(city), work = R.workforceInfo(city), cap = R.storageCap(city)
   const wants = []
+  // Le marché (quand la caravane passe) : de l'or qui dort s'échange contre le bois ou les vivres qui manquent avant l'hiver.
+  for (const [resource, floor] of [['wood', count(city, 'cottage') * 7 + 20], ['food', Math.ceil(R.population(city) / 4) * 4], ['stone', 130]]) {
+    for (let lot = 0; lot < 3 && city.resources[resource] < floor && city.resources.gold > 120; lot += 1) {
+      const deal = R.trade(city, 'buy', resource)
+      if (!deal.ok) break
+      Object.assign(city, deal.state)
+    }
+  }
   // Préparer l'hiver (fermes à ×0,25, un bois par chaumière et par cycle) : réserves visées, entrepôts pour les contenir.
   const people = R.population(city), homes = count(city, 'cottage'), season = R.seasonOf(city)
   const foodGoal = Math.ceil(people / 4) * 9, woodGoal = homes * 10 + 30
   if (count(city, 'warehouse') < 5 && cap < Math.max(foodGoal, woodGoal) + 30) wants.push('warehouse')
-  if (season !== 3 && city.resources.food < foodGoal) wants.push('farm')
-  if (season !== 3 && (city.resources.wood < woodGoal || net.wood < homes * 0.5) && count(city, 'sawmill') < 3) wants.push('sawmill')
+  // Les fermes rendent le quart en hiver : en été la production doit couvrir largement la faim du moment.
+  if (city.resources.stone < 40 && count(city, 'quarry') < 2 + Math.floor(homes / 12)) wants.push('quarry')
+  if (season !== 3 && (city.resources.food < foodGoal || net.food < Math.ceil(people / 4) * 0.6)) wants.push('farm')
+  // En hiver chaque chaumière brûle un bois par cycle : la production doit suivre le nombre de maisons, pas rester à trois scieries.
+  if (season !== 3 && (city.resources.wood < woodGoal || net.wood < homes * 0.8) && count(city, 'sawmill') < 3 + Math.floor(homes / 8)) wants.push('sawmill')
   if (net.food < 3 || city.resources.food < 40) wants.push('farm')
   if (count(city, 'sawmill') < 1 || (net.wood < 6 && city.resources.wood < 80)) wants.push('sawmill')
   if (count(city, 'quarry') < 1 || (net.stone < 5 && city.resources.stone < 70)) wants.push('quarry')
@@ -93,20 +113,24 @@ function turn(city, story, policy, random) {
   if (count(city, 'warehouse') < 5 && ['wood', 'stone', 'food'].some(k => city.resources[k] >= cap * 0.9)) wants.push('warehouse')
   if (net.gold < 0 && count(city, 'market') > 0) wants.push('market')
   // Le donjon et la cathédrale coûtent 3 deniers d'entretien par cycle : on ne les précipite pas avant d'avoir de quoi les payer.
-  if (story.era === 2 && count(city, 'keep') === 0 && people >= 24 && city.resources.gold >= 40 && net.gold >= 2) wants.unshift('keep')
-  if (story.era === 3 && count(city, 'cathedral') === 0 && people >= 32 && city.resources.gold >= 40 && net.gold >= 4) wants.unshift('cathedral')
+  if (story.era === 2 && count(city, 'keep') === 0 && people >= 24 && city.resources.gold >= 40 && (net.gold >= 2 || city.resources.gold >= 300)) wants.unshift('keep')
+  if (story.era === 3 && count(city, 'cathedral') === 0 && people >= 32 && city.resources.gold >= 40 && (net.gold >= 4 || city.resources.gold >= 300)) wants.unshift('cathedral')
   if (net.gold < 1 && count(city, 'market') === 0) wants.unshift('market')
   // Objectifs de chapitre qui ne dépendent que des bâtiments : un joueur attentif les remplit à mesure.
   if (story.era >= 2 && count(city, 'market') === 0) wants.unshift('market')
   if (story.era >= 3 && people >= 40) for (const kind of ['hall', 'tavern']) if (count(city, kind) === 0) wants.unshift(kind)
   wants.push('cottage', 'keep', 'market', 'hall', 'cathedral', 'tavern', 'farm', 'ramparts', 'bakery', 'pasture', 'warehouse', 'carpentry', 'sawmill', 'quarry', 'fishery')
+  // Une cité trop pleine n'a plus de place pour la cathédrale : on garde de la place pour les bâtiments du chapitre.
+  if (homes >= 30 && story.era >= 2 && !(count(city, 'cathedral') && count(city, 'tavern') && count(city, 'hall'))) for (let i = wants.length - 1; i >= 0; i -= 1) if (wants[i] === 'cottage') wants.splice(i, 1)
   let built = 0
   for (const kind of wants) {
     if (built >= 2) break
     if (kind === 'ramparts' && policy === 'laxiste') continue
+    // En automne, le bois du chauffage de l'hiver n'est pas à dépenser en chantiers (sauf pour produire plus de bois).
+    if (season === 2 && kind !== 'sawmill' && city.resources.wood - (R.definition(kind).cost.wood ?? 0) < homes * 9) continue
     if (build(city, kind)) { built += 1; continue }
     // Épargner : si un projet prioritaire est débloqué mais hors de prix, on n'engloutit pas la ressource rare dans des projets moins urgents.
-    if (R.isUnlocked(city, kind) && !R.canAfford(city, kind) && ['warehouse', 'sawmill', 'farm', 'keep', 'cathedral'].includes(kind)) break
+    if (R.isUnlocked(city, kind) && !R.canAfford(city, kind) && ['warehouse', 'sawmill', 'farm', 'keep', 'cathedral', 'hall', 'tavern', 'market'].includes(kind)) break
   }
   // lois
   if (R.countBuildings(city, 'hall') > 0) for (const id of ['repos', 'festin', 'serment']) if (!city.laws.includes(id)) { const next = R.adoptLaw(city, id); if (next.ok) Object.assign(city, next.state) }

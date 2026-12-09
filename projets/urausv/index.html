@@ -4022,7 +4022,7 @@ const R2=Math.PI/2;
 [[28,-82.2],[38,-106],[15,-107],[22,-72],[-21,-74],[-18,0]].forEach((a,i)=>{if(a[1]===0)return;const c=fo(i%2?'caisse_metal':'caisse_bois',null,a[0],a[1]);c.position.set(a[0],.15,a[1]);c.rotation.y=FR()*.6-.3;S.add(c)});
 let _lc=0,_lv=new THREE.Vector3();const _bb=new Map();
 function cullLights(dt){_lc-=dt;if(_lc>0)return;_lc=.5;
- const px=P.position.x,pz=P.position.z;for(const o of S.children){if(o===P||o===E||o===hp||o.isLight||o.isInstancedMesh||o.isPoints||o.userData.roof||o.userData.dyn)continue;let b=_bb.get(o);if(!b){b=new THREE.Box3().setFromObject(o);_bb.set(o,b)}const dx=Math.max(b.min.x-px,0,px-b.max.x),dz=Math.max(b.min.z-pz,0,pz-b.max.z),v=Math.hypot(dx,dz)<CULLR;if(o.visible!==v)o.visible=v}}
+ const px=P.position.x,pz=P.position.z;for(const o of S.children){if(o===P||o===E||o===hp||o.isLight||o.isInstancedMesh||o.isPoints||o.userData.roof||o.userData.dyn)continue;let b=_bb.get(o);if(!b){b=new THREE.Box3().setFromObject(o);_bb.set(o,b)}const dx=Math.max(b.min.x-px,0,px-b.max.x),dz=Math.max(b.min.z-pz,0,pz-b.max.z),dv=Math.hypot(dx,dz)<CULLR;o.userData.dv=dv;const v=dv&&o.userData.zv!==false;if(o.visible!==v)o.visible=v}}
 var PR=Math.min(devicePixelRatio,2),LMAX=6,LF=1,CULLR=34;   // LF : facteur des lumières intérieures (atténuées une fois dehors)
 // --- Résolution dynamique (méthode Saltline) ---
 // fenêtre de 45 images, 3,5 s de stabilisation, baisse vite, remonte lentement (délai doublé à chaque baisse)
@@ -4067,7 +4067,7 @@ function poolTick(dt){const px=P.position.x,pz=P.position.z;
 function zoneTick(dt,T){perfTick();poolTick(dt);cullLights(dt);enemyTick(dt);if(steam){const p=steam.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)+dt*.5;if(y>4)y=0;p.setY(i,y)}p.needsUpdate=true}if(G.open&&G.ot<1){G.ot=Math.min(1,G.ot+dt*.7);hp.rotation.y=-1.6*(1-Math.pow(1-G.ot,2))}
  S.fog.density+=((P.position.z<-11?.02:.045)-S.fog.density)*.03;if(pol)pol.rotation.y=T*.03;
  if(amb.length){if(!amb[2])amb[2]=loopSnd('ambience4',0);const tg=P.position.z<-12?[.15,.05,.5]:[.55,.18,0];amb.forEach((a,i)=>{if(a)a.g.gain.value+=(tg[i]-a.g.gain.value)*.02})}
- doorTick(dt);holdTick(dt);roofTick(dt);desertTick(dt,T)}
+ doorTick(dt);holdTick(dt);roofTick(dt);zoneVis();desertTick(dt,T)}
 // ===== TUILES WANG : atlas 4x4 (id = N + 2E + 4S + 8O) =====
 var WANG={},WS=3;
 {const fp=S.children.find(o=>o.isMesh&&o.geometry.type==='PlaneGeometry'&&Math.abs(o.geometry.parameters.width-18.6)<.01&&Math.abs(o.geometry.parameters.height-18.6)<.01);if(fp)FREG.push({m:fp,key:'fl_serre',w:18.6,d:18.6});FREG.push({m:fl,key:'fl_sas',w:HX*2,d:HZ*2})}
@@ -4138,9 +4138,9 @@ function mergeStatic(){
  const groups=new Map();
  S.traverse(o=>{if(prot.has(o)||!okMesh(o))return;const m=o.material;let mm=m;
   if(isFab(m)){if(tubeSet.has(m))return;mm=fabLoc(m)}else if(!pm.has(m)){const k=keyOf(m);mm=rep.get(k);if(!mm){mm=m;rep.set(k,m)}}
-  const e=o.matrixWorld.elements,key=mm.uuid+'|'+sigOf(o)+'|'+Math.floor(e[12]/16)+','+Math.floor(e[14]/16);
-  let G=groups.get(key);if(!G){G={mat:mm,list:[]};groups.set(key,G)}G.list.push(o)});
- let nm=0;groups.forEach(G=>{if(G.list.length<2)return;fuse(G.list,G.mat,o=>o.matrixWorld,S,!!G.mat.defines&&!!G.mat.defines.FAB_LOC);nm++});
+  const e=o.matrixWorld.elements,zq=zoneAt(e[12],e[14]),key=mm.uuid+'|'+sigOf(o)+'|'+(zq>=0?'z'+zq:'c'+Math.floor(e[12]/16)+','+Math.floor(e[14]/16));
+  let G=groups.get(key);if(!G){G={mat:mm,list:[],zone:zq};groups.set(key,G)}G.list.push(o)});
+ let nm=0;groups.forEach(G=>{if(G.list.length<2)return;const _me=fuse(G.list,G.mat,o=>o.matrixWorld,S,!!G.mat.defines&&!!G.mat.defines.FAB_LOC);_me.userData.zone=G.zone;nm++});
  // 2) modèle du joueur : dans chaque sous-groupe, les pièces rigides de même matériau deviennent un seul maillage (repère local)
  let np=0;P.traverse(gr=>{if(!gr.isGroup&&gr!==P)return;const lg=new Map();
   for(const o of gr.children){if(!okMesh(o)||pref.has(o)||protOther.has(o))continue;o.updateMatrix();const k=o.material.uuid+'|'+sigOf(o);let L=lg.get(k);if(!L){L={mat:o.material,list:[]};lg.set(k,L)}L.list.push(o)}
@@ -4148,9 +4148,38 @@ function mergeStatic(){
  // groupes vidés par la fusion
  const prune=o=>{for(const c of o.children.slice())prune(c);if(o!==S&&o.isGroup&&!o.children.length&&!prot.has(o)&&o.parent)o.parent.remove(o)};
  S.children.slice().forEach(prune);
- if(/[?&]dbg/.test(location.search))window.__prot=prot;
+ window.__prot=prot;
  return nm+'+'+np}
-if(!/[?&]nomerge/.test(location.search))window.__merged=mergeStatic();
+// --- Zones : salles et couloirs (rectangles marchables) + visibilité précalculée entre zones (?nozone=1 pour désactiver) ---
+const ZONES=WALKS.map((w,i)=>({i,x0:w[0],x1:w[1],z0:w[2],z1:w[3],cx:(w[0]+w[1])/2,cz:(w[2]+w[3])/2,a:(w[1]-w[0])*(w[3]-w[2])}));
+function zoneAt(x,z){let b=-1,ba=1e9;for(const q of ZONES)if(x>=q.x0-.4&&x<=q.x1+.4&&z>=q.z0-.4&&z<=q.z1+.4&&q.a<ba){ba=q.a;b=q.i}return b}
+const ZSAS=zoneAt(-40,-136),ZVIS=ZONES.map(()=>new Uint8Array(ZONES.length)),ZENV=[];
+{const WB=[],bb=new THREE.Box3();S.children.forEach(o=>{if(o.isMesh&&o.geometry.type==='BoxGeometry'&&o.geometry.parameters.height>=3){bb.setFromObject(o);if(bb.min.y<1.5)WB.push([bb.min.x,bb.max.x,bb.min.z,bb.max.z])}});
+ const hit=(ax,az,bx,bz)=>{const dx=bx-ax,dz=bz-az;for(const w of WB){let t0=0,t1=1,ok=true;
+   for(let k=0;k<2&&ok;k++){const a=k?az:ax,d=k?dz:dx,lo=k?w[2]:w[0],hi=k?w[3]:w[1];
+    if(Math.abs(d)<1e-9){if(a<lo||a>hi)ok=false}else{let u=(lo-a)/d,v=(hi-a)/d;if(u>v){const t=u;u=v;v=t}if(u>t0)t0=u;if(v<t1)t1=v;if(t0>t1)ok=false}}
+   if(ok)return true}return false};
+ const pts=ZONES.map(q=>{const a=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)a.push([q.x0+.6+(q.x1-q.x0-1.2)*i/2,q.z0+.6+(q.z1-q.z0-1.2)*j/2]);return a});
+ for(let i=0;i<ZONES.length;i++){ZVIS[i][i]=1;for(let j=i+1;j<ZONES.length;j++){
+   const A=ZONES[i],B=ZONES[j],adj=A.x0-1.2<B.x1&&B.x0-1.2<A.x1&&A.z0-1.2<B.z1&&B.z0-1.2<A.z1;let vis=adj;
+   if(!vis)for(const p of pts[i]){for(const q of pts[j])if(!hit(p[0],p[1],q[0],q[1])){vis=true;break}if(vis)break}
+   if(vis){ZVIS[i][j]=1;ZVIS[j][i]=1}}}
+ window.__zones={ZONES,ZVIS,WB}}
+let ZM=[],ZG=[],zCur=-2,zEnvCur=-2;const ZNO=URLQ.has('nozone');
+function zoneApply(zi){zCur=zi;const vis=ZVIS[zi];for(const m of ZM){const v=vis[m.userData.zone]===1;m.userData.zv=v;const nv=v&&m.userData.dv!==false;if(m.visible!==nv)m.visible=nv}
+ // murs, sols et accessoires non fusionnés : visibles si l'une des zones qu'ils touchent est visible ; on ne rend jamais visible ce que le jeu a masqué lui-même (drapeau zh)
+ for(const g of ZG){let show=false;for(const z of g.zs)if(vis[z]===1){show=true;break}const m=g.m;m.userData.zv=show;
+  if(!show){if(m.visible){m.visible=false;m.userData.zh=1}}else if(m.userData.zh){m.userData.zh=0;m.visible=m.parent===S?m.userData.dv!==false:true}}}
+function zoneVis(){let z=zoneAt(P.position.x,P.position.z);const out=G.exit&&P.position.x<-46.3;if(out)z=ZSAS;
+ if(!ZNO&&z>=0&&z!==zCur)zoneApply(z);
+ const ek=out?'out':z;if(ek!==zEnvCur&&ZENV.length){zEnvCur=ek;S.environment=out?(ZENV[ZONES.length]||null):(ZENV[z]||S.environment)}}
+if(!/[?&]nomerge/.test(location.search)){window.__merged=mergeStatic();ZM=S.children.filter(o=>o.isMesh&&o.userData.zone>=0);
+ {const bb=new THREE.Box3(),pr=window.__prot||new Set();let floors=new Set();try{floors=new Set(FREG.map(f=>f.m))}catch(e){}
+  S.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.userData.zone!==undefined)return;
+   const wall=o.parent===S&&o.geometry.type==='BoxGeometry'&&o.geometry.parameters.height>=3;if(pr.has(o)&&!wall&&!floors.has(o))return;
+   for(let a=o;a;a=a.parent)if(a===P||a===E)return;
+   bb.setFromObject(o);bb.expandByScalar(.8);const zs=[];for(const q of ZONES)if(bb.max.x>q.x0&&bb.min.x<q.x1&&bb.max.z>q.z0&&bb.min.z<q.z1)zs.push(q.i);
+   if(zs.length&&zs.length<ZONES.length)ZG.push({m:o,zs})})}}
 poolInit();
 // ===================== DÉSERT (sortie du sas d'évacuation) =====================
 // Adapté de « Mirage » (Codevember 2026 / 15) pour WebGL r128. Voir desert-optimisations.md.
@@ -4939,6 +4968,20 @@ function desertTick(dt,T){
 
 S.traverse(o=>{if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m&&m.isMeshStandardMaterial)m.envMapIntensity=.22})}});
 
+
+async function bootEnv(){
+ if(URLQ.has('noenv')||typeof THREE.PMREMGenerator==='undefined')return;
+ const yf=()=>new Promise(r=>setTimeout(r,0)),N=Math.min(ZONES.length,+(URLQ.get('envzones')||99));
+ const pm=new THREE.PMREMGenerator(R),mkRT=()=>new THREE.WebGLCubeRenderTarget(96,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}),rt=mkRT(),cc=new THREE.CubeCamera(.1,60,rt);
+ const keep=[P.position.x,P.position.y,P.position.z],pvis=P.visible;P.visible=false;
+ try{
+  const tEnd=performance.now()+7000;                                  // budget de temps : le reste prend les reflets de la salle la plus proche
+  for(let i=0;i<N;i++){if(i>0&&performance.now()>tEnd)break;const q=ZONES[i];P.position.set(q.cx,0,q.cz);poolTick(1e3);cc.position.set(q.cx,1.5,q.cz);cc.update(R,S);ZENV[i]=pm.fromCubemap(rt.texture).texture;BOOT.set(.9+.05*(i+1)/(N+1),'les reflets');await yf()}
+  for(let i=0;i<ZONES.length;i++)if(!ZENV[i]){let b=-1,bd=1e9;for(let j=0;j<ZONES.length;j++)if(ZENV[j]){const d=Math.hypot(ZONES[i].cx-ZONES[j].cx,ZONES[i].cz-ZONES[j].cz);if(d<bd){bd=d;b=j}}if(b>=0)ZENV[i]=ZENV[b]}
+  if(DESERT){const rt2=mkRT(),cc2=new THREE.CubeCamera(.3,70000,rt2);P.position.set(-60,0,-136);DESERT.update(1,1,.016);cc2.position.set(-60,1.8,-136);cc2.update(R,S);ZENV[ZONES.length]=pm.fromCubemap(rt2.texture).texture;DESERT.update(0,0,.016);rt2.dispose()}
+ }catch(e){console.error('reflets',e)}
+ P.position.set(keep[0],keep[1],keep[2]);P.visible=pvis;poolTick(1e3);rt.dispose();pm.dispose();
+ const st=zoneAt(keep[0],keep[2]);zEnvCur=-2;if(ZENV.length){S.environment=ZENV[st>=0?st:0]||ZENV[0]||null}}
 function bootWarm(){const q=cam.quaternion.clone(),px=cam.position.x,py=cam.position.y,pz=cam.position.z,far=cam.far;
  DESERT.update(1,0,.016);cam.far=70000;cam.updateProjectionMatrix();cam.position.set(-60,12,-136);cam.lookAt(-140,3,-136);cam.updateMatrixWorld();
  R.render(S,cam);                                              // téléverse géométries et textures du désert avant le premier regard
@@ -4950,9 +4993,10 @@ BOOT.set(.3,'le monde');
   for(const k of ks){await decodeOne(k);BOOT.set(.3+.15*(++i/ks.length),'les sons')}
   await BOOT.music;
   const tt=performance.now();while(BOOT.td<BOOT.tn&&performance.now()-tt<8000){BOOT.set(.45+.1*(BOOT.td/Math.max(1,BOOT.tn)),'les textures');await new Promise(r=>setTimeout(r,60))}
-  BOOT.set(.55,'le d\u00e9sert');DESERT=await DESERT_P;window.__tDesert=Math.round(performance.now()-t0);
-  BOOT.set(.9,'les shaders');await yf();try{R.compile(S,cam)}catch(e){}
-  BOOT.set(.95,'dernier rendu');await yf();try{bootWarm()}catch(e){console.error(e)}
+  BOOT.set(.55,'le d\u00e9sert');DESERT=await DESERT_P;window.__tDesert=Math.round(performance.now()-t0);DESERT.group.traverse(o=>{const m=o.material;if(m&&m.isMeshStandardMaterial)m.envMapIntensity=o.isInstancedMesh&&m.metalness>.3?.45:.18});
+  BOOT.set(.9,'les reflets');await bootEnv();
+  BOOT.set(.965,'les shaders');await yf();try{R.compile(S,cam)}catch(e){}
+  BOOT.set(.985,'dernier rendu');await yf();try{bootWarm()}catch(e){console.error(e)}
  }catch(e){console.error('boot',e)}
  window.__tBoot=Math.round(performance.now()-t0);BOOT.finish()})();
 loop();

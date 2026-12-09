@@ -26,7 +26,7 @@ export async function startExperiment(){
   const meshlets=new MossDrawingPipeline({lodThreshold:1,occlusionCulling:true});
   renderer.drawingPipeline=meshlets;
   const scene=new THREE.Scene();scene.background=new THREE.Color('#010302');scene.fog=new THREE.FogExp2('#010302',.036);
-  const camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,.025,200);
+  const camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,.025,400);
   const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.07;
   controls.minDistance=2.2;controls.maxDistance=60;controls.maxPolarAngle=Math.PI*.53;
   controls.autoRotate=true;controls.autoRotateSpeed=.32;controls.zoomSpeed=.65;
@@ -51,7 +51,7 @@ export async function startExperiment(){
   await loader.report(.84,'Post-traitement');
   const inkButton=document.getElementById('ink');inkButton.addEventListener('click',()=>{const on=post.ink.value<.5;post.ink.value=on?1:0;inkButton.setAttribute('aria-pressed',String(on))});
   const goTo=(t,p)=>{controls.target.set(...t);camera.position.set(...p);controls.update()};
-  document.getElementById('v-grove').onclick=()=>goTo([0,1.4,.5],[.6,3.4,11]);document.getElementById('v-all').onclick=()=>goTo([0,1,-4],[0,21,42]);document.getElementById('v-pond').onclick=()=>goTo([POND.x,.6,POND.z],[POND.x-3,3.4,POND.z+12]);
+  document.getElementById('v-grove').onclick=()=>goTo([0,1.4,.5],[.6,3.4,11]);document.getElementById('v-all').onclick=()=>goTo([0,1,38],[0,72,118]);document.getElementById('v-pond').onclick=()=>goTo([POND.x,.6,POND.z],[POND.x-3,3.4,POND.z+12]);
   // Souris : la caméra peut la suivre (bouton « Souris ») ; elle se place derrière elle quand on ne touche plus aux commandes.
   const mouse=garden.mouse,lastMouse=mouse.position.clone();let follow=false,lastInput=0;const UP=new THREE.Vector3(0,1,0);
   controls.addEventListener('start',()=>{lastInput=performance.now()});

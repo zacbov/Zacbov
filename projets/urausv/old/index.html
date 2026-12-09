@@ -4473,8 +4473,8 @@ const DESERT_P=(async function(){
    if(G.hp<=0&&e.mode==='engage'){e.mode='patrol';e.hasGoal=false;relTok(e)}
    return{d,sees}}
   // ----- fumée des ennemis blessés et des épaves : 40 volutes réutilisées, tournées vers la caméra -----
-  const puffs=[],puffGeo=new THREE.PlaneGeometry(1,1);
-  for(let i=0;i<40;i++){const m=new THREE.Mesh(puffGeo,new THREE.MeshBasicMaterial({color:0x3a3632,transparent:true,opacity:0,depthWrite:false}));m.visible=false;m.frustumCulled=false;DG.add(m);puffs.push({m,t:9,life:1,vy:1,s0:.2})}
+  const puffs=[],puffGeo=new THREE.PlaneGeometry(1,1),puffTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,2,32,32,31);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.45,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+  for(let i=0;i<40;i++){const m=new THREE.Mesh(puffGeo,new THREE.MeshBasicMaterial({color:0x4a4540,map:puffTex,transparent:true,opacity:0,depthWrite:false}));m.visible=false;m.frustumCulled=false;DG.add(m);puffs.push({m,t:9,life:1,vy:1,s0:.2})}
   let puffI=0;
   function emitSmoke(x,y,z,big){const q=puffs[puffI++%puffs.length];q.t=0;q.life=1.6+rr()*1.2;q.vy=.9+rr()*.8;q.s0=big?.5:.28;q.m.position.set(x+(rr()-.5)*.2,y,z+(rr()-.5)*.2);q.m.visible=true;q.vx=(rr()-.5)*.6;q.vz=(rr()-.5)*.6;q.big=big}
   function updateSmoke(dt){for(const q of puffs){if(!q.m.visible)continue;q.t+=dt;const k=q.t/q.life;if(k>=1){q.m.visible=false;continue}

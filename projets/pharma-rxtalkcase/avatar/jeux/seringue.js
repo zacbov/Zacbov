@@ -16,8 +16,6 @@ export async function jouer(hote, o = {}) {
   const K = await kit3d(J, { fond: 0xe6ebee, fov: 28 });
   const Y = 0.95, tab = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.03, 0.5), new THREE.MeshStandardMaterial({ color: 0xdfe6ea, roughness: 0.35 })); tab.position.set(0, Y - 0.015, 0); K.add(tab);
   J.vider('Principe', "<p>Vous êtes le second contrôleur. Pour un contrôle <b>indépendant</b>, vous lisez d'abord le volume <b>sans connaître la valeur attendue</b>, puis vous comparez. Lisez au <b>bord avant du joint noir</b> (côté embout), à hauteur des yeux. Faites tourner la seringue (glisser) pour vérifier l'absence de bulle.</p>");
-  /* molette : zoom (pour lire les petites graduations) */
-  K.R.domElement.addEventListener('wheel', (e) => { e.preventDefault(); const d = K.cam.position.clone().sub(K.regard), k = e.deltaY > 0 ? 1.12 : 0.89; const n = d.multiplyScalar(k); if (n.length() < 0.05 || n.length() > 0.5) return; K.cam.position.copy(K.regard).add(n); }, { passive: false });
   await J.clic(J.boutons([['go', 'Commencer', true]]).go); let bons = 0;
   for (let i = 0; i < CAS.length; i++) {
     const c = CAS[i]; J.etape(i);

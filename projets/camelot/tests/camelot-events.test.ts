@@ -32,6 +32,7 @@ describe('données des événements', () => {
 
   it('les cinq chapitres ont assez d’épisodes', () => {
     for (const era of [1, 2, 3, 4, 5]) expect(events.filter(event => event.era === era).length).toBeGreaterThan(9)
-    expect(events.length).toBe(100)
+    expect(events.length).toBeGreaterThan(149)
+    for (const [era, minimum] of [[1, 15], [2, 35], [3, 36], [4, 35], [5, 24]]) expect(events.filter(event => event.era === era).length >= minimum).toBe(true)
   })
 })

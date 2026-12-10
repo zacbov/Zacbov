@@ -7,7 +7,7 @@
    voix du navigateur et le bouton micro reste masqué. */
 (function () {
   const B = new URL('./', document.currentScript.src).href;
-  const existe = (u) => fetch(u, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok && +(r.headers.get('Content-Length') || 1) > 1000).catch(() => false);
+  const existe = (u) => fetch(u, { method: 'HEAD', cache: 'no-store' }).then((r) => { const n = r.headers.get('Content-Length'); return r.ok && (n === null || +n > 1000); }).catch(() => false);   // pas d'en-tête de taille (serveur qui compresse) : présent
 
   /* Catalogue des voix (choix de Tice). loc = nom du locuteur dans le modèle (speaker_id_map), vide pour un modèle à une voix.
      age : jeune (< 30 ans), adulte (30–54), mature (55–69), agee (≥ 70). poids : priorité dans sa tranche. */
@@ -41,11 +41,11 @@
     return age < 30 ? 'jeune' : age < 55 ? 'adulte' : age < 70 ? 'mature' : 'agee';
   };
   const hache = (t) => { let h = 2166136261; for (const c of String(t)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-  let presents = null;                         // modèles réellement déployés dans voix/piper/
+  let presents = null, presentsSync = null;    // modèles réellement déployés dans voix/piper/
   async function verifierModeles() {
     if (!presents) presents = (async () => {
       const noms = [...new Set(VOIX.map((v) => v.modele))], ok = await Promise.all(noms.map((n) => existe(B + 'piper/' + n + '.onnx')));
-      return new Set(noms.filter((n, i) => ok[i]));
+      return (presentsSync = new Set(noms.filter((n, i) => ok[i])));
     })();
     return presents;
   }
@@ -56,11 +56,18 @@
       let k = hache(graine || '') % L.reduce((a, v) => a + v.poids, 0);
       for (const v of L) { if ((k -= v.poids) < 0) return v; }
     }
-    return VOIX.find((v) => v.sexe === s && P.has(v.modele)) || VOIX.find((v) => P.has(v.modele)) || null;
+    return VOIX.find((v) => v.sexe === s && P.has(v.modele)) || null;   // jamais une voix de l'autre sexe : sans voix locale du bon sexe, voix du navigateur
   }
 
   /* ---------------- synthèse ---------------- */
   let w = null, actif = false, ctx = null, nId = 0, courante = null, forcee = null;
+  /* état visible (bouton de voix de la page) : inactif | chargement | pret | erreur | bloque (son bloqué par le navigateur) */
+  let etat = { phase: 'inactif', message: '' }, pause = 0;
+  const changer = (phase, message = '') => { if (etat.phase === phase && etat.message === message) return; etat = { phase, message }; try { VoixLocale.onetat && VoixLocale.onetat(etat); } catch {} if (phase === 'erreur' || phase === 'bloque') console.warn('Voix locale (Piper) :', phase, message); else console.info('Voix locale (Piper) :', phase, message); };
+  const audio = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; };
+  /* le navigateur ne laisse jouer le son qu'après un geste de l'utilisateur : le contexte audio est ouvert au premier clic ou à la première touche */
+  const deverrouiller = () => { try { audio(); } catch {} if (ctx && ctx.state === 'running') { removeEventListener('pointerdown', deverrouiller, true); removeEventListener('keydown', deverrouiller, true); } };
+  addEventListener('pointerdown', deverrouiller, true); addEventListener('keydown', deverrouiller, true);
   const attente = new Map(), prets = new Map(), locuteurs = {};
   function travailleur() {
     if (w) return w;
@@ -68,15 +75,16 @@
     w.onmessage = ({ data: d }) => {
       if (attente.has(d.id)) { const a = attente.get(d.id); attente.delete(d.id); d.type === 'erreur' ? a.ko(new Error(d.message)) : a.ok(d); }
     };
-    w.onerror = (e) => { attente.forEach((a) => a.ko(new Error(e.message || 'worker'))); attente.clear(); };
+    w.onerror = (e) => { changer('erreur', 'moteur : ' + (e.message || 'worker')); attente.forEach((a) => a.ko(new Error(e.message || 'worker'))); attente.clear(); w = null; prets.clear(); };
     return w;
   }
   const envoyer = (m) => new Promise((ok, ko) => { const id = ++nId; attente.set(id, { ok, ko }); travailleur().postMessage({ ...m, id }); });
   function demarrer(modele) {
     modele = modele || (courante && courante.modele) || UPMC;
     if (!prets.has(modele)) {
-      const p = envoyer({ type: 'init', modele }).then((d) => { locuteurs[modele] = d.locuteurs || {}; });
-      p.catch(() => prets.delete(modele)); prets.set(modele, p);
+      if (etat.phase !== 'pret') changer('chargement', modele);
+      const p = envoyer({ type: 'init', modele }).then((d) => { locuteurs[modele] = d.locuteurs || {}; changer('pret', modele); });
+      p.catch((e) => { prets.delete(modele); changer('erreur', modele + ' : ' + (e && e.message || e)); }); prets.set(modele, p);
     }
     return prets.get(modele);
   }
@@ -86,12 +94,15 @@
     demarrer(k).then(() => synth('Bonjour.', v, 1)).catch(() => chauds.delete(k));
   }
   const synth = (texte, v, vitesse) => envoyer({ type: 'dire', texte, modele: v.modele, sid: v.loc ? (locuteurs[v.modele] || {})[v.loc] ?? 0 : 0, vitesse });
+  /* Découpage en morceaux synthétisés l'un après l'autre. Piper (VITS) prononce mal un morceau très court ou coupé au milieu
+     d'une phrase : « Bonjour, » seul sortait marmonné (voix mls surtout : 1,4 s de syllabes inventées pour un mot). On garde donc
+     des morceaux d'au moins 40 caractères, coupés à une ponctuation ; la première phrase n'est coupée (à une virgule) que si elle est longue. */
   const phrases0 = (t) => (t.match(/[^.!?…;:]+[.!?…;:]*["»)]*\s*|[.!?…;:]+\s*/g) || [t]).reduce((a, p) => {   // regroupe les fragments trop courts
-    if (a.length && (a[a.length - 1].length < 25 || p.trim().length < 6)) a[a.length - 1] += p; else a.push(p); return a; }, []);
-  const phrases = (t) => {                     // le premier morceau court part vite : on coupe la première phrase à la virgule, sinon après quelques mots
-    const P = phrases0(t); if (!P.length || P[0].length <= 38) return P;
-    const m = /^(.{6,40}?,\s+)(.{12,})$/s.exec(P[0]) || /^((?:\S+\s+){4,6}?)(\S.{14,})$/s.exec(P[0]);
-    return m && m[1].length <= 42 ? [m[1], m[2], ...P.slice(1)] : P;
+    if (a.length && (a[a.length - 1].trim().length < 40 || p.trim().length < 12)) a[a.length - 1] += p; else a.push(p); return a; }, []);
+  const phrases = (t) => {
+    const P = phrases0(t); if (!P.length || P[0].length <= 110) return P;
+    const m = /^(.{40,90}?,\s+)(.{30,})$/s.exec(P[0]);
+    return m ? [m[1], m[2], ...P.slice(1)] : P;
   };
 
   function enveloppe(pcm, sr) {               // volume par tranches de 20 ms, normalisé
@@ -119,15 +130,21 @@
     return s.replace(/\s+([,.!?;:])/g, '$1').replace(/([,.;:])(?=[^\s\d])/g, '$1 ').replace(/,\s*,/g, ',').replace(/,\s*([.!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
   }
   function parler(texte, o = {}) {
-    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state === 'suspended') ctx.resume();
+    audio();
     const v = (o.voix && VOIX.find((x) => x.cle === o.voix)) || forcee || (courante && (!o.sexe || /^f/i.test(o.sexe) === (courante.sexe === 'F')) ? courante : null)
-      || VOIX.find((x) => x.cle === (/^f/i.test(o.sexe || '') ? 'F-upmc-jessica' : 'H-upmc-pierre'));
+      || (presentsSync && choisirDans(presentsSync, o.sexe || 'Homme', o.age, o.age_unite, o.graine));   // voix du bon sexe parmi les modèles présents
+    if (!v) return null;
     const P = phrases(texte), total = texte.length || 1;
     const segs = []; let off = 0, arret = false, fin0 = 0;
     P.forEach((p) => { segs.push({ off, len: p.length, debut: null, duree: 0, env: null, src: null }); off += p.length; });
     const sons = P.map((p) => demarrer(v.modele).then(() => synth(pourLire(p) || p.trim(), v, o.vitesse || 1)));   // le worker les traite dans l'ordre
     const fin = (async () => {
+      await sons[0];
+      if (ctx.state !== 'running') {           // son bloqué (aucun clic sur la page depuis son ouverture) : on attend un peu le déverrouillage
+        await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1500))]);
+        if (ctx.state !== 'running') { changer('bloque', 'cliquez dans la page pour autoriser le son'); throw new Error('son bloqué par le navigateur'); }
+      }
+      if (etat.phase === 'bloque' || etat.phase === 'erreur') changer('pret');
       let t = ctx.currentTime + 0.03;
       for (let i = 0; i < P.length; i++) {
         const d = await sons[i]; if (arret) return;
@@ -172,7 +189,10 @@
       return actif;
     },
     desactiver() { actif = false; },
-    active: () => actif,
+    suspendre(ms) { pause = Date.now() + ms; changer('erreur', 'voix du navigateur pendant ' + Math.round(ms / 1000) + ' s après plusieurs échecs'); },
+    etat: () => etat,
+    onetat: null,
+    active: () => actif && Date.now() > pause,
     parler,
     precharger: (m) => demarrer(m),
   };

@@ -50,6 +50,32 @@
     return c;
   }
 
+
+  /* Sexe absent de la fiche (≈ 470 cas) : déduit du texte (civilité, prénom, métier ou mot accordé au féminin) pour
+     choisir le modèle 3D et la voix ; sans indice net, reste vide (homme par défaut, comme avant). */
+  const PRENOMS_F = /^(marie|anne|sophie|julie|claire|camille|léa|lea|emma|chloé|chloe|manon|sarah|laura|céline|celine|nathalie|isabelle|sylvie|catherine|christine|monique|françoise|francoise|jeanne|louise|alice|lucie|élodie|elodie|aurélie|aurelie|émilie|emilie|pauline|charlotte|inès|ines|fatima|aïcha|aicha|amina|yasmine|nadia|samira|leïla|leila|martine|brigitte|colette|josiane|ginette|odette|simone|germaine|suzanne|denise|paulette|hélène|helene|valérie|valerie|sandrine|stéphanie|stephanie|véronique|veronique|patricia|caroline|mélanie|melanie|audrey|virginie|agathe|zoé|zoe|jade|lina|mia|rose|anna|eva|nina|clara|margaux|océane|oceane|agnès|agnes|odile|mireille|danielle|michèle|michele|annie|josette|yvette|lucienne|madeleine|marguerite|thérèse|therese|bernadette|jacqueline|nicole|chantal|paula|jocelyne|ginette|nadine|corinne|karine|sabrina|vanessa|jessica|cindy|marion|elise|élise|justine|morgane|amandine|maëlle|maelle|noémie|noemie|lisa|julia|sofia|layla|salomé|salome|rania|kenza|marianne|mariane|malika|khadija|zineb|mariam|aminata|fatou|awa)$/i;
+  const PRENOMS_H = /^(jean|pierre|paul|jacques|michel|andré|andre|philippe|alain|bernard|claude|daniel|gérard|gerard|henri|louis|marcel|robert|roger|rené|rene|georges|françois|francois|patrick|christian|nicolas|thomas|julien|antoine|maxime|hugo|lucas|théo|theo|nathan|léo|leo|enzo|louis|gabriel|arthur|raphaël|raphael|mohamed|mehdi|karim|youssef|ahmed|omar|ali|rachid|sébastien|sebastien|olivier|laurent|stéphane|stephane|frédéric|frederic|éric|eric|vincent|david|marc|luc|yves|guy|serge|didier|thierry|pascal|bruno|fabrice|franck|gilles|hervé|herve|joël|joel|lionel|mathieu|matthieu|romain|kevin|jérémy|jeremy|alexandre|benjamin|clément|clement|damien|florian|guillaume|jonathan|quentin|simon|victor|ethan|noah|adam|tom|jules|marius|raymond|maurice|lucien|albert|émile|emile|fernand|gaston|jules|andrei|ivan|igor|damien|cédric|cedric|jérôme|jerome|xavier|yannick|dylan|samuel|valentin|bastien|loïc|loic|mickaël|mickael|anthony|cyril|grégory|gregory|ludovic|sylvain|régis|regis|rémi|remi|aurélien|aurelien|mamadou|moussa|ibrahim|abdel|hamid|bilal|sami|amine|yanis|rayan|kevin)$/i;
+  function devinerSexe(t) {
+    if (!t) return null; let f = 0, h = 0;
+    f += 3 * (t.match(/\b(Mme|Madame|Mademoiselle|Mlle)\b/g) || []).length; h += 3 * (t.match(/\b(M\.(?=\s*[A-ZÉ])|Monsieur)\b/g) || []).length;
+    f += 3 * (t.match(/\b(une (?:femme|patiente|dame|jeune femme|jeune fille|fillette|adolescente|mère|grand-mère|retraitée)|patiente)\b/gi) || []).length;
+    f += (t.match(/\b(enceinte|grossesse|allaite|accouch\w+|ménopaus\w+|règles)\b/gi) || []).length;   /* peut concerner l'entourage : poids faible */
+    h += 3 * (t.match(/\b(un (?:homme|monsieur|jeune homme|garçon|adolescent|père|grand-père|retraité)|prostat\w*)\b/gi) || []).length;
+    for (const m of t.matchAll(/\b(?:patient|patiente|nom|prénom)\s*:\s*(?:M\.|Mme)?\s*([A-ZÉ][a-zéèëïîç]+)/g)) { if (PRENOMS_F.test(m[1])) f += 4; else if (PRENOMS_H.test(m[1])) h += 4; }
+    for (const m of t.matchAll(/\b([A-ZÉ][a-zéèëïîç]{2,})(?=,?\s+\d{1,3}\s*ans)/g)) { if (PRENOMS_F.test(m[1])) f += 3; else if (PRENOMS_H.test(m[1])) h += 3; }
+    /* sujet de la première phrase : « une éducatrice de 27 ans », « un ingénieur retraité de 71 ans » */
+    const L = "[a-zàâçéèêëîïôûü'-]+", sujet = new RegExp('\\b([Uu]ne?) (' + L + ')(?: ' + L + '){0,4},? (?:âgée? de |de )?\\d{1,3} ?(?:ans|mois)', 'g');
+    for (const m of t.matchAll(sujet)) { if (/^(?:malade|personne|enfant|patient|stagiaire|secrétaire|pharmacien|médecin|nourrisson|nouveau-né|bébé)$/i.test(m[2])) continue; if (m[1].toLowerCase() === 'une') f += 3; else h += 3; }
+    const NL = '(?<![A-Za-zÀ-ÿ])';
+    f += 3 * (t.match(new RegExp(NL + '(?:âgée de|Femme de|étudiante|aide-soignante|retraitée|fillette|jeune fille|mariée|veuve|divorcée)(?![A-Za-zÀ-ÿ])', 'g')) || []).length;
+    h += 3 * (t.match(new RegExp(NL + '(?:âgé de|Homme de|garçon|marié|veuf|divorcé|Mr\\.?(?= ))(?![A-Za-zÀ-ÿ])', 'g')) || []).length;
+    const p0 = /^\s*([A-ZÉ][a-zéèëïîç]+)\b/.exec(t); if (p0) { if (PRENOMS_F.test(p0[1])) f += 3; else if (PRENOMS_H.test(p0[1])) h += 3; }
+    for (const m of t.matchAll(/\b([A-ZÉ][a-zéèëïîç]{2,})(?: [A-Z][a-z]?\.+)*,? (?:âgée? de )?\d{1,3}\s*(?:ans|mois)/g)) { if (PRENOMS_F.test(m[1])) f += 3; else if (PRENOMS_H.test(m[1])) h += 3; }
+    if (/\b(?:elle|Elle) (?:a|est|se|ne|prend|présente|consulte|vient|souffre|signale|rapporte)\b/.test(t)) f += 1;
+    if (/\b(?:il|Il) (?:a|est|se|ne|prend|présente|consulte|vient|souffre|signale|rapporte)\b/.test(t)) h += 1;
+    return f >= h + 2 ? 'Femme' : h >= f + 2 ? 'Homme' : null;
+  }
+
   function cas(r, Q, D, M) {
     const c = {
       id: txt(r.id), theme: txt(r.theme_id), specialites: liste(r.specialites, /\s*\|\s*/) || [], apercu: txt(r.apercu) || '', enonce: txt(r.enonce) || '',
@@ -61,6 +87,7 @@
       pop: txt(r.pop_id), pop_origine: txt(r.pop_origine),
       fiche: { sexe: txt(r.patient_sexe), age: num(r.patient_age), age_unite: txt(r.patient_age_unite), poids_kg: num(r.patient_poids_kg), taille_cm: num(r.patient_taille_cm), grossesse: typeof r.patient_grossesse === 'boolean' ? r.patient_grossesse : txt(r.patient_grossesse), allaitement: typeof r.patient_allaitement === 'boolean' ? r.patient_allaitement : txt(r.patient_allaitement), allergies: txt(r.patient_allergies), traitements: vide(r.patient_traitements_fiche) ? null : / ; /.test(r.patient_traitements_fiche) ? liste(r.patient_traitements_fiche, /\s+;\s+/) : txt(r.patient_traitements_fiche), origine: txt(r.fiche_origine) },
     };
+    if (!c.fiche.sexe) { const t = [c.apercu, c.enonce.slice(0, 1500), txt(r.avatar_plainte), txt(r.avatar_symptomes), ...c.documents.map((d) => JSON.stringify(d).slice(0, 400))].filter(Boolean).join(' \n '); const sx = devinerSexe(t); if (sx) { c.fiche.sexe = sx; c.fiche.sexe_deduit = true; } }
     const opt = { metier: txt(r.metier), a_valider: bool(r.a_valider), corrige: bool(r.corrige), auteurs_corrige: txt(r.auteurs_corrige), extraction_a_relire: bool(r.extraction_a_relire), atlas: txt(r.atlas), decouvrir: txt(r.decouvrir), gestes_attendus: liste(r.gestes_attendus) };
     for (const [k, v] of Object.entries(opt)) if (v !== null) c[k] = v;
     if (!vide(r.fiche_source_nom)) c.fiche_source = { nom: txt(r.fiche_source_nom), type: txt(r.fiche_source_type), niveau: num(r.fiche_source_niveau) };

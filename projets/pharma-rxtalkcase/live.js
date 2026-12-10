@@ -1,0 +1,108 @@
+/* Mode Live (facultatif) : l'étudiant parle au patient avec le micro, le patient répond avec la voix de l'API Gemini Live.
+   Le worker (route /live) garde la clé, choisit le modèle (cascade du plus fiable au plus léger) et relaie les messages.
+   Micro : PCM 16 bits 16 kHz, envoyé par paquets de 100 ms. Réponse : PCM 16 bits 24 kHz, jouée à la suite.
+   Par défaut, le micro se coupe pendant que le patient parle (sans casque, le patient s'entendrait lui-même).
+   Avec un casque (LIVE.casque = true), l'étudiant peut couper la parole au patient.
+   La conversation (transcriptions) est ajoutée à l'historique de la page : le débriefing fonctionne comme en mode écrit. */
+(function () {
+  const L = window.LIVE = { actif: false, casque: false, session: null };
+  const VOIX = { Homme: 'Charon', Femme: 'Kore', HommeJeune: 'Puck', FemmeAgee: 'Aoede' };
+  const b64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  const deb64 = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+  const CAPTEUR = `class C extends AudioWorkletProcessor { constructor(){ super(); this.b = new Int16Array(1600); this.n = 0; }
+    process(i){ const x = i[0] && i[0][0]; if (!x) return true; for (let k = 0; k < x.length; k++) { const v = Math.max(-1, Math.min(1, x[k])); this.b[this.n++] = v < 0 ? v * 0x8000 : v * 0x7fff;
+      if (this.n === this.b.length) { this.port.postMessage(this.b.buffer.slice(0)); this.n = 0; } } return true; } } registerProcessor('capteur', C);`;
+
+  function voixPour(cas) {
+    const f = (cas && cas.fiche) || {}, age = +f.age || 0, femme = /^f/i.test(f.sexe || '') || (!f.sexe && window.A && A.femme);
+    return femme ? (age >= 65 ? VOIX.FemmeAgee : VOIX.Femme) : (age && age < 30 ? VOIX.HommeJeune : VOIX.Homme);
+  }
+
+  class Lecteur {                                   // audio du patient, joué morceau par morceau ; enveloppe pour les lèvres de l'avatar
+    constructor() { this.ctx = new AudioContext({ sampleRate: 24000 }); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination); this.t = 0; this.srcs = []; this.env = []; this.t0 = null; this.txt = ''; this.h = null; }
+    jouer(pcm) {
+      const c = this.ctx; if (c.state === 'suspended') c.resume(); this.volume(!(window.A && A.muted));
+      const i16 = new Int16Array(pcm), f = new Float32Array(i16.length); for (let k = 0; k < i16.length; k++) f[k] = i16[k] / 32768;
+      const buf = c.createBuffer(1, f.length, 24000); buf.copyToChannel(f, 0);
+      const s = c.createBufferSource(); s.buffer = buf; s.connect(this.gain);
+      const debut = Math.max(c.currentTime + 0.05, this.t); s.start(debut); this.t = debut + buf.duration; this.srcs.push(s);
+      s.onended = () => { this.srcs = this.srcs.filter((x) => x !== s); if (!this.srcs.length) this.finTour(); };
+      if (this.t0 === null) this.t0 = debut;
+      for (let k = 0; k < f.length; k += 480) { let e = 0; const n = Math.min(480, f.length - k); for (let j = 0; j < n; j++) e += f[k + j] * f[k + j]; this.env.push({ t: debut + k / 24000, a: Math.min(1, Math.sqrt(e / n) * 4) }); }
+      if (!this.h) this.ouvrirTour();
+    }
+    ouvrirTour() {                                  // poignée lue par l'avatar (API.flux)
+      let fini; const fin = new Promise((r) => (fini = r)), self = this;
+      this.h = { fin, _fini: fini,
+        stop() { self.couper(); }, demarre() { return self.t0 !== null && self.ctx.currentTime >= self.t0; },
+        amp() { const now = self.ctx.currentTime, E = self.env; let lo = 0, hi = E.length - 1; if (hi < 0 || now < E[0].t) return 0; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (E[m].t <= now) lo = m; else hi = m - 1; } return now - E[lo].t < 0.05 ? E[lo].a : 0; },
+        position() { const n = (self.txt || 'a').length; return self.t0 === null ? 0 : Math.min(1, Math.max(0, (self.ctx.currentTime - self.t0) * 13 / n)); },
+        texte() { return self.txt; } };
+      if (window.A && A.flux) A.flux(this.h);
+    }
+    parle() { return this.srcs.length > 0 || this.ctx.currentTime < this.t + 0.25; }
+    finTour() { if (this.h) { const h = this.h; this.h = null; h._fini(); } this.env = []; this.t0 = null; this.txt = ''; }
+    couper() { for (const s of this.srcs) try { s.stop(); } catch (e) {} this.srcs = []; this.t = 0; this.finTour(); }
+    volume(on) { this.gain.gain.value = on ? 1 : 0; }
+    fermer() { this.couper(); try { this.ctx.close(); } catch (e) {} }
+  }
+
+  class Session {
+    constructor(o) { this.o = o; this.ws = null; this.lect = null; this.micro = null; this.eleve = ''; this.patient = ''; this.bulleE = null; this.bulleP = null; this.ferme = false; this.essai = 0; this.modele = ''; }
+    async ouvrir() {
+      const o = this.o; this.lect = this.lect || new Lecteur(); this.lect.volume(!(window.A && A.muted));
+      if (!this.micro) await this.ouvrirMicro();
+      const url = o.worker.replace(/^http/, 'ws').replace(/\/+$/, '') + '/live';
+      const ws = this.ws = new WebSocket(url);
+      ws.onopen = () => ws.send(JSON.stringify({ start: { secret: o.secret, cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: o.hist() } }));
+      ws.onmessage = (e) => this.recu(e.data);
+      ws.onclose = () => { if (this.ws !== ws || this.ferme) return; this.ws = null; o.etat('Liaison Live coupée, reconnexion…'); if (++this.essai <= 3) setTimeout(() => !this.ferme && this.ouvrir().catch((err) => o.erreur(err.message)), 800); else o.erreur('Liaison Live perdue. Repassez en mode écrit ou relancez le patient.'); };
+    }
+    async ouvrirMicro() {
+      const flux = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const ctx = new AudioContext({ sampleRate: 16000 }), url = URL.createObjectURL(new Blob([CAPTEUR], { type: 'text/javascript' }));
+      await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+      const src = ctx.createMediaStreamSource(flux), node = new AudioWorkletNode(ctx, 'capteur'); src.connect(node);
+      node.port.onmessage = (e) => { if (this.ws && this.ws.readyState === 1 && this.pret && !this.muet && (L.casque || !this.lect.parle())) this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } })); };
+      this.micro = { flux, ctx, node };
+    }
+    recu(d) {
+      let m; try { m = JSON.parse(d); } catch (e) { return; }
+      const o = this.o;
+      if (m.erreur) { console.warn('Live :', m.erreur, m.essais || ''); return o.erreur(m.erreur + (m.essais ? ' (' + m.essais.join(' ; ') + ')' : '')); }
+      if (m.relais) { this.modele = m.relais.modele; this.pret = true; this.essai = 0; console.info('Live :', m.relais.essais.join(' ; ')); o.etat('Live : ' + this.modele, m.relais.essais.join(' ; '));
+        if (!this.demarre) { this.demarre = true; this.texte(o.ouverture, false); } return; }
+      if (m.fin) { console.info('Live : session fermée par Google', m.fin); return; }
+      if (m.goAway) { o.etat('Live : changement de session…'); return; }   // la page rouvrira quand la liaison se fermera
+      if (m.toolCall) return this.outils(m.toolCall.functionCalls || []);
+      const sc = m.serverContent; if (!sc) return;
+      if (sc.interrupted) { this.lect.couper(); this.clore(true); }
+      if (sc.inputTranscription && sc.inputTranscription.text) { this.eleve += sc.inputTranscription.text; this.bulleE = this.bulleE || o.bulle('m eleve'); this.bulleE.textContent = this.eleve.trim(); }
+      if (sc.outputTranscription && sc.outputTranscription.text) { this.patient += sc.outputTranscription.text; this.lect.txt = this.patient; this.bulleP = this.bulleP || o.bulle('m patient'); this.bulleP.textContent = this.patient.trim(); this.bulleP.scrollIntoView({ block: 'end' }); }
+      for (const p of (sc.modelTurn && sc.modelTurn.parts) || []) if (p.inlineData && /audio/.test(p.inlineData.mimeType || 'audio')) this.lect.jouer(deb64(p.inlineData.data));
+      if (sc.turnComplete) this.clore(false);
+    }
+    clore(coupe) {                                  // fin d'un tour : la réplique de l'étudiant puis celle du patient entrent dans l'historique
+      const e = this.eleve.trim(), p = this.patient.trim(); this.eleve = ''; this.patient = ''; this.bulleE = null; this.bulleP = null;
+      if (e) this.o.dit('user', e); if (p) this.o.dit('assistant', p + (coupe ? ' …' : ''));
+    }
+    outils(appels) {
+      const rep = [];
+      for (const c of appels) { try { this.o.outil(c.name, c.args || {}); } catch (e) { console.warn(e); } rep.push({ id: c.id, name: c.name, response: { ok: true } }); }
+      if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify({ toolResponse: { functionResponses: rep } }));
+    }
+    texte(t, eleve = true) {                        // texte tapé, geste du pharmacien, indice : envoyé comme un tour complet
+      if (!t || !this.ws || this.ws.readyState !== 1) return false;
+      if (eleve) { this.clore(false); }
+      this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: t }] }], turnComplete: true } })); return true;
+    }
+    fermer() { this.ferme = true; try { this.ws && this.ws.close(1000); } catch (e) {} this.ws = null; this.clore(false); if (this.lect) this.lect.fermer(); if (this.micro) { this.micro.flux.getTracks().forEach((t) => t.stop()); try { this.micro.ctx.close(); } catch (e) {} } this.micro = null; }
+  }
+
+  L.demarrer = async (o) => { L.arreter(); const s = L.session = new Session(o); try { await s.ouvrir(); } catch (e) { L.session = null; s.fermer(); throw e; } return s; };
+  L.arreter = () => { if (L.session) { L.session.fermer(); L.session = null; } };
+  L.envoyer = (t, eleve = true) => !!(L.session && L.session.texte(t, eleve));
+  L.muet = (on) => { if (L.session) L.session.muet = on; };
+  L.volume = (on) => { if (L.session && L.session.lect) L.session.lect.volume(on); };
+  L.disponible = () => !!(window.AudioWorkletNode && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.WebSocket);
+})();

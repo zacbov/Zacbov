@@ -1,0 +1,18 @@
+/* TP 5 à 9 : compléments communs (s'ajoutent à chimio.css, magistrales.css, reactions.css) */
+.lien-labo { font-family: var(--mono); font-size: .78rem; color: var(--encre); margin-left: .6rem; }
+.saisie { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: .3rem 0; font-size: .86rem; }
+.saisie input { width: 6.5rem; font-family: var(--mono); border: 1.5px solid var(--encre); border-radius: 3px; padding: .28rem .4rem; }
+.tableau { width: 100%; border-collapse: collapse; font-size: .82rem; margin: .4rem 0; }
+.tableau th, .tableau td { border-bottom: 1px dotted var(--trait, #cfc6b2); padding: .25rem .25rem; text-align: left; }
+.tableau th { font-family: var(--mono); font-size: .68rem; text-transform: uppercase; color: var(--doux); }
+.tableau td.num { font-family: var(--mono); text-align: right; }
+.tableau tr.ko td { color: #a3361a; } .tableau tr.ok td { color: #2f6f5e; }
+.compteurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .35rem; margin: .4rem 0; }
+.compteurs button { text-align: left; border: 1.5px solid var(--encre); background: #fffaf0; border-radius: 4px; padding: .4rem .5rem; cursor: pointer; font-size: .82rem; }
+.compteurs button b { display: block; font-family: var(--mono); font-size: 1.15rem; }
+.compteurs button:active { transform: translate(1px, 1px); }
+.oculaire { position: absolute; inset: 0; z-index: 2; display: none; align-items: center; justify-content: center; background: #0b0b0c; }
+.oculaire.on { display: flex; }
+.oculaire canvas { width: min(92%, 92vh); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 9999px #0b0b0c; cursor: crosshair; }
+.oculaire .info { position: absolute; right: 12px; top: 12px; text-align: right; color: #e7f1ea; font: 12px/1.45 var(--mono); background: #0009; padding: .35rem .55rem; border-radius: 4px; white-space: pre; }
+.ecart-liste li { margin-bottom: .35rem; }

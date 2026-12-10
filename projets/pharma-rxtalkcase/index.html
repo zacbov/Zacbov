@@ -208,9 +208,10 @@ function newPatient() {
 }
 /* ---------- mode Live (bouton « Live », désactivé par défaut) : l'étudiant parle au micro, le patient répond de vive voix ---------- */
 const enLive = () => !!(window.LIVE && LIVE.session);
-/* Relais Live : routeur IA de Tice (/proxy/gemini-live, protégé par son mot de passe, demandé une fois et gardé sur ce poste).
-   Mettre '' pour passer par la route /live du worker des cas (pas d'autre mot de passe). ?relais=cas l'impose aussi. */
-const LIVE_RELAIS = /[?&]relais=cas\b/.test(location.search) ? '' : 'https://routeur-ia-proxy.zacharybov.workers.dev/proxy/gemini-live';
+/* Relais Live : route /live du worker des cas par défaut ; routeur IA de Tice (/proxy/gemini-live, mot de passe demandé une fois et gardé sur ce poste)
+   en secours si aucun modèle ne répond par le worker des cas, ou d'emblée avec ?relais=routeur. */
+const LIVE_ROUTEUR = 'https://routeur-ia-proxy.zacharybov.workers.dev/proxy/gemini-live';
+const LIVE_RELAIS = /[?&]relais=routeur\b/.test(location.search) ? LIVE_ROUTEUR : '';   // par défaut : route /live du worker des cas (clé incluse, pas d'autre mot de passe) ; routeur IA en secours
 const mdpLive = (oublier) => { try { if (oublier) localStorage.removeItem('liveMdp'); let m = localStorage.getItem('liveMdp'); if (!m) { m = prompt('Mot de passe du relais Live (routeur IA) :') || ''; if (m) localStorage.setItem('liveMdp', m); } return m; } catch (e) { return prompt('Mot de passe du relais Live :') || ''; } };
 function setLive(on) { if (!window.LIVE) return; LIVE.actif = on; $('livebtn').setAttribute('aria-pressed', on); $('livebtn').classList.toggle('on', on); $('casqueL').hidden = !on; $('in').placeholder = on ? 'Parlez au patient (micro), ou écrivez ici' : 'Votre réponse au patient'; }
 async function demarrerLive() {
@@ -219,7 +220,7 @@ async function demarrerLive() {
   try {
     const relais = LIVE_RELAIS, motDePasse = relais ? mdpLive() : '';
     if (relais && !motDePasse) throw new Error('mot de passe du relais non saisi');
-    await LIVE.demarrer({ worker: WORKER, secret: SECRET, relais, motDePasse, refus: () => { try { localStorage.removeItem('liveMdp'); } catch (e) {} }, cas, docs: (cas.documents || []).map(docTitle), profil, pop: popDe(cas), ouverture: POPS[popDe(cas)].open, hist: () => hist,
+    await LIVE.demarrer({ worker: WORKER, secret: SECRET, relais, motDePasse, refus: () => { try { localStorage.removeItem('liveMdp'); } catch (e) {} }, secours: relais ? null : { relais: LIVE_ROUTEUR, motDePasse: () => mdpLive() }, cas, docs: (cas.documents || []).map(docTitle), profil, pop: popDe(cas), ouverture: POPS[popDe(cas)].open, hist: () => hist,
       bulle: (cls) => add(cls, ''),
       dit: (role, txt) => { if (k !== cv) return; hist.push({ role, content: txt });
         if (role === 'assistant') { cover(); unlockFrom(txt); if (window.AV && AV.liveReplique) AV.liveReplique(txt); }
@@ -232,7 +233,7 @@ async function demarrerLive() {
   } catch (e) { add('err', esc('Live indisponible (' + e.message + ') : mode écrit.')); setLive(false); turn('chat', 'm patient'); }
 }
 if (window.LIVE && LIVE.disponible() && !window.HORS_LIGNE) { $('livebtn').hidden = false;
-  $('livebtn').onclick = () => { setLive(!LIVE.actif); if (!LIVE.actif && enLive()) { LIVE.arreter(); add('geste', 'Mode Live arrêté : la conversation continue par écrit.'); lock(false); } else if (LIVE.actif && cas && !over) add('geste', 'Mode Live : il démarrera avec le prochain patient.'); };
+  $('livebtn').onclick = () => { setLive(!LIVE.actif); if (LIVE.actif) LIVE.preparer(); if (!LIVE.actif && enLive()) { LIVE.arreter(); add('geste', 'Mode Live arrêté : la conversation continue par écrit.'); lock(false); } else if (LIVE.actif && cas && !over) add('geste', 'Mode Live : il démarrera avec le prochain patient.'); };
   $('casque').onchange = () => { LIVE.casque = $('casque').checked; }; }
 
 $('f').onsubmit = async (e) => {
@@ -389,7 +390,7 @@ $('fichebtn').onclick = () => {
   $('fiche').showModal();
 };
 $('fclose').onclick = () => $('fiche').close(); $('fiche').onclick = (e) => { if (e.target === $('fiche')) $('fiche').close(); };
-$('new').onclick = newPatient;
+$('new').onclick = () => { if (window.LIVE && LIVE.actif) LIVE.preparer(); return newPatient(); };   // son et micro du Live ouverts pendant le clic
 $('end').onclick = async () => {
   if (window.LIVE) LIVE.arreter();
   if (pending.length) { hist.push({ role: 'user', content: pending.join(' ') }); pending = []; }
@@ -494,7 +495,7 @@ function setButtons() {
 }
 const PATIENTE_GLB = (() => { try { const q = new URLSearchParams(location.search).get('patiente'); if (q) localStorage.setItem('patiente', q); const k = q || localStorage.getItem('patiente'); return ['amanda', 'crowd84'].includes(k) ? 'patient_' + k + '.glb' : 'patient_femme.glb'; } catch (e) { return 'patient_femme.glb'; } })();   // ?patiente=amanda | crowd84 (MetaHuman) ou ?patiente=v5
 const ageDe = (c) => { const f = (c && c.fiche) || {}, a = parseFloat(f.age); return /mois|semaine|jour/i.test(f.age_unite || '') ? 0 : a; };
-const modeleDuCas = (c) => { const f = (c && c.fiche) || {}; return f.sexe === 'Femme' ? 'femme' : ageDe(c) >= 65 ? 'homme_age' : 'homme'; };   // homme de 65 ans et plus : tête du scan de Fredi (v43) ; patientes : visage âgé par texture (v35)
+const modeleDuCas = (c) => { const f = (c && c.fiche) || {}; return f.sexe === 'Femme' ? (ageDe(c) >= 65 ? 'femme_agee' : 'femme') : ageDe(c) >= 65 ? 'homme_age' : 'homme'; };   // patiente de 65 ans et plus : une MetaHuman (Amanda ou Crowd84), seules à prendre le visage âgé et les cheveux gris   // homme de 65 ans et plus : tête du scan de Fredi (v43) ; patientes : visage âgé par texture (v35)
 async function applyCase() {
   if (!A || !cas) return;
   const sx0 = cas.fiche && cas.fiche.sexe, want = modeleDuCas(cas);
@@ -567,7 +568,7 @@ function speak(text, isHint) {
   let z = t.zone || guessTouch(txt);
   if (!z && nReply === 1 && cas.patient && cas.patient.zone) z = { part: cas.patient.zone.partie, side: cas.patient.zone.cote === 'gauche' ? 'Left' : 'Right' };
   if (z) A.touch(z.part, z.side, 7);
-  A.voixSexe = (cas.fiche && cas.fiche.sexe) || (modele === 'femme' ? 'Femme' : 'Homme'); A.emotion = emo; A.say(txt, { emotion: emo });
+  A.voixSexe = (cas.fiche && cas.fiche.sexe) || (/^femme/.test(modele) ? 'Femme' : 'Homme'); A.emotion = emo; A.say(txt, { emotion: emo });
 }
 window.AV = {
   newCase(c, p) { cas = c; profil = p; VoixLocale.pourCas(c); window.msgsEleve = []; eleveA = 0; sansExpl = false; if (A) applyCase(); },
@@ -746,13 +747,14 @@ window.malaiseVagal = async () => {
   if (!A || document.querySelector('#stage .mv')) return null; malaiseCas = cas ? cas.id : '?'; A._malaisePrevu = false; clearTimeout(tMal);
   if (EQ) EQ.close(); $('eqx').hidden = true; const tools = document.querySelector('#stage .tools'); if (tools) tools.style.visibility = 'hidden';
   window.geste('le patient fait un malaise quelques instants après la vaccination (pâleur, sueurs, vertige)');
-  const r = await ouvrirMalaiseVagal($('stage'), A, { femme: modele === 'femme' });
+  const r = await ouvrirMalaiseVagal($('stage'), A, { femme: /^femme/.test(modele) });
   if (tools) tools.style.visibility = ''; if (r) window.geste(r.geste); return r;
 };
+const patienteAgee = () => /amanda|crowd84/.test(PATIENTE_GLB) ? PATIENTE_GLB : ([...String((cas && cas.id) || '')].reduce((h, ch) => h + ch.charCodeAt(0), 0) % 2 ? 'patient_amanda.glb' : 'patient_crowd84.glb');   // la v5 n'accepte pas le visage âgé
 async function monter(want) {                               // patient homme ou patiente : un modèle à la fois, le module des objets suit
   if (EQ) EQ.close(); if (A) A.dispose(); A = null; EQ = null; document.querySelectorAll('#stage .eq-ui').forEach((e) => e.remove());
-  $('avnote').textContent = want === 'femme' ? 'Arrivée de la patiente…' : 'Arrivée du patient…'; $('avnote').style.opacity = 1;
-  A = await createAvatar($('stage'), { glb: BASE + (want === 'femme' ? PATIENTE_GLB : want === 'homme_age' ? 'patient_homme_age.glb' : 'patient_homme.glb'), background: BASE + 'decor_pharmacie.webp', tensio: BASE + 'tensiometre-draco.glb', draco: window.AVATAR_DRACO });
+  $('avnote').textContent = /^femme/.test(want) ? 'Arrivée de la patiente…' : 'Arrivée du patient…'; $('avnote').style.opacity = 1;
+  A = await createAvatar($('stage'), { glb: BASE + (want === 'femme' ? PATIENTE_GLB : want === 'femme_agee' ? patienteAgee() : want === 'homme_age' ? 'patient_homme_age.glb' : 'patient_homme.glb'), background: BASE + 'decor_pharmacie.webp', tensio: BASE + 'tensiometre-draco.glb', draco: window.AVATAR_DRACO });
   modele = want; window.A = A; appliquerVoix();
   { const a0 = A; setTimeout(() => a0 && a0 === A && a0.gestes && a0.gestes(BASE + 'gestes'), 1500); }   // mouvements capturés (Mixamo) : attente, parole, réactions, toux
   A.onvoices = () => { if (cas) pickVoice(cas.fiche && cas.fiche.sexe); };

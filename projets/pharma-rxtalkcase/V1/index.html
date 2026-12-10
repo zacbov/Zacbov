@@ -232,7 +232,7 @@ async function demarrerLive() {
   } catch (e) { add('err', esc('Live indisponible (' + e.message + ') : mode écrit.')); setLive(false); turn('chat', 'm patient'); }
 }
 if (window.LIVE && LIVE.disponible() && !window.HORS_LIGNE) { $('livebtn').hidden = false;
-  $('livebtn').onclick = () => { setLive(!LIVE.actif); if (!LIVE.actif && enLive()) { LIVE.arreter(); add('geste', 'Mode Live arrêté : la conversation continue par écrit.'); lock(false); } else if (LIVE.actif && cas && !over) add('geste', 'Mode Live : il démarrera avec le prochain patient.'); };
+  $('livebtn').onclick = () => { setLive(!LIVE.actif); if (LIVE.actif) LIVE.preparer(); if (!LIVE.actif && enLive()) { LIVE.arreter(); add('geste', 'Mode Live arrêté : la conversation continue par écrit.'); lock(false); } else if (LIVE.actif && cas && !over) add('geste', 'Mode Live : il démarrera avec le prochain patient.'); };
   $('casque').onchange = () => { LIVE.casque = $('casque').checked; }; }
 
 $('f').onsubmit = async (e) => {
@@ -389,7 +389,7 @@ $('fichebtn').onclick = () => {
   $('fiche').showModal();
 };
 $('fclose').onclick = () => $('fiche').close(); $('fiche').onclick = (e) => { if (e.target === $('fiche')) $('fiche').close(); };
-$('new').onclick = newPatient;
+$('new').onclick = () => { if (window.LIVE && LIVE.actif) LIVE.preparer(); return newPatient(); };   // son et micro du Live ouverts pendant le clic
 $('end').onclick = async () => {
   if (window.LIVE) LIVE.arreter();
   if (pending.length) { hist.push({ role: 'user', content: pending.join(' ') }); pending = []; }

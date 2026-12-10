@@ -9,6 +9,7 @@
   const VOIX = { Homme: 'Charon', Femme: 'Kore', HommeJeune: 'Puck', FemmeAgee: 'Aoede' };
   const b64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const texte = (d) => (typeof d === 'string' ? d : new TextDecoder().decode(d));   // le relais transmet les trames de Google telles quelles (souvent binaires)
+  const sansBalises = (t) => String(t || '').replace(/\s*\[(?:DOC|EMO|ZONE|DECOUVRE):[^\]]*\]/g, '').replace(/\s*\[[A-Z]{2,9}:?[^\]]*$/, '');   // y compris une balise encore incomplète en fin de flux
   const deb64 = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
   const CAPTEUR = `class C extends AudioWorkletProcessor { constructor(){ super(); this.b = new Int16Array(1600); this.n = 0; }
     process(i){ const x = i[0] && i[0][0]; if (!x) return true; for (let k = 0; k < x.length; k++) { const v = Math.max(-1, Math.min(1, x[k])); this.b[this.n++] = v < 0 ? v * 0x8000 : v * 0x7fff;
@@ -20,7 +21,7 @@
   }
 
   class Lecteur {                                   // audio du patient, joué morceau par morceau ; enveloppe pour les lèvres de l'avatar
-    constructor() { this.ctx = new AudioContext({ sampleRate: 24000 }); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination); this.t = 0; this.srcs = []; this.env = []; this.t0 = null; this.txt = ''; this.h = null; }
+    constructor() { this.ctx = L.contexte(24000); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination); this.t = 0; this.srcs = []; this.env = []; this.t0 = null; this.txt = ''; this.h = null; }
     jouer(pcm) {
       const c = this.ctx; if (c.state === 'suspended') c.resume(); this.volume(!(window.A && A.muted));
       const i16 = new Int16Array(pcm), f = new Float32Array(i16.length); for (let k = 0; k < i16.length; k++) f[k] = i16[k] / 32768;
@@ -41,11 +42,12 @@
         texte() { return self.txt; } };
       if (window.A && A.flux) A.flux(this.h);
     }
-    parle() { return this.srcs.length > 0 || this.ctx.currentTime < this.t + 0.25; }
+    parle() { if (this.ctx.state !== 'running') return false;   /* contexte bloqué par le navigateur : ne jamais couper le micro pour un son qui ne joue pas */
+      return this.srcs.length > 0 || this.ctx.currentTime < this.t + 0.7; }   /* micro coupé jusqu'à 0,7 s après la fin du son : sans casque, le patient s'entendait et se répétait */
     finTour() { if (this.h) { const h = this.h; this.h = null; h._fini(); } this.env = []; this.t0 = null; this.txt = ''; }
     couper() { for (const s of this.srcs) try { s.stop(); } catch (e) {} this.srcs = []; this.t = 0; this.finTour(); }
     volume(on) { this.gain.gain.value = on ? 1 : 0; }
-    fermer() { this.couper(); try { this.ctx.close(); } catch (e) {} }
+    fermer() { this.couper(); try { this.gain.disconnect(); } catch (e) {} }   /* contexte partagé, gardé ouvert pour le cas suivant */
   }
 
   class Session {
@@ -67,8 +69,10 @@
       } else if (h.length > 2) {                    // reconnexion : on redemande les setups pour y mettre la conversation déjà tenue
         try { const r = await fetch(o.worker, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': o.secret }, body: JSON.stringify({ mode: 'live_setup', cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: h }) }); const j = await r.json(); if (j.setups) this.setups = j.setups; } catch (e) {}
       }
+      const essais = this._essais || [], t0 = Date.now();
       const base = (o.relais || o.worker.replace(/\/+$/, '') + '/live').replace(/^http/, 'ws'), mdp = o.relais ? o.motDePasse : o.secret;
-      const essais = [], t0 = Date.now(), url = base + (base.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(mdp || '');
+      const url = base + (base.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(mdp || '');
+      essais.push('relais : ' + base.replace(/^wss?:\/\//, '').split('/')[0]);
       for (const { modele, forme, complet, setup } of this.setups) {
         if (this.ferme) return;
         const nom = modele + ' (' + (forme || (complet ? 'complet' : 'simple')) + ')';
@@ -86,17 +90,24 @@
           this.recu(JSON.stringify({ relais: { modele, essais } })); return;
         }
         essais.push(nom + ' : ' + res.err);
-        if (res.refus) { if (o.refus) o.refus(); break; }   // relais injoignable ou mot de passe refusé : inutile d'essayer les autres modèles
+        if (res.refus) { if (o.relais && o.refus) o.refus(); break; }   // relais injoignable ou mot de passe refusé : inutile d'essayer les autres modèles
+      }
+      if (o.secours && !this._secours) {           // relais de secours (routeur IA, avec son mot de passe) si le worker des cas n'a rien donné
+        this._secours = true; this._essais = essais; o.relais = o.secours.relais; o.motDePasse = o.secours.motDePasse(); if (o.motDePasse) return this.ouvrirRelais();
       }
       this.recu(JSON.stringify({ erreur: 'Aucun modèle Live disponible', essais }));
     }
     async ouvrirMicro() {
       const flux = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      const ctx = new AudioContext({ sampleRate: 16000 }), url = URL.createObjectURL(new Blob([CAPTEUR], { type: 'text/javascript' }));
-      await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
-      const src = ctx.createMediaStreamSource(flux), node = new AudioWorkletNode(ctx, 'capteur'); src.connect(node);
-      node.port.onmessage = (e) => { if (this.ws && this.ws.readyState === 1 && this.pret && !this.muet && (L.casque || !this.lect.parle())) this.ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: b64(e.data) }] } }));   /* forme de l'outil Live de Tice (testée) */ };
-      this.micro = { flux, ctx, node };
+      const ctx = L.contexte(16000), url = URL.createObjectURL(new Blob([CAPTEUR], { type: 'text/javascript' }));
+      if (!L._capteur) { L._capteur = ctx.audioWorklet.addModule(url); } await L._capteur; URL.revokeObjectURL(url);
+      const src = ctx.createMediaStreamSource(flux), node = new AudioWorkletNode(ctx, 'capteur'), muet = ctx.createGain(); muet.gain.value = 0;
+      src.connect(node); node.connect(muet); muet.connect(ctx.destination);   /* relié à la sortie (son coupé) : sinon certains navigateurs ne font pas tourner le capteur */
+      let nEnv = 0, nRecu = 0, crete = 0, tLog = performance.now();
+      node.port.onmessage = (e) => { nRecu++; const v = new Int16Array(e.data); for (let k = 0; k < v.length; k += 8) crete = Math.max(crete, Math.abs(v[k]));
+        if (performance.now() - tLog > 5000) { console.info(`Live : micro ${nRecu} paquets lus, ${nEnv} envoyés, crête ${(crete / 327.68).toFixed(0)} %, son ${ctx.state}, lecture ${this.lect.ctx.state}${this.lect.parle() ? ' (patient parle)' : ''}`); nRecu = 0; nEnv = 0; crete = 0; tLog = performance.now(); }
+        if (this.ws && this.ws.readyState === 1 && this.pret && !this.muet && (L.casque || !this.lect.parle())) { nEnv++; this.ws.send(JSON.stringify({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: b64(e.data) } } }));   /* forme actuelle de l'API (mediaChunks est déclaré obsolète par Google) */ } };
+      this.micro = { flux, ctx, node, src, muet };
     }
     recu(d) {
       let m; try { m = JSON.parse(d); } catch (e) { return; }
@@ -110,13 +121,16 @@
       const sc = m.serverContent; if (!sc) return;
       if (sc.interrupted) { this.lect.couper(); this.clore(true); }
       if (sc.inputTranscription && sc.inputTranscription.text) { this.eleve += sc.inputTranscription.text; this.bulleE = this.bulleE || o.bulle('m eleve'); this.bulleE.textContent = this.eleve.trim(); }
-      if (sc.outputTranscription && sc.outputTranscription.text) { this.patient += sc.outputTranscription.text; this.lect.txt = this.patient; this.bulleP = this.bulleP || o.bulle('m patient'); this.bulleP.textContent = this.patient.trim(); this.bulleP.scrollIntoView({ block: 'end' }); }
+      if (sc.outputTranscription && sc.outputTranscription.text) { this.patient += sc.outputTranscription.text; this.lect.txt = sansBalises(this.patient); this.bulleP = this.bulleP || o.bulle('m patient'); this.bulleP.textContent = sansBalises(this.patient).trim(); this.bulleP.scrollIntoView({ block: 'end' }); }
       for (const p of (sc.modelTurn && sc.modelTurn.parts) || []) if (p.inlineData && /audio/.test(p.inlineData.mimeType || 'audio')) this.lect.jouer(deb64(p.inlineData.data));
       if (sc.turnComplete) this.clore(false);
     }
     clore(coupe) {                                  // fin d'un tour : la réplique de l'étudiant puis celle du patient entrent dans l'historique
-      const e = this.eleve.trim(), p = this.patient.trim(); this.eleve = ''; this.patient = ''; this.bulleE = null; this.bulleP = null;
-      if (e) this.o.dit('user', e); if (p) this.o.dit('assistant', p + (coupe ? ' …' : ''));
+      for (const m of this.patient.matchAll(/\[(DOC|EMO|ZONE):([^\]]*)\]/g)) {   // balises dites malgré la consigne : appliquées puis retirées
+        const v = m[2].trim(); if (m[1] === 'DOC') this.o.outil('tendre_document', { nom: v }); else if (m[1] === 'EMO') this.o.outil('exprimer_emotion', { etat: v.toLowerCase() });
+        else { const [partie, cote] = v.toLowerCase().split('-'); this.o.outil('montrer_zone', { partie, cote }); } }
+      const e = this.eleve.trim(), p = sansBalises(this.patient).trim(); this.eleve = ''; this.patient = ''; this.bulleE = null; this.bulleP = null;
+      if (e) this.o.dit('user', e); if (p && (e || p !== this._dernier)) { this._dernier = p; this.o.dit('assistant', p + (coupe ? ' …' : '')); }   /* réplique répétée à l'identique sans que l'étudiant ait parlé : écho, pas gardée */
     }
     outils(appels) {
       const rep = [];
@@ -128,7 +142,7 @@
       if (eleve) { this.clore(false); }
       this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: t }] }], turnComplete: true } })); return true;
     }
-    fermer() { this.ferme = true; try { this.ws && this.ws.close(1000); } catch (e) {} this.ws = null; this.clore(false); if (this.lect) this.lect.fermer(); if (this.micro) { this.micro.flux.getTracks().forEach((t) => t.stop()); try { this.micro.ctx.close(); } catch (e) {} } this.micro = null; }
+    fermer() { this.ferme = true; try { this.ws && this.ws.close(1000); } catch (e) {} this.ws = null; this.clore(false); if (this.lect) this.lect.fermer(); if (this.micro) { this.micro.flux.getTracks().forEach((t) => t.stop()); try { const m = this.micro; m.node.port.onmessage = null; m.src.disconnect(); m.node.disconnect(); m.muet.disconnect(); } catch (e) {}   /* sinon l'ancien capteur continue de tourner (journaux en double) */ } this.micro = null; }
   }
 
   L.demarrer = async (o) => { L.arreter(); const s = L.session = new Session(o); try { await s.ouvrir(); } catch (e) { L.session = null; s.fermer(); throw e; } return s; };
@@ -136,5 +150,12 @@
   L.envoyer = (t, eleve = true) => !!(L.session && L.session.texte(t, eleve));
   L.muet = (on) => { if (L.session) L.session.muet = on; };
   L.volume = (on) => { if (L.session && L.session.lect) L.session.lect.volume(on); };
+  /* Contextes audio partagés, créés ou relancés pendant un clic (bouton Live, Patient suivant) : un contexte créé hors clic reste
+     « suspended » dans Chrome et Safari → le micro ne produit rien et le son du patient ne joue pas (sans erreur dans la console). */
+  L._ctx = {};
+  L.contexte = (sr) => { let c = L._ctx[sr]; if (!c || c.state === 'closed') c = L._ctx[sr] = new AudioContext({ sampleRate: sr }); if (c.state !== 'running') c.resume().catch(() => {}); return c; };
+  L.preparer = () => { try { L.contexte(16000); L.contexte(24000); } catch (e) {} };
+  document.addEventListener('pointerdown', () => { for (const c of Object.values(L._ctx)) if (c.state === 'suspended') c.resume().catch(() => {}); }, true);
+  document.addEventListener('keydown', () => { for (const c of Object.values(L._ctx)) if (c.state === 'suspended') c.resume().catch(() => {}); }, true);
   L.disponible = () => !!(window.AudioWorkletNode && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.WebSocket);
 })();

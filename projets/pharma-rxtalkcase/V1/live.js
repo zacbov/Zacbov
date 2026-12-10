@@ -20,7 +20,7 @@
   }
 
   class Lecteur {                                   // audio du patient, joué morceau par morceau ; enveloppe pour les lèvres de l'avatar
-    constructor() { this.ctx = new AudioContext({ sampleRate: 24000 }); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination); this.t = 0; this.srcs = []; this.env = []; this.t0 = null; this.txt = ''; this.h = null; }
+    constructor() { this.ctx = L.contexte(24000); this.gain = this.ctx.createGain(); this.gain.connect(this.ctx.destination); this.t = 0; this.srcs = []; this.env = []; this.t0 = null; this.txt = ''; this.h = null; }
     jouer(pcm) {
       const c = this.ctx; if (c.state === 'suspended') c.resume(); this.volume(!(window.A && A.muted));
       const i16 = new Int16Array(pcm), f = new Float32Array(i16.length); for (let k = 0; k < i16.length; k++) f[k] = i16[k] / 32768;
@@ -41,11 +41,12 @@
         texte() { return self.txt; } };
       if (window.A && A.flux) A.flux(this.h);
     }
-    parle() { return this.srcs.length > 0 || this.ctx.currentTime < this.t + 0.25; }
+    parle() { if (this.ctx.state !== 'running') return false;   /* contexte bloqué par le navigateur : ne jamais couper le micro pour un son qui ne joue pas */
+      return this.srcs.length > 0 && this.ctx.currentTime < this.t + 0.25; }
     finTour() { if (this.h) { const h = this.h; this.h = null; h._fini(); } this.env = []; this.t0 = null; this.txt = ''; }
     couper() { for (const s of this.srcs) try { s.stop(); } catch (e) {} this.srcs = []; this.t = 0; this.finTour(); }
     volume(on) { this.gain.gain.value = on ? 1 : 0; }
-    fermer() { this.couper(); try { this.ctx.close(); } catch (e) {} }
+    fermer() { this.couper(); try { this.gain.disconnect(); } catch (e) {} }   /* contexte partagé, gardé ouvert pour le cas suivant */
   }
 
   class Session {
@@ -53,12 +54,7 @@
     async ouvrir() {
       const o = this.o; this.lect = this.lect || new Lecteur(); this.lect.volume(!(window.A && A.muted));
       if (!this.micro) await this.ouvrirMicro();
-      if (o.relais) return this.ouvrirRelais();
-      const url = o.worker.replace(/^http/, 'ws').replace(/\/+$/, '') + '/live';
-      const ws = this.ws = new WebSocket(url);
-      ws.onopen = () => ws.send(JSON.stringify({ start: { secret: o.secret, cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: o.hist() } }));
-      ws.onmessage = (e) => this.recu(e.data);
-      ws.onclose = () => { if (this.ws !== ws || this.ferme) return; this.ws = null; o.etat('Liaison Live coupée, reconnexion…'); if (++this.essai <= 3) setTimeout(() => !this.ferme && this.ouvrir().catch((err) => o.erreur(err.message)), 800); else o.erreur('Liaison Live perdue. Repassez en mode écrit ou relancez le patient.'); };
+      return this.ouvrirRelais();   // routeur IA (o.relais) ou route /live du worker des cas : même tuyau, la page envoie le setup
     }
     /* Relais externe transparent (routeur IA, /proxy/gemini-live?secret=…) : la page reçoit du worker des cas les messages « setup »
        de la cascade et les essaie elle-même, un par un, jusqu'au premier setupComplete. */
@@ -72,16 +68,17 @@
       } else if (h.length > 2) {                    // reconnexion : on redemande les setups pour y mettre la conversation déjà tenue
         try { const r = await fetch(o.worker, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': o.secret }, body: JSON.stringify({ mode: 'live_setup', cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: h }) }); const j = await r.json(); if (j.setups) this.setups = j.setups; } catch (e) {}
       }
-      const essais = [], t0 = Date.now(), url = o.relais + (o.relais.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(o.motDePasse || '');
-      for (const { modele, complet, setup } of this.setups) {
+      const base = (o.relais || o.worker.replace(/\/+$/, '') + '/live').replace(/^http/, 'ws'), mdp = o.relais ? o.motDePasse : o.secret;
+      const essais = [], t0 = Date.now(), url = base + (base.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(mdp || '');
+      for (const { modele, forme, complet, setup } of this.setups) {
         if (this.ferme) return;
-        const nom = modele + (complet ? '' : ' (simple)');
+        const nom = modele + ' (' + (forme || (complet ? 'complet' : 'simple')) + ')';
         const res = await new Promise((ok) => {
           let ouvert = false; const ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
           const tm = setTimeout(() => { try { ws.close(); } catch (e) {} ok({ err: 'pas de réponse en 8 s' }); }, 8000);
           ws.onopen = () => { ouvert = true; ws.send(JSON.stringify({ setup })); };
           ws.onmessage = (e) => { clearTimeout(tm); const t = texte(e.data); ws.onclose = null; if (/"setupComplete"/.test(t)) ok({ ws }); else { try { ws.close(); } catch (er) {} ok({ err: 'réponse inattendue : ' + t.slice(0, 120) }); } };
-          ws.onclose = (e) => { clearTimeout(tm); ok({ err: ouvert ? 'fermé ' + e.code + ' ' + (e.reason || '') : 'connexion refusée (mot de passe du relais ?)', refus: !ouvert }); };
+          ws.onclose = (e) => { clearTimeout(tm); ok({ err: ouvert ? 'fermé ' + (e.reason || e.code) : 'connexion refusée (mot de passe ?)', refus: !ouvert }); };
         });
         if (res.ws) {
           essais.push(nom + ' : ok en ' + (Date.now() - t0) + ' ms'); const ws = this.ws = res.ws;
@@ -96,11 +93,15 @@
     }
     async ouvrirMicro() {
       const flux = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      const ctx = new AudioContext({ sampleRate: 16000 }), url = URL.createObjectURL(new Blob([CAPTEUR], { type: 'text/javascript' }));
-      await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
-      const src = ctx.createMediaStreamSource(flux), node = new AudioWorkletNode(ctx, 'capteur'); src.connect(node);
-      node.port.onmessage = (e) => { if (this.ws && this.ws.readyState === 1 && this.pret && !this.muet && (L.casque || !this.lect.parle())) this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } })); };
-      this.micro = { flux, ctx, node };
+      const ctx = L.contexte(16000), url = URL.createObjectURL(new Blob([CAPTEUR], { type: 'text/javascript' }));
+      if (!L._capteur) { L._capteur = ctx.audioWorklet.addModule(url); } await L._capteur; URL.revokeObjectURL(url);
+      const src = ctx.createMediaStreamSource(flux), node = new AudioWorkletNode(ctx, 'capteur'), muet = ctx.createGain(); muet.gain.value = 0;
+      src.connect(node); node.connect(muet); muet.connect(ctx.destination);   /* relié à la sortie (son coupé) : sinon certains navigateurs ne font pas tourner le capteur */
+      let nEnv = 0, nRecu = 0, crete = 0, tLog = performance.now();
+      node.port.onmessage = (e) => { nRecu++; const v = new Int16Array(e.data); for (let k = 0; k < v.length; k += 8) crete = Math.max(crete, Math.abs(v[k]));
+        if (performance.now() - tLog > 5000) { console.info(`Live : micro ${nRecu} paquets lus, ${nEnv} envoyés, crête ${(crete / 327.68).toFixed(0)} %, son ${ctx.state}, lecture ${this.lect.ctx.state}${this.lect.parle() ? ' (patient parle)' : ''}`); nRecu = 0; nEnv = 0; crete = 0; tLog = performance.now(); }
+        if (this.ws && this.ws.readyState === 1 && this.pret && !this.muet && (L.casque || !this.lect.parle())) { nEnv++; this.ws.send(JSON.stringify({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: b64(e.data) } } }));   /* forme actuelle de l'API (mediaChunks est déclaré obsolète par Google) */ } };
+      this.micro = { flux, ctx, node, src, muet };
     }
     recu(d) {
       let m; try { m = JSON.parse(d); } catch (e) { return; }
@@ -132,7 +133,7 @@
       if (eleve) { this.clore(false); }
       this.ws.send(JSON.stringify({ clientContent: { turns: [{ role: 'user', parts: [{ text: t }] }], turnComplete: true } })); return true;
     }
-    fermer() { this.ferme = true; try { this.ws && this.ws.close(1000); } catch (e) {} this.ws = null; this.clore(false); if (this.lect) this.lect.fermer(); if (this.micro) { this.micro.flux.getTracks().forEach((t) => t.stop()); try { this.micro.ctx.close(); } catch (e) {} } this.micro = null; }
+    fermer() { this.ferme = true; try { this.ws && this.ws.close(1000); } catch (e) {} this.ws = null; this.clore(false); if (this.lect) this.lect.fermer(); if (this.micro) { this.micro.flux.getTracks().forEach((t) => t.stop()); try { const m = this.micro; m.node.port.onmessage = null; m.src.disconnect(); m.node.disconnect(); m.muet.disconnect(); } catch (e) {}   /* sinon l'ancien capteur continue de tourner (journaux en double) */ } this.micro = null; }
   }
 
   L.demarrer = async (o) => { L.arreter(); const s = L.session = new Session(o); try { await s.ouvrir(); } catch (e) { L.session = null; s.fermer(); throw e; } return s; };
@@ -140,5 +141,12 @@
   L.envoyer = (t, eleve = true) => !!(L.session && L.session.texte(t, eleve));
   L.muet = (on) => { if (L.session) L.session.muet = on; };
   L.volume = (on) => { if (L.session && L.session.lect) L.session.lect.volume(on); };
+  /* Contextes audio partagés, créés ou relancés pendant un clic (bouton Live, Patient suivant) : un contexte créé hors clic reste
+     « suspended » dans Chrome et Safari → le micro ne produit rien et le son du patient ne joue pas (sans erreur dans la console). */
+  L._ctx = {};
+  L.contexte = (sr) => { let c = L._ctx[sr]; if (!c || c.state === 'closed') c = L._ctx[sr] = new AudioContext({ sampleRate: sr }); if (c.state !== 'running') c.resume().catch(() => {}); return c; };
+  L.preparer = () => { try { L.contexte(16000); L.contexte(24000); } catch (e) {} };
+  document.addEventListener('pointerdown', () => { for (const c of Object.values(L._ctx)) if (c.state === 'suspended') c.resume().catch(() => {}); }, true);
+  document.addEventListener('keydown', () => { for (const c of Object.values(L._ctx)) if (c.state === 'suspended') c.resume().catch(() => {}); }, true);
   L.disponible = () => !!(window.AudioWorkletNode && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.WebSocket);
 })();

@@ -1,12 +1,18 @@
 """Crée le paquet SCORM 1.2 d'un TP du labo virtuel (Moodle : Ajouter une activité > Paquetage SCORM).
-usage : python3 creer_scorm.py --tp chimio|magistrales|reactions|gelules [--n 1] [--exo ID] [--seuil 10]
+usage : python3 creer_scorm.py --tp chimio|magistrales|reactions|gelules|gestes|spectro|ccm|environnement|audit|frottis [--n 1] [--exo ID] [--seuil 10]
         [--base https://…/labo/] [--titre "…"] [--sortie fichier.zip]
 Le paquet ne contient que le pont (quelques Ko) : le TP reste en ligne (dossier labo du site) et s'affiche dans un cadre.
 Exercices imposables (--exo) :
-  chimio      : un cas K01 à K08 (habillage + validation de l'ordonnance + préparation sous PSM ; note = moyenne des 3 parties)
+  chimio      : un cas K01 à K13 (habillage + validation de l'ordonnance + préparation sous PSM ; note = moyenne des 3 parties)
   magistrales : julep, cerat, cerat_bebe, pate_eau, dalibour, salicyle, spiro, omeprazole, bouche, minoxidil
   reactions   : colori, phmetrie, alcaloides, fehling, kmno4 (la paillasse libre n'est pas notée)
-  gelules     : spiro5, spiro2, amox125"""
+  gelules     : spiro5, spiro2, spiro10, amox125
+  gestes      : insuline, adrenaline, inhalateur, tension, trod, reconstitution, seringue
+  spectro     : dosage, controle
+  ccm         : identifier, diagnostic
+  environnement : prelever, lire, particules
+  audit       : inspecter, dossier, capa
+  frottis     : etaler, formule, hematies"""
 import argparse, os, re, zipfile
 D = os.path.dirname(os.path.abspath(__file__))
 TP = {
@@ -15,6 +21,11 @@ TP = {
   'gelules': ('gelules.html', 'Gélules au gélulier', 'Préparation', 'Allez jusqu’au bilan de la préparation (étiquette imprimée).'),
   'gestes': ('gestes.html', 'Gestes du pharmacien', 'Geste', 'Allez jusqu’au bilan du geste puis « Terminer » (--exo insuline|adrenaline|inhalateur|tension|trod|reconstitution|seringue).'),
   'reactions': ('reactions.html', 'Réactions de base', 'Manipulation', 'Allez jusqu’au bilan de la manipulation (dernière étape validée).'),
+  'spectro': ('spectro.html', 'Dosage par spectrophotométrie UV', 'Mission', 'Allez jusqu’au bilan de la mission (--exo dosage|controle).'),
+  'ccm': ('ccm.html', 'Chromatographie sur couche mince', 'Mission', 'Allez jusqu’au bilan de la mission (--exo identifier|diagnostic).'),
+  'environnement': ('environnement.html', 'Contrôle d’environnement de la ZAC', 'Mission', 'Allez jusqu’au bilan de la mission (--exo prelever|lire|particules).'),
+  'audit': ('audit.html', 'Audit BPF', 'Mission', 'Allez jusqu’au bilan de la mission (--exo inspecter|dossier|capa).'),
+  'frottis': ('frottis.html', 'Frottis sanguin', 'Mission', 'Allez jusqu’au bilan de la mission (--exo etaler|formule|hematies).'),
 }
 a = argparse.ArgumentParser()
 a.add_argument('--tp', required=True, choices=TP); a.add_argument('--n', type=int, default=1); a.add_argument('--exo', default='')

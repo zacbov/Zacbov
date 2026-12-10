@@ -53,12 +53,7 @@
     async ouvrir() {
       const o = this.o; this.lect = this.lect || new Lecteur(); this.lect.volume(!(window.A && A.muted));
       if (!this.micro) await this.ouvrirMicro();
-      if (o.relais) return this.ouvrirRelais();
-      const url = o.worker.replace(/^http/, 'ws').replace(/\/+$/, '') + '/live';
-      const ws = this.ws = new WebSocket(url);
-      ws.onopen = () => ws.send(JSON.stringify({ start: { secret: o.secret, cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: o.hist() } }));
-      ws.onmessage = (e) => this.recu(e.data);
-      ws.onclose = () => { if (this.ws !== ws || this.ferme) return; this.ws = null; o.etat('Liaison Live coupée, reconnexion…'); if (++this.essai <= 3) setTimeout(() => !this.ferme && this.ouvrir().catch((err) => o.erreur(err.message)), 800); else o.erreur('Liaison Live perdue. Repassez en mode écrit ou relancez le patient.'); };
+      return this.ouvrirRelais();   // routeur IA (o.relais) ou route /live du worker des cas : même tuyau, la page envoie le setup
     }
     /* Relais externe transparent (routeur IA, /proxy/gemini-live?secret=…) : la page reçoit du worker des cas les messages « setup »
        de la cascade et les essaie elle-même, un par un, jusqu'au premier setupComplete. */
@@ -72,7 +67,8 @@
       } else if (h.length > 2) {                    // reconnexion : on redemande les setups pour y mettre la conversation déjà tenue
         try { const r = await fetch(o.worker, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': o.secret }, body: JSON.stringify({ mode: 'live_setup', cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: h }) }); const j = await r.json(); if (j.setups) this.setups = j.setups; } catch (e) {}
       }
-      const essais = [], t0 = Date.now(), url = o.relais + (o.relais.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(o.motDePasse || '');
+      const base = (o.relais || o.worker.replace(/\/+$/, '') + '/live').replace(/^http/, 'ws'), mdp = o.relais ? o.motDePasse : o.secret;
+      const essais = [], t0 = Date.now(), url = base + (base.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(mdp || '');
       for (const { modele, forme, complet, setup } of this.setups) {
         if (this.ferme) return;
         const nom = modele + ' (' + (forme || (complet ? 'complet' : 'simple')) + ')';
@@ -81,7 +77,7 @@
           const tm = setTimeout(() => { try { ws.close(); } catch (e) {} ok({ err: 'pas de réponse en 8 s' }); }, 8000);
           ws.onopen = () => { ouvert = true; ws.send(JSON.stringify({ setup })); };
           ws.onmessage = (e) => { clearTimeout(tm); const t = texte(e.data); ws.onclose = null; if (/"setupComplete"/.test(t)) ok({ ws }); else { try { ws.close(); } catch (er) {} ok({ err: 'réponse inattendue : ' + t.slice(0, 120) }); } };
-          ws.onclose = (e) => { clearTimeout(tm); ok({ err: ouvert ? 'fermé ' + e.code + ' ' + (e.reason || '') : 'connexion refusée (mot de passe du relais ?)', refus: !ouvert }); };
+          ws.onclose = (e) => { clearTimeout(tm); ok({ err: ouvert ? 'fermé ' + (e.reason || e.code) : 'connexion refusée (mot de passe ?)', refus: !ouvert }); };
         });
         if (res.ws) {
           essais.push(nom + ' : ok en ' + (Date.now() - t0) + ' ms'); const ws = this.ws = res.ws;
@@ -99,7 +95,7 @@
       const ctx = new AudioContext({ sampleRate: 16000 }), url = URL.createObjectURL(new Blob([CAPTEUR], { type: 'text/javascript' }));
       await ctx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
       const src = ctx.createMediaStreamSource(flux), node = new AudioWorkletNode(ctx, 'capteur'); src.connect(node);
-      node.port.onmessage = (e) => { if (this.ws && this.ws.readyState === 1 && this.pret && !this.muet && (L.casque || !this.lect.parle())) this.ws.send(JSON.stringify({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } })); };
+      node.port.onmessage = (e) => { if (this.ws && this.ws.readyState === 1 && this.pret && !this.muet && (L.casque || !this.lect.parle())) this.ws.send(JSON.stringify({ realtimeInput: { mediaChunks: [{ mimeType: 'audio/pcm;rate=16000', data: b64(e.data) }] } }));   /* forme de l'outil Live de Tice (testée) */ };
       this.micro = { flux, ctx, node };
     }
     recu(d) {

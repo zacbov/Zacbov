@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Équipements du laboratoire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..800;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="chimio/chimio.css">
+<link rel="stylesheet" href="equipements/equipements.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="bandeau">
+  <div class="marque"><span class="pastille pastille-bleu">ÉQP</span><div><h1>Équipements du laboratoire</h1><p>Explorer chaque appareil : ses parties, leur rôle et son fonctionnement</p></div></div>
+</header>
+<main>
+  <section class="scene" id="scene">
+    <div id="pins"></div>
+    <div class="chargement" id="chargement"><div class="sablier"></div><p>Chargement de l'appareil…</p></div>
+    <div id="legende" hidden></div>
+  </section>
+  <aside class="panneau">
+    <div class="volet actif">
+      <div class="consigne"><span class="numero">⚙</span><div><h2>Choisissez un appareil</h2><p>Tournez autour avec la souris (ou un doigt), zoomez à la molette. Les numéros dans la scène désignent ses parties.</p></div></div>
+      <div class="liste-app" id="liste"></div>
+      <div class="bloc-app"><h3 id="titre"></h3><p id="resume"></p><p class="petit"><b>En TP :</b> <span id="tp"></span></p></div>
+      <div class="bloc-app"><h3>Parties</h3><ol id="parties"></ol><div id="fiche"></div></div>
+      <div class="bloc-app"><h3>En fonctionnement</h3><ol id="etapesAnim"></ol><canvas id="spectre" width="320" height="150" hidden></canvas>
+        <div class="boutons-app"><button id="jouer">▶ Voir en fonctionnement</button><button id="recentrer" class="second">Recentrer</button></div></div>
+      <div class="bloc-app" id="blocExo" hidden><h3>✋ Manipuler soi-même</h3><div id="exo"></div></div>
+    </div>
+  </aside>
+</main>
+<script type="module" src="equipements/app.js"></script>
+</body>
+</html>

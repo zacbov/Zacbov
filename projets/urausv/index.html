@@ -4064,7 +4064,7 @@ function poolTick(dt){const px=P.position.x,pz=P.position.z;
  const f=1-Math.exp(-8*dt);
  for(const sl of _lslots){const s=sl.src,on=s&&s.want;sl.cur+=((on?s.l.intensity*LF:0)-sl.cur)*f;sl.l.intensity=sl.cur;
   if(s)sl.l.position.set(s.x,s.y,s.z);if(s&&!on&&sl.cur<.02){sl.src=null;sl.cur=0;sl.l.intensity=0}}}
-function zoneTick(dt,T){BAKEK.value=BKON?LF:0;perfTick();poolTick(dt);bkMaskTick();cullLights(dt);enemyTick(dt);if(steam){const p=steam.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)+dt*.5;if(y>4)y=0;p.setY(i,y)}p.needsUpdate=true}if(G.open&&G.ot<1){G.ot=Math.min(1,G.ot+dt*.7);hp.rotation.y=-1.6*(1-Math.pow(1-G.ot,2))}
+function zoneTick(dt,T){perfTick();poolTick(dt);cullLights(dt);enemyTick(dt);if(steam){const p=steam.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)+dt*.5;if(y>4)y=0;p.setY(i,y)}p.needsUpdate=true}if(G.open&&G.ot<1){G.ot=Math.min(1,G.ot+dt*.7);hp.rotation.y=-1.6*(1-Math.pow(1-G.ot,2))}
  S.fog.density+=((P.position.z<-11?.02:.045)-S.fog.density)*.03;if(pol)pol.rotation.y=T*.03;
  if(amb.length){if(!amb[2])amb[2]=loopSnd('ambience4',0);const tg=P.position.z<-12?[.15,.05,.5]:[.55,.18,0];amb.forEach((a,i)=>{if(a)a.g.gain.value+=(tg[i]-a.g.gain.value)*.02})}
  doorTick(dt);holdTick(dt);roofTick(dt);zoneVis();desertTick(dt,T)}
@@ -4140,7 +4140,7 @@ function mergeStatic(){
   if(isFab(m)){if(tubeSet.has(m))return;mm=fabLoc(m)}else if(!pm.has(m)){const k=keyOf(m);mm=rep.get(k);if(!mm){mm=m;rep.set(k,m)}}
   const e=o.matrixWorld.elements,zq=zoneAt(e[12],e[14]),key=mm.uuid+'|'+sigOf(o)+'|'+(zq>=0?'z'+zq:'c'+Math.floor(e[12]/16)+','+Math.floor(e[14]/16));
   let G=groups.get(key);if(!G){G={mat:mm,list:[],zone:zq};groups.set(key,G)}G.list.push(o)});
- let nm=0;groups.forEach(G=>{if(G.list.length<2)return;const _me=fuse(G.list,G.mat,o=>o.matrixWorld,S,!!G.mat.defines&&!!G.mat.defines.FAB_LOC);_me.userData.zone=G.zone;_me.userData.bk=1;nm++});
+ let nm=0;groups.forEach(G=>{if(G.list.length<2)return;const _me=fuse(G.list,G.mat,o=>o.matrixWorld,S,!!G.mat.defines&&!!G.mat.defines.FAB_LOC);_me.userData.zone=G.zone;nm++});
  // 2) modèle du joueur : dans chaque sous-groupe, les pièces rigides de même matériau deviennent un seul maillage (repère local)
  let np=0;P.traverse(gr=>{if(!gr.isGroup&&gr!==P)return;const lg=new Map();
   for(const o of gr.children){if(!okMesh(o)||pref.has(o)||protOther.has(o))continue;o.updateMatrix();const k=o.material.uuid+'|'+sigOf(o);let L=lg.get(k);if(!L){L={mat:o.material,list:[]};lg.set(k,L)}L.list.push(o)}
@@ -4181,78 +4181,6 @@ if(!/[?&]nomerge/.test(location.search)){window.__merged=mergeStatic();ZM=S.chil
    bb.setFromObject(o);bb.expandByScalar(.8);const zs=[];for(const q of ZONES)if(bb.max.x>q.x0&&bb.min.x<q.x1&&bb.max.z>q.z0&&bb.min.z<q.z1)zs.push(q.i);
    if(zs.length&&zs.length<ZONES.length)ZG.push({m:o,zs})})}}
 poolInit();
-// --- Lumière précalculée dans les sommets (?nobake=1 pour désactiver, ?bakeedge=N : arête max en m, défaut selon le palier 4 / 3 / 2,5) ---
-// Les lumières ponctuelles fixes sont intégrées une fois pour toutes dans un attribut de sommet (aBake) du décor fusionné :
-// éclairage de toutes les lampes (plus de limite à 6, plus d'apparition brusque), masqué par les murs (le bassin dynamique, lui, traverse les murs).
-// Les objets non fusionnés (accessoires, portes, ennemis, joueur) restent éclairés par le bassin de 6 lumières.
-var BKON=true,BKVIEW={value:0},BAKEK={value:1},BKM=new Float32Array(16),BKMV={value:BKM},_bkIdx=null,_bkN=0;
-function bkMaskTick(){if(!window.__bake||!window.__bake.meshes)return;if(!BKON){BKM.fill(0);return}
- if(!_bkIdx||(++_bkN%30)===0){const L=[];S.traverseVisible(o=>{if(o.isPointLight)L.push(o)});L.sort((a,b)=>(b.castShadow?1:0)-(a.castShadow?1:0));_bkIdx=_lslots.map(sl=>L.indexOf(sl.l))}
- BKM.fill(0);_lslots.forEach((sl,i)=>{const k=_bkIdx[i];if(k>=0&&k<16&&sl.src&&sl.src.bk)BKM[k]=1})}
-function bakeLight(){
- const t0=performance.now(),EDGE=+(URLQ.get('bakeedge')||({low:4,medium:3,high:2.5})[TIER]||3),pr=window.__prot||new Set(),skip=new Set();
- [()=>shL,()=>fl1,()=>fl2,()=>hlamp,()=>glow].forEach(f=>{try{skip.add(f())}catch(e){}});
- // sources fixes
- const src=[];
- for(const q of _lsrc){const l=q.l;if(skip.has(l)||l.intensity<.01)continue;let dyn=false;for(let a=l.parent;a&&a!==S;a=a.parent)if(pr.has(a)){dyn=true;break}if(dyn)continue;
-  const R=l.distance>0?l.distance:60;q.bk=true;src.push({x:q.x,y:q.y,z:q.z,r:l.color.r*l.intensity,g:l.color.g*l.intensity,b:l.color.b*l.intensity,R,k:l.decay,bx:null})}
- // murs (boîtes pleines)
- const W=[],bb=new THREE.Box3();
- S.children.forEach(o=>{if(o.isMesh&&o.geometry.type==='BoxGeometry'&&o.geometry.parameters.height>=3){bb.setFromObject(o);if(bb.min.y<1.5)W.push([bb.min.x,bb.max.x,bb.min.y,bb.max.y,bb.min.z,bb.max.z])}});
- for(const L of src)L.bx=W.filter(w=>w[0]-.1<L.x+L.R&&w[1]+.1>L.x-L.R&&w[4]-.1<L.z+L.R&&w[5]+.1>L.z-L.R&&!(L.x>w[0]-.15&&L.x<w[1]+.15&&L.y>w[2]-.15&&L.y<w[3]+.15&&L.z>w[4]-.15&&L.z<w[5]+.15));
- // segment (p -> l) contre une boîte, méthode des plans parallèles
- const seg=(px,py,pz,qx,qy,qz,w)=>{if(px>w[0]&&px<w[1]&&py>w[2]&&py<w[3]&&pz>w[4]&&pz<w[5])return false;let t0=0,t1=1;const d=[qx-px,qy-py,qz-pz],o=[px,py,pz];
-  for(let k=0;k<3;k++){const lo=w[k*2],hi=w[k*2+1];if(Math.abs(d[k])<1e-9){if(o[k]<lo||o[k]>hi)return false}else{let u=(lo-o[k])/d[k],v=(hi-o[k])/d[k];if(u>v){const t=u;u=v;v=t}if(u>t0)t0=u;if(v<t1)t1=v;if(t0>t1)return false}}return true};
- // subdivision des grands triangles (arêtes > EDGE) pour que l'éclairage par sommet ait de la résolution
- const subdiv=g=>{const names=Object.keys(g.attributes),it={},A={};names.forEach(n=>{it[n]=g.attributes[n].itemSize;A[n]=Array.from(g.attributes[n].array)});
-  let idx=Array.from(g.index.array),nv=g.attributes.position.count;const P=A.position,E2=EDGE*EDGE;
-  for(let pass=0;pass<8;pass++){const mark=new Set(),mid=new Map();let any=false;
-   const key=(a,b)=>a<b?a*4294967296+b:b*4294967296+a,len2=(a,b)=>{const x=P[a*3]-P[b*3],y=P[a*3+1]-P[b*3+1],z=P[a*3+2]-P[b*3+2];return x*x+y*y+z*z};
-   for(let i=0;i<idx.length;i+=3)for(let e=0;e<3;e++){const a=idx[i+e],b=idx[i+(e+1)%3];if(len2(a,b)>E2){mark.add(key(a,b));any=true}}
-   if(!any)break;
-   const mp=(a,b)=>{const k=key(a,b);let m=mid.get(k);if(m!==undefined)return m;m=nv++;mid.set(k,m);
-    for(const n of names){const c=it[n],arr=A[n];for(let j=0;j<c;j++)arr.push((arr[a*c+j]+arr[b*c+j])*.5);if(n==='normal'){const L=Math.hypot(arr[m*3],arr[m*3+1],arr[m*3+2])||1;arr[m*3]/=L;arr[m*3+1]/=L;arr[m*3+2]/=L}}return m};
-   const out=[];
-   for(let i=0;i<idx.length;i+=3){const v=[idx[i],idx[i+1],idx[i+2]],m=[mark.has(key(v[0],v[1])),mark.has(key(v[1],v[2])),mark.has(key(v[2],v[0]))],c=m[0]+m[1]+m[2];
-    if(!c){out.push(v[0],v[1],v[2]);continue}
-    const m01=m[0]?mp(v[0],v[1]):-1,m12=m[1]?mp(v[1],v[2]):-1,m20=m[2]?mp(v[2],v[0]):-1;
-    if(c===3){out.push(v[0],m01,m20, m01,v[1],m12, m20,m12,v[2], m01,m12,m20)}
-    else if(c===1){const e=m[0]?0:m[1]?1:2,a=v[e],b=v[(e+1)%3],d=v[(e+2)%3],mm=m[0]?m01:m[1]?m12:m20;out.push(a,mm,d, mm,b,d)}
-    else{ // 2 arêtes marquées : la non marquée est l'arête e0
-     const e0=!m[0]?0:!m[1]?1:2,a=v[e0],b=v[(e0+1)%3],d=v[(e0+2)%3],mbd=[m01,m12,m20][(e0+1)%3],mda=[m01,m12,m20][(e0+2)%3];
-     out.push(a,b,mbd, a,mbd,mda, mda,mbd,d)}}
-   idx=out}
-  const bg=new THREE.BufferGeometry();names.forEach(n=>bg.setAttribute(n,new THREE.BufferAttribute(new Float32Array(A[n]),it[n])));
-  bg.setIndex(new THREE.BufferAttribute(new Uint32Array(idx),1));bg.computeBoundingSphere();bg.computeBoundingBox();return bg};
- // matériau avec lecture de aBake
- const mats=new Map(),chunk=THREE.ShaderChunk.lights_fragment_begin;
- let ch2=chunk;{const i0=ch2.indexOf('NUM_POINT_LIGHTS > 0'),tag='RE_Direct( directLight, geometry, material, reflectedLight );',i1=ch2.indexOf(tag,i0);
-  if(i0>=0&&i1>=0)ch2=ch2.slice(0,i1)+'{ vec3 _d0 = reflectedLight.directDiffuse; '+tag+' if(uBkMask[UNROLLED_LOOP_INDEX] > .5) reflectedLight.directDiffuse = _d0; }'+ch2.slice(i1+tag.length);else ch2=null}
- if(!ch2||!src.length){window.__bake={off:'chunk introuvable ou aucune source'};return}
- const bakedMat=m=>{let c=mats.get(m.uuid);if(c)return c;c=m.clone();
-  c.onBeforeCompile=sh=>{sh.uniforms.uBakeK=BAKEK;sh.uniforms.uBkMask=BKMV;sh.uniforms.uBkView=BKVIEW;
-   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 aBake;varying vec3 vBake;').replace('#include <begin_vertex>','#include <begin_vertex>\nvBake=aBake;');
-   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vBake;uniform float uBakeK;uniform float uBkMask[16];uniform float uBkView;').replace('#include <lights_fragment_begin>',ch2)
-    .replace('#include <lights_fragment_end>','reflectedLight.directDiffuse += vBake * uBakeK * material.diffuseColor;\n#include <lights_fragment_end>\nif(uBkView>.5){reflectedLight.indirectDiffuse=vec3(0.);reflectedLight.indirectSpecular=vec3(0.);reflectedLight.directSpecular=vec3(0.);reflectedLight.directDiffuse=2.*vBake*uBakeK*material.diffuseColor;}')};
-  c.customProgramCacheKey=()=>'bake3';mats.set(m.uuid,c);return c};
- // calcul par sommet
- let nM=0,nV0=0,nV1=0;const nx=new THREE.Vector3();
- for(const me of S.children.slice()){if(!me.isMesh||!me.userData.bk||!me.geometry.index)continue;
-  const g0=me.geometry;nV0+=g0.attributes.position.count;const g=subdiv(g0);g0.dispose();me.geometry=g;
-  const pa=g.attributes.position.array,na=g.attributes.normal.array,n=g.attributes.position.count,out=new Float32Array(n*3);nV1+=n;
-  for(let i=0;i<n;i++){const nxx=na[i*3],nyy=na[i*3+1],nzz=na[i*3+2],px=pa[i*3]+nxx*.08,py=pa[i*3+1]+nyy*.08,pz=pa[i*3+2]+nzz*.08;let r=0,gg=0,b=0;
-   for(const L of src){const dx=L.x-px,dy=L.y-py,dz=L.z-pz,d2=dx*dx+dy*dy+dz*dz;if(d2>=L.R*L.R)continue;const d=Math.sqrt(d2),nl=(nxx*dx+nyy*dy+nzz*dz)/(d||1);if(nl<=0)continue;
-    let at=Math.pow(Math.max(0,1-d/L.R),L.k);if(at<.002)continue;
-    let occ=false;for(const w of L.bx)if(seg(px,py,pz,L.x,L.y,L.z,w)){occ=true;break}if(occ)continue;
-    const f=at*nl;r+=L.r*f;gg+=L.g*f;b+=L.b*f}
-   out[i*3]=r;out[i*3+1]=gg;out[i*3+2]=b}
-  g.setAttribute('aBake',new THREE.BufferAttribute(out,3));me.material=bakedMat(me.material);nM++}
- window.__bake={meshes:nM,sources:src.length,walls:W.length,vertsAvant:nV0,vertsApres:nV1,ms:Math.round(performance.now()-t0),edge:EDGE}}
-if(!/[?&](nomerge|nobake)/.test(location.search)){try{bakeLight()}catch(e){console.error('bake',e);window.__bake={err:String(e)}}}
-if(window.__bake&&window.__bake.meshes){const tt=document.createElement('div');tt.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:6px 14px;background:rgba(0,0,0,.65);color:#9fd;font:12px monospace;letter-spacing:1px;z-index:99;pointer-events:none;opacity:0;transition:opacity .25s';document.body.appendChild(tt);let tm=0;
- const say=m=>{tt.textContent=m;tt.style.opacity=1;clearTimeout(tm);tm=setTimeout(()=>tt.style.opacity=0,1600)};
- addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyJ'){BKON=!BKON;say('LUMIÈRE PRÉCALCULÉE : '+(BKON?'ACTIVE':'COUPÉE (bassin seul)'))}
-  else if(e.code==='KeyK'){BKVIEW.value=BKVIEW.value?0:1;if(BKVIEW.value&&!BKON)BKON=true;say('VUE : '+(BKVIEW.value?'LUMIÈRE PRÉCALCULÉE SEULE (x2)':'NORMALE'))}})}
 // ===================== DÉSERT (sortie du sas d'évacuation) =====================
 // Adapté de « Mirage » (Codevember 2026 / 15) pour WebGL r128. Voir desert-optimisations.md.
 var _tD0=performance.now();

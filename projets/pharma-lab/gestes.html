@@ -23,7 +23,7 @@ button.carte:hover,button.carte:focus-visible{transform:translate(-3px,-3px);box
 <header><div><h1>Gestes du pharmacien</h1><p>mini-jeux en 3D · on fait le geste à la souris (ou au doigt) sur le patient ou les instruments · erreurs expliquées · sources citées</p></div><a href="index.html">← Laboratoire virtuel</a></header>
 <main>
 <h2 class="sec">Au comptoir</h2><div class="grille" id="g1"></div>
-<h2 class="sec">Préparation à la pharmacie</h2><div class="grille" id="g2"></div>
+<h2 class="sec">En préparation</h2><div class="grille" id="g2"></div>
 </main>
 <div id="scene"></div>
 <script type="module">
@@ -40,23 +40,20 @@ const LISTE = [
 const notes = (() => { try { return JSON.parse(localStorage.getItem('gestesNotes') || '{}'); } catch (e) { return {}; } })();
 const sc = document.getElementById('scene');
 const imposé = window.laboScormExo || new URLSearchParams(location.search).get('jeu') || '';
-function cartes() { document.getElementById('g1').innerHTML = ''; document.getElementById('g2').innerHTML = '';
 for (const [cle, grp, desc] of LISTE) {
   if (imposé && imposé !== cle) continue;
   const b = document.createElement('button'); b.className = 'carte c' + grp; b.type = 'button';
   b.innerHTML = `<span class="n">${grp === 1 ? 'COMPTOIR' : 'PRÉPARATION'}</span><h3>${JEUX[cle].titre}</h3><p>${desc}</p>${notes[cle] != null ? `<div class="note">dernière note : ${notes[cle]}/20</div>` : ''}`;
   b.onclick = () => jouer(cle); document.getElementById('g' + grp).appendChild(b);
-} }
-cartes();
+}
 async function jouer(cle) {
   sc.classList.add('on'); window.laboScormDebut && window.laboScormDebut();
   const r = await lancer(cle, sc, { glb: 'gestes/patient_homme.glb' }); sc.classList.remove('on'); sc.innerHTML = '';
-  window.scrollTo(0, 0);
-  if (!r) return;                                                  /* fermé en cours de route : retour au menu */
+  if (!r) return;
   const note = Math.max(0, 20 - 3 * (r.erreurs || []).length);
   notes[cle] = note; try { localStorage.setItem('gestesNotes', JSON.stringify(notes)); } catch (e) {}
   if (window.laboScorm) window.laboScorm({ id: 'gestes_' + cle, titre: JEUX[cle].titre, note });
-  cartes();                                                        /* menu remis à jour (dernière note), sans recharger la page */
+  location.reload();
 }
 if (imposé && JEUX[imposé]) jouer(imposé);
 </script>

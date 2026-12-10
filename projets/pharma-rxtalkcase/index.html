@@ -72,7 +72,6 @@ dialog::backdrop{background:#000a}
 #stage.tel .phone{display:flex}#stage.tel canvas,#stage.tel .tools .pat{display:none!important}#stage.tel{background:#1c2622!important}#stage.tel .decor,#stage.tel img.fond{display:none!important}
 .geste{align-self:center;font-size:.85rem;color:var(--doux);border:1px dashed var(--trait);border-radius:20px;padding:.2rem .8rem}
 #avbtn.on{border-color:var(--vert);color:var(--vert)}
-#livebtn.on{border-color:#c0392b;color:#c0392b;font-weight:600}#casqueL{font-size:.8rem;display:inline-flex;align-items:center;gap:.25rem}#casqueL[hidden]{display:none}
 @media (max-width:900px){#wrap{flex-direction:column}#stage{flex:0 0 38vh;max-width:none;border-right:0;border-bottom:1px solid var(--trait)}}
 #ff{padding:.8rem 1rem}#ff label{display:block;margin:.5rem 0 .1rem;color:var(--doux);font-size:.9rem}#ff input,#ff select,#ff textarea{width:100%;background:var(--nuit);border:1px solid var(--trait);border-radius:6px;padding:.4rem .5rem;color:inherit;font:inherit;resize:vertical}
 #stage .intg{position:absolute;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:4px 10px;max-width:calc(100% - 16px);background:rgba(255,255,255,.85);border-radius:8px;padding:6px 10px;font-size:.78rem;z-index:3;color:#16241e}#stage .intg label{white-space:nowrap;cursor:pointer}#stage .intg[hidden]{display:none}
@@ -93,8 +92,6 @@ dialog::backdrop{background:#000a}
   <button id="docbtn" disabled>Documents <span id="dc"></span></button>
   <button id="end" disabled>Terminer et débriefer</button>
   <button id="avbtn" class="on" title="Afficher ou masquer le patient en 3D">Patient 3D</button>
-  <button id="livebtn" type="button" aria-pressed="false" hidden title="Mode Live (facultatif) : vous parlez au patient avec le micro de l'ordinateur et il répond de vive voix (API Gemini Live, réponse quasi immédiate). S'applique au prochain patient. Le raisonnement peut être moins fiable qu'en mode écrit.">🎙 Live</button>
-  <label id="casqueL" hidden title="Avec un casque, vous pouvez couper la parole au patient. Sans casque, le micro se coupe pendant qu'il parle (sinon il s'entendrait lui-même)."><input type="checkbox" id="casque"> Casque</label>
 </header>
 <div id="gauge" hidden><div><i id="gbar"></i></div><span id="gtxt"></span></div>
 <div id="wrap">
@@ -114,7 +111,6 @@ dialog::backdrop{background:#000a}
 <script src="voix/voix-locale.js"></script>
 <script src="imagerie/visionneuse.js"></script>
 <script src="scorm.js"></script>
-<script src="live.js"></script>
 <script>
 const WORKER = 'https://cas-cliniques.alterpaces1.workers.dev/';
 const SECRET = 'rxtalkcase';             // = secret APP_SECRET du worker
@@ -203,44 +199,18 @@ function newPatient() {
   hist = [{ role: 'user', content: POPS[popDe(cas)].open }];
   if (window.AV) AV.newCase(cas, profil);
   pending = [];
-  if (window.LIVE) LIVE.arreter();
-  if (window.LIVE && LIVE.actif) demarrerLive(); else turn('chat', 'm patient');
+  turn('chat', 'm patient');
 }
-/* ---------- mode Live (bouton « Live », désactivé par défaut) : l'étudiant parle au micro, le patient répond de vive voix ---------- */
-const enLive = () => !!(window.LIVE && LIVE.session);
-function setLive(on) { if (!window.LIVE) return; LIVE.actif = on; $('livebtn').setAttribute('aria-pressed', on); $('livebtn').classList.toggle('on', on); $('casqueL').hidden = !on; $('in').placeholder = on ? 'Parlez au patient (micro), ou écrivez ici' : 'Votre réponse au patient'; }
-async function demarrerLive() {
-  $('mdl').textContent = 'Live : connexion…'; lock(false);
-  const k = cv;
-  try {
-    await LIVE.demarrer({ worker: WORKER, secret: SECRET, cas, docs: (cas.documents || []).map(docTitle), profil, pop: popDe(cas), ouverture: POPS[popDe(cas)].open, hist: () => hist,
-      bulle: (cls) => add(cls, ''),
-      dit: (role, txt) => { if (k !== cv) return; hist.push({ role, content: txt });
-        if (role === 'assistant') { cover(); unlockFrom(txt); if (window.AV && AV.liveReplique) AV.liveReplique(txt); }
-        else { window.nEleve = (window.nEleve || 0) + 1; window.dernierEleve = txt; (window.msgsEleve = window.msgsEleve || []).push(txt); }
-        lock(false); },
-      outil: (nom, a) => { if (nom === 'tendre_document') unlockFrom('[DOC:' + (a.nom || '') + ']'); else if (window.AV && AV.liveOutil) AV.liveOutil(nom, a); },
-      etat: (t, title) => { $('mdl').textContent = t; if (title) $('mdl').title = title; },
-      erreur: (m) => { if (k !== cv) return; LIVE.arreter(); add('err', esc('Live : ' + m + '. Suite en mode écrit.')); if (hist.length <= 1) turn('chat', 'm patient'); else lock(false); } });
-    LIVE.session.muet = false; LIVE.casque = $('casque').checked;
-  } catch (e) { add('err', esc('Live indisponible (' + e.message + ') : mode écrit.')); setLive(false); turn('chat', 'm patient'); }
-}
-if (window.LIVE && LIVE.disponible() && !window.HORS_LIGNE) { $('livebtn').hidden = false;
-  $('livebtn').onclick = () => { setLive(!LIVE.actif); if (!LIVE.actif && enLive()) { LIVE.arreter(); add('geste', 'Mode Live arrêté : la conversation continue par écrit.'); lock(false); } else if (LIVE.actif && cas && !over) add('geste', 'Mode Live : il démarrera avec le prochain patient.'); };
-  $('casque').onchange = () => { LIVE.casque = $('casque').checked; }; }
 
 $('f').onsubmit = async (e) => {
   e.preventDefault(); const t = $('in').value.trim(); if (!t || busy || over || !cas) return;
-  $('in').value = ''; const tl = (pending.length ? pending.join(' ') + '\n' : '') + t; hist.push({ role: 'user', content: tl }); pending = []; window.nEleve = (window.nEleve || 0) + 1; window.dernierEleve = t; (window.msgsEleve = window.msgsEleve || []).push(t); add('m eleve', fmt(t));
-  if (enLive()) { LIVE.envoyer(tl); return; }   // Live : le texte tapé part dans la conversation orale
+  $('in').value = ''; hist.push({ role: 'user', content: (pending.length ? pending.join(' ') + '\n' : '') + t }); pending = []; window.nEleve = (window.nEleve || 0) + 1; window.dernierEleve = t; (window.msgsEleve = window.msgsEleve || []).push(t); add('m eleve', fmt(t));
   await turn('chat', 'm patient');
 };
 $('in').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit(); } };
 $('hint').onclick = async () => {
   if (busy || over || hist.length < 2) return;
-  hist.push({ role: 'user', content: '(indice demandé)' });
-  if (enLive()) { const n = hist.filter((m) => m.content === '(indice demandé)').length; add('geste', 'Indice demandé'); LIVE.envoyer(`(Indice demandé n°${n} : l'étudiant est bloqué. Lâche spontanément UNE information de la situation qu'il n'a pas encore obtenue, comme un patient qui y repense, en une ou deux phrases ; ${n === 1 ? 'très indirecte' : n === 2 ? 'plus nette' : 'nette'}. Ne nomme jamais le diagnostic ni la solution.)`, false); lock(false); return; }
-  await turn('chat', 'm patient indice');
+  hist.push({ role: 'user', content: '(indice demandé)' }); await turn('chat', 'm patient indice');
 };
 const f = (s) => esc(String(s || ''));
 const IDC = 'https://proxy.imaging.datacommons.cancer.gov/current/viewer-only-no-downloads-see-tinyurl-dot-com-slash-3j3d9jyp/dicomWeb';
@@ -299,10 +269,10 @@ function openDoc(i) {
 }
 $('docbtn').onclick = () => { $('docbtn').classList.remove('ping'); openDoc(0); $('dlg').showModal(); };
 $('dlg').onclick = (e) => { if (e.target === $('dlg')) $('dlg').close(); };
-function situation(txt, aff) { const m = '(Situation : ' + txt + ')'; add('geste', esc(aff || txt)); if (enLive()) { hist.push({ role: 'user', content: m }); LIVE.envoyer(m, false); } else pending.push(m); }
+function situation(txt, aff) { pending.push('(Situation : ' + txt + ')'); add('geste', esc(aff || txt)); }
 window.situation = situation;
 window.envoyerSituation = async () => { if (busy || over || !cas) return; hist.push({ role: 'user', content: pending.join(' ') }); pending = []; await turn('chat', 'm patient'); };
-function geste(txt) { const m = '(Geste du pharmacien : ' + txt + ')'; add('geste', esc(txt)); if (enLive()) { hist.push({ role: 'user', content: m }); LIVE.envoyer(m, false); } else pending.push(m); }
+function geste(txt) { pending.push('(Geste du pharmacien : ' + txt + ')'); add('geste', esc(txt)); }
 window.geste = geste;
 const arr = (t) => { try { return JSON.parse(t.match(/\[[\s\S]*\]/)[0]); } catch { return null; } };
 function gauge() { $('gauge').hidden = !points; if (!points) return; $('gbar').style.width = (100 * got.size / points.length) + '%'; $('gtxt').textContent = 'Informations clés : ' + got.size + '/' + points.length; }
@@ -385,7 +355,6 @@ $('fichebtn').onclick = () => {
 $('fclose').onclick = () => $('fiche').close(); $('fiche').onclick = (e) => { if (e.target === $('fiche')) $('fiche').close(); };
 $('new').onclick = newPatient;
 $('end').onclick = async () => {
-  if (window.LIVE) LIVE.arreter();
   if (pending.length) { hist.push({ role: 'user', content: pending.join(' ') }); pending = []; }
   over = true; lock(true);
   const out = await turn('eval', 'debrief');
@@ -467,7 +436,6 @@ import { lancer as lancerJeu } from './avatar/jeux/base.js';
 import { RESERVE } from './avatar/objets.js';
 const $ = (id) => document.getElementById(id), BASE = window.AVATAR_BASE || 'avatar/';
 const EMOS = Object.keys(EMOTIONS), PARTS = ['front', 'gorge', 'poitrine', 'ventre', 'epaule', 'bras', 'reins', 'cuisse'];
-let liveEmo = false, liveZone = false;
 const plain = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 let A = null, EQ = null, RS = null, cas = null, profil = '', locked = true, nReply = 0, queue = null, tel = false, modele = null, mast = null, eleveA = 0, sansExpl = false, chargement = null, peauCle = null, peauStade = 0, jours = 0;
 function tags(t) {
@@ -566,9 +534,6 @@ function speak(text, isHint) {
 window.AV = {
   newCase(c, p) { cas = c; profil = p; VoixLocale.pourCas(c); window.msgsEleve = []; eleveA = 0; sansExpl = false; if (A) applyCase(); },
   reply(text, isHint) { if (A) speak(text, isHint); else queue = text; },
-  liveReplique(txt) { if (!A || !cas) return; nReply++; if (!liveEmo) { const e = guessEmotion(txt, profil); if (EMOS.includes(e)) A.emotion = e; } liveEmo = false;   // mode Live : la voix vient de l'API, ici seulement l'expression
-    if (nReply === 1 && cas.patient && cas.patient.zone && !liveZone) A.touch(cas.patient.zone.partie, cas.patient.zone.cote === 'gauche' ? 'Left' : 'Right', 7); liveZone = false; },
-  liveOutil(nom, a) { if (!A) return; if (nom === 'exprimer_emotion' && EMOS.includes(a.etat)) { A.emotion = a.etat; liveEmo = true; } if (nom === 'montrer_zone' && PARTS.includes(a.partie)) { A.touch(a.partie, a.cote === 'gauche' ? 'Left' : 'Right', 7); liveZone = true; } },
   lock(on) { locked = on; setButtons(); },
   get api() { return A; },
 };

@@ -72,6 +72,7 @@ dialog::backdrop{background:#000a}
 #stage.tel .phone{display:flex}#stage.tel canvas,#stage.tel .tools .pat{display:none!important}#stage.tel{background:#1c2622!important}#stage.tel .decor,#stage.tel img.fond{display:none!important}
 .geste{align-self:center;font-size:.85rem;color:var(--doux);border:1px dashed var(--trait);border-radius:20px;padding:.2rem .8rem}
 #avbtn.on{border-color:var(--vert);color:var(--vert)}
+#livebtn.on{border-color:#c0392b;color:#c0392b;font-weight:600}#casqueL{font-size:.8rem;display:inline-flex;align-items:center;gap:.25rem}#casqueL[hidden]{display:none}
 @media (max-width:900px){#wrap{flex-direction:column}#stage{flex:0 0 38vh;max-width:none;border-right:0;border-bottom:1px solid var(--trait)}}
 #ff{padding:.8rem 1rem}#ff label{display:block;margin:.5rem 0 .1rem;color:var(--doux);font-size:.9rem}#ff input,#ff select,#ff textarea{width:100%;background:var(--nuit);border:1px solid var(--trait);border-radius:6px;padding:.4rem .5rem;color:inherit;font:inherit;resize:vertical}
 #stage .intg{position:absolute;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:4px 10px;max-width:calc(100% - 16px);background:rgba(255,255,255,.85);border-radius:8px;padding:6px 10px;font-size:.78rem;z-index:3;color:#16241e}#stage .intg label{white-space:nowrap;cursor:pointer}#stage .intg[hidden]{display:none}
@@ -92,6 +93,8 @@ dialog::backdrop{background:#000a}
   <button id="docbtn" disabled>Documents <span id="dc"></span></button>
   <button id="end" disabled>Terminer et débriefer</button>
   <button id="avbtn" class="on" title="Afficher ou masquer le patient en 3D">Patient 3D</button>
+  <button id="livebtn" type="button" aria-pressed="false" hidden title="Mode Live (facultatif) : vous parlez au patient avec le micro de l'ordinateur et il répond de vive voix (API Gemini Live, réponse quasi immédiate). S'applique au prochain patient. Le raisonnement peut être moins fiable qu'en mode écrit.">🎙 Live</button>
+  <label id="casqueL" hidden title="Avec un casque, vous pouvez couper la parole au patient. Sans casque, le micro se coupe pendant qu'il parle (sinon il s'entendrait lui-même)."><input type="checkbox" id="casque"> Casque</label>
 </header>
 <div id="gauge" hidden><div><i id="gbar"></i></div><span id="gtxt"></span></div>
 <div id="wrap">
@@ -111,6 +114,7 @@ dialog::backdrop{background:#000a}
 <script src="voix/voix-locale.js"></script>
 <script src="imagerie/visionneuse.js"></script>
 <script src="scorm.js"></script>
+<script src="live.js"></script>
 <script>
 const WORKER = 'https://cas-cliniques.alterpaces1.workers.dev/';
 const SECRET = 'rxtalkcase';             // = secret APP_SECRET du worker
@@ -173,13 +177,18 @@ async function turn(mode, cls) {
 /* origine d'un cas : comptes rendus PARHAF (PO, PH, PM) ou cas rédigés (tous les autres) */
 const sourceDe = (c) => (/^P[OHM]\d/.test(c.id) ? 'parhaf' : 'redige');
 const filtreSource = (c) => !$('source').value || sourceDe(c) === $('source').value;
+/* filtres « au hasard » : hors cardio pédiatrique, hors sorties d'hôpital (comptes rendus de sortie PARHAF, les plus nombreux), les deux, ou seulement les sorties */
+const sortieHop = (c) => /^PO\d/.test(c.id) || /\bsort(ie|ant)? de l.h[oô]pital/i.test(c.apercu || '');
+const pedia = (c) => c.theme === 'cardiologie_pediatrique';
+const ALEA = { '*': () => true, '~': (c) => !pedia(c), '~s': (c) => !sortieHop(c), '~ps': (c) => !pedia(c) && !sortieHop(c), '=s': sortieHop };
+const themeOk = (c, t) => (ALEA[t] ? ALEA[t](c) : c.theme === t);
 /* cas déjà tirés sur ce poste : on ne les retire pas tant qu'il reste des cas non vus dans la sélection */
 const VUS = 'casVus';
 const lireVus = () => { try { return new Set(JSON.parse(localStorage.getItem(VUS) || '[]')); } catch (e) { return new Set(); } };
 const noterVu = (id) => { try { const v = [...lireVus()].filter((x) => x !== id); v.push(id); localStorage.setItem(VUS, JSON.stringify(v.slice(-3000))); } catch (e) {} };
 function newPatient() {
   const t = $('theme').value;
-  const pool = db.cas.filter((c) => t === '*' || (t === '~' ? c.theme !== 'cardiologie_pediatrique' : c.theme === t)).filter((c) => !$('pop').value || c.pop === $('pop').value).filter(filtreSource);
+  const pool = db.cas.filter((c) => themeOk(c, t)).filter((c) => !$('pop').value || c.pop === $('pop').value).filter(filtreSource);
   const g = $('graine').value.trim(), direct = g && db.cas.find((c) => c.id.toLowerCase() === g.toLowerCase());
   let rng = Math.random; /* numéro de cas : ce cas ; autre texte : tirage reproductible (même graine = même cas et même profil) */
   if (g && !direct) { let sd = [...g].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 2147483646 + 1; rng = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }; }
@@ -194,18 +203,44 @@ function newPatient() {
   hist = [{ role: 'user', content: POPS[popDe(cas)].open }];
   if (window.AV) AV.newCase(cas, profil);
   pending = [];
-  turn('chat', 'm patient');
+  if (window.LIVE) LIVE.arreter();
+  if (window.LIVE && LIVE.actif) demarrerLive(); else turn('chat', 'm patient');
 }
+/* ---------- mode Live (bouton « Live », désactivé par défaut) : l'étudiant parle au micro, le patient répond de vive voix ---------- */
+const enLive = () => !!(window.LIVE && LIVE.session);
+function setLive(on) { if (!window.LIVE) return; LIVE.actif = on; $('livebtn').setAttribute('aria-pressed', on); $('livebtn').classList.toggle('on', on); $('casqueL').hidden = !on; $('in').placeholder = on ? 'Parlez au patient (micro), ou écrivez ici' : 'Votre réponse au patient'; }
+async function demarrerLive() {
+  $('mdl').textContent = 'Live : connexion…'; lock(false);
+  const k = cv;
+  try {
+    await LIVE.demarrer({ worker: WORKER, secret: SECRET, cas, docs: (cas.documents || []).map(docTitle), profil, pop: popDe(cas), ouverture: POPS[popDe(cas)].open, hist: () => hist,
+      bulle: (cls) => add(cls, ''),
+      dit: (role, txt) => { if (k !== cv) return; hist.push({ role, content: txt });
+        if (role === 'assistant') { cover(); unlockFrom(txt); if (window.AV && AV.liveReplique) AV.liveReplique(txt); }
+        else { window.nEleve = (window.nEleve || 0) + 1; window.dernierEleve = txt; (window.msgsEleve = window.msgsEleve || []).push(txt); }
+        lock(false); },
+      outil: (nom, a) => { if (nom === 'tendre_document') unlockFrom('[DOC:' + (a.nom || '') + ']'); else if (window.AV && AV.liveOutil) AV.liveOutil(nom, a); },
+      etat: (t, title) => { $('mdl').textContent = t; if (title) $('mdl').title = title; },
+      erreur: (m) => { if (k !== cv) return; LIVE.arreter(); add('err', esc('Live : ' + m + '. Suite en mode écrit.')); if (hist.length <= 1) turn('chat', 'm patient'); else lock(false); } });
+    LIVE.session.muet = false; LIVE.casque = $('casque').checked;
+  } catch (e) { add('err', esc('Live indisponible (' + e.message + ') : mode écrit.')); setLive(false); turn('chat', 'm patient'); }
+}
+if (window.LIVE && LIVE.disponible() && !window.HORS_LIGNE) { $('livebtn').hidden = false;
+  $('livebtn').onclick = () => { setLive(!LIVE.actif); if (!LIVE.actif && enLive()) { LIVE.arreter(); add('geste', 'Mode Live arrêté : la conversation continue par écrit.'); lock(false); } else if (LIVE.actif && cas && !over) add('geste', 'Mode Live : il démarrera avec le prochain patient.'); };
+  $('casque').onchange = () => { LIVE.casque = $('casque').checked; }; }
 
 $('f').onsubmit = async (e) => {
   e.preventDefault(); const t = $('in').value.trim(); if (!t || busy || over || !cas) return;
-  $('in').value = ''; hist.push({ role: 'user', content: (pending.length ? pending.join(' ') + '\n' : '') + t }); pending = []; window.nEleve = (window.nEleve || 0) + 1; window.dernierEleve = t; (window.msgsEleve = window.msgsEleve || []).push(t); add('m eleve', fmt(t));
+  $('in').value = ''; const tl = (pending.length ? pending.join(' ') + '\n' : '') + t; hist.push({ role: 'user', content: tl }); pending = []; window.nEleve = (window.nEleve || 0) + 1; window.dernierEleve = t; (window.msgsEleve = window.msgsEleve || []).push(t); add('m eleve', fmt(t));
+  if (enLive()) { LIVE.envoyer(tl); return; }   // Live : le texte tapé part dans la conversation orale
   await turn('chat', 'm patient');
 };
 $('in').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit(); } };
 $('hint').onclick = async () => {
   if (busy || over || hist.length < 2) return;
-  hist.push({ role: 'user', content: '(indice demandé)' }); await turn('chat', 'm patient indice');
+  hist.push({ role: 'user', content: '(indice demandé)' });
+  if (enLive()) { const n = hist.filter((m) => m.content === '(indice demandé)').length; add('geste', 'Indice demandé'); LIVE.envoyer(`(Indice demandé n°${n} : l'étudiant est bloqué. Lâche spontanément UNE information de la situation qu'il n'a pas encore obtenue, comme un patient qui y repense, en une ou deux phrases ; ${n === 1 ? 'très indirecte' : n === 2 ? 'plus nette' : 'nette'}. Ne nomme jamais le diagnostic ni la solution.)`, false); lock(false); return; }
+  await turn('chat', 'm patient indice');
 };
 const f = (s) => esc(String(s || ''));
 const IDC = 'https://proxy.imaging.datacommons.cancer.gov/current/viewer-only-no-downloads-see-tinyurl-dot-com-slash-3j3d9jyp/dicomWeb';
@@ -264,10 +299,10 @@ function openDoc(i) {
 }
 $('docbtn').onclick = () => { $('docbtn').classList.remove('ping'); openDoc(0); $('dlg').showModal(); };
 $('dlg').onclick = (e) => { if (e.target === $('dlg')) $('dlg').close(); };
-function situation(txt, aff) { pending.push('(Situation : ' + txt + ')'); add('geste', esc(aff || txt)); }
+function situation(txt, aff) { const m = '(Situation : ' + txt + ')'; add('geste', esc(aff || txt)); if (enLive()) { hist.push({ role: 'user', content: m }); LIVE.envoyer(m, false); } else pending.push(m); }
 window.situation = situation;
 window.envoyerSituation = async () => { if (busy || over || !cas) return; hist.push({ role: 'user', content: pending.join(' ') }); pending = []; await turn('chat', 'm patient'); };
-function geste(txt) { pending.push('(Geste du pharmacien : ' + txt + ')'); add('geste', esc(txt)); }
+function geste(txt) { const m = '(Geste du pharmacien : ' + txt + ')'; add('geste', esc(txt)); if (enLive()) { hist.push({ role: 'user', content: m }); LIVE.envoyer(m, false); } else pending.push(m); }
 window.geste = geste;
 const arr = (t) => { try { return JSON.parse(t.match(/\[[\s\S]*\]/)[0]); } catch { return null; } };
 function gauge() { $('gauge').hidden = !points; if (!points) return; $('gbar').style.width = (100 * got.size / points.length) + '%'; $('gtxt').textContent = 'Informations clés : ' + got.size + '/' + points.length; }
@@ -350,6 +385,7 @@ $('fichebtn').onclick = () => {
 $('fclose').onclick = () => $('fiche').close(); $('fiche').onclick = (e) => { if (e.target === $('fiche')) $('fiche').close(); };
 $('new').onclick = newPatient;
 $('end').onclick = async () => {
+  if (window.LIVE) LIVE.arreter();
   if (pending.length) { hist.push({ role: 'user', content: pending.join(' ') }); pending = []; }
   over = true; lock(true);
   const out = await turn('eval', 'debrief');
@@ -385,8 +421,9 @@ $('end').onclick = async () => {
 function fillThemes() {
   const p = $('pop').value, pool = db.cas.filter((c) => (!p || c.pop === p) && filtreSource(c)), prev = $('theme').value, n = {};
   pool.forEach((c) => { n[c.theme] = (n[c.theme] || 0) + 1; });
-  const hors = pool.filter((c) => c.theme !== 'cardiologie_pediatrique').length;
-  $('theme').innerHTML = `<option value="~">Au hasard, hors cardio pédiatrique (${hors})</option><option value="*">Au hasard, tous les thèmes (${pool.length})</option>` +
+  const nb = (k) => pool.filter(ALEA[k]).length;
+  $('theme').innerHTML = [['~', 'Au hasard, hors cardio pédiatrique'], ['~s', 'Au hasard, hors sorties d\'hôpital'], ['~ps', 'Au hasard, hors cardio pédiatrique et sorties d\'hôpital'], ['=s', 'Uniquement les sorties d\'hôpital'], ['*', 'Au hasard, tous les thèmes']]
+    .map(([k, l]) => `<option value="${k}"${k !== '*' && !nb(k) ? ' disabled' : ''}>${l} (${nb(k)})</option>`).join('') +
     db.meta.themes.filter((t) => n[t.id]).map((t) => `<option value="${t.id}">${esc(t.libelle)} (${n[t.id]})</option>`).join('');
   if ([...$('theme').options].some((o) => o.value === prev)) $('theme').value = prev;
 }
@@ -425,8 +462,12 @@ import { createEquip } from './avatar/equip.js';
 import { valeursDuCas, pertinent, ETONNEMENT, REACTIONS, plaieDuCas } from './avatar/objets.js';
 import { chargerPeau, createPeau, trouverMaladie, ficheAtlas, infoStades } from './avatar/peau.js';
 import { createReserve } from './avatar/reserve.js';
+import { ouvrirMalaiseVagal } from './avatar/malaise.js';
+import { lancer as lancerJeu } from './avatar/jeux/base.js';
+import { RESERVE } from './avatar/objets.js';
 const $ = (id) => document.getElementById(id), BASE = window.AVATAR_BASE || 'avatar/';
 const EMOS = Object.keys(EMOTIONS), PARTS = ['front', 'gorge', 'poitrine', 'ventre', 'epaule', 'bras', 'reins', 'cuisse'];
+let liveEmo = false, liveZone = false;
 const plain = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 let A = null, EQ = null, RS = null, cas = null, profil = '', locked = true, nReply = 0, queue = null, tel = false, modele = null, mast = null, eleveA = 0, sansExpl = false, chargement = null, peauCle = null, peauStade = 0, jours = 0;
 function tags(t) {
@@ -446,7 +487,8 @@ function setButtons() {
   const off = !A || locked || tel; $('bp').disabled = off; $('res').disabled = off;
 }
 const PATIENTE_GLB = (() => { try { const q = new URLSearchParams(location.search).get('patiente'); if (q) localStorage.setItem('patiente', q); const k = q || localStorage.getItem('patiente'); return ['amanda', 'crowd84'].includes(k) ? 'patient_' + k + '.glb' : 'patient_femme.glb'; } catch (e) { return 'patient_femme.glb'; } })();   // ?patiente=amanda | crowd84 (MetaHuman) ou ?patiente=v5
-const modeleDuCas = (c) => { const f = (c && c.fiche) || {}; return f.sexe === 'Femme' ? 'femme' : 'homme'; };   // l'âge se rend par la texture du visage (v35), plus par un autre modèle
+const ageDe = (c) => { const f = (c && c.fiche) || {}, a = parseFloat(f.age); return /mois|semaine|jour/i.test(f.age_unite || '') ? 0 : a; };
+const modeleDuCas = (c) => { const f = (c && c.fiche) || {}; return f.sexe === 'Femme' ? 'femme' : ageDe(c) >= 65 ? 'homme_age' : 'homme'; };   // homme de 65 ans et plus : tête du scan de Fredi (v43) ; patientes : visage âgé par texture (v35)
 async function applyCase() {
   if (!A || !cas) return;
   const sx0 = cas.fiche && cas.fiche.sexe, want = modeleDuCas(cas);
@@ -478,7 +520,7 @@ async function applyCase() {
     const ag = parseFloat(cas.fiche && cas.fiche.age), vieux = ag >= 65 && !/mois|semaine|jour/i.test((cas.fiche && cas.fiche.age_unite) || '');
     const h = [...String(cas.id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
     const v = A.femme ? (vieux ? ['f_vieille', 'f_vieille', 'v_6a9ae3ef', 'v_f6e18a94'][h % 4] : ['f_jeune', null][h % 2])   // patiente âgée : surtout le nouveau visage ; jeune : une fois sur deux le visage réaliste
-      : (vieux ? 'homme_vieux' : ['homme_jeune', null][h % 2]);                                                               // patient : atlas complet (MikeAlger) avec le visage posé
+      : (modele === 'homme_age' ? null : vieux ? 'homme_vieux' : ['homme_jeune', null][h % 2]);   // patient âgé : visage du scan de Fredi (déjà dans son modèle)                                                               // patient : atlas complet (MikeAlger) avec le visage posé
     await A.visage(v ? BASE + 'visages/' + v + '.jpg' : null); if (A.cheveuxGris) A.cheveuxGris(vieux);
   }
   if (A._skin) {                                            // lésions de peau reprises de CorpoAtlas, d'après l'énoncé et la plainte
@@ -524,6 +566,9 @@ function speak(text, isHint) {
 window.AV = {
   newCase(c, p) { cas = c; profil = p; VoixLocale.pourCas(c); window.msgsEleve = []; eleveA = 0; sansExpl = false; if (A) applyCase(); },
   reply(text, isHint) { if (A) speak(text, isHint); else queue = text; },
+  liveReplique(txt) { if (!A || !cas) return; nReply++; if (!liveEmo) { const e = guessEmotion(txt, profil); if (EMOS.includes(e)) A.emotion = e; } liveEmo = false;   // mode Live : la voix vient de l'API, ici seulement l'expression
+    if (nReply === 1 && cas.patient && cas.patient.zone && !liveZone) A.touch(cas.patient.zone.partie, cas.patient.zone.cote === 'gauche' ? 'Left' : 'Right', 7); liveZone = false; },
+  liveOutil(nom, a) { if (!A) return; if (nom === 'exprimer_emotion' && EMOS.includes(a.etat)) { A.emotion = a.etat; liveEmo = true; } if (nom === 'montrer_zone' && PARTS.includes(a.partie)) { A.touch(a.partie, a.cote === 'gauche' ? 'Left' : 'Right', 7); liveZone = true; } },
   lock(on) { locked = on; setButtons(); },
   get api() { return A; },
 };
@@ -584,8 +629,16 @@ async function appliquerVoix() {
   const dispo = await VoixLocale.verifier(); if (modeVoix === 'locale' && !dispo) modeVoix = 'navigateur';
   if (A) { A.muted = modeVoix === 'muet'; A.voixExterne = VoixLocale; if (A.muted) A.stop(); }
   await VoixLocale.activer(modeVoix === 'locale');
-  $('mute').textContent = LIB_VOIX[modeVoix]; $('mute').title = dispo ? 'Cliquer pour changer de voix (locale, navigateur, muet)' : 'Voix du patient (voix locale absente : voir LISEZMOI_voix.txt)';
+  $('mute').title = dispo ? 'Cliquer pour changer de voix (locale, navigateur, muet)' : 'Voix du patient (voix locale absente : voir LISEZMOI_voix.txt)'; etatVoix();
 }
+/* état de la voix locale sur le bouton : chargement du modèle, prête, son bloqué, échec (la réplique est alors lue par le navigateur) */
+const ETAT_VOIX = { chargement: ' ⏳', pret: '', bloque: ' ⚠', erreur: ' ⚠', inactif: '' };
+function etatVoix() {
+  const e = VoixLocale.etat ? VoixLocale.etat() : { phase: 'pret' }, loc = modeVoix === 'locale';
+  $('mute').textContent = LIB_VOIX[modeVoix] + (loc ? ETAT_VOIX[e.phase] || '' : '');
+  if (loc && e.phase !== 'pret') $('mute').title = { chargement: 'Voix locale (Piper) : chargement du modèle de voix (quelques dizaines de secondes la première fois)…', bloque: 'Voix locale : le navigateur bloque le son — cliquez dans la page', erreur: 'Voix locale en échec (' + e.message + ') : le patient parle avec la voix du navigateur' }[e.phase] || $('mute').title;
+}
+VoixLocale.onetat = etatVoix;
 $('mute').onclick = async () => { const L = (await VoixLocale.verifier()) ? ['locale', 'navigateur', 'muet'] : ['navigateur', 'muet']; modeVoix = L[(L.indexOf(modeVoix) + 1) % L.length]; try { localStorage.setItem('modeVoix', modeVoix); } catch {} if (A) A.stop(); appliquerVoix(); };
 /* dictée : micro -> Whisper dans le navigateur -> texte dans la zone de saisie (à relire avant envoi) */
 DicteeLocale.verifier().then((ok) => { if (!ok) return; const b = $('micro'); b.hidden = false;
@@ -672,16 +725,35 @@ function reagir(r, side, force) {                         // réaction spontané
 }
 const SOINS = ['vaccin', 'trod_angine', 'trod_naso', 'glucometre', 'pansement', 'tique', 'injection_iv', 'perfusion', 'stomie', 'otoscope', 'auscultation', 'oxygene', 'picc'], GANTS = ['trod_angine', 'trod_naso', 'glucometre', 'pansement', 'tique', 'injection_iv', 'perfusion', 'stomie', 'picc'];   // gestes de soin : hygiène des mains ; contact sang / muqueuse / plaie : gants
 function patientDit(line, emo) { if (!A) return; A.emotion = emo; A.say(line, { emotion: emo }); if (typeof add === 'function') add('m patient', esc(line)); if (typeof hist !== 'undefined') hist.push({ role: 'assistant', content: line }); }
+/* ---------- malaise vagal après la vaccination : survient parfois (toujours si le cas évoque la peur des piqûres ou des malaises) ---------- */
+let malaiseCas = null, tMal = null;
+function planMalaise(type) {
+  const id = cas ? cas.id : '?'; if (malaiseCas === id || !A) return;
+  if (type === 'coupe') {
+    const force = /[?&]malaise=1/.test(location.search), sensible = cas && /peur des (aiguilles|piq[uû]res)|malaise vagal|tourne de l.(œ|oe)il|s.(é|e)vanou|phobie/i.test(JSON.stringify(cas));
+    if (!(force || sensible || Math.random() < 0.3)) { malaiseCas = id; return; }
+    clearTimeout(tMal); tMal = setTimeout(() => window.malaiseVagal(), 25000); A._malaisePrevu = true; return;
+  }
+  if (type === 'fin' && A._malaisePrevu) { clearTimeout(tMal); tMal = setTimeout(() => window.malaiseVagal(), 2500); }
+}
+window.malaiseVagal = async () => {
+  if (!A || document.querySelector('#stage .mv')) return null; malaiseCas = cas ? cas.id : '?'; A._malaisePrevu = false; clearTimeout(tMal);
+  if (EQ) EQ.close(); $('eqx').hidden = true; const tools = document.querySelector('#stage .tools'); if (tools) tools.style.visibility = 'hidden';
+  window.geste('le patient fait un malaise quelques instants après la vaccination (pâleur, sueurs, vertige)');
+  const r = await ouvrirMalaiseVagal($('stage'), A, { femme: modele === 'femme' });
+  if (tools) tools.style.visibility = ''; if (r) window.geste(r.geste); return r;
+};
 async function monter(want) {                               // patient homme ou patiente : un modèle à la fois, le module des objets suit
   if (EQ) EQ.close(); if (A) A.dispose(); A = null; EQ = null; document.querySelectorAll('#stage .eq-ui').forEach((e) => e.remove());
   $('avnote').textContent = want === 'femme' ? 'Arrivée de la patiente…' : 'Arrivée du patient…'; $('avnote').style.opacity = 1;
-  A = await createAvatar($('stage'), { glb: BASE + (want === 'femme' ? PATIENTE_GLB : 'patient_homme.glb'), background: BASE + 'decor_pharmacie.webp', tensio: BASE + 'tensiometre-draco.glb', draco: window.AVATAR_DRACO });
+  A = await createAvatar($('stage'), { glb: BASE + (want === 'femme' ? PATIENTE_GLB : want === 'homme_age' ? 'patient_homme_age.glb' : 'patient_homme.glb'), background: BASE + 'decor_pharmacie.webp', tensio: BASE + 'tensiometre-draco.glb', draco: window.AVATAR_DRACO });
   modele = want; window.A = A; appliquerVoix();
   { const a0 = A; setTimeout(() => a0 && a0 === A && a0.gestes && a0.gestes(BASE + 'gestes'), 1500); }   // mouvements capturés (Mixamo) : attente, parole, réactions, toux
   A.onvoices = () => { if (cas) pickVoice(cas.fiche && cas.fiche.sexe); };
   EQ = createEquip(A, { base: BASE + 'equip/', draco: window.AVATAR_DRACO }); window.EQ = EQ;
   EQ.on((e) => {
     const muet = REACTIONS.muets.includes(e.objet), R = REACTIONS;
+    if (e.objet === 'vaccin' && ((e.type === 'coupe' && e.ok) || e.type === 'fin')) planMalaise(e.type);   // malaise vagal possible après l'injection
     if (e.type === 'depot' && e.ok && e.objet !== 'hygiene' && !sansExpl && !(window.msgsEleve || []).slice(eleveA).some((m) => EXPL.test(m))) {   // geste sans explication préalable
       sansExpl = true; patientDit("Euh… vous pouvez m'expliquer ce que vous faites ?", 'surprise'); tReact = performance.now();
       window.geste(`pose « ${e.pieceLabel} » sans avoir expliqué le geste au patient`);
@@ -709,7 +781,18 @@ try {
   $('res').onclick = () => {
     if (!$('bpx').hidden) $('bpx').click(); EQ.close(); $('eqx').hidden = true; A.stop();
     RS.open(async (id, it) => {
-      if (id === 'tension') { RS.close(); window.geste('prend le tensiomètre dans la réserve'); $('bp').click(); return; }
+      const itJ = RESERVE.find((x) => x.id === id);
+      if (id === 'tension' || (itJ && itJ.jeu)) {   // gestes en mini-jeu (tension, stylos, aérosol, reconstitution, double contrôle)
+        RS.close(); const cle = id === 'tension' ? 'tension' : itJ.jeu;
+        window.geste(`prend « ${id === 'tension' ? 'le tensiomètre' : itJ.nom} » dans la réserve`);
+        const k = (cas && cas.constantes) || {};
+        const o = cle === 'tension' ? { pas: k.pas || 124, pad: k.pad || 78 } : {};
+        const tools = document.querySelector('#stage .tools'); if (tools) tools.style.visibility = 'hidden';
+        const r = await lancerJeu(cle, $('wrap'), { ...o, A }); if (tools) tools.style.visibility = '';
+        if (r && r.geste) window.geste(r.geste);
+        if (cle === 'tension' && r && r.pas && A) { if (EQ) { EQ.close(); $('eqx').hidden = true; } await A.tension({ sys: r.pas, dia: r.pad, pul: k.pouls || 72 }); }   // le patient 3D affiche la valeur retenue
+        return;
+      }
       const ok = pertinent(id, cas) && (!it.pop || !cas || it.pop === cas.pop);
       if (!ok) {
         const line = ETONNEMENT[Math.floor(Math.random() * ETONNEMENT.length)];
@@ -719,7 +802,7 @@ try {
         if (!go) return;
       } else window.geste(`prend « ${it.nom} » dans la réserve`);
       RS.close(); const v = valeursDuCas(cas || {});
-      const opened = await EQ.open(id, { ...v, plaie: plaieDuCas(cas), plaiePeinte: !!(A && A.peindrePlaie && A._skin), pouls: (cas && cas.constantes && cas.constantes.pouls) || v.pouls, mast: mast || 'gauche', ...(id === 'prothese_mammaire' && mast === 'droite' ? { ok: { prothese: ['sein_D'] } } : {}) });
+      const opened = await EQ.open(id, { ...v, age: ageDe(cas), plaie: plaieDuCas(cas), plaiePeinte: !!(A && A.peindrePlaie && A._skin), pouls: (cas && cas.constantes && cas.constantes.pouls) || v.pouls, mast: mast || 'gauche', ...(id === 'prothese_mammaire' && mast === 'droite' ? { ok: { prothese: ['sein_D'] } } : {}) });
       $('eqx').hidden = !opened;
     });
   };

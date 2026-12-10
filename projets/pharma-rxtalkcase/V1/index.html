@@ -208,12 +208,18 @@ function newPatient() {
 }
 /* ---------- mode Live (bouton « Live », désactivé par défaut) : l'étudiant parle au micro, le patient répond de vive voix ---------- */
 const enLive = () => !!(window.LIVE && LIVE.session);
+/* Relais Live : routeur IA de Tice (/proxy/gemini-live, protégé par son mot de passe, demandé une fois et gardé sur ce poste).
+   Mettre '' pour passer par la route /live du worker des cas (pas d'autre mot de passe). ?relais=cas l'impose aussi. */
+const LIVE_RELAIS = /[?&]relais=cas\b/.test(location.search) ? '' : 'https://routeur-ia-proxy.zacharybov.workers.dev/proxy/gemini-live';
+const mdpLive = (oublier) => { try { if (oublier) localStorage.removeItem('liveMdp'); let m = localStorage.getItem('liveMdp'); if (!m) { m = prompt('Mot de passe du relais Live (routeur IA) :') || ''; if (m) localStorage.setItem('liveMdp', m); } return m; } catch (e) { return prompt('Mot de passe du relais Live :') || ''; } };
 function setLive(on) { if (!window.LIVE) return; LIVE.actif = on; $('livebtn').setAttribute('aria-pressed', on); $('livebtn').classList.toggle('on', on); $('casqueL').hidden = !on; $('in').placeholder = on ? 'Parlez au patient (micro), ou écrivez ici' : 'Votre réponse au patient'; }
 async function demarrerLive() {
   $('mdl').textContent = 'Live : connexion…'; lock(false);
   const k = cv;
   try {
-    await LIVE.demarrer({ worker: WORKER, secret: SECRET, cas, docs: (cas.documents || []).map(docTitle), profil, pop: popDe(cas), ouverture: POPS[popDe(cas)].open, hist: () => hist,
+    const relais = LIVE_RELAIS, motDePasse = relais ? mdpLive() : '';
+    if (relais && !motDePasse) throw new Error('mot de passe du relais non saisi');
+    await LIVE.demarrer({ worker: WORKER, secret: SECRET, relais, motDePasse, refus: () => { try { localStorage.removeItem('liveMdp'); } catch (e) {} }, cas, docs: (cas.documents || []).map(docTitle), profil, pop: popDe(cas), ouverture: POPS[popDe(cas)].open, hist: () => hist,
       bulle: (cls) => add(cls, ''),
       dit: (role, txt) => { if (k !== cv) return; hist.push({ role, content: txt });
         if (role === 'assistant') { cover(); unlockFrom(txt); if (window.AV && AV.liveReplique) AV.liveReplique(txt); }

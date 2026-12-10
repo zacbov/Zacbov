@@ -8,6 +8,7 @@
   const L = window.LIVE = { actif: false, casque: false, session: null };
   const VOIX = { Homme: 'Charon', Femme: 'Kore', HommeJeune: 'Puck', FemmeAgee: 'Aoede' };
   const b64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  const texte = (d) => (typeof d === 'string' ? d : new TextDecoder().decode(d));   // le relais transmet les trames de Google telles quelles (souvent binaires)
   const deb64 = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
   const CAPTEUR = `class C extends AudioWorkletProcessor { constructor(){ super(); this.b = new Int16Array(1600); this.n = 0; }
     process(i){ const x = i[0] && i[0][0]; if (!x) return true; for (let k = 0; k < x.length; k++) { const v = Math.max(-1, Math.min(1, x[k])); this.b[this.n++] = v < 0 ? v * 0x8000 : v * 0x7fff;
@@ -52,11 +53,46 @@
     async ouvrir() {
       const o = this.o; this.lect = this.lect || new Lecteur(); this.lect.volume(!(window.A && A.muted));
       if (!this.micro) await this.ouvrirMicro();
+      if (o.relais) return this.ouvrirRelais();
       const url = o.worker.replace(/^http/, 'ws').replace(/\/+$/, '') + '/live';
       const ws = this.ws = new WebSocket(url);
       ws.onopen = () => ws.send(JSON.stringify({ start: { secret: o.secret, cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: o.hist() } }));
       ws.onmessage = (e) => this.recu(e.data);
       ws.onclose = () => { if (this.ws !== ws || this.ferme) return; this.ws = null; o.etat('Liaison Live coupée, reconnexion…'); if (++this.essai <= 3) setTimeout(() => !this.ferme && this.ouvrir().catch((err) => o.erreur(err.message)), 800); else o.erreur('Liaison Live perdue. Repassez en mode écrit ou relancez le patient.'); };
+    }
+    /* Relais externe transparent (routeur IA, /proxy/gemini-live?secret=…) : la page reçoit du worker des cas les messages « setup »
+       de la cascade et les essaie elle-même, un par un, jusqu'au premier setupComplete. */
+    async ouvrirRelais() {
+      const o = this.o, h = o.hist();
+      if (!this.setups) {
+        const r = await fetch(o.worker, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': o.secret },
+          body: JSON.stringify({ mode: 'live_setup', cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: h }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok || !j.setups) throw new Error(j.error || 'configuration Live refusée (' + r.status + ')');
+        this.setups = j.setups;
+      } else if (h.length > 2) {                    // reconnexion : on redemande les setups pour y mettre la conversation déjà tenue
+        try { const r = await fetch(o.worker, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': o.secret }, body: JSON.stringify({ mode: 'live_setup', cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: h }) }); const j = await r.json(); if (j.setups) this.setups = j.setups; } catch (e) {}
+      }
+      const essais = [], t0 = Date.now(), url = o.relais + (o.relais.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(o.motDePasse || '');
+      for (const { modele, complet, setup } of this.setups) {
+        if (this.ferme) return;
+        const nom = modele + (complet ? '' : ' (simple)');
+        const res = await new Promise((ok) => {
+          let ouvert = false; const ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
+          const tm = setTimeout(() => { try { ws.close(); } catch (e) {} ok({ err: 'pas de réponse en 8 s' }); }, 8000);
+          ws.onopen = () => { ouvert = true; ws.send(JSON.stringify({ setup })); };
+          ws.onmessage = (e) => { clearTimeout(tm); const t = texte(e.data); ws.onclose = null; if (/"setupComplete"/.test(t)) ok({ ws }); else { try { ws.close(); } catch (er) {} ok({ err: 'réponse inattendue : ' + t.slice(0, 120) }); } };
+          ws.onclose = (e) => { clearTimeout(tm); ok({ err: ouvert ? 'fermé ' + e.code + ' ' + (e.reason || '') : 'connexion refusée (mot de passe du relais ?)', refus: !ouvert }); };
+        });
+        if (res.ws) {
+          essais.push(nom + ' : ok en ' + (Date.now() - t0) + ' ms'); const ws = this.ws = res.ws;
+          ws.onmessage = (e) => this.recu(texte(e.data));
+          ws.onclose = () => { if (this.ws !== ws || this.ferme) return; this.ws = null; o.etat('Liaison Live coupée, reconnexion…'); if (++this.essai <= 3) setTimeout(() => !this.ferme && this.ouvrir().catch((err) => o.erreur(err.message)), 800); else o.erreur('Liaison Live perdue. Repassez en mode écrit ou relancez le patient.'); };
+          this.recu(JSON.stringify({ relais: { modele, essais } })); return;
+        }
+        essais.push(nom + ' : ' + res.err);
+        if (res.refus) { if (o.refus) o.refus(); break; }   // relais injoignable ou mot de passe refusé : inutile d'essayer les autres modèles
+      }
+      this.recu(JSON.stringify({ erreur: 'Aucun modèle Live disponible', essais }));
     }
     async ouvrirMicro() {
       const flux = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });

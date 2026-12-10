@@ -73,9 +73,9 @@
         try { const r = await fetch(o.worker, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': o.secret }, body: JSON.stringify({ mode: 'live_setup', cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: h }) }); const j = await r.json(); if (j.setups) this.setups = j.setups; } catch (e) {}
       }
       const essais = [], t0 = Date.now(), url = o.relais + (o.relais.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(o.motDePasse || '');
-      for (const { modele, complet, setup } of this.setups) {
+      for (const { modele, forme, complet, setup } of this.setups) {
         if (this.ferme) return;
-        const nom = modele + (complet ? '' : ' (simple)');
+        const nom = modele + ' (' + (forme || (complet ? 'complet' : 'simple')) + ')';
         const res = await new Promise((ok) => {
           let ouvert = false; const ws = new WebSocket(url); ws.binaryType = 'arraybuffer';
           const tm = setTimeout(() => { try { ws.close(); } catch (e) {} ok({ err: 'pas de réponse en 8 s' }); }, 8000);

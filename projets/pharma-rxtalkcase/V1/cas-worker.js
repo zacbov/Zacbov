@@ -5,7 +5,9 @@
    - pc : modèle local (llama.cpp / Ollama, API compatible OpenAI) publié par un tunnel Cloudflare.
      Variables LOCAL_URL (ex. https://ia.mondomaine.fr/v1/chat/completions), secret LOCAL_KEY (facultatif), LOCAL_MODEL.
    La page choisit un fournisseur pour essai avec ?ia=cloudflare ou ?ia=pc : il passe en premier, la chaîne habituelle
-   reste derrière en secours. Sans choix : chaîne habituelle (Google), puis cloudflare et pc s'ils sont configurés. */
+   reste derrière en secours. Sans choix : chaîne habituelle (Google), puis cloudflare et pc s'ils sont configurés.
+   Mode Live (facultatif, bouton « Live » de la page) : WebSocket sur /live, relais vers l'API Gemini Live (voix temps réel).
+   La clé reste dans le worker. Cascade des modèles : variable LIVE_MODELS ("gemini-4-live,gemini-3.8-live", …), sinon LIVE_CHAIN ci-dessous. */
 const API = {
   google:  { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', keys: ['GEMINI_KEY', 'GEMINI_API_KEY'] },
   mistral: { url: 'https://api.mistral.ai/v1/chat/completions', keys: ['MISTRAL_KEY', 'MISTRAL_API_KEY'] },
@@ -86,6 +88,89 @@ ${(cas.questions || []).map((q) => `Q${q.n || ''} ${q.question}\nRéponse attend
 CONVERSATION :
 ${transcript}`;
 
+/* ---------- mode Live : relais WebSocket vers l'API Gemini Live ----------
+   1er message de la page : { start: { secret, cas: { enonce, docs, fiche }, profil, pop, sexe, voix, hist } }.
+   Le worker ouvre la session Google avec le 1er modèle de la cascade qui accepte la configuration (setupComplete),
+   répond { relais: { modele, essais } }, puis transmet les messages dans les deux sens sans les modifier. */
+const LIVE_URL = 'https://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
+const LIVE_CHAIN = ['gemini-4-live', 'gemini-3.8-live-extended-thinking', 'gemini-3.8-live'];   // du plus fiable au plus léger
+const LIVE_OUTILS = [{ functionDeclarations: [
+  { name: 'tendre_document', description: "Tu tends au pharmacien un document que tu as sur toi, seulement s'il te l'a demandé explicitement.", parameters: { type: 'OBJECT', properties: { nom: { type: 'STRING', description: 'Nom exact du document' } }, required: ['nom'] } },
+  { name: 'exprimer_emotion', description: "Ton état du moment, pour l'avatar 3D. Appelle-la quand ton état change.", parameters: { type: 'OBJECT', properties: { etat: { type: 'STRING', enum: ['neutre', 'douleur', 'anxieux', 'peur', 'tristesse', 'fatigue', 'gene', 'doute', 'surprise', 'colere', 'joie', 'presse'] } }, required: ['etat'] } },
+  { name: 'montrer_zone', description: "Tu montres de la main l'endroit où tu as mal.", parameters: { type: 'OBJECT', properties: { partie: { type: 'STRING', enum: ['front', 'gorge', 'poitrine', 'ventre', 'epaule', 'bras', 'reins', 'cuisse'] }, cote: { type: 'STRING', enum: ['gauche', 'droite'] } }, required: ['partie'] } },
+] }];
+const LIVE_VOIX = "\n\nTU PARLES À VOIX HAUTE (conversation orale en temps réel) :\n- Phrases courtes et naturelles, comme à l'oral ; hésitations permises. Ni liste, ni astérisque, ni didascalie, ni balise entre crochets : tout ce que tu écris est prononcé.\n- Les balises [DOC:…], [EMO:…] et [ZONE:…] des règles ci-dessus sont remplacées par les fonctions tendre_document, exprimer_emotion et montrer_zone : appelle-les au lieu d'écrire une balise.\n- Si tu n'as pas compris ce que dit le pharmacien (bruit, phrase coupée), demande-lui de répéter.\n- Les messages écrits entre parenthèses viennent de la simulation (gestes du pharmacien, changement de situation, demande d'indice) : ne les lis pas, réagis-y.";
+function liveSysteme(st) {
+  const c = st.cas || {}, hist = Array.isArray(st.hist) ? st.hist.slice(-40) : [];
+  const conv = hist.filter((m, i) => i > 0 && m && m.content).map((m) => (m.role === 'assistant' ? 'Toi : ' : 'Pharmacien : ') + cut(untag(m.content), 1500)).join('\n');
+  return PATIENT(cut(c.enonce, 12000), 0, Array.isArray(c.docs) ? c.docs.slice(0, 12).map((d) => cut(d, 60)) : [], st.profil, st.pop, c.fiche, true) + LIVE_VOIX
+    + (conv ? "\n\nCONVERSATION DÉJÀ TENUE (la liaison a été rétablie : continue naturellement, sans te présenter à nouveau ni répéter ta plainte ; attends que le pharmacien parle) :\n" + conv : '');
+}
+function liveSetup(modele, st, complet) {      // message « setup » de la session Live (le même pour les deux relais)
+  const gen = { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: st.voix || (st.sexe === 'Femme' ? 'Kore' : 'Charon') } } } };
+  if (complet) { gen.speechConfig.languageCode = 'fr-FR'; if (/gemini-4/.test(modele)) gen.thinkingConfig = { thinkingLevel: 'LOW' }; }
+  const setup = { model: 'models/' + modele, generationConfig: gen, systemInstruction: { parts: [{ text: liveSysteme(st) }] }, inputAudioTranscription: {}, outputAudioTranscription: {} };
+  if (complet) { setup.tools = LIVE_OUTILS; setup.contextWindowCompression = { slidingWindow: {} }; }
+  return setup;
+}
+/* Relais externe (routeur IA de Tice, /proxy/gemini-live, transparent) : la page demande ici les messages « setup » de la cascade
+   (mode 'live_setup', même mot de passe que les autres appels), puis les essaie elle-même sur le relais. */
+const liveChaine = (env) => (env.LIVE_MODELS ? env.LIVE_MODELS.split(',').map((x) => x.trim()).filter(Boolean) : LIVE_CHAIN);
+function liveSetups(b, env) {
+  if (!b.cas || !b.cas.enonce) return json({ error: 'Cas manquant' }, 400);
+  return json({ setups: liveChaine(env).flatMap((m) => [true, false].map((complet) => ({ modele: m, complet, setup: liveSetup(m, b, complet) }))) });
+}
+async function liveOuvrir(env, modele, st, complet) {
+  const key = API.google.keys.map((k) => env[k]).find(Boolean); if (!key) throw new Error('pas de clé');
+  const r = await fetch((env.LIVE_URL || LIVE_URL) + key, { headers: { Upgrade: 'websocket' } });   // LIVE_URL : pour les essais (serveur factice)
+  const up = r.webSocket; if (!up) throw new Error('refus ' + r.status);
+  up.accept();
+  const setup = liveSetup(modele, st, complet);
+  return await new Promise((ok, ko) => {
+    const tm = setTimeout(() => { fin(); try { up.close(1000); } catch {} ko(new Error('pas de réponse en 8 s')); }, 8000);
+    const fin = () => { clearTimeout(tm); up.removeEventListener('message', msg); up.removeEventListener('close', ferme); up.removeEventListener('error', err); };
+    const msg = (e) => { const t = typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data); fin();
+      if (/"setupComplete"/.test(t)) ok(up); else { try { up.close(1000); } catch {} ko(new Error('réponse inattendue : ' + t.slice(0, 120))); } };
+    const ferme = (e) => { fin(); ko(new Error('fermé ' + e.code + ' ' + String(e.reason || '').slice(0, 140))); };
+    const err = () => { fin(); ko(new Error('erreur réseau')); };
+    up.addEventListener('message', msg); up.addEventListener('close', ferme); up.addEventListener('error', err);
+    up.send(JSON.stringify({ setup }));
+  });
+}
+function live(request, env) {
+  const [client, server] = Object.values(new WebSocketPair()); server.accept();
+  let up = null, demarre = false; const attente = [];
+  const envoi = (o) => { try { server.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch {} };
+  const fermer = (code, raison) => { try { server.close(code, raison); } catch {} try { up && up.close(1000); } catch {} };
+  server.addEventListener('message', async (e) => {
+    const t = typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data);
+    if (up) { try { up.send(t); } catch {} return; }
+    if (demarre) { if (attente.length < 50) attente.push(t); return; }   // audio arrivé pendant l'ouverture de la session
+    let st; try { st = JSON.parse(t).start; } catch {}
+    if (!st) return fermer(1008, 'start attendu');
+    if (!env.APP_SECRET || st.secret !== env.APP_SECRET) { envoi({ erreur: 'Mot de passe invalide' }); return fermer(1008, 'secret'); }
+    if (!st.cas || !st.cas.enonce) { envoi({ erreur: 'Cas manquant' }); return fermer(1008, 'cas'); }
+    demarre = true;
+    const chaine = liveChaine(env), essais = [], t0 = Date.now();
+    for (const m of chaine) {
+      for (const complet of [true, false]) {          // 2e essai du même modèle sans options facultatives (langue, réflexion, fonctions)
+        try { up = await liveOuvrir(env, m, st, complet); essais.push(`${m}${complet ? '' : ' (simple)'} : ok en ${Date.now() - t0} ms`); break; }
+        catch (err) { essais.push(`${m}${complet ? '' : ' (simple)'} : ${err.message}`); }
+      }
+      if (up) {
+        envoi({ relais: { modele: m, essais } });
+        up.addEventListener('message', (ev) => envoi(typeof ev.data === 'string' ? ev.data : new TextDecoder().decode(ev.data)));
+        up.addEventListener('close', (ev) => { envoi({ fin: { code: ev.code, raison: String(ev.reason || '').slice(0, 200) } }); try { server.close(1000, 'fin'); } catch {} });
+        for (const a of attente.splice(0)) try { up.send(a); } catch {}
+        return;
+      }
+    }
+    envoi({ erreur: 'Aucun modèle Live disponible', essais }); fermer(1011, 'aucun modele');
+  });
+  server.addEventListener('close', () => { try { up && up.close(1000); } catch {} });
+  return new Response(null, { status: 101, webSocket: client });
+}
+
 const mergeSystem = (m) => {
   const sys = m.filter((x) => x.role === 'system').map((x) => x.content).join('\n');
   const rest = m.filter((x) => x.role !== 'system');
@@ -141,11 +226,13 @@ async function workersAI(env, model, messages, { light, evaluate, dernier }) {
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if ((request.headers.get('Upgrade') || '').toLowerCase() === 'websocket') return new URL(request.url).pathname.replace(/\/+$/, '').endsWith('/live') ? live(request, env) : new Response('Route WebSocket : /live', { status: 426 });
     if (request.method !== 'POST') return json({ ok: true, service: 'cas-cliniques' });
     if (!env.APP_SECRET || request.headers.get('X-App-Secret') !== env.APP_SECRET) return json({ error: 'Mot de passe invalide' }, 401);
 
     let b;
     try { b = await request.json(); } catch { return json({ error: 'JSON invalide' }, 400); }
+    if (b.mode === 'live_setup') return liveSetups(b, env);
     if (b.mode === 'rcp') return typeof caches === 'undefined' || !caches.default ? json({ error: 'RCP et notice indisponibles hors ligne' }, 503) : rcp(b, env);
     const cas = b.cas || {}; cas.pop = b.pop;
     const hist = (Array.isArray(b.messages) ? b.messages : []).slice(-40)

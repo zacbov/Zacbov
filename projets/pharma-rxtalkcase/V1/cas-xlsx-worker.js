@@ -13,14 +13,14 @@ self.onmessage = async ({ data: { url, xlsx, lecteur } }) => {
     const t0 = performance.now();
     const r = await fetch(url, { cache: 'no-cache' });          // revalidation : 304 si inchangé, aucun nouveau téléchargement
     if (!r.ok) throw new Error(url + ' : ' + r.status);
-    const cle = [r.headers.get('ETag'), r.headers.get('Last-Modified'), r.headers.get('Content-Length')].join('|');
+    const cle = ['lecteur-v2', r.headers.get('ETag'), r.headers.get('Last-Modified'), r.headers.get('Content-Length')].join('|');
     let db = null; try { db = await ouvrirBase(); } catch {}
-    const prec = db && cle !== '||' ? await lire(db, url) : null;
+    const prec = db && cle !== 'lecteur-v2|||' ? await lire(db, url) : null;
     if (prec && prec.cle === cle) return self.postMessage({ ok: true, d: prec.d, ms: Math.round(performance.now() - t0), memoire: true });
     const buf = await r.arrayBuffer();
     importScripts(xlsx, lecteur);
     const d = self.CasXlsx.lireClasseur(self.XLSX, new Uint8Array(buf));
-    if (db && cle !== '||') await ecrire(db, url, { cle, d });
+    if (db && cle !== 'lecteur-v2|||') await ecrire(db, url, { cle, d });
     self.postMessage({ ok: true, d, ms: Math.round(performance.now() - t0), memoire: false });
   } catch (e) { self.postMessage({ ok: false, erreur: String(e && e.message || e) }); }
 };

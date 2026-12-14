@@ -9,6 +9,7 @@
   const VOIX = { Homme: 'Charon', Femme: 'Kore', HommeJeune: 'Puck', FemmeAgee: 'Aoede' };
   const b64 = (buf) => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const texte = (d) => (typeof d === 'string' ? d : new TextDecoder().decode(d));   // le relais transmet les trames de Google telles quelles (souvent binaires)
+  const sansBalises = (t) => String(t || '').replace(/\s*\[(?:DOC|EMO|ZONE|DECOUVRE):[^\]]*\]/g, '').replace(/\s*\[[A-Z]{2,9}:?[^\]]*$/, '');   // y compris une balise encore incomplète en fin de flux
   const deb64 = (s) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
   const CAPTEUR = `class C extends AudioWorkletProcessor { constructor(){ super(); this.b = new Int16Array(1600); this.n = 0; }
     process(i){ const x = i[0] && i[0][0]; if (!x) return true; for (let k = 0; k < x.length; k++) { const v = Math.max(-1, Math.min(1, x[k])); this.b[this.n++] = v < 0 ? v * 0x8000 : v * 0x7fff;
@@ -42,7 +43,7 @@
       if (window.A && A.flux) A.flux(this.h);
     }
     parle() { if (this.ctx.state !== 'running') return false;   /* contexte bloqué par le navigateur : ne jamais couper le micro pour un son qui ne joue pas */
-      return this.srcs.length > 0 && this.ctx.currentTime < this.t + 0.25; }
+      return this.srcs.length > 0 || this.ctx.currentTime < this.t + 0.7; }   /* micro coupé jusqu'à 0,7 s après la fin du son : sans casque, le patient s'entendait et se répétait */
     finTour() { if (this.h) { const h = this.h; this.h = null; h._fini(); } this.env = []; this.t0 = null; this.txt = ''; }
     couper() { for (const s of this.srcs) try { s.stop(); } catch (e) {} this.srcs = []; this.t = 0; this.finTour(); }
     volume(on) { this.gain.gain.value = on ? 1 : 0; }
@@ -68,8 +69,10 @@
       } else if (h.length > 2) {                    // reconnexion : on redemande les setups pour y mettre la conversation déjà tenue
         try { const r = await fetch(o.worker, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Secret': o.secret }, body: JSON.stringify({ mode: 'live_setup', cas: { enonce: o.cas.enonce, docs: o.docs, fiche: o.cas.fiche || null }, profil: o.profil, pop: o.pop, sexe: (o.cas.fiche && o.cas.fiche.sexe) || '', voix: voixPour(o.cas), hist: h }) }); const j = await r.json(); if (j.setups) this.setups = j.setups; } catch (e) {}
       }
+      const essais = this._essais || [], t0 = Date.now();
       const base = (o.relais || o.worker.replace(/\/+$/, '') + '/live').replace(/^http/, 'ws'), mdp = o.relais ? o.motDePasse : o.secret;
-      const essais = [], t0 = Date.now(), url = base + (base.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(mdp || '');
+      const url = base + (base.includes('?') ? '&' : '?') + 'secret=' + encodeURIComponent(mdp || '');
+      essais.push('relais : ' + base.replace(/^wss?:\/\//, '').split('/')[0]);
       for (const { modele, forme, complet, setup } of this.setups) {
         if (this.ferme) return;
         const nom = modele + ' (' + (forme || (complet ? 'complet' : 'simple')) + ')';
@@ -87,7 +90,10 @@
           this.recu(JSON.stringify({ relais: { modele, essais } })); return;
         }
         essais.push(nom + ' : ' + res.err);
-        if (res.refus) { if (o.refus) o.refus(); break; }   // relais injoignable ou mot de passe refusé : inutile d'essayer les autres modèles
+        if (res.refus) { if (o.relais && o.refus) o.refus(); break; }   // relais injoignable ou mot de passe refusé : inutile d'essayer les autres modèles
+      }
+      if (o.secours && !this._secours) {           // relais de secours (routeur IA, avec son mot de passe) si le worker des cas n'a rien donné
+        this._secours = true; this._essais = essais; o.relais = o.secours.relais; o.motDePasse = o.secours.motDePasse(); if (o.motDePasse) return this.ouvrirRelais();
       }
       this.recu(JSON.stringify({ erreur: 'Aucun modèle Live disponible', essais }));
     }
@@ -115,13 +121,16 @@
       const sc = m.serverContent; if (!sc) return;
       if (sc.interrupted) { this.lect.couper(); this.clore(true); }
       if (sc.inputTranscription && sc.inputTranscription.text) { this.eleve += sc.inputTranscription.text; this.bulleE = this.bulleE || o.bulle('m eleve'); this.bulleE.textContent = this.eleve.trim(); }
-      if (sc.outputTranscription && sc.outputTranscription.text) { this.patient += sc.outputTranscription.text; this.lect.txt = this.patient; this.bulleP = this.bulleP || o.bulle('m patient'); this.bulleP.textContent = this.patient.trim(); this.bulleP.scrollIntoView({ block: 'end' }); }
+      if (sc.outputTranscription && sc.outputTranscription.text) { this.patient += sc.outputTranscription.text; this.lect.txt = sansBalises(this.patient); this.bulleP = this.bulleP || o.bulle('m patient'); this.bulleP.textContent = sansBalises(this.patient).trim(); this.bulleP.scrollIntoView({ block: 'end' }); }
       for (const p of (sc.modelTurn && sc.modelTurn.parts) || []) if (p.inlineData && /audio/.test(p.inlineData.mimeType || 'audio')) this.lect.jouer(deb64(p.inlineData.data));
       if (sc.turnComplete) this.clore(false);
     }
     clore(coupe) {                                  // fin d'un tour : la réplique de l'étudiant puis celle du patient entrent dans l'historique
-      const e = this.eleve.trim(), p = this.patient.trim(); this.eleve = ''; this.patient = ''; this.bulleE = null; this.bulleP = null;
-      if (e) this.o.dit('user', e); if (p) this.o.dit('assistant', p + (coupe ? ' …' : ''));
+      for (const m of this.patient.matchAll(/\[(DOC|EMO|ZONE):([^\]]*)\]/g)) {   // balises dites malgré la consigne : appliquées puis retirées
+        const v = m[2].trim(); if (m[1] === 'DOC') this.o.outil('tendre_document', { nom: v }); else if (m[1] === 'EMO') this.o.outil('exprimer_emotion', { etat: v.toLowerCase() });
+        else { const [partie, cote] = v.toLowerCase().split('-'); this.o.outil('montrer_zone', { partie, cote }); } }
+      const e = this.eleve.trim(), p = sansBalises(this.patient).trim(); this.eleve = ''; this.patient = ''; this.bulleE = null; this.bulleP = null;
+      if (e) this.o.dit('user', e); if (p && (e || p !== this._dernier)) { this._dernier = p; this.o.dit('assistant', p + (coupe ? ' …' : '')); }   /* réplique répétée à l'identique sans que l'étudiant ait parlé : écho, pas gardée */
     }
     outils(appels) {
       const rep = [];

@@ -131,6 +131,7 @@ export async function kit3d(J, o = {}) {
       let g = cacheGlb.get(glb); if (!g) { const L = new GLTFLoader(); const D = new DRACOLoader().setDecoderPath(draco || window.AVATAR_DRACO || window.LABO_DRACO || 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/'); L.setDRACOLoader(D); g = await L.loadAsync(glb); cacheGlb.set(glb, g); }
       racine = cloneSquelette(g.scene);
     }
+    { const parasites = []; racine.traverse((x) => { if (x.isMesh && !x.isSkinnedMesh && !x.name) parasites.push(x); }); parasites.forEach((x) => x.parent && x.parent.remove(x)); }   /* objets de la scène du chat accrochés à l'avatar (matériel posé, tapis…), sans nom : pas dans le jeu */
     racine.position.set(0, 0, 0); racine.rotation.set(0, 0, 0); racine.scale.setScalar(1); scene.add(racine);
     racine.updateMatrixWorld(true);
     function gonfler(mesh, m, metres) { const k = metres / Math.max(1e-6, mesh.matrixWorld.getMaxScaleOnAxis()); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n transformed += normalize(objectNormal) * ${k.toFixed(6)};`); }; m.customProgramCacheKey = () => 'gonfle' + k.toFixed(6); m.needsUpdate = true; }
@@ -170,7 +171,7 @@ export async function kit3d(J, o = {}) {
     P.serrer = (cote, k = 0.6, pouce = 0.4) => { for (const d of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']) for (const i of [1, 2, 3]) { const b = os[cote + 'Hand' + d + i]; if (!b) continue; const kk = d === 'Thumb' ? pouce * (i === 1 ? 0.3 : 0.6) : k * (i === 1 ? 0.9 : 0.7);
       b.quaternion.copy(b.userData.q0 || (b.userData.q0 = b.quaternion.clone())).multiply(new THREE.Quaternion().setFromAxisAngle(d === 'Thumb' ? V3(0, 0, cote === 'Left' ? -1 : 1) : V3(1, 0, 0), kk)); }   /* flexion des doigts : axe x local (Mixamo) */ racine.updateMatrixWorld(true); };
     P.pose = (nom) => {
-      racine.traverse((x) => { if (x.isSkinnedMesh) x.skeleton.pose(); }); racine.position.set(0, 0, 0); racine.updateMatrixWorld(true);
+      racine.traverse((x) => { if (x.isSkinnedMesh) x.skeleton.pose(); }); racine.position.set(0, 0, 0); racine.rotation.set(0, 0, 0); racine.updateMatrixWorld(true);
       const bras = (s, x) => { P.orienter(s + 'Arm', s + 'ForeArm', V3(x * 0.24, -1, 0.02)); P.orienter(s + 'ForeArm', s + 'Hand', V3(x * 0.08, -1, 0.12)); };
       if (nom === 'debout') { bras('Left', 1); bras('Right', -1); }
       if (nom === 'ventre') { P.orienter('LeftArm', 'LeftForeArm', V3(0.45, -0.85, -0.2)); P.orienter('LeftForeArm', 'LeftHand', V3(0.3, -0.9, -0.1)); P.orienter('RightArm', 'RightForeArm', V3(-0.45, -0.85, -0.2)); P.orienter('RightForeArm', 'RightHand', V3(-0.3, -0.9, -0.1)); }
@@ -183,13 +184,21 @@ export async function kit3d(J, o = {}) {
         if (/tension/.test(nom)) { P.orienter('LeftArm', 'LeftForeArm', V3(0.42, -0.75, 0.52)); P.orienter('LeftForeArm', 'LeftHand', V3(0.02, -0.04, 1)); } else bras('Left', 1);
         void gen; void cuisse;
       }
+      if (nom === 'couche') {   /* au sol sur le dos (réanimation) : tête vers −z, visage vers le haut ; dos posé sur le sol (rayon depuis le dessous) */
+        P.orienter('LeftArm', 'LeftForeArm', V3(1, -0.95, 0.02)); P.orienter('LeftForeArm', 'LeftHand', V3(0.85, -1, 0.05)); P.orienter('RightArm', 'RightForeArm', V3(-1, -0.95, 0.02)); P.orienter('RightForeArm', 'RightHand', V3(-0.85, -1, 0.05));   /* bras écartés (~45°) : le côté du thorax reste accessible pour l'électrode */
+        for (const [s, x] of [['Left', 1], ['Right', -1]]) { P.orienter(s + 'UpLeg', s + 'Leg', V3(x * 0.07, -1, 0)); P.orienter(s + 'Foot', s + 'ToeBase', V3(x * 0.25, -0.25, 1)); }
+        racine.rotation.x = -Math.PI / 2; racine.updateMatrixWorld(true);
+        let bas = 0; for (const os2 of ['Spine2', 'Hips', 'Head']) { const o = P.os(os2), h = P.surface(V3(o.x, -1, o.z), V3(0, 1, 0)); if (h) bas = Math.min(bas, h.point.y); }
+        racine.position.y = -bas + 0.003; }
       racine.updateMatrixWorld(true);
     };
     /* tenues : habillé, ventre (abdomen découvert), bras (bras nus), cuisse */
     P.tenue = (mode) => { for (const m of meshes) { const n = m.name.replace(/\.\d+$/, ''); let v = true;
         if (/^(BasContention|CeintureLombaire|Corset|SoutienGorgeMastectomie|ProtheseMammaire_[GD]|Poignet|Debardeur|Bracelet|ShirtSansManches)/.test(n) && !/^SoutienGorge$/.test(n)) v = false;
         if (/^(CorpsHaut|CorpsTaille|CorpsBas|CorpsBras|Maillot)$/.test(n)) v = false;
-        if (mode === 'ventre') { if (/^(Shirt|Sweatshirt|Maillot)$/.test(n)) v = false; if (/^(CorpsHaut|CorpsTaille)$/.test(n)) v = true; }
+        if (/^(Boxer_|CulotteNette)/.test(n)) v = false;   /* sous-vêtements fabriqués par l'avatar du chat (pantalon toujours porté dans les jeux) */
+        if (mode === 'ventre' || mode === 'thorax') { if (/^(Shirt|Sweatshirt|Maillot)$/.test(n)) v = false; if (/^(CorpsHaut|CorpsTaille)$/.test(n)) v = true; }
+        if (mode === 'thorax' && /^SoutienGorge/.test(n)) v = false;   /* DAE : thorax nu, soutien-gorge retiré */
         if (mode === 'bras') { if (/^(Sweatshirt|Shirt)$/.test(n) && !P.femme) v = false; if (/^(Sweatshirt)$/.test(n)) v = false; if (!P.femme && /^(Maillot|CorpsBras)$/.test(n)) v = true; }
         if (n === 'Culotte' && meshes.some((x) => /^Pants/.test(x.name))) v = false;
         if (n === 'SoutienGorge' && mode !== 'ventre' && meshes.some((x) => /^Shirt/.test(x.name))) v = false;
@@ -248,18 +257,48 @@ export async function kit3d(J, o = {}) {
       const h = K.rayon(e).intersectObjects(vis(), false)[0]; if (!h) return null; return { up: () => { const res = { point: h.point, normal: (h.face ? h.face.normal.clone() : V3(0, 0, 1)).transformDirection(h.object.matrixWorld).normalize(), mesh: h.object, fin: () => off() }; r(res); } }; }, -1); });
     /* bouche ouverte : repère l'ouverture réelle du modèle (lancer de rayons sur une copie figée de la tête, morphs et squelette appliqués)
        → { centre, largeur, hauteur, zLevres, zFond } en coordonnées monde (patient face à +z) */
-    P.bouche = () => { racine.updateMatrixWorld(true); const hd = P.os('Head'), v = V3(0, 0, 0), tri = [];
-      for (const m of meshes) { if (!m.visible || !m.geometry.attributes.position) continue; const pos = m.geometry.attributes.position, n = pos.count, w = new Float32Array(n * 3), dedans = new Uint8Array(n);
-        for (let i = 0; i < n; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); w[i * 3] = v.x; w[i * 3 + 1] = v.y; w[i * 3 + 2] = v.z; dedans[i] = Math.abs(v.x - hd.x) < 0.07 && v.y > hd.y - 0.13 && v.y < hd.y + 0.07 && v.z > hd.z - 0.03 ? 1 : 0; }
-        const idx = m.geometry.index; const nt = idx ? idx.count / 3 : n / 3;
-        for (let t = 0; t < nt; t++) { const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2; if (dedans[a] && dedans[b] && dedans[c]) for (const k of [a, b, c]) tri.push(w[k * 3], w[k * 3 + 1], w[k * 3 + 2]); } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3)); const tete = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-      const r = new THREE.Raycaster(), pas = 0.003, grille = [];
-      for (let j = 0, dy = 0.04; dy >= -0.09; dy -= pas, j++) { grille[j] = []; for (let dx = -0.033; dx <= 0.0331; dx += pas) { r.set(V3(hd.x + dx, hd.y + dy, hd.z + 0.5), V3(0, 0, -1)); const h = r.intersectObject(tete, false)[0]; grille[j].push(h ? h.point.z : -1); } }
-      const nx = grille[0].length, ic = Math.floor(nx / 2), k = Math.round(0.024 / pas); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, zf = 1e9, zl = [];
-      grille.forEach((row, j) => { for (let i = k; i < nx - k; i++) { const ref = Math.min(row[i - k], row[i + k]); if (row[i] > 0 && ref > 0 && row[i] < ref - 0.015 && Math.abs(i - ic) < k) { const x = hd.x - 0.033 + i * pas, y = hd.y + 0.04 - j * pas; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); zf = Math.min(zf, row[i]); zl.push(ref); } } });
-      g.dispose(); if (x0 > x1) return null; zl.sort((a, b) => a - b);
-      return { centre: V3((x0 + x1) / 2, (y0 + y1) / 2, zl[Math.floor(zl.length / 2)]), largeur: x1 - x0 + pas, hauteur: y1 - y0 + pas, zLevres: zl[Math.floor(zl.length / 2)], zFond: zf }; };
+    /* ouverture réelle de la bouche : grille de rayons de face, bouche ouverte puis fermée (formes de bouche remises à 0 le temps du calcul) ;
+       l'ouverture = les cases où l'on voit nettement plus profond bouche ouverte. Avant : comparaison avec les points à ±2,4 cm, eux-mêmes
+       dans la bouche quand elle est grande ouverte (ouverture sous-estimée, ou introuvable sur la patiente v5 → trou carré dans le menton). */
+    P.bouche = () => { racine.updateMatrixWorld(true); const hd = P.os('Head');
+      const visibles = meshes.filter((m) => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
+      const r = new THREE.Raycaster(), pas = 0.003, DX = 0.045, Y0 = 0.06, Y1 = -0.13;
+      /* copie figée des triangles de la tête (pose et formes appliquées) : bien plus rapide que des rayons sur les maillages animés.
+         Le côté du matériau est respecté (la cavité de la bouche de la v5 a ses normales vers l'intérieur : sa paroi avant, invisible,
+         bouchait la bouche dans une copie double face) */
+      const v = V3(0, 0, 0);
+      const figer = () => { const tri = { [THREE.FrontSide]: [], [THREE.BackSide]: [], [THREE.DoubleSide]: [] };
+        for (const m of visibles) { if (!m.geometry.attributes.position) continue; const pos = m.geometry.attributes.position, n = pos.count, w = new Float32Array(n * 3), dedans = new Uint8Array(n);
+          for (let i = 0; i < n; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); w[i * 3] = v.x; w[i * 3 + 1] = v.y; w[i * 3 + 2] = v.z; dedans[i] = Math.abs(v.x - hd.x) < 0.08 && v.y > hd.y + Y1 - 0.02 && v.y < hd.y + Y0 + 0.02 && v.z > hd.z - 0.04 ? 1 : 0; }
+          const idx = m.geometry.index, nt = idx ? idx.count / 3 : n / 3, groupes = m.geometry.groups && m.geometry.groups.length ? m.geometry.groups : [{ start: 0, count: nt * 3, materialIndex: 0 }];
+          for (const gr of groupes) { const mt = [].concat(m.material)[gr.materialIndex || 0] || [].concat(m.material)[0]; if (!mt || mt.visible === false) continue; const cible = tri[mt.side ?? THREE.FrontSide];
+            for (let t = gr.start / 3; t < Math.min(nt, (gr.start + gr.count) / 3); t++) { const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+              if (dedans[a] && dedans[b] && dedans[c]) for (const k of [a, b, c]) cible.push(w[k * 3], w[k * 3 + 1], w[k * 3 + 2]); } } }
+        return Object.entries(tri).filter(([, t]) => t.length).map(([side, t]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t, 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: +side })); }); };
+      const grille = () => { const F = figer(), G = [];
+        for (let dy = Y0; dy >= Y1; dy -= pas) { const row = []; for (let dx = -DX; dx <= DX + 1e-6; dx += pas) { r.set(V3(hd.x + dx, hd.y + dy, hd.z + 0.5), V3(0, 0, -1)); const h = r.intersectObjects(F, false)[0]; row.push(h ? h.point.z : -1); } G.push(row); }
+        for (const f of F) f.geometry.dispose(); return G; };
+      const ouvert = grille(), sauve = [], NOMS = ['MouthOpen', 'Jaw_Down', 'BoucheOuverte'];
+      for (const m of meshes) if (m.morphTargetDictionary) for (const n of NOMS) if (n in m.morphTargetDictionary) { const k = m.morphTargetDictionary[n]; sauve.push([m, k, m.morphTargetInfluences[k]]); m.morphTargetInfluences[k] = 0; }
+      const ferme = grille(); for (const [m, k, v] of sauve) m.morphTargetInfluences[k] = v;
+      P._grille = { ouvert, ferme };
+      const nx = ouvert[0].length, ic = Math.round(DX / pas), cases = [];
+      ouvert.forEach((row, j) => row.forEach((z, i) => { const zf = ferme[j][i]; if (zf > 0 && (z < 0 || z < zf - 0.012) && Math.abs(i - ic) * pas < 0.035) cases.push([i, j]); }));
+      if (!cases.length) return null;
+      /* composante connexe la plus proche du milieu (évite le creux d'une narine ou du cou) */
+      const cle = (i, j) => j * nx + i, dans = new Set(cases.map(([i, j]) => cle(i, j))); let meil = null;
+      const vu = new Set(); for (const [i0, j0] of cases) { if (vu.has(cle(i0, j0))) continue; const comp = [], pile = [[i0, j0]]; vu.add(cle(i0, j0));
+        while (pile.length) { const [i, j] = pile.pop(); comp.push([i, j]); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = cle(i + a, j + b); if (dans.has(k) && !vu.has(k)) { vu.add(k); pile.push([i + a, j + b]); } } }
+        const sc = comp.length - comp.reduce((s, [i]) => s + Math.abs(i - ic), 0) / comp.length * 2; if (!meil || sc > meil.sc) meil = { comp, sc }; }
+      const C = meil.comp; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, zf = 1e9; const zl = [];
+      for (const [i, j] of C) { const x = hd.x - DX + i * pas, y = hd.y + Y0 - j * pas; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); const zo = ouvert[j][i]; if (zo > 0) zf = Math.min(zf, zo); zl.push(ferme[j][i]); }
+      zl.sort((a, b) => a - b); const zL = zl[Math.floor(zl.length / 2)];
+      /* bord de l'ouverture bouche ouverte (lèvres, dents) : la découpe doit rester derrière, sinon elle mord la lèvre inférieure descendue avec la mâchoire */
+      const dansC = new Set(C.map(([i, j]) => cle(i, j))), bords = [];
+      for (const [i, j] of C) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (!dansC.has(cle(ii, jj)) && ouvert[jj] && ouvert[jj][ii] > 0) bords.push(ouvert[jj][ii]); }
+      bords.sort((a, b) => a - b); const zBord = bords.length ? bords[Math.floor(bords.length * 0.1)] : zL - 0.01;
+      if (C.length < 6) return null;
+      return { centre: V3((x0 + x1) / 2, (y0 + y1) / 2, zL), largeur: x1 - x0 + pas, hauteur: y1 - y0 + pas, zLevres: zL, zBord, zFond: zf < 1e8 ? zf : zL - 0.05 }; };
     /* découpe une boîte dans le patient (intérieur de la bouche remplacé par un modèle détaillé) ; null pour annuler */
     P.decouper = (boite) => { const pl = boite ? [new THREE.Plane(V3(-1, 0, 0), boite.min.x), new THREE.Plane(V3(1, 0, 0), -boite.max.x), new THREE.Plane(V3(0, -1, 0), boite.min.y), new THREE.Plane(V3(0, 1, 0), -boite.max.y), new THREE.Plane(V3(0, 0, -1), boite.min.z), new THREE.Plane(V3(0, 0, 1), -boite.max.z)] : null;
       for (const m of meshes) for (const mt of [].concat(m.material)) { mt.clippingPlanes = pl; mt.clipIntersection = !!pl; mt.clipShadows = !!pl; mt.needsUpdate = true; } };

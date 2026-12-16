@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';   // modèles industriels (ChemLab-Assets, compressés meshopt)
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 export { THREE };
 
 export const BASE = new URL('../modeles/', import.meta.url).href;
 const draco = new DRACOLoader(); draco.setDecoderPath(window.LABO_DRACO || 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/');
-const loader = new GLTFLoader(); loader.setDRACOLoader(draco);
+const loader = new GLTFLoader(); loader.setDRACOLoader(draco); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 export function charger(nom) {
   if (!cache.has(nom)) cache.set(nom, new Promise((ok, ko) => loader.load(BASE + nom, ok, undefined, ko)));

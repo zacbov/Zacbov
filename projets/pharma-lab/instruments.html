@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instrumentarium — 203 instruments à manipuler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..800;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="chimio/chimio.css">
+<link rel="stylesheet" href="equipements/equipements.css">
+<link rel="stylesheet" href="instruments/instruments.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="bandeau">
+  <div class="marque"><span class="pastille pastille-bleu">203</span><div><h1>Instrumentarium</h1><p>203 instruments de laboratoire réels, articulés : ouvrez les portes, tirez les tiroirs, faites tourner les rotors, appuyez sur les boutons</p></div></div>
+  <a class="retour" href="index.html">← Laboratoire</a>
+</header>
+<main>
+  <section class="scene" id="scene">
+    <div class="chargement" id="chargement" hidden><div class="sablier"></div><p id="charge">Chargement du modèle…</p></div>
+    <div id="infobulle" hidden></div>
+    <div class="aide3d">Cliquez une pièce mobile pour l'actionner · glisser : tourner · molette : zoomer</div>
+  </section>
+  <aside class="panneau">
+    <div class="volet actif">
+      <div class="filtres">
+        <input id="recherche" type="search" placeholder="Rechercher (balance, HPLC, Mettler…)" autocomplete="off">
+        <select id="domaine"><option value="">Tous les domaines</option></select>
+        <label class="coche"><input type="checkbox" id="pharma"> Utiles en pharmacie</label>
+        <p class="petit" id="compte"></p>
+      </div>
+      <div class="liste-inst" id="liste"></div>
+      <div class="bloc-app" id="fiche" hidden>
+        <h3 id="titre"></h3>
+        <p class="petit" id="sous"></p>
+        <div class="boutons-app"><button id="ouvrirTout">Tout ouvrir</button><button id="fermerTout" class="second">Tout fermer</button><button id="tourner" class="second" hidden>⟳ Rotors</button><button id="recentrer" class="second">Recentrer</button></div>
+        <div id="articulations"></div>
+        <p class="source">Modèle : ChemLab-Assets (Z. Song et al., MBZUAI), CC BY-NC 4.0 — usage non commercial, chargé depuis Hugging Face. Viseur d'articulations adapté de l'explorateur ChemLab-Assets (licence MIT).</p>
+      </div>
+    </div>
+  </aside>
+</main>
+<script type="module" src="instruments/app.js"></script>
+</body>
+</html>

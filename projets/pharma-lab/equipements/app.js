@@ -2,7 +2,10 @@
    « Voir en fonctionnement » : animation d'utilisation pas à pas. Pas de vue éclatée, pas de quiz. */
 import { THREE, charger, creerRendu, carrelage } from '../chimio/scene3d.js';
 import { APPAREILS } from './donnees.js';
-import { creerExercice, EXERCICES } from './exercices.js';
+import { creerExercice, EXERCICES, EXERCICES_IND } from './exercices.js';
+import { INDUSTRIE, PARCOURS, SOURCE_IND } from './industrie.js';
+import { courbe } from './courbes.js';
+const TOUS = [...APPAREILS, ...INDUSTRIE];
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -19,7 +22,7 @@ function scene() {
   const plan = new THREE.Mesh(new THREE.BoxGeometry(3, 0.04, 1.6), new THREE.MeshStandardMaterial({ color: 0x2b2d2f, roughness: 0.38 })); plan.position.y = -0.02; plan.receiveShadow = true; S.add(plan);
   const mur = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), new THREE.MeshStandardMaterial({ map: (() => { const t = carrelage('#f1f3ee', '#e8ebe4', '#cfd4c9', 12); t.repeat.set(5, 2.5); return t; })(), roughness: 0.6 })); mur.position.set(0, 1.4, -0.85); S.add(mur);
   const h = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshBasicMaterial({ color: 0xff7a45, transparent: true, opacity: 0.28, depthTest: false })); h.renderOrder = 9; halo.add(h); halo.visible = false; S.add(halo);
-  const t0 = v.tick; v.tick = (dt, t) => { t0 && t0(dt, t); placerPins(); if (halo.visible) { const s = halo.userData.r * (1 + 0.15 * Math.sin(t * 5)); halo.scale.setScalar(s); } if (G && G.userData.tick) G.userData.tick(dt, t); };
+  const t0 = v.tick; v.tick = (dt, t) => { t0 && t0(dt, t); placerPins(); if (halo.visible) { const s = halo.userData.r * (1 + 0.15 * Math.sin(t * 5)); halo.scale.setScalar(s); } if (G && G.userData.tick) G.userData.tick(dt, t); if (G && G.userData.ind) tickInd(dt, t); };
 }
 const vers = (p, t, d = 0.9) => { const c = v.camera, o = v.controls, p0 = c.position.clone(), t0 = o.target.clone(); return R.tween(d, (e) => { const k = e * e * (3 - 2 * e); c.position.lerpVectors(p0, p, k); o.target.lerpVectors(t0, t, k); }); };
 const monde = (p) => G.localToWorld(V3(...p));
@@ -44,19 +47,82 @@ function choisir(i) {
 
 /* ---------- chargement d'un appareil ---------- */
 async function ouvrir(id) {
-  arreterExo(); anim++; $('#legende').hidden = true; halo.visible = false; choisi = -1;
-  A = APPAREILS.find((x) => x.id === id); $$('#liste button').forEach((b) => b.classList.toggle('actif', b.dataset.id === id));
-  $('#titre').textContent = A.nom; $('#resume').textContent = A.resume; $('#tp').textContent = A.tp;
+  arreterExo(); anim++; remettreInd(); $('#legende').hidden = true; halo.visible = false; choisi = -1;
+  A = TOUS.find((x) => x.id === id) || APPAREILS[0]; $$('#liste button').forEach((b) => b.classList.toggle('actif', b.dataset.id === A.id));
+  $('#titre').textContent = A.nom + (A.modele ? ` — ${A.modele}` : ''); $('#resume').textContent = A.resume;
+  $('#tp').textContent = A.scen ? (A.tp || "démonstration seulement : appareil d'industrie, rarement présent en salle de TP.") : A.tp;
+  const bi = $('#blocInd'); bi.hidden = !A.scen; if (A.scen) { const pc = PARCOURS[A.parcours]; $('#indParcours').textContent = pc.nom; $('#indParcours').style.background = pc.c; $('#indTexte').textContent = A.industrie; $('#indSource').textContent = SOURCE_IND; }
+  $('#spectre').hidden = true;
   $('#parties').innerHTML = A.parties.map((q, i) => `<li data-i="${i}"><span class="num">${i + 1}</span>${q.nom}</li>`).join('');
   $$('#parties li').forEach((li) => li.onclick = () => choisir(+li.dataset.i));
   $('#fiche').innerHTML = '<p class="petit">Cliquez un repère numéroté dans la scène ou une partie de la liste.</p>';
   $('#etapesAnim').innerHTML = A.etapes.map((t, i) => `<li>${t}</li>`).join('');
   if (G) { v.scene.remove(G); G = null; } $('#chargement').hidden = false;
-  const g = A.proc ? PROCS[A.proc]() : (await charger(A.fichier)).scene.clone(true); g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone(); if (!o.material.transparent) o.material.side = THREE.DoubleSide; } });   // faces simples ou normales inversées des OBJ convertis : sinon l'appareil paraît creux
+  const g = A.proc ? PROCS[A.proc]() : (await charger(A.fichier)).scene.clone(true); if (A.scen && A.up === 'z') g.rotation.x = -Math.PI / 2; g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone(); if (!o.material.transparent) o.material.side = THREE.DoubleSide; } });   // faces simples ou normales inversées des OBJ convertis : sinon l'appareil paraît creux
   G = new THREE.Group(); G.add(g); G.rotation.y = A.rotY || 0; G.userData.modele = g; v.scene.add(G); G.updateMatrixWorld(true);
+  if (A.scen) preparerInd();
   ACCESSOIRES[A.anim] && ACCESSOIRES[A.anim](G);
   $('#chargement').hidden = true; creerPins(); vueGenerale(); accueilExo();
   window.__eq = { A, G, v, R, THREE };
+}
+/* ---------- instruments industriels : pièces nommées, pivots, effets ---------- */
+let noeuds = [];
+function trouver(cle) {
+  const joker = cle.endsWith('*'), k = joker ? cle.slice(0, -1) : cle;
+  const ok = (n) => { if (!n) return false; const court = n.split('__').pop(); return joker ? (court.startsWith(k) || n.startsWith(k) || n.includes('__' + k)) : (n === k || n.endsWith('__' + k)); };
+  const r = noeuds.filter((o) => ok(o.name)); return r.filter((o) => { for (let p = o.parent; p; p = p.parent) if (r.includes(p)) return false; return true; });
+}
+const boiteLocale = (objs) => { const b = new THREE.Box3(), inv = G.matrixWorld.clone().invert(); objs.forEach((o) => { o.updateMatrixWorld(true); o.traverse((m) => { if (m.isMesh) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld).applyMatrix4(inv)); } }); }); return b; };
+function preparerInd() {
+  const g = G.userData.modele; g.updateMatrixWorld(true);
+  { const b = new THREE.Box3().setFromObject(g); const c = b.getCenter(V3(0, 0, 0)); g.position.x -= c.x; g.position.z -= c.z; g.position.y -= b.min.y; G.updateMatrixWorld(true); }   // posé sur la paillasse, centré
+  noeuds = []; g.traverse((o) => { if (o.name) noeuds.push(o); });
+  const B = boiteLocale([g]), T = B.getSize(V3(0, 0, 0)); A.cible = B.getCenter(V3(0, 0, 0)).toArray(); A.dist = Math.max(T.x, T.y * 1.2, T.z) * 2.6;
+  const manque = [];
+  A.parties.forEach((q) => { const o = trouver(q.n); if (!o.length) { manque.push(q.n); q.p = A.cible.slice(); return; } q.p = boiteLocale(o).getCenter(V3(0, 0, 0)).toArray(); });
+  const piv = {}; for (const [k, m] of Object.entries(A.m || {})) {
+    const objs = m.n.flatMap(trouver); if (!objs.length) { manque.push(k); continue; } const b = boiteLocale(objs), c = b.getCenter(V3(0, 0, 0)); const P = new THREE.Group(); G.add(P);
+    if (m.charniere === 'gauche') P.position.set(b.min.x, c.y, b.max.z); else if (m.charniere === 'droite') P.position.set(b.max.x, c.y, b.max.z);
+    else if (m.charniere === 'bas') P.position.set(c.x, b.min.y, b.max.z); else if (m.charniere === 'arriere') P.position.set(c.x, b.max.y, b.min.z); else P.position.copy(c);
+    P.updateMatrixWorld(true); objs.forEach((o) => P.attach(o)); piv[k] = { P, m, f: 0, v: 0, osc: 0, hz: 0, p0: P.position.clone(), ph: 0 };
+  }
+  const zones = {}; G.userData.ind = { piv, zones, rayons: [], glow: new Map(), transp: new Map() }; G.userData.zone = (z) => zones[z] || (zones[z] = trouver(z));
+  if (manque.length) console.warn('pièces introuvables', A.id, manque); window.__ind = { manque, piv: Object.keys(piv) };
+}
+function poser(p) {   // applique l'état d'un pivot
+  const { P, m, f } = p; const e = f + (p.osc ? p.osc * (0.5 + 0.5 * Math.sin(p.ph)) : 0);
+  if (m.charniere) { const a = (m.a || 1.5) * e; P.rotation.set(0, 0, 0); if (m.charniere === 'gauche') P.rotation.y = -a; else if (m.charniere === 'droite') P.rotation.y = a; else if (m.charniere === 'bas') P.rotation.x = a; else P.rotation.x = -a; }
+  else if (m.g) P.position.copy(p.p0).add(V3(...m.g).multiplyScalar(e));
+}
+function tickInd(dt) {
+  const I = G.userData.ind; for (const p of Object.values(I.piv)) {
+    if (p.m.rot && p.v) p.P.rotation[p.m.rot] += p.v * Math.PI * 2 * dt;
+    if (p.m.orbite && p.osc) { p.ph += dt * Math.PI * 2 * p.hz; p.P.position.copy(p.p0).add(V3(Math.cos(p.ph), 0, Math.sin(p.ph)).multiplyScalar(p.m.orbite * p.osc)); }
+    else if (p.osc && p.m.g) { p.ph += dt * Math.PI * 2 * p.hz; poser(p); }
+  }
+}
+function remettreInd() {
+  const I = G && G.userData.ind; if (!I) return;
+  for (const p of Object.values(I.piv)) { p.f = 0; p.v = 0; p.osc = 0; p.ph = 0; p.P.rotation.set(0, 0, 0); p.P.position.copy(p.p0); poser(p); }
+  for (const [mat, e] of I.glow) { mat.emissive.copy(e[0]); mat.emissiveIntensity = e[1]; } I.glow.clear();
+  for (const [mat, e] of I.transp) { mat.transparent = e[0]; mat.opacity = e[1]; mat.depthWrite = e[2]; } I.transp.clear();
+  I.rayons.forEach((r) => G.remove(r)); I.rayons = []; $('#spectre').hidden = true;
+}
+const centreZone = (z) => { const o = G.userData.zone(z); return o.length ? G.localToWorld(boiteLocale(o).getCenter(V3(0, 0, 0))) : monde(A.cible); };
+const mats = (z) => { const r = []; G.userData.zone(z).forEach((o) => o.traverse((m) => { if (m.isMesh) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => r.push(x)); })); return r; };
+async function action(a, legende) {
+  const I = G.userData.ind, [t, k, x, y] = a, p = I.piv[k];
+  if (t === 'ouvre' && p) { const f0 = p.f; await R.tween(y || 1, (e) => { p.f = f0 + (x - f0) * e * e * (3 - 2 * e); poser(p); }); }
+  else if (t === 'tourne' && p) p.v = x;
+  else if (t === 'oscille' && p) { p.osc = x; p.hz = y; if (!x) { p.ph = 0; p.P.position.copy(p.p0); poser(p); } }
+  else if (t === 'brille') mats(k).forEach((m) => { if (!m.emissive) return; if (!I.glow.has(m)) I.glow.set(m, [m.emissive.clone(), m.emissiveIntensity]); if (x) { m.emissive.set(x); m.emissiveIntensity = 0.9; } else { const e = I.glow.get(m); m.emissive.copy(e[0]); m.emissiveIntensity = e[1]; } });
+  else if (t === 'transp') mats(k).forEach((m) => { if (!I.transp.has(m)) I.transp.set(m, [m.transparent, m.opacity, m.depthWrite]); if (x != null) { m.transparent = true; m.opacity = x; m.depthWrite = false; } else { const e = I.transp.get(m); m.transparent = e[0]; m.opacity = e[1]; m.depthWrite = e[2]; } m.needsUpdate = true; });
+  else if (t === 'rayon') { if (!k) { I.rayons.forEach((r) => G.remove(r)); I.rayons = []; return; } const a1 = G.worldToLocal(centreZone(k)), b1 = G.worldToLocal(centreZone(x)), d = b1.clone().sub(a1);
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, d.length(), 10), new THREE.MeshBasicMaterial({ color: y || 0x7fd4ff, transparent: true, opacity: 0.85, depthTest: false })); r.renderOrder = 8; r.position.copy(a1).addScaledVector(d, 0.5); r.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); G.add(r); I.rayons.push(r); }
+  else if (t === 'voir') { const o = G.userData.zone(k), c = centreZone(k), diag = o.length ? boiteLocale(o).getSize(V3(0, 0, 0)).length() : A.dist / 2, dir = V3(0.35, 0.3, 1).normalize(); await vers(c.clone().addScaledVector(dir, Math.max((x || 0.6) * 1.5, diag * 1.9, 0.3)), c, 0.8); }
+  else if (t === 'courbe') await R.tween(x || 2.5, (e) => courbe($('#spectre'), k, e));
+  else if (t === 'attendre') await R.attendre(k);
+  else if (t === 'texte') legende(k);
 }
 const piece = (nom) => { let r = null; G.userData.modele.traverse((o) => { if (!r && o.name && o.name.startsWith(nom)) r = o; }); return r; };
 
@@ -181,7 +247,10 @@ async function jouer() {
   if (!A) return; const id = ++anim; const ok = () => id === anim; halo.visible = false; $('#pins').classList.add('cache');
   const lis = $$('#etapesAnim li'); const etape = async (i, f) => { if (!ok()) throw 0; lis.forEach((l, k) => l.classList.toggle('courant', k === i)); $('#legende').hidden = false; $('#legende').textContent = `${i + 1}. ${A.etapes[i]}`; await f(); await R.attendre(0.5); };
   $('#jouer').disabled = true;
-  try { await vueGenerale(); await ANIMS[A.anim](etape); lis.forEach((l) => l.classList.add('fait')); }
+  try { await vueGenerale();
+    if (A.scen) { remettreInd(); for (let i = 0; i < A.scen.length; i++) await etape(i, async () => { for (const a of A.scen[i]) { if (!ok()) throw 0; await action(a, (t) => { $('#legende').textContent = `${i + 1}. ${A.etapes[i]} — ${t}`; }); } }); }
+    else await ANIMS[A.anim](etape);
+    lis.forEach((l) => l.classList.add('fait')); }
   catch (e) { if (e !== 0) console.error(e); }
   if (ok()) { $('#jouer').disabled = false; $('#pins').classList.remove('cache'); setTimeout(() => { if (ok()) $('#legende').hidden = true; }, 2500); }
 }
@@ -260,22 +329,25 @@ function spectre(e) {
 
 /* ---------- manipuler soi-même (exercices interactifs) ---------- */
 let exo = null;
-function arreterExo() { if (exo) { exo.stop(); exo = null; } $('#pins').classList.remove('cache'); $('#jouer').disabled = false; }
+function arreterExo() { if (exo) { exo.stop(); exo = null; remettreInd(); $('#legende').hidden = true; } $('#pins').classList.remove('cache'); $('#jouer').disabled = false; }
 function accueilExo() {
   const b = $('#blocExo'); b.hidden = !EXERCICES[A.id]; if (b.hidden) return;
-  $('#exo').innerHTML = `<p class="petit">${A.id === 'pied' ? 'Allumez, faites le zéro, mesurez le comprimé vous-même : boutons cliquables, coulisseau à faire glisser.' : 'Réglez le volume, fixez le cône, aspirez et distribuez vous-même : bouton-poussoir à crans, immersion, éjection.'}</p><div class="boutons-app"><button id="exercer">✋ Manipuler</button></div>`;
+  $('#exo').innerHTML = `<p class="petit">${EXERCICES_IND[A.id] || (A.id === 'pied' ? 'Allumez, faites le zéro, mesurez le comprimé vous-même : boutons cliquables, coulisseau à faire glisser.' : 'Réglez le volume, fixez le cône, aspirez et distribuez vous-même : bouton-poussoir à crans, immersion, éjection.')}</p><div class="boutons-app"><button id="exercer">✋ Manipuler</button></div>`;
   $('#exercer').onclick = lancerExo;
 }
 function lancerExo() {
   arreterExo(); anim++; halo.visible = false; $('#legende').hidden = true; $('#pins').classList.add('cache'); $('#jouer').disabled = true;
   exo = creerExercice(A.id, { THREE, G, v, R, hote: $('#exo'),
     cadrer: (c, d, o = [0.12, 0.55, 0.85]) => { const w = monde(c); return vers(w.clone().add(V3(d * o[0], d * o[1], d * o[2])), w, 0.9); },
-    quitter: () => { arreterExo(); accueilExo(); vueGenerale(); }, relancer: () => { lancerExo(); } });
+    quitter: () => { arreterExo(); accueilExo(); vueGenerale(); }, relancer: () => { lancerExo(); },
+    zone: (z) => (G.userData.zone ? G.userData.zone(z) : []), reset: remettreInd, action: (a) => action(a, (t) => { $('#legende').hidden = false; $('#legende').textContent = t; }) });
   $('#blocExo').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
 /* ---------- démarrage ---------- */
-$('#liste').innerHTML = APPAREILS.map((a) => `<button data-id="${a.id}">${a.nom}</button>`).join('');
+$('#liste').innerHTML = '<p class="groupe">Paillasse de TP</p>' + APPAREILS.map((a) => `<button data-id="${a.id}">${a.nom}</button>`).join('')
+  + Object.entries(PARCOURS).map(([k, pc]) => `<p class="groupe" style="--c:${pc.c}">Industrie · ${pc.nom}</p>` + INDUSTRIE.filter((a) => a.parcours === k).map((a) => `<button data-id="${a.id}" class="ind${a.tp ? ' tp' : ''}" style="--c:${pc.c}" title="${a.modele}">${a.nom}</button>`).join('')).join('');
 $$('#liste button').forEach((b) => b.onclick = () => ouvrir(b.dataset.id));
-$('#jouer').onclick = jouer; $('#recentrer').onclick = () => { if (exo) { vueGenerale(); return; } anim++; halo.visible = false; $('#pins').classList.remove('cache'); $('#jouer').disabled = false; vueGenerale(); };
+$('#jouer').onclick = jouer; $('#recentrer').onclick = () => { if (exo) { vueGenerale(); return; } anim++; remettreInd(); halo.visible = false; $('#pins').classList.remove('cache'); $('#jouer').disabled = false; vueGenerale(); };
 scene(); ouvrir((new URLSearchParams(location.search).get('app')) || APPAREILS[0].id);
+window.__ouvrir = ouvrir; window.__jouer = jouer;

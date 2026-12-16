@@ -40,9 +40,16 @@ Toux : ${C.toux ? 'oui, avec le nez qui coule' : 'non'}</p><p>Score de Mac Isaac
   await J.choix([{ k: 'ouvre', t: '« Ouvrez grand la bouche et respirez par la bouche »' }, { k: 'langue', t: '« Tirez la langue le plus loin possible »', pourquoi: "La langue tirée remonte sa base et cache le fond de gorge : on l'abaisse avec l'abaisse-langue." }], { bon: 'ouvre' });
   await K.tween(0.7, (e) => { P.morph('MouthOpen', e); P.morph('Jaw_Down', 0.85 * e); P.morph('BoucheOuverte', e); });
   let BO = P.bouche(); if (!BO) BO = { centre: V3(hd.x, hd.y - 0.012, hd.z + 0.1), largeur: 0.03, hauteur: 0.036, zLevres: hd.z + 0.1, zFond: hd.z + 0.03 };
-  BO.zCoupe = BO.zLevres - 0.016; const c0 = BO.centre, zL = BO.zLevres;
-  P.decouper(new THREE.Box3(V3(c0.x - 0.034, c0.y - 0.036, BO.zFond - 0.09), V3(c0.x + 0.034, c0.y + 0.034, BO.zCoupe)));
+  BO.zCoupe = Math.min(BO.zLevres - 0.01, (BO.zBord ?? BO.zLevres) - 0.005); const c0 = BO.centre, zL = BO.zLevres;
+  /* découpe limitée à l'ouverture mesurée (+ 4 mm) : seul l'intérieur de la bouche est remplacé ; lèvres, joues et menton restent
+     (avant : une boîte fixe de 7 × 7 cm emportait la lèvre inférieure et un carré du menton) */
+  const dxB = BO.largeur / 2 + 0.003, dyB = BO.hauteur / 2 + 0.002;
+  P.decouper(new THREE.Box3(V3(c0.x - dxB, c0.y - dyB, BO.zFond - 0.09), V3(c0.x + dxB, c0.y + dyB, BO.zCoupe)));
   const V = cavite(BO, { exsudat: C.exsudat, rouge: C.exsudat || C.fievre }); V.position.set(c0.x, c0.y, zL); K.add(V); K.o.cavite = V; K.o.bouche = BO;
+  /* l'intérieur dessiné n'est montré que dans la découpe (avant : langue, joues et voûte dépassaient du visage, langue devant le menton de profil) */
+  { const m0 = 0.001, inB = [new THREE.Plane(V3(1, 0, 0), -(c0.x - dxB - m0)), new THREE.Plane(V3(-1, 0, 0), c0.x + dxB + m0), new THREE.Plane(V3(0, 1, 0), -(c0.y - dyB - m0)), new THREE.Plane(V3(0, -1, 0), c0.y + dyB + m0), new THREE.Plane(V3(0, 0, -1), BO.zCoupe + 0.002)];   /* jamais devant les lèvres */
+    const ab = V.userData.ab, sousAb = new Set(); if (ab) ab.traverse((o) => sousAb.add(o));
+    V.traverse((o) => { if (o.isMesh && !sousAb.has(o)) for (const mt of [].concat(o.material)) { mt.clippingPlanes = inB; mt.clipIntersection = false; mt.needsUpdate = true; } }); }
   const U = V.userData, loc = (p) => V.worldToLocal(p.clone()), monde = (x, y, z) => V.localToWorld(V3(x, y, z));
   /* lampe d'examen tenue par le pharmacien (suit la caméra) */
   const lampe = new THREE.PointLight(0xfff1d8, 0.05, 0.5, 2); K.add(lampe); const suit = () => lampe.position.copy(K.cam.position).add(V3(0, 0.01, 0)); K.ticks.add(suit);

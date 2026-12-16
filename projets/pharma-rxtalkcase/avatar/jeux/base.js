@@ -76,7 +76,7 @@ export function cadre(hote, { titre, sous = '', etapes = [], vb = '0 0 400 300',
       B.re.onclick = () => J.fermer({ recommencer: true });
       return J.res;
     };
-    J.fermer = (r) => { if (J.ferme) return; J.ferme = true; box.remove(); fin(r); };
+    J.fermer = (r) => { if (J.ferme) return; J.ferme = true; box.remove(); fin(r); if (QUITTER) QUITTER(r); };   /* prévient lancer() : un jeu fermé en cours de route rend la main au menu */
     box.querySelector('header button').onclick = () => J.fermer(null);
     pret(J);
   });
@@ -127,13 +127,28 @@ export function tourner(svg, cible, centre, { n = 1, onTour, onAngle } = {}) {
 }
 
 /* lancer un jeu (module chargé à la demande), en boucle tant qu'on demande « Recommencer » */
+let QUITTER = null;
 export const JEUX = {
   insuline: { titre: "Stylo d'insuline", fichier: 'insuline.js' }, adrenaline: { titre: "Stylo d'adrénaline", fichier: 'adrenaline.js' },
   inhalateur: { titre: 'Aérosol doseur', fichier: 'inhalateur.js' }, tension: { titre: 'Mesure de la tension', fichier: 'tension.js' },
   trod: { titre: 'TROD angine', fichier: 'trod.js' }, reconstitution: { titre: 'Antibiotique buvable à reconstituer', fichier: 'reconstitution.js' },
   seringue: { titre: "Double contrôle d'une seringue", fichier: 'seringue.js' },
+  dae: { titre: 'Arrêt cardiaque : défibrillateur (DAE)', fichier: 'dae.js' },
+  otoscope: { titre: 'Examen otoscopique', fichier: 'otoscope.js' },
+  oxygene: { titre: 'Oxygène : lunettes nasales', fichier: 'oxygene.js' },
+  glycemie: { titre: 'Glycémie capillaire', fichier: 'glycemie.js' },
+  oxymetre: { titre: 'Oxymétrie de pouls', fichier: 'oxymetre.js' },
+  chambre: { titre: "Chambre d'inhalation", fichier: 'chambre.js' },
+  efr_cvf: { titre: 'Spirométrie — CVF', fichier: 'efr.js', o: { mode: 'cvf' } },
+  efr_dep: { titre: 'Débit de pointe — 3 appareils', fichier: 'efr.js', o: { mode: 'dep' } },
+  efr_cv: { titre: 'Spirométrie — CV lente', fichier: 'efr.js', o: { mode: 'cv' } },
 };
 export async function lancer(cle, hote, o = {}) {
   const M = await import('./' + JEUX[cle].fichier);
-  for (;;) { const r = await M.jouer(hote, o); if (!r || !r.recommencer) return r; }
+  for (;;) {
+    const ferme = new Promise((ok) => { QUITTER = ok; });
+    const r = await Promise.race([M.jouer(hote, { ...(JEUX[cle].o || {}), ...o }).catch((e) => { console.error(e); return null; }), ferme]); QUITTER = null;
+    hote.querySelectorAll('.jg').forEach((x) => x.remove());   /* rien ne reste à l'écran (page blanche) */
+    if (!r || !r.recommencer) return r;
+  }
 }

@@ -1,0 +1,21 @@
+.bandeau .retour { margin-left: auto; font: 500 .8rem "IBM Plex Mono", monospace; color: inherit; text-decoration: none; border: 1.5px solid currentColor; padding: .3rem .6rem; border-radius: 3px; }
+.filtres { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .5rem; }
+.filtres input[type=search], .filtres select { font: inherit; font-size: .9rem; padding: .4rem .5rem; border: 1.5px solid var(--encre); border-radius: 3px; background: #fffaf0; }
+.coche { font-size: .85rem; display: flex; gap: .4rem; align-items: center; }
+.liste-inst { max-height: 34vh; overflow-y: auto; border: 1.5px solid var(--encre); border-radius: 3px; background: #fffaf0; margin-bottom: .8rem; }
+.liste-inst button { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid #e4dccb; background: transparent; padding: .35rem .55rem; cursor: pointer; font: inherit; font-size: .86rem; }
+.liste-inst button small { display: block; font: .68rem "IBM Plex Mono", monospace; opacity: .65; }
+.liste-inst button.ph { border-left: 5px solid #2f8a5f; }
+.liste-inst button.actif { background: var(--encre); color: var(--papier); }
+.liste-inst .dom { position: sticky; top: 0; background: #efe6d2; font: 600 .68rem "IBM Plex Mono", monospace; text-transform: uppercase; letter-spacing: .04em; padding: .25rem .55rem; }
+#articulations h4 { margin: .7rem 0 .25rem; font: 600 .72rem "IBM Plex Mono", monospace; text-transform: uppercase; letter-spacing: .04em; }
+.jrow { display: grid; grid-template-columns: 1fr 110px 54px; gap: .4rem; align-items: center; font-size: .82rem; padding: .12rem 0; }
+.jrow input { width: 100%; }
+.jrow .v { font: .7rem "IBM Plex Mono", monospace; text-align: right; }
+.jrow.inactif { opacity: .45; }
+.jrow.actif { background: #fff1c9; }
+.boutons-touches { display: flex; flex-wrap: wrap; gap: .25rem; }
+.boutons-touches button { font: .7rem "IBM Plex Mono", monospace; padding: .15rem .35rem; border: 1px solid var(--encre); background: #fffaf0; border-radius: 2px; cursor: pointer; }
+#infobulle { position: absolute; pointer-events: none; background: rgba(27, 26, 22, .88); color: #fff; font: .75rem "IBM Plex Mono", monospace; padding: .2rem .45rem; border-radius: 3px; transform: translate(12px, -26px); z-index: 5; white-space: nowrap; }
+.aide3d { position: absolute; left: 10px; bottom: 10px; font: .7rem "IBM Plex Mono", monospace; background: rgba(255, 250, 240, .85); padding: .2rem .5rem; border-radius: 3px; }
+.source { font: .68rem "IBM Plex Mono", monospace; opacity: .7; margin-top: .7rem; }

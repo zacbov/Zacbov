@@ -228,3 +228,82 @@ export function seringue({ cap = 10, vol = 5, bulle = false, patient = 'DURAND L
   const ep = plan(0.05, 0.016, et.t); ep.position.set(L / 2, -R * 1.6 - 0.011, R + 0.002); g.add(ep);
   return g;
 }
+
+/* ---------- défibrillateur automatisé externe (posé à plat, dessus vers +y, poignée vers −z) ---------- */
+export function defibrillateur() {
+  const g = new THREE.Group(), jaune = M(0xf2c418, { roughness: 0.5 }), gris = M(0x3a3f45, { roughness: 0.6 });
+  g.add(mesh(new RoundedBoxGeometry(0.26, 0.075, 0.22, 4, 0.02), jaune, [0, 0.0375, 0]));
+  g.add(mesh(new RoundedBoxGeometry(0.22, 0.012, 0.17, 3, 0.005), gris, [0, 0.078, 0.01]));
+  const poignee = mesh(new THREE.TorusGeometry(0.05, 0.009, 8, 24, Math.PI), jaune, [0, 0.06, -0.115], [0, 0, 0]); poignee.rotation.x = -Math.PI / 2; poignee.rotation.z = Math.PI; g.add(poignee);
+  const ecr = canevas(0.11, 0.05, 320, (c, w, h, txt = '', fond = '#0c1a14') => { c.fillStyle = fond; c.fillRect(0, 0, w, h); c.fillStyle = '#8df0b0'; c.font = `bold ${h * 0.2}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    String(txt).split('\n').forEach((l, i, a) => c.fillText(l, w / 2, h / 2 + (i - (a.length - 1) / 2) * h * 0.26)); });
+  const ecran = plan(0.11, 0.05, ecr.t); ecran.rotation.x = -Math.PI / 2; ecran.position.set(-0.035, 0.0848, -0.02); g.add(ecran);
+  const marche = mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.01, 24), M(0x2e9e4f), [0.07, 0.087, -0.035]); g.add(marche);
+  const choc = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.01, 24), M(0xe5562a, { emissive: 0x000000 }), [0.07, 0.087, 0.045]); g.add(choc);
+  const ec = canevas(0.03, 0.03, 96, (c, w, h) => { c.fillStyle = '#fff'; c.beginPath(); c.moveTo(w * 0.58, h * 0.1); c.lineTo(w * 0.3, h * 0.55); c.lineTo(w * 0.5, h * 0.55); c.lineTo(w * 0.4, h * 0.9); c.lineTo(w * 0.72, h * 0.42); c.lineTo(w * 0.52, h * 0.42); c.closePath(); c.fill(); });
+  const eclair = plan(0.03, 0.03, ec.t); eclair.rotation.x = -Math.PI / 2; eclair.position.set(0.07, 0.0925, 0.045); g.add(eclair);
+  const sachet = mesh(new THREE.BoxGeometry(0.16, 0.008, 0.11), M(0xdfe6ea, { roughness: 0.7 }), [-0.04, 0.088, 0.07]); g.add(sachet);   /* électrodes dans leur sachet, sur le dessus */
+  const lab = canevas(0.15, 0.03, 300, (c, w, h) => { c.fillStyle = '#1a6b3c'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `bold ${h * 0.55}px sans-serif`; c.textBaseline = 'middle'; c.fillText('DAE  ♥', 8, h / 2); });
+  const lp = plan(0.15, 0.03, lab.t); lp.position.set(0, 0.04, 0.1105); g.add(lp);
+  Object.assign(g.userData, { marche, choc, sachet, ecran: ecr, clignote: (on) => { choc.material.emissive.set(on ? 0xff3a10 : 0x000000); } }); return g;
+}
+/* électrode adulte (plaque souple, gel, câble) — plan local XY, face collante vers −z */
+export function electrodeDAE(couleur = 0xd23b2e) {
+  const g = new THREE.Group(), t = canevas(0.12, 0.085, 256, (c, w, h) => { c.fillStyle = '#fbfbf8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#' + couleur.toString(16).padStart(6, '0'); c.lineWidth = w * 0.05; c.strokeRect(w * 0.03, h * 0.04, w * 0.94, h * 0.92);
+    c.strokeStyle = '#555'; c.lineWidth = w * 0.012; c.beginPath(); c.arc(w * 0.38, h * 0.38, h * 0.13, 0, 7); c.stroke(); c.beginPath(); c.moveTo(w * 0.38, h * 0.51); c.lineTo(w * 0.38, h * 0.8); c.moveTo(w * 0.22, h * 0.6); c.lineTo(w * 0.54, h * 0.6); c.stroke();
+    c.fillStyle = '#' + couleur.toString(16).padStart(6, '0'); c.beginPath(); c.arc(w * 0.75, h * 0.35, h * 0.09, 0, 7); c.fill(); });
+  const p = mesh(new THREE.BoxGeometry(0.12, 0.085, 0.002), [M(0xf4f4f0), M(0xf4f4f0), M(0xf4f4f0), M(0xf4f4f0), new THREE.MeshStandardMaterial({ map: t.t, roughness: 0.8 }), M(0xc8d0d4)]); g.add(p);
+  g.userData.plaque = p; return g;
+}
+/* patch médicamenteux (dérivé nitré) : carré beige */
+export function patchCutane() { const t = canevas(0.05, 0.05, 128, (c, w, h) => { c.fillStyle = '#e9d8bd'; c.fillRect(0, 0, w, h); c.fillStyle = '#8a7660'; c.font = `${h * 0.16}px sans-serif`; c.textAlign = 'center'; c.fillText('trinitrine', w / 2, h * 0.55); });
+  return mesh(new THREE.BoxGeometry(0.05, 0.05, 0.0012), new THREE.MeshStandardMaterial({ map: t.t, roughness: 0.8 })); }
+/* mains du sauveteur pour le massage (talon de la main, doigts entrelacés), axe des bras vers +y */
+export function mainsMassage(peau = 0xe0b08f) { const g = new THREE.Group(), m = M(peau, { roughness: 0.65, clearcoat: 0 }), manche = M(0x2f5d7c, { roughness: 0.8 });
+  g.add(mesh(new RoundedBoxGeometry(0.085, 0.03, 0.1, 3, 0.012), m, [0, 0.015, 0])); g.add(mesh(new RoundedBoxGeometry(0.08, 0.028, 0.095, 3, 0.012), m, [0, 0.043, -0.005], [0.15, 0.4, 0]));
+  for (const s of [-1, 1]) { g.add(mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.42, 12), m, [s * 0.035, 0.27, 0.02], [0.05, 0, s * 0.12])); g.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.35, 12), manche, [s * 0.07, 0.62, 0.04], [0.05, 0, s * 0.12])); }
+  return g; }
+
+/* ---------- otoscope (pointe du spéculum à l'origine, l'appareil s'étend vers +z, manche vers −y) ---------- */
+export function otoscopeModele() {
+  const g = new THREE.Group(), noir = M(0x1f2226, { roughness: 0.45 }), chrome = M(0xc9ced3, { metalness: 0.7, roughness: 0.25 });
+  const spec = mesh(new THREE.CylinderGeometry(0.0022, 0.0065, 0.026, 20, 1, true), M(0x111214, { roughness: 0.5, side: THREE.DoubleSide }), [0, 0, 0.013], [Math.PI / 2, 0, 0]); g.add(spec);
+  g.add(mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.012, 24), noir, [0, 0, 0.031], [Math.PI / 2, 0, 0]));
+  g.add(mesh(new THREE.CylinderGeometry(0.014, 0.012, 0.03, 24), noir, [0, 0, 0.05], [Math.PI / 2, 0, 0]));
+  g.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 24), M(0x9fb7c7, { transparent: true, opacity: 0.6, roughness: 0.05 }), [0, 0, 0.066], [Math.PI / 2, 0, 0]));
+  g.add(mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.02, 16), chrome, [0, -0.018, 0.05]));
+  g.add(mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.11, 20), M(0x2b2f35, { roughness: 0.7 }), [0, -0.083, 0.05]));
+  for (let i = 0; i < 8; i++) g.add(mesh(new THREE.TorusGeometry(0.0127, 0.0012, 6, 20), M(0x3c4148), [0, -0.05 - i * 0.009, 0.05], [Math.PI / 2, 0, 0]));
+  const lampe = new THREE.PointLight(0xfff2dd, 0, 0.12); lampe.position.set(0, 0, -0.004); g.add(lampe); g.userData.lampe = lampe; return g;
+}
+/* image otoscopique (oreille droite) dessinée sur un canvas : normal | otite (OMA) | externe | bouchon */
+export function dessinTympan(c, w, type, prof = 1) {
+  const g = c.getContext('2d'), R = w / 2; g.clearRect(0, 0, w, w); g.save(); g.beginPath(); g.arc(R, R, R * 0.98, 0, 7); g.clip();
+  g.fillStyle = '#050505'; g.fillRect(0, 0, w, w);
+  const rnd = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+  /* conduit : rose, plus serré et plus rouge si otite externe */
+  const cond = type === 'externe' ? ['#d8544a', '#9c2a22'] : ['#e7a48f', '#b86e5c'];
+  let gr = g.createRadialGradient(R, R, R * 0.2, R, R, R); gr.addColorStop(0, cond[0]); gr.addColorStop(1, cond[1]); g.fillStyle = gr; g.beginPath(); g.arc(R, R, R * 0.95, 0, 7); g.fill();
+  const rt = (type === 'externe' ? 0.36 : 0.6) * R * Math.min(1, 0.55 + 0.45 * prof), cx = R + R * 0.04, cy = R + R * 0.02;
+  if (type === 'bouchon') { gr = g.createRadialGradient(cx - rt * 0.3, cy - rt * 0.3, rt * 0.1, cx, cy, rt * 1.15); gr.addColorStop(0, '#d9a441'); gr.addColorStop(0.6, '#9a5d1d'); gr.addColorStop(1, '#4e2a0c'); g.fillStyle = gr;
+    g.beginPath(); for (let a = 0; a < 6.3; a += 0.2) { const r = rt * (1.05 + 0.12 * Math.sin(a * 3) + 0.06 * rnd()); g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } g.fill();
+    g.strokeStyle = 'rgba(255,230,160,.35)'; g.lineWidth = 2; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(cx + (rnd() - 0.5) * rt, cy + (rnd() - 0.5) * rt, rt * (0.15 + rnd() * 0.25), rnd() * 6, rnd() * 6 + 1.5); g.stroke(); } }
+  else {
+    const t = type === 'otite' ? ['#f0705a', '#b8281a'] : type === 'externe' ? ['#c9b8b0', '#9c8c86'] : ['#d9d6d2', '#a9a19c'];
+    gr = g.createRadialGradient(cx - rt * 0.2, cy - rt * 0.2, rt * 0.1, cx, cy, rt); gr.addColorStop(0, t[0]); gr.addColorStop(1, t[1]); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, rt, rt * 0.92, -0.3, 0, 7); g.fill();
+    g.strokeStyle = type === 'otite' ? 'rgba(120,10,0,.6)' : 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, cy, rt, rt * 0.92, -0.3, 0, 7); g.stroke();
+    if (type === 'otite') { g.fillStyle = 'rgba(250,215,120,.55)'; g.beginPath(); g.ellipse(cx + rt * 0.25, cy + rt * 0.3, rt * 0.35, rt * 0.22, 0.4, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(150,10,0,.7)'; g.lineWidth = 1.5; for (let i = 0; i < 9; i++) { const a = rnd() * 6.3; g.beginPath(); g.moveTo(cx + rt * 0.95 * Math.cos(a), cy + rt * 0.9 * Math.sin(a)); g.quadraticCurveTo(cx + rt * 0.5 * Math.cos(a + 0.3), cy + rt * 0.5 * Math.sin(a + 0.3), cx + rt * 0.2 * Math.cos(a), cy + rt * 0.2 * Math.sin(a)); g.stroke(); } }
+    else { /* manche du marteau (de 12 h vers l'ombilic) et triangle lumineux antéro-inférieur (5 h, oreille droite) */
+      g.strokeStyle = type === 'externe' ? 'rgba(240,220,180,.5)' : '#efe4c4'; g.lineWidth = rt * 0.07; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx - rt * 0.12, cy - rt * 0.72); g.lineTo(cx + rt * 0.06, cy + rt * 0.02); g.stroke();
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(cx - rt * 0.15, cy - rt * 0.72, rt * 0.06, 0, 7); g.fill();
+      if (type === 'normal') { g.fillStyle = 'rgba(255,255,250,.85)'; g.beginPath(); g.moveTo(cx + rt * 0.1, cy + rt * 0.1); g.lineTo(cx + rt * 0.72, cy + rt * 0.52); g.lineTo(cx + rt * 0.45, cy + rt * 0.78); g.closePath(); g.fill(); } }
+    if (type === 'externe') { g.fillStyle = 'rgba(245,240,220,.85)'; for (let i = 0; i < 14; i++) { const a = rnd() * 6.3, r = R * (0.42 + rnd() * 0.4); g.beginPath(); g.ellipse(R + r * Math.cos(a), R + r * Math.sin(a), R * (0.03 + rnd() * 0.05), R * (0.02 + rnd() * 0.03), a, 0, 7); g.fill(); }
+      gr = g.createRadialGradient(R, R, R * 0.35, R, R, R * 0.95); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(160,20,10,.5)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); }
+  }
+  /* poils et bord du spéculum */
+  g.strokeStyle = 'rgba(60,35,25,.7)'; g.lineWidth = 1; for (let i = 0; i < 12; i++) { const a = rnd() * 6.3; g.beginPath(); g.moveTo(R + R * 0.93 * Math.cos(a), R + R * 0.93 * Math.sin(a)); g.lineTo(R + R * 0.78 * Math.cos(a + 0.1), R + R * 0.78 * Math.sin(a + 0.1)); g.stroke(); }
+  gr = g.createRadialGradient(R, R, R * 0.7, R, R, R); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.85)'); g.fillStyle = gr; g.fillRect(0, 0, w, w);
+  if (prof < 0.5) { g.fillStyle = `rgba(0,0,0,${0.85 - prof})`; g.fillRect(0, 0, w, w); }
+  g.restore();
+}

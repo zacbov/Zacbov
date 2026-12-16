@@ -133,12 +133,21 @@ export const JEUX = {
   inhalateur: { titre: 'Aérosol doseur', fichier: 'inhalateur.js' }, tension: { titre: 'Mesure de la tension', fichier: 'tension.js' },
   trod: { titre: 'TROD angine', fichier: 'trod.js' }, reconstitution: { titre: 'Antibiotique buvable à reconstituer', fichier: 'reconstitution.js' },
   seringue: { titre: "Double contrôle d'une seringue", fichier: 'seringue.js' },
+  dae: { titre: 'Arrêt cardiaque : défibrillateur (DAE)', fichier: 'dae.js' },
+  otoscope: { titre: 'Examen otoscopique', fichier: 'otoscope.js' },
+  oxygene: { titre: 'Oxygène : lunettes nasales', fichier: 'oxygene.js' },
+  glycemie: { titre: 'Glycémie capillaire', fichier: 'glycemie.js' },
+  oxymetre: { titre: 'Oxymétrie de pouls', fichier: 'oxymetre.js' },
+  chambre: { titre: "Chambre d'inhalation", fichier: 'chambre.js' },
+  efr_cvf: { titre: 'Spirométrie — CVF', fichier: 'efr.js', o: { mode: 'cvf' } },
+  efr_dep: { titre: 'Débit de pointe — 3 appareils', fichier: 'efr.js', o: { mode: 'dep' } },
+  efr_cv: { titre: 'Spirométrie — CV lente', fichier: 'efr.js', o: { mode: 'cv' } },
 };
 export async function lancer(cle, hote, o = {}) {
   const M = await import('./' + JEUX[cle].fichier);
   for (;;) {
     const ferme = new Promise((ok) => { QUITTER = ok; });
-    const r = await Promise.race([M.jouer(hote, o).catch((e) => { console.error(e); return null; }), ferme]); QUITTER = null;
+    const r = await Promise.race([M.jouer(hote, { ...(JEUX[cle].o || {}), ...o }).catch((e) => { console.error(e); return null; }), ferme]); QUITTER = null;
     hote.querySelectorAll('.jg').forEach((x) => x.remove());   /* rien ne reste à l'écran (page blanche) */
     if (!r || !r.recommencer) return r;
   }

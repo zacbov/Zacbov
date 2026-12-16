@@ -6,7 +6,7 @@
    de 2 à 3 mm, relâchement lent, attente, distribution contre la paroi (1er cran, pause, 2e cran), sortie, relâchement,
    éjection du cône dans la poubelle. Repères : modes d'emploi des fabricants (Gilson, Eppendorf, Mitutoyo). */
 
-export function creerExercice(id, ctx) { return id === 'pied' ? pied(ctx) : id === 'micropipette' ? micropipette(ctx) : null; }
+export function creerExercice(id, ctx) { return id === 'pied' ? pied(ctx) : id === 'micropipette' ? micropipette(ctx) : IND[id] ? industriel(ctx, IND[id]) : null; }
 export const EXERCICES = { pied: 1, micropipette: 1 };
 
 /* ---------- outils communs : panneau, rayon de la souris, glisser ---------- */
@@ -216,4 +216,103 @@ function micropipette(ctx) {
   E.dire('Réglez le volume : molette de la souris sur le bouton-poussoir (en haut), jusqu\'à 150 µL. Le compteur se lit de haut en bas.');
   ctx.cadrer([-0.04, 0.14, 0.04], 0.75, [0.1, 0.25, 0.95]); jauge();
   return { stop: () => { E.stop(); G.remove(rack); m.remove(cpt); m.remove(hot); m.position.copy(p0); piston.position.y = yP; piston.rotation.y = 0; cone.forEach((o) => { o.visible = true; o.position.set(0, 0, 0); }); liqE.visible = false; U.tube.userData.liq.scale.y = 0.001; U.bech.userData.liq.scale.y = 1; } };
+}
+
+/* ======================= instruments industriels utilisables en TP =======================
+   Moteur commun : chaque pas est un clic sur une pièce nommée du modèle (avec pièges : mauvaise pièce, bouton lancé trop tôt),
+   un choix (une erreur par mauvaise réponse, on recommence jusqu'à la bonne) ou une saisie de calcul (une seule tentative).
+   Les pas « puis » rejouent les animations de la démonstration (ouvre, tourne, oscille, brille, courbe…). */
+const IND = {
+  centrifugeuse: { titre: 'Centrifugeuse', intro: 'Ouvrez, chargez des godets équilibrés, réglez en g, lancez et attendez l\'arrêt complet.', bilan: 'Tubes équilibrés, couvercle verrouillé, force en g, arrêt complet avant ouverture.', pas: [
+    { li: 'Ouvrir le couvercle', voir: 'sample_lid_shell', d: 1, clic: 'sample_lid_shell', dit: 'Cliquez le couvercle pour l\'ouvrir.', puis: [['ouvre', 'couvercle', 1, 1.2]] },
+    { li: 'Préparer des tubes équilibrés', q: 'Vous avez un tube de sang de 12,0 g à centrifuger. Que chargez-vous ?', o: [['Le tube + un tube d\'eau de 12,0 g dans le godet opposé', 1], ['Le tube seul', 0, 'Un rotor déséquilibré vibre, s\'use et peut se rompre : toujours un contrepoids de même masse en face.'], ['Le tube + un tube d\'eau de 9 g dans le godet voisin', 0, 'Le contrepoids doit avoir la même masse (± 0,1 g) et être placé symétriquement, dans le godet opposé.']] },
+    { li: 'Charger les godets opposés', voir: 'rotor_spin', d: 0.6, clic: 'rotor_large_bucket_1', dit: 'Cliquez un godet pour y placer le tube (son contrepoids va dans le godet opposé).', puis: [['brille', 'rotor_large_bucket_1', '#ffcc33'], ['brille', 'rotor_large_bucket_2', '#ffcc33'], ['attendre', 0.6]] },
+    { li: 'Fermer le couvercle', voir: 'sample_lid_shell', d: 1, clic: 'sample_lid_shell', dit: 'Fermez le couvercle (verrouillage).', piege: ['Démarrer tout de suite', 'Couvercle ouvert : la centrifugeuse refuse de démarrer, le verrouillage est une sécurité.'], puis: [['ouvre', 'couvercle', 0, 1.2], ['brille', 'rotor_large_bucket_1', null], ['brille', 'rotor_large_bucket_2', null]] },
+    { li: 'Convertir tr/min en g', q: 'Le protocole demande 4 000 × g. Rayon du rotor r = 18 cm. Vitesse N (tr/min) ? (FCR = 1,118·10⁻⁵ × r(cm) × N²)', unite: 'tr/min', v: Math.sqrt(4000 / (1.118e-5 * 18)), tol: 0.03, expl: 'N = √(4 000 / (1,118·10⁻⁵ × 18)) ≈ 4 460 tr/min. On règle la force en g : la vitesse seule ne veut rien dire sans le rayon.' },
+    { li: 'Lancer (4 °C, 10 min)', bouton: 'Démarrer la centrifugation', puis: [['transp', 'sample_lid*', 0.25], ['tourne', 'rotor', 3], ['texte', '4 000 × g · 4 °C · 10 min'], ['attendre', 2]] },
+    { li: 'Attendre l\'arrêt complet', q: 'Fin du temps : le rotor ralentit encore. Que faites-vous ?', o: [['J\'attends l\'arrêt complet et le déverrouillage', 1], ['J\'ouvre pour gagner du temps', 0, 'Jamais : le couvercle reste verrouillé tant que le rotor tourne ; ouvrir (ou forcer) expose aux projections et remet le culot en suspension.']], puis: [['tourne', 'rotor', 0], ['transp', 'sample_lid*', null], ['texte', 'Fin de cycle : déverrouillage'], ['attendre', 0.8]] },
+  ] },
+  titrateur: { titre: 'Titrateur potentiométrique', intro: 'Électrode étalonnée, bécher sous la pointe, agitation, dosage, équivalence et calcul du titre.', bilan: 'Électrode étalonnée et immergée, agitation, équivalence au maximum de la dérivée.', pas: [
+    { li: 'Électrode prête', q: 'Avant le dosage, l\'électrode de verre combinée doit être…', o: [['étalonnée avec deux tampons (pH 4 et 7) et rincée', 1], ['séchée à l\'air', 0, 'Une électrode de verre ne se sèche jamais : la membrane doit rester hydratée (stockage en KCl 3 M).'], ['utilisée directement', 0, 'Sans étalonnage, les valeurs de pH (ou de potentiel) sont fausses.']] },
+    { li: 'Bécher sous la pointe', voir: 'stirrer_platform', d: 0.5, clic: 'stirrer_platform', dit: 'Cliquez la platine d\'agitation pour y poser le bécher (20,0 mL d\'acide).', puis: [['brille', 'stirrer_platform', '#ffcc33'], ['attendre', 0.5], ['brille', 'stirrer_platform', null]] },
+    { li: 'Lancer l\'agitation', clic: 'stir_bar', dit: 'Cliquez le barreau aimanté pour lancer l\'agitation.', piege: ['Lancer le dosage sans agiter', 'Sans agitation, le titrant n\'est pas mélangé : potentiel instable, équivalence décalée.'], puis: [['tourne', 'barreau', 4]] },
+    { li: 'Pointe et électrode immergées', q: 'Où placer la pointe de dosage et l\'électrode ?', o: [['Immergées, la pointe loin de l\'électrode, hors du vortex du barreau', 1], ['Pointe au-dessus du liquide', 0, 'Les gouttes qui tombent faussent les petits volumes près de l\'équivalence ; la pointe plonge.']] },
+    { li: 'Doser', voir: 'dosing_module', d: 0.6, bouton: 'Lancer le dosage (NaOH 0,100 mol/L)', puis: [['ouvre', 'piston', 1, 2], ['voir', 'electrode_holder', 0.5], ['courbe', 'titrage', 2.5], ['texte', 'Équivalence : V = 12,35 mL']] },
+    { li: 'Repérer l\'équivalence', q: 'Comment le titrateur détermine-t-il l\'équivalence ?', o: [['Au maximum de la dérivée dE/dV (point d\'inflexion du saut)', 1], ['Quand le pH vaut 7', 0, 'Le pH à l\'équivalence dépend du couple (acide faible : pH > 7) ; on prend le point d\'inflexion.']] },
+    { li: 'Calculer la concentration', q: 'Veq = 12,35 mL de NaOH 0,100 mol/L pour 20,0 mL d\'acide monoprotique. C (mol/L) ?', unite: 'mol/L', v: 0.1 * 12.35 / 20, tol: 0.01, expl: 'C = 0,100 × 12,35 / 20,0 = 0,0618 mol/L.', puis: [['tourne', 'barreau', 0], ['ouvre', 'piston', 0, 1]] },
+  ] },
+  fusion: { titre: 'Point de fusion', intro: 'Capillaires bien remplis, rampe lente, lecture du début et de la fin de fusion.', bilan: 'Poudre sèche tassée sur 3 mm, rampe de 1 °C/min, comparaison à la monographie.', pas: [
+    { li: 'Remplir les capillaires', q: 'Comment remplir le capillaire ?', o: [['Poudre sèche, finement broyée, tassée sur environ 3 mm', 1], ['Poudre non tassée sur 1 cm', 0, 'Trop de poudre, mal tassée : mauvais transfert de chaleur, fusion étalée et trop haute.']] },
+    { li: 'Placer dans le bloc', voir: 'capillary_insert', d: 0.4, clic: 'capillary_insert', dit: 'Cliquez le bloc pour y glisser les capillaires.', puis: [['brille', 'capillary*', '#ffcc33'], ['attendre', 0.6], ['brille', 'capillary*', null]] },
+    { li: 'Choisir la rampe', q: 'Paracétamol attendu vers 170 °C. Programme ?', o: [['Montée rapide jusqu\'à 160 °C puis 1 °C/min', 1], ['10 °C/min de bout en bout', 0, 'Une rampe rapide fait lire trop haut (retard thermique) : 1 °C/min près du point attendu.']] },
+    { li: 'Chauffer et observer', bouton: 'Lancer la mesure', puis: [['transp', 'housing', 0.3], ['transp', 'top_cover', 0.3], ['brille', 'heater', '#ff6a3d'], ['brille', 'camera_sensor', '#4aa3ff'], ['courbe', 'fusion', 2.5], ['brille', 'heater', null], ['brille', 'camera_sensor', null], ['transp', 'housing', null], ['transp', 'top_cover', null], ['texte', 'Fusion : 169,4 – 170,6 °C (paracétamol : 168 – 172 °C)']] },
+    { li: 'Conclure', q: 'Le mélange paracétamol + excipient fond à 158 – 165 °C. Interprétation ?', o: [['Impureté ou interaction : point de fusion abaissé et intervalle élargi', 1], ['Le mélange est plus pur', 0, 'Une impureté abaisse le point de fusion et élargit l\'intervalle (abaissement cryoscopique).']] },
+  ] },
+  incubateur: { titre: 'Incubateur à CO₂', intro: 'Ouvrir les deux portes, ranger les flasques, refermer et vérifier l\'atmosphère.', bilan: 'Bouchons ventilés, portes vite refermées, 37 °C, 5 % CO₂, bac d\'eau plein.', pas: [
+    { li: 'Porte extérieure', voir: 'outer_door', d: 1.4, clic: 'outer_door', dit: 'Ouvrez la porte extérieure.', puis: [['ouvre', 'porte', 1, 1.2]] },
+    { li: 'Porte vitrée', clic: ['inner_door', 'inner_door_glass'], dit: 'Ouvrez la porte intérieure vitrée.', puis: [['ouvre', 'vitre', 1, 1]] },
+    { li: 'Flasques', q: 'Les flasques de culture ont…', o: [['un bouchon à filtre (ventilé) pour les échanges de CO₂', 1], ['un bouchon vissé à fond, étanche', 0, 'Un bouchon étanche empêche l\'équilibre avec le CO₂ de l\'enceinte : le milieu s\'alcalinise.']] },
+    { li: 'Ranger sur l\'étagère', voir: 'shelf_rack', d: 1, clic: ['shelf_rack', 'shelf*'], dit: 'Cliquez une étagère pour poser les flasques.', puis: [['brille', 'shelf_1', '#ffcc33'], ['attendre', 0.6], ['brille', 'shelf_1', null]] },
+    { li: 'Refermer vite', voir: 'outer_door', d: 1.4, clic: ['inner_door', 'inner_door_glass'], dit: 'Refermez la porte vitrée (chaque ouverture fait chuter le CO₂ et l\'humidité).', puis: [['ouvre', 'vitre', 0, 1], ['ouvre', 'porte', 0, 1.2]] },
+    { li: 'Rôle du CO₂', voir: 'touch_screen', d: 0.5, q: 'Pourquoi 5 % de CO₂ ?', o: [['Il équilibre le tampon bicarbonate du milieu à pH 7,4', 1], ['Il nourrit les cellules', 0, 'Les cellules animales ne fixent pas le CO₂ : il sert à tamponner le milieu (bicarbonate).']], puis: [['texte', '37,0 °C · CO₂ 5,0 % · HR 95 %']] },
+  ] },
+  agitateur: { titre: 'Agitateur orbital incubé', intro: 'Erlenmeyers peu remplis et fixés, réglage, agitation, suivi de croissance.', bilan: 'Remplissage ≤ 20 % pour l\'aération, fixation, 37 °C et 200 tr/min, DO600.', pas: [
+    { li: 'Ouvrir le capot', voir: 'hood', d: 1.1, clic: 'hood', dit: 'Ouvrez le capot.', puis: [['ouvre', 'capot', 1, 1.2]] },
+    { li: 'Remplir l\'erlenmeyer', q: 'Erlenmeyer de 250 mL : volume de culture ?', o: [['50 mL (20 % du volume)', 1], ['200 mL', 0, 'Trop rempli, la surface d\'échange est faible : les bactéries manquent d\'oxygène ; au plus 20 à 25 % du volume.']] },
+    { li: 'Fixer', voir: 'platform', d: 0.8, clic: ['fixture_frame', 'fixture_rollers', 'platform'], dit: 'Cliquez les fixations (ou le plateau) pour bloquer l\'erlenmeyer.', puis: [['brille', 'fixture_frame', '#ffcc33'], ['attendre', 0.5], ['brille', 'fixture_frame', null]] },
+    { li: 'Fermer', voir: 'hood', d: 1.1, clic: ['hood', 'hood*'], dit: 'Refermez le capot.', piege: ['Lancer capot ouvert', 'Capot ouvert : la température n\'est pas tenue et un erlenmeyer mal fixé peut être éjecté.'], puis: [['ouvre', 'capot', 0, 1.2]] },
+    { li: 'Agiter', voir: 'control_panel', d: 0.5, bouton: 'Démarrer (37 °C, 200 tr/min)', puis: [['texte', '37 °C · 200 tr/min · 16 h'], ['voir', 'platform', 1], ['oscille', 'plateau', 1, 3], ['attendre', 2], ['oscille', 'plateau', 0, 0], ['courbe', 'croissance', 2.5]] },
+    { li: 'Suivi', q: 'Comment suivre la croissance ?', o: [['Densité optique à 600 nm à intervalles réguliers', 1], ['Pesée de l\'erlenmeyer', 0, 'On mesure la turbidité (DO600), proportionnelle à la biomasse en phase exponentielle.']] },
+  ] },
+  lecteur: { titre: 'Lecteur de microplaques', intro: 'Tiroir, plaque orientée, longueur d\'onde, lecture et calcul par la gamme.', bilan: 'A1 en haut à gauche, 450 nm pour le TMB arrêté, concentration par la gamme.', pas: [
+    { li: 'Sortir le tiroir', voir: 'plate_carrier', d: 0.8, clic: 'plate_carrier', dit: 'Cliquez le tiroir pour le sortir.', puis: [['ouvre', 'tiroir', 1, 1.2]] },
+    { li: 'Orienter la plaque', q: 'Sens de la microplaque ?', o: [['Puits A1 en haut à gauche (coin biseauté)', 1], ['Peu importe', 0, 'Plaque tournée : les puits sont inversés (H12 lu comme A1), la gamme et les échantillons sont confondus.']] },
+    { li: 'Poser la plaque', clic: 'microplate', dit: 'Cliquez la plaque pour la poser, puis le tiroir rentre.', puis: [['brille', 'microplate', '#ffcc33'], ['attendre', 0.5], ['brille', 'microplate', null], ['ouvre', 'tiroir', 0, 1.2]] },
+    { li: 'Longueur d\'onde', q: 'ELISA révélé au TMB, arrêté par H₂SO₄ (jaune). Longueur d\'onde ?', o: [['450 nm', 1], ['595 nm', 0, '595 nm est celle du Bradford (bleu de Coomassie) ; le TMB arrêté (jaune) se lit à 450 nm.'], ['280 nm', 0, '280 nm (protéines) demande des plaques UV ; ici on lit le produit coloré à 450 nm.']] },
+    { li: 'Lire', bouton: 'Lancer la lecture', puis: [['transp', 'reader_housing', 0.25], ['voir', 'optical_head', 0.7], ['brille', 'optical_head', '#9b7bff'], ['oscille', 'tiroir', 0.15, 1.5], ['attendre', 1.5], ['oscille', 'tiroir', 0, 0], ['brille', 'optical_head', null], ['transp', 'reader_housing', null], ['courbe', 'plaque', 2]] },
+    { li: 'Calculer', q: 'Gamme : A = 0,050 + 0,0021 × C (C en pg/mL). Échantillon : A = 0,470. C ?', unite: 'pg/mL', v: (0.47 - 0.05) / 0.0021, tol: 0.02, expl: 'C = (0,470 − 0,050) / 0,0021 = 200 pg/mL (dans la gamme : pas de dilution à refaire).' },
+  ] },
+  laveur: { titre: 'Laveur de microplaques', intro: 'Amorcer, poser la plaque, laver 3 à 5 fois, vérifier les puits.', bilan: 'Amorçage, plaque bien posée, 3 à 5 cycles, puits vidés sans les assécher.', pas: [
+    { li: 'Amorcer', voir: 'prime_trough', d: 0.6, clic: 'prime_trough', dit: 'Lancez l\'amorçage (prime) : cliquez le bac d\'amorçage.', piege: ['Laver sans amorcer', 'Sans amorçage, les tubulures contiennent de l\'air : certains puits ne reçoivent pas de tampon.'], puis: [['brille', 'manifold', '#4aa3ff'], ['attendre', 0.6], ['brille', 'manifold', null]] },
+    { li: 'Poser la plaque', voir: 'C405CarrierSeat', d: 0.6, clic: ['C405CarrierSeat', 'C405InspectionPlate'], dit: 'Cliquez la plaque puis le porte-plaque pour la poser (A1 au repère).', puis: [['brille', 'C405InspectionPlate', '#ffcc33'], ['attendre', 0.5], ['brille', 'C405InspectionPlate', null]] },
+    { li: 'Nombre de lavages', q: 'Entre deux incubations d\'un ELISA, on lave…', o: [['3 à 5 fois avec le tampon PBS-Tween', 1], ['une fois à l\'eau', 0, 'Un seul lavage laisse des anticorps non fixés : bruit de fond élevé, faux positifs.']] },
+    { li: 'Laver', voir: 'manifold', d: 0.6, bouton: 'Lancer 3 cycles', puis: [['ouvre', 'tete', 1, 0.6], ['brille', 'manifold', '#4aa3ff'], ['attendre', 0.5], ['brille', 'manifold', '#ff9f43'], ['ouvre', 'tete', 0, 0.4], ['ouvre', 'tete', 1, 0.4], ['ouvre', 'tete', 0, 0.4], ['ouvre', 'tete', 1, 0.4], ['ouvre', 'tete', 0, 0.4], ['brille', 'manifold', null]] },
+    { li: 'Après le lavage', q: 'Après le dernier cycle…', o: [['On ajoute vite le réactif suivant, sans laisser sécher les puits', 1], ['On laisse sécher la plaque 30 min', 0, 'Des puits secs dénaturent les protéines fixées : signal faible et irrégulier.']] },
+  ] },
+  hplc: { titre: 'HPLC', intro: 'Pompe purgée, flacon filtré, test de conformité, injection et dosage par étalonnage externe.', bilan: 'Phase mobile dégazée, échantillon filtré, SST conforme, calcul par étalonnage externe.', pas: [
+    { li: 'Purger la pompe', voir: 'pump_module', d: 0.7, clic: 'pump_module', dit: 'Cliquez la pompe pour purger (phase mobile filtrée et dégazée).', puis: [['brille', 'pump_module', '#4aa3ff'], ['attendre', 0.6], ['brille', 'pump_module', null]] },
+    { li: 'Préparer le flacon', q: 'L\'échantillon est…', o: [['filtré sur 0,45 µm, dans un flacon serti à septum', 1], ['injecté trouble, non filtré', 0, 'Les particules colmatent l\'injecteur et la tête de colonne : pression qui monte, pics déformés.']] },
+    { li: 'Charger le passeur', voir: 'injector_module', d: 0.7, clic: 'injector_door', dit: 'Ouvrez la porte du passeur.', puis: [['ouvre', 'porte', 1, 1], ['attendre', 0.5], ['ouvre', 'porte', 0, 0.8]] },
+    { li: 'Test de conformité (SST)', q: 'Six injections de l\'étalon : quels critères vérifier avant d\'analyser ?', o: [['Résolution, facteur de symétrie (0,8 à 1,5) et répétabilité des aires', 1], ['La couleur de la phase mobile', 0, 'Le SST porte sur la séparation (résolution), la forme des pics (symétrie) et la répétabilité (écart-type relatif des aires).']] },
+    { li: 'Injecter', voir: 'detector_module', d: 0.8, bouton: 'Lancer la séquence', puis: [['brille', 'column_holder', '#ffb347'], ['attendre', 0.6], ['brille', 'column_holder', null], ['brille', 'detector_module', '#9b7bff'], ['courbe', 'hplc', 2.5], ['brille', 'detector_module', null]] },
+    { li: 'Calculer', q: 'Étalon 50,0 µg/mL : aire 1 520. Échantillon : aire 1 478. Concentration (µg/mL) ?', unite: 'µg/mL', v: 50 * 1478 / 1520, tol: 0.01, expl: 'C = 50,0 × 1 478 / 1 520 = 48,6 µg/mL (étalonnage externe à un point).' },
+  ] },
+};
+export const EXERCICES_IND = Object.fromEntries(Object.entries(IND).map(([k, d]) => [k, d.intro]));
+Object.keys(IND).forEach((k) => (EXERCICES[k] = 1));
+
+function industriel(ctx, D) {
+  const E = base(ctx, D.titre, D.pas.map((p) => p.li)), el = ctx.R.renderer.domElement; let arret = false; const stop0 = E.stop; E.stop = () => { arret = true; nettoie(); stop0(); };
+  let nettoie = () => {}; const garde = () => { if (arret) throw 0; };
+  const zone = document.createElement('div'); zone.className = 'exo-q'; E.plus.before(zone);
+  const lireNb = (s) => parseFloat(String(s).replace(/\s/g, '').replace(',', '.'));
+  const clic = (p) => new Promise((ok) => { const objs = [].concat(p.clic).flatMap((z) => ctx.zone(z)); if (!objs.length) { ok(); return; }
+    const f = (e) => { if (e.button !== 0) return; const h = E.touche(e, objs); if (h) { e.stopPropagation(); nettoie(); ok(); } };
+    el.addEventListener('pointerdown', f, true); nettoie = () => el.removeEventListener('pointerdown', f, true);
+    if (p.piege) { const b = document.createElement('button'); b.className = 'second'; b.textContent = p.piege[0]; b.onclick = () => { E.faute(p.piege[1], 'piege' + p.li); b.disabled = true; }; zone.appendChild(b); } });
+  const choix = (p) => new Promise((ok) => { zone.insertAdjacentHTML('beforeend', `<p>${p.q}</p>`); const d = document.createElement('div'); d.className = 'boutons-app'; zone.appendChild(d);
+    p.o.slice().sort(() => Math.random() - 0.5).forEach(([t, bon, pq]) => { const b = document.createElement('button'); b.className = 'second'; b.textContent = t; d.appendChild(b); b.onclick = () => { if (bon) { [...d.children].forEach((x) => (x.disabled = true)); b.className = ''; ok(); } else { E.faute(pq, 'c' + p.li); b.disabled = true; } }; }); });
+  const saisie = (p) => new Promise((ok) => { zone.insertAdjacentHTML('beforeend', `<p>${p.q}</p><div class="boutons-app"><input type="text" inputmode="decimal" style="width:7em"> ${p.unite} <button>Valider</button></div>`);
+    const i = zone.querySelector('input:last-of-type'), b = zone.querySelector('.boutons-app:last-child button'); const go = () => { const x = lireNb(i.value); if (!Number.isFinite(x)) return; i.disabled = b.disabled = true;
+      if (Math.abs(x - p.v) > Math.abs(p.v) * p.tol) E.faute(p.expl, 's' + p.li); else E.dire('✓ ' + p.expl, 'ok'); ok(); }; b.onclick = go; i.onkeydown = (e) => { if (e.key === 'Enter') go(); }; });
+  const bouton = (p) => new Promise((ok) => { const b = document.createElement('button'); b.textContent = p.bouton; b.onclick = () => { b.disabled = true; ok(); }; zone.appendChild(b); });
+  ctx.reset && ctx.reset();
+  (async () => { try {
+    for (let i = 0; i < D.pas.length; i++) { const p = D.pas[i]; garde(); E.etape(i); window.__exoPas = p; zone.innerHTML = ''; if (p.dit) E.dire(p.dit); else if (!E.erreurs.length || i) E.dire('');
+      if (p.voir) await ctx.action(['voir', p.voir, p.d || 0.6]); garde();
+      if (p.clic) await clic(p); else if (p.o) await choix(p); else if (p.unite) await saisie(p); else if (p.bouton) await bouton(p); garde();
+      for (const a of p.puis || []) { garde(); await ctx.action(a); } E.ok(i); }
+    garde(); zone.innerHTML = ''; E.bilan(D.bilan);
+  } catch (e) { if (e !== 0) console.error(e); } })();
+  return E;
 }

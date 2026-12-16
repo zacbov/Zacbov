@@ -12,13 +12,13 @@ export const RING_NEEDS: Record<number, number> = { 1: 0, 2: 6, 3: 14 }
 export type Resource = 'wood' | 'stone' | 'food' | 'gold'
 export type Resources = Record<Resource, number>
 export type Terrain = 'plain' | 'forest' | 'rock' | 'water'
-export type KnightId = 'gauvain' | 'lancelot' | 'galaad' | 'tristan' | 'perceval' | 'bohort'
+export type KnightId = 'gauvain' | 'lancelot' | 'galaad' | 'tristan' | 'perceval' | 'bohort' | 'keu' | 'yvain' | 'erec' | 'pellinore' | 'bedivere' | 'gareth'
 export type BuildingId = 'road' | 'cottage' | 'farm' | 'sawmill' | 'quarry' | 'warehouse' | 'fishery' | 'pasture' | 'lodge' | 'bakery' | 'carpentry' | 'ramparts' | 'keep' | 'cathedral' | 'tavern' | 'market' | 'hall'
 export type Building = { id: number; kind: BuildingId; x: number; z: number; level?: number; progress?: number; wear?: number }
 export type CrisisId = 'raid' | 'storm' | 'plague'
 export type Mood = { hope: number; discontent: number }
 export type TickReport = { season: number; starving: boolean; cold: boolean; unpaid: boolean; exhausted?: BuildingId[]; expeditions?: Array<{ knight: KnightId; dest: ExpeditionId; outcome: 'success' | 'wounded' | 'dead' }>; crisis?: { kind: CrisisId; repelled?: boolean } }
-export type CityState = { version: 2; resources: Resources; buildings: Building[]; walls: { level: number; hp: number }; won: boolean; tick: number; garrison: number; stance: Stance; priorities: Record<JobCategory, number>; expeditions: Expedition[]; deposits: Record<string, number>; refugees: number; builderShare: number; knights: Record<KnightId, KnightState>; merlin: number; mood: Mood; laws: string[]; next: { kind: CrisisId; at: number }; crises: number; lost?: 'hope' | 'discontent' | 'walls'; report?: TickReport }
+export type CityState = { version: 2; resources: Resources; buildings: Building[]; walls: { level: number; hp: number }; won: boolean; tick: number; garrison: number; stance: Stance; priorities: Record<JobCategory, number>; expeditions: Expedition[]; deposits: Record<string, number>; refugees: number; builderShare: number; knights: Record<KnightId, KnightState>; merlin: number; mood: Mood; laws: string[]; next: { kind: CrisisId; at: number }; crises: number; relics: string[]; relations?: Record<string, number>; foresight?: boolean; wasteland?: number; lastFeast?: number; lastTournament?: number; lost?: 'hope' | 'discontent' | 'walls'; report?: TickReport }
 export type BuildingDefinition = {
   id: BuildingId; name: string; subtitle: string; description: string; footprint: number
   cost: Resources; output: Partial<Resources>; input?: Partial<Resources>; influence: number
@@ -33,6 +33,12 @@ export const KNIGHTS: readonly { id: KnightId; name: string; role: string }[] = 
   { id: 'tristan', name: 'Tristan', role: 'Port et tavernes' },
   { id: 'perceval', name: 'Perceval', role: 'Marché public' },
   { id: 'bohort', name: 'Bohort', role: 'Hôtel de Ville' },
+  { id: 'keu', name: 'Keu', role: 'Fournil' },
+  { id: 'yvain', name: 'Yvain', role: 'Pêcherie' },
+  { id: 'erec', name: 'Érec', role: 'Pavillon de chasse' },
+  { id: 'pellinore', name: 'Pellinore', role: 'Scierie' },
+  { id: 'bedivere', name: 'Bédivier', role: 'Carrière' },
+  { id: 'gareth', name: 'Gareth', role: 'Charpenterie' },
 ]
 
 const c = (wood = 0, stone = 0, food = 0, gold = 0): Resources => ({ wood, stone, food, gold })
@@ -117,6 +123,7 @@ export function initialCityState(): CityState {
     tick: 0,
     knights: Object.fromEntries(KNIGHTS.map(knight => [knight.id, { loyalty: 70, alive: true }])) as Record<KnightId, KnightState>,
     merlin: 3,
+    relics: [],
     refugees: 0,
     builderShare: 0.5,
     deposits: {},
@@ -132,7 +139,7 @@ export function initialCityState(): CityState {
 }
 
 function copyState(state: CityState): CityState {
-  return { version: 2, resources: { ...state.resources }, buildings: state.buildings.map(building => ({ ...building })), walls: { ...state.walls }, won: state.won, tick: state.tick ?? 0, knights: Object.fromEntries(Object.entries(state.knights).map(([id, knight]) => [id, { ...knight }])) as Record<KnightId, KnightState>, merlin: state.merlin, deposits: { ...state.deposits }, expeditions: state.expeditions.map(trip => ({ ...trip })), garrison: state.garrison ?? 0, stance: state.stance ?? 'hold', priorities: { ...(state.priorities ?? { food: 1, materials: 1, services: 1 }) }, refugees: state.refugees ?? 0, builderShare: state.builderShare ?? 0.5, mood: { ...state.mood }, laws: [...state.laws], next: { ...state.next }, crises: state.crises, ...(state.lost ? { lost: state.lost } : {}) }
+  return { version: 2, resources: { ...state.resources }, buildings: state.buildings.map(building => ({ ...building })), walls: { ...state.walls }, won: state.won, tick: state.tick ?? 0, knights: Object.fromEntries(Object.entries(state.knights).map(([id, knight]) => [id, { ...knight }])) as Record<KnightId, KnightState>, merlin: state.merlin, deposits: { ...state.deposits }, expeditions: state.expeditions.map(trip => ({ ...trip })), garrison: state.garrison ?? 0, stance: state.stance ?? 'hold', priorities: { ...(state.priorities ?? { food: 1, materials: 1, services: 1 }) }, refugees: state.refugees ?? 0, relics: [...(state.relics ?? [])], relations: { ...(state.relations ?? {}) }, foresight: !!state.foresight, wasteland: state.wasteland ?? 0, lastFeast: state.lastFeast ?? 0, lastTournament: state.lastTournament ?? -1e9, builderShare: state.builderShare ?? 0.5, mood: { ...state.mood }, laws: [...state.laws], next: { ...state.next }, crises: state.crises, ...(state.lost ? { lost: state.lost } : {}) }
 }
 function occupies(building: Building, x: number, z: number): boolean {
   const size = definition(building.kind).footprint
@@ -277,7 +284,7 @@ const clamp100 = (value: number): number => Math.max(0, Math.min(100, Math.round
 
 export type KnightState = { loyalty: number; alive: boolean }
 /** Un chevalier siège à la Table quand sa structure est achevée, qu'il est vivant et loyal (au moins 30). */
-export const SEATS: Record<KnightId, BuildingId> = { gauvain: 'ramparts', lancelot: 'keep', galaad: 'cathedral', tristan: 'tavern', perceval: 'market', bohort: 'hall' }
+export const SEATS: Record<KnightId, BuildingId> = { gauvain: 'ramparts', lancelot: 'keep', galaad: 'cathedral', tristan: 'tavern', perceval: 'market', bohort: 'hall', keu: 'bakery', yvain: 'fishery', erec: 'lodge', pellinore: 'sawmill', bedivere: 'quarry', gareth: 'carpentry' }
 export const KNIGHT_POWERS: Record<KnightId, string> = {
   gauvain: 'Protection du jour : +10 de défense.',
   lancelot: 'Force d’élite : +15 de défense, mais +1 de colère par cycle (vulnérabilité interne).',
@@ -285,8 +292,66 @@ export const KNIGHT_POWERS: Record<KnightId, string> = {
   tristan: 'Arts et voyages : +1 d’espoir et +2 deniers par cycle.',
   perceval: 'Simplicité : +2 vivres par cycle.',
   bohort: 'Sagesse : production +10 %.',
+  keu: 'Intendance : +3 vivres par cycle, mais +1 de colère (sa langue acérée).',
+  yvain: 'Le lion de la fontaine : +12 de défense et +1 d’espoir par cycle.',
+  erec: 'La fidélité d’Énide : +1 d’espoir et −1 de colère par cycle.',
+  pellinore: 'La chasse à la Bête : +2 vivres et +2 deniers par cycle.',
+  bedivere: 'Gardien de l’épée : +5 de défense, +15 de plus avec Excalibur.',
+  gareth: 'Beaumains : production +5 %, et +1 d’espoir (le garçon de cuisine devenu chevalier).',
 }
-export const seated = (state: CityState, id: KnightId): boolean => state.knights[id].alive && !state.expeditions.some(trip => trip.knight === id) && state.knights[id].loyalty >= 30 && countBuildings(state, SEATS[id]) > 0
+/** Les six chevaliers ajoutés ne siègent que si la salle de la Table est dressée en plus de leur structure. */
+export const TABLE_KNIGHTS: readonly KnightId[] = ['keu', 'yvain', 'erec', 'pellinore', 'bedivere', 'gareth']
+export const seated = (state: CityState, id: KnightId): boolean => state.knights[id].alive && !state.expeditions.some(trip => trip.knight === id) && state.knights[id].loyalty >= 30 && countBuildings(state, SEATS[id]) > 0 && (!TABLE_KNIGHTS.includes(id) || countBuildings(state, 'hall') > 0)
+/**
+ * Voisins du royaume (Geoffroy de Monmouth, Chrétien de Troyes, Malory) et leurs relations, de −100 (guerre ouverte) à 100 (alliance).
+ * À 60 et plus, l'allié offre son bienfait chaque cycle ; à −40 et moins, l'ennemi nuit. Les relations dérivent lentement vers 0.
+ */
+export const REALMS = {
+  orcanie: { name: 'Orcanie', ruler: 'le roi Lot', friend: 'Lot et ses fils soutiennent vos remparts : +8 de défense.', foe: 'Les intrigues de Lot minent la cour : +1 de colère par cycle.' },
+  galles: { name: 'Galles', ruler: 'le roi Urien', friend: 'Les marchands d’Urien commercent avec vous : +2 deniers par cycle.', foe: 'Les raids gallois épuisent vos pâturages : −1 vivre par cycle.' },
+  gorre: { name: 'Gorre', ruler: 'Méléagant', friend: 'Méléagant respecte la paix : +1 d’espoir par cycle.', foe: 'Les menaces de Méléagant pèsent sur les esprits : −1 d’espoir par cycle.' },
+  rome: { name: 'Rome', ruler: 'l’empereur Lucius', friend: 'Le commerce avec Rome enrichit Camelot : +3 deniers par cycle.', foe: 'Rome réclame son tribut et gêne vos routes : −1 denier par cycle.' },
+} as const
+export type NeighborId = keyof typeof REALMS
+export const RELATION_ALLY = 60
+export const RELATION_FOE = -40
+export const relationOf = (state: CityState, id: NeighborId): number => state.relations?.[id] ?? 0
+/** Coût d'un présent diplomatique : plus la relation est bonne, plus il faut de faste pour l'améliorer encore. */
+export const giftCost = (state: CityState, id: NeighborId): number => 20 + Math.round(Math.max(0, relationOf(state, id)) / 2)
+export const GIFT_GAIN = 12
+
+function restoreRelations(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {}
+  if (raw && typeof raw === 'object') for (const id of Object.keys(REALMS)) { const value = (raw as Record<string, unknown>)[id]; if (typeof value === 'number' && Number.isFinite(value)) out[id] = Math.max(-100, Math.min(100, Math.round(value))) }
+  return out
+}
+
+/** Offre un présent à un voisin : coûte des deniers, améliore la relation. */
+export function giveGift(state: CityState, id: NeighborId): { state: CityState; ok: boolean; reason?: 'gold' | 'max' } {
+  if (relationOf(state, id) >= 100) return { state, ok: false, reason: 'max' }
+  const cost = giftCost(state, id)
+  if (state.resources.gold < cost) return { state, ok: false, reason: 'gold' }
+  const next = copyState(state)
+  next.resources.gold -= cost
+  next.relations = { ...next.relations, [id]: Math.min(100, relationOf(state, id) + GIFT_GAIN) }
+  return { state: next, ok: true }
+}
+
+/** Reliques de la légende, gagnées par les épisodes du récit (une relique peut aussi se perdre). */
+export const RELICS = {
+  excalibur: { name: 'Excalibur', text: '+20 de défense : l’épée que nul autre n’a pu tirer.' },
+  fourreau: { name: 'Fourreau d’Excalibur', text: '+10 de défense et +1 d’espoir par cycle : qui le porte ne saigne pas.' },
+  lance: { name: 'Lance sanglante', text: '+1 d’espoir par cycle, la colère recule de 1.' },
+  graal: { name: 'Saint Graal', text: '+3 d’espoir et +4 vivres par cycle ; la Terre gaste est guérie.' },
+  harpe: { name: 'Harpe de Tristan', text: '+2 deniers et +1 d’espoir par cycle.' },
+} as const
+export type RelicId = keyof typeof RELICS
+export const hasRelic = (state: CityState, id: RelicId): boolean => (state.relics ?? []).includes(id)
+
+function restoreRelics(raw: unknown): string[] {
+  return Array.isArray(raw) ? [...new Set(raw.filter((id): id is string => typeof id === 'string' && id in RELICS))] : []
+}
+
 function knightEffects(state: CityState) {
   const fx = { production: 1, hope: 0, discontent: 0, gold: 0, food: 0, defense: 0 }
   if (seated(state, 'gauvain')) fx.defense += 10
@@ -295,10 +360,32 @@ function knightEffects(state: CityState) {
   if (seated(state, 'tristan')) { fx.hope += 1; fx.gold += 2 }
   if (seated(state, 'perceval')) fx.food += 2
   if (seated(state, 'bohort')) fx.production *= 1.1
+  if (seated(state, 'keu')) { fx.food += 3; fx.discontent += 1 }
+  if (seated(state, 'yvain')) { fx.defense += 12; fx.hope += 1 }
+  if (seated(state, 'erec')) { fx.hope += 1; fx.discontent -= 1 }
+  if (seated(state, 'pellinore')) { fx.food += 2; fx.gold += 2 }
+  if (seated(state, 'bedivere')) fx.defense += hasRelic(state, 'excalibur') ? 20 : 5
+  if (seated(state, 'gareth')) { fx.production *= 1.05; fx.hope += 1 }
+  for (const id of Object.keys(REALMS) as NeighborId[]) {
+    const relation = relationOf(state, id)
+    if (relation >= RELATION_ALLY) { if (id === 'orcanie') fx.defense += 8; else if (id === 'galles') fx.gold += 2; else if (id === 'gorre') fx.hope += 1; else fx.gold += 3 }
+    else if (relation <= RELATION_FOE) { if (id === 'orcanie') fx.discontent += 1; else if (id === 'galles') fx.food -= 1; else if (id === 'gorre') fx.hope -= 1; else fx.gold -= 1 }
+  }
+  if (hasRelic(state, 'excalibur')) fx.defense += 20
+  if (hasRelic(state, 'fourreau')) { fx.defense += 10; fx.hope += 1 }
+  if (hasRelic(state, 'lance')) { fx.hope += 1; fx.discontent -= 1 }
+  if (hasRelic(state, 'graal')) { fx.hope += 3; fx.food += 4 }
+  if (hasRelic(state, 'harpe')) { fx.gold += 2; fx.hope += 1 }
   return fx
 }
 /** Effets d'un choix du récit sur la cité : loyauté, mort d'un chevalier, humeur. */
-export function applyCityEffects(state: CityState, effects: { loyalty?: Partial<Record<KnightId, number>>; fall?: KnightId; hope?: number; discontent?: number; refugees?: number }): void {
+export function applyCityEffects(state: CityState, effects: { relation?: Partial<Record<NeighborId, number>>; loyalty?: Partial<Record<KnightId, number>>; fall?: KnightId; hope?: number; discontent?: number; refugees?: number; relic?: string; merlin?: number }): void {
+  if (effects.relation) for (const [id, delta] of Object.entries(effects.relation)) if (id in REALMS && typeof delta === 'number') state.relations = { ...(state.relations ?? {}), [id]: Math.max(-100, Math.min(100, relationOf(state, id as NeighborId) + delta)) }
+  if (typeof effects.merlin === 'number') state.merlin = Math.max(0, Math.min(6, state.merlin + effects.merlin))
+  if (effects.relic) {
+    const lost = effects.relic.startsWith('-'), id = effects.relic.replace(/^-/, '')
+    if (id in RELICS) state.relics = lost ? (state.relics ?? []).filter(known => known !== id) : [...new Set([...(state.relics ?? []), id])]
+  }
   state.refugees = Math.max(0, Math.min(99, (state.refugees ?? 0) + (effects.refugees ?? 0)))
   for (const [id, delta] of Object.entries(effects.loyalty ?? {}) as Array<[KnightId, number]>) state.knights[id].loyalty = clamp100(state.knights[id].loyalty + delta)
   if (effects.fall) state.knights[effects.fall].alive = false
@@ -309,9 +396,12 @@ export const SPELLS = {
   moisson: { name: 'Moisson enchantée', text: '+40 vivres et +3 d’espoir.' },
   muraille: { name: 'Muraille enchantée', text: 'Les remparts retrouvent toute leur solidité.' },
   serenite: { name: 'Sérénité', text: 'La colère retombe de 25 points.' },
+  brume: { name: 'Brume d’Avalon', text: 'La prochaine crise est repoussée de 12 cycles : Camelot disparaît dans la brume.' },
+  prophetie: { name: 'Prophétie', text: 'Merlin voit la prochaine crise : sa nature et sa date sont annoncées, et l’espoir gagne 2 points.' },
+  guerison: { name: 'Guérison de Viviane', text: 'L’espoir gagne 8 points, la colère en perd 8, et l’usure de tous les bâtiments diminue de moitié.' },
 } as const
 export type SpellId = keyof typeof SPELLS
-/** Merlin n'offre que trois enchantements, à 15 deniers chacun, avant que Viviane ne l'enferme. */
+/** Merlin n'offre que trois enchantements (jusqu'à six si on le retient), à 15 deniers chacun, avant que Viviane ne l'enferme. */
 export function castSpell(state: CityState, id: SpellId): { state: CityState; ok: boolean; reason?: 'gone' | 'gold' } {
   if (state.merlin <= 0) return { state, ok: false, reason: 'gone' }
   if (state.resources.gold < 15) return { state, ok: false, reason: 'gold' }
@@ -322,7 +412,13 @@ export function castSpell(state: CityState, id: SpellId): { state: CityState; ok
     next.resources.food = Math.min(storageCap(next), next.resources.food + 40)
     next.mood.hope = clamp100(next.mood.hope + 3)
   } else if (id === 'muraille') next.walls.hp = 100
-  else next.mood.discontent = clamp100(next.mood.discontent - 25)
+  else if (id === 'serenite') next.mood.discontent = clamp100(next.mood.discontent - 25)
+  else if (id === 'brume') next.next = { ...next.next, at: next.next.at + 12 }
+  else if (id === 'prophetie') { next.foresight = true; next.mood.hope = clamp100(next.mood.hope + 2) }
+  else {
+    next.mood = { hope: clamp100(next.mood.hope + 8), discontent: clamp100(next.mood.discontent - 8) }
+    next.buildings = next.buildings.map(building => building.wear ? { ...building, wear: Math.floor(building.wear / 2) } : building)
+  }
   return { state: next, ok: true }
 }
 
@@ -370,7 +466,7 @@ export const warningLead = (state: CityState): number => {
 }
 export function nextThreat(state: CityState): { kind: CrisisId; inTicks: number } | null {
   const left = state.next.at - (state.tick ?? 0)
-  return warningLead(state) && left <= warningLead(state) ? { kind: state.next.kind, inTicks: Math.max(0, left) } : null
+  return (state.foresight || warningLead(state)) && (state.foresight || left <= warningLead(state)) ? { kind: state.next.kind, inTicks: Math.max(0, left) } : null
 }
 const scheduleNext = (tick: number, count: number): { kind: CrisisId; at: number } => ({
   kind: (['raid', 'storm', 'raid', 'plague', 'raid', 'storm'] as const)[(count * 5 + tick) % 6],
@@ -378,6 +474,7 @@ const scheduleNext = (tick: number, count: number): { kind: CrisisId; at: number
 })
 function resolveCrisis(state: CityState): TickReport['crisis'] {
   const kind = state.next.kind
+  state.foresight = false
   const lose = (resource: Resource, share: number) => { state.resources[resource] = Math.floor(state.resources[resource] * (1 - share)) }
   const mood = (hope: number, discontent: number) => { state.mood = { hope: clamp100(state.mood.hope + hope), discontent: clamp100(state.mood.discontent + discontent) } }
   let repelled: boolean | undefined
@@ -421,7 +518,7 @@ export function produceResources(state: CityState, multiplier = 1): Resources {
       if (!isComplete(building) || Boolean(def.input) !== converters) continue
       let ratio = 1
       for (const resource of RES) if (def.input?.[resource]) ratio = Math.min(ratio, pool[resource] / def.input[resource]!)
-      const rate = (1 + 0.5 * (levelOf(building) - 1)) * efficiency(state, building, dist) * penalty * multiplier * (JOBS[building.kind] ? staffs[jobCategory(building.kind)!] : 1) * (1 - wearOf(building) / 200) * (building.kind === 'farm' ? FARM_SEASON[season] : 1)
+      const rate = (1 + 0.5 * (levelOf(building) - 1)) * efficiency(state, building, dist) * penalty * multiplier * (JOBS[building.kind] ? staffs[jobCategory(building.kind)!] : 1) * (1 - wearOf(building) / 200) * (building.kind === 'farm' ? FARM_SEASON[season] : 1) * (building.kind === 'farm' || building.kind === 'pasture' ? 1 - (0.5 * (state.wasteland ?? 0)) / 100 : 1)
       let scale = 1
       const found = depositCells(state, building.kind, building.x, building.z)
       if (found) {
@@ -475,6 +572,8 @@ export function produceResources(state: CityState, multiplier = 1): Resources {
   state.walls.hp = Math.min(100, state.walls.hp + 1 + countBuildings(state, 'ramparts'))
   for (const building of state.buildings) if (isComplete(building) && wearRate(building.kind) > 0) building.wear = Math.min(100, wearOf(building) + wearRate(building.kind))
   state.tick = (state.tick ?? 0) + 1
+  // Les relations dérivent lentement vers l'indifférence : une alliance s'entretient, une rancune s'apaise.
+  if (state.tick % 12 === 0 && state.relations) for (const id of Object.keys(state.relations)) { const value = state.relations[id]; if (value > 0) state.relations[id] = value - 1; else if (value < 0) state.relations[id] = value + 1 }
   if (state.tick >= state.next.at) report.crisis = resolveCrisis(state)
   const returned = resolveExpeditions(state)
   if (returned.length) report.expeditions = returned
@@ -565,7 +664,13 @@ export function restoreCityState(raw: string | null): CityState {
       walls: { level: safeNumber(walls.level, 1, 9), hp: safeNumber(walls.hp, 100, 100) },
       tick: safeNumber(data.tick, 0, 1e9),
       knights: Object.fromEntries(KNIGHTS.map(knight => [knight.id, { loyalty: safeNumber(savedKnights[knight.id]?.loyalty, 70, 100), alive: savedKnights[knight.id]?.alive !== false }])) as Record<KnightId, KnightState>,
-      merlin: safeNumber(data.merlin, 3, 3),
+      merlin: safeNumber(data.merlin, 3, 6),
+      relics: restoreRelics(data.relics),
+      relations: restoreRelations(data.relations),
+      foresight: data.foresight === true,
+      wasteland: safeNumber(data.wasteland, 0, 100),
+      lastFeast: safeNumber(data.lastFeast, 0, 1e6),
+      lastTournament: typeof data.lastTournament === 'number' && Number.isFinite(data.lastTournament) ? Math.max(-1e9, Math.min(1e6, data.lastTournament)) : -1e9,
       refugees: safeNumber(data.refugees, 0, 99),
       deposits: restoreDeposits(data.deposits),
       expeditions: restoreExpeditions(data.expeditions),

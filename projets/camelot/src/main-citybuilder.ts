@@ -59,6 +59,9 @@ async function boot(): Promise<void> {
   ui.setLoading(0.04, 'Le conseil prépare les plans…')
 
   try {
+    // Sorties de secours : ?arbres=0 coupe les arbres détaillés, ?decor=0 à 4 fixe le niveau du décor (0 = complet, 4 = simple), sans régulation.
+    const query = new URLSearchParams(location.search), forced = query.get('arbres') === '0' ? 4 : query.has('decor') ? Number(query.get('decor')) : null
+    if (forced !== null && Number.isFinite(forced)) { city.setSceneStep(forced, false); city.sceneManual = Math.max(0, Math.min(4, Math.round(forced))) }
     await city.load((fraction, label) => ui.setLoading(fraction, label))
   } catch (error) {
     console.error(error)
@@ -69,7 +72,11 @@ async function boot(): Promise<void> {
     return
   }
   if (params.vue) city.debugView(params.vue)
+  // Écran d'entrée : un clic ouvre les portes (et débloque le son). Les vues de débogage et de capture (?vue, ?heure, ?saison, ?fps) entrent seules.
+  if (!(params.vue || params.heure !== null || params.saison !== null || params.fps)) await ui.awaitStart()
   ui.ready()
+  city.startGovernor(performance.now() / 1000)
+  let lastFrame = performance.now()
 
   const meter = params.fps ? installMeter(renderer, () => level) : null
   const dynamic = new DynamicResolution(performance.now() / 1000)
@@ -79,6 +86,10 @@ async function boot(): Promise<void> {
     render: (alpha, frameSeconds) => {
       guard('rendu', () => city.render(alpha, frameSeconds))
       meter?.(frameSeconds * 1000)
+      // Durée réelle de l'image (la boucle plafonne frameSeconds à 50 ms) : le régulateur du décor doit voir les vrais gels.
+      const nowMs = performance.now(), realMs = nowMs - lastFrame
+      lastFrame = nowMs
+      if (!loop.paused) guard('régulateur', () => city.regulate(realMs, nowMs / 1000))
       if (!params.dynamicResolution || loop.paused) return
       const result = dynamic.push(frameSeconds * 1000, performance.now() / 1000)
       if (result.scale !== renderer.scale) renderer.setRenderScale(result.scale)
@@ -91,7 +102,7 @@ async function boot(): Promise<void> {
     },
   })
   loop.start()
-  document.addEventListener('visibilitychange', () => { loop.paused = document.hidden })
+  document.addEventListener('visibilitychange', () => { loop.paused = document.hidden; lastFrame = performance.now() })
   window.addEventListener('pagehide', () => {
     loop.stop()
     ui.dispose()

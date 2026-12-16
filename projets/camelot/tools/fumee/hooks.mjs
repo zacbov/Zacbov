@@ -34,6 +34,6 @@ export async function resolve(specifier, context, nextResolve) {
     fs.writeFileSync(file, stubSource())
     return { url: pathToFileURL(file).href, shortCircuit: true }
   }
-  if (specifier.startsWith('three/examples/jsm/')) return { url: new URL('./gltf-stub.mjs', import.meta.url).href, shortCircuit: true }
+  if (specifier.startsWith('three/examples/jsm/') || specifier.startsWith('three/addons/')) return { url: new URL('./gltf-stub.mjs', import.meta.url).href, shortCircuit: true }
   return nextResolve(specifier, context)
 }

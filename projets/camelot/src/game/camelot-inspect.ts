@@ -15,7 +15,7 @@ export type InspectInfo = {
   output: Partial<Record<keyof Resources, number>>
   input: Partial<Record<keyof Resources, number>>
   /** Facteurs du rendement, de 0 à 1 (ou plus pour le niveau). */
-  factors: { level: number; road: number; staff: number; wear: number; season: number }
+  factors: { level: number; road: number; staff: number; wear: number; season: number; land: number }
   jobs: number
   upkeep: number
   housing: number
@@ -43,8 +43,9 @@ export function inspectBuilding(state: CityState, building: Building): InspectIn
     staff: category ? staffs[category] : 1,
     wear: 1 - wearOf(building) / 200,
     season: building.kind === 'farm' ? FARM_SEASON[seasonOf(state)] : 1,
+    land: building.kind === 'farm' || building.kind === 'pasture' ? 1 - (0.5 * (state.wasteland ?? 0)) / 100 : 1,
   }
-  const rate = built ? factors.level * factors.road * factors.staff * factors.wear * factors.season : 0
+  const rate = built ? factors.level * factors.road * factors.staff * factors.wear * factors.season * factors.land : 0
   const output: Partial<Record<keyof Resources, number>> = {}
   for (const resource of RES) if (def.output?.[resource]) output[resource] = Math.round(def.output[resource]! * rate * 10) / 10
   const found = depositCells(state, building.kind, building.x, building.z)

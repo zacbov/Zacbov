@@ -31,6 +31,6 @@ describe('menu de construction par catégories', () => {
     expect(nextOverlay('inconnu')).toBe('logistics')
     expect(visibleAlerts([1, 2, 3, 4, 5], 3)).toEqual({ shown: [1, 2, 3], hidden: 2 })
     expect(visibleAlerts([1], 3)).toEqual({ shown: [1], hidden: 0 })
-    expect(GOVERN_ACTIONS.length).toBe(5)
+    expect(GOVERN_ACTIONS.length).toBe(6)
   })
 })

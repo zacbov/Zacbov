@@ -28,7 +28,13 @@ city.bus.on('event', () => {
 })
 city.bus.on('ending', id => toasts.push(`FIN : ${id}`))
 city.bus.on('defeat', reason => toasts.push(`DÉFAITE : ${reason}`))
-await city.load(() => {})
+const steps = []
+await city.load((fraction, label) => steps.push([fraction, label]))
+// Chargement : la progression ne recule jamais, finit à 1 et passe par les étapes du décor.
+for (let i = 1; i < steps.length; i += 1) if (steps[i][0] + 1e-9 < steps[i - 1][0]) throw new Error('CHARGEMENT : la barre recule ' + JSON.stringify([steps[i - 1], steps[i]]))
+if (steps[steps.length - 1][0] !== 1) throw new Error('CHARGEMENT : la barre ne finit pas à 100 %')
+for (const needle of ['pierre', 'forêts', 'collines', 'ciel']) if (!steps.some(([, label]) => String(label).includes(needle))) throw new Error('CHARGEMENT : étape absente : ' + needle)
+console.log('CHARGEMENT OK : ' + steps.length + ' étapes, de ' + Math.round(steps[0][0] * 100) + ' % à 100 %')
 const { CENTER } = rules
 const click = (kind, dx, dz) => {
   city.selectBuilding(kind)
@@ -116,6 +122,12 @@ console.log(`MESURE (logique seule, sans GPU) : ${(spent / frames).toFixed(2)} m
   if (!city.tiles.visible) throw new Error('GRILLE : absente en mode Bâtir avec un calque')
   city.setTool('view')
   if (city.tiles.visible || city.hoverMarker.visible || city.lockRings.some(veil => veil.visible)) throw new Error('GRILLE : des repères de construction restent visibles en mode Contempler')
+  city.render(1, 0.016)
+  for (const mesh of city.placedMeshes.values()) if (mesh.userData.frame?.visible) throw new Error('CONTEMPLER : le cadre jaune de chantier reste visible')
+  city.setTool('build')
+  city.render(1, 0.016)
+  if (![...city.placedMeshes.values()].some(mesh => mesh.userData.done === false && mesh.userData.frame?.visible)) console.log('CONTEMPLER : aucun chantier en cours pour vérifier le cadre en mode Bâtir')
+  city.setTool('view')
   city.setOverlay('none')
   console.log('CONTEMPLER OK : aucun repère de construction visible')
 }
@@ -204,4 +216,71 @@ console.log(`MESURE (logique seule, sans GPU) : ${(spent / frames).toFixed(2)} m
   ui.lastTipAt = 0; ui.maybeShowTip()
   if (ui.currentTip !== null) throw new Error('CONSEILS : un conseil est apparu alors qu’ils sont désactivés')
   console.log('CONSEILS OK : ' + shown + ', fermeture et désactivation')
+}
+
+// Son : sans AudioContext (comme ici), tout reste sans effet et les réglages tournent sans erreur.
+{
+  ui.audio.unlock()
+  for (const name of ['click', 'build', 'done', 'bell', 'event', 'clash', 'horn', 'warn', 'coin']) ui.audio.play(name)
+  ui.audio.update({ day: 0.5, season: 1, rain: 0, snow: 0, battle: false })
+  const states = []
+  for (let i = 0; i < 3; i += 1) { uiClick({ action: 'sound' }); states.push(JSON.stringify([ui.audio.settings.muted, ui.audio.settings.music])) }
+  if (new Set(states).size !== 3) throw new Error('SON : le bouton ne parcourt pas ses trois états ' + states.join(' '))
+  console.log('SON OK : réglages ' + states.join(' → ') + ' (moteur audio absent : bruitages sans effet)')
+  uiClick({ action: 'sound' }); uiClick({ action: 'sound' }); uiClick({ action: 'sound' })
+}
+
+// Lot B : une fête arrive au bon moment, se résout ; un tournoi se tient dans les conditions et pas deux fois de suite.
+{
+  const { feastTick, FEASTS } = await import('../../jeu/js/game/camelot-feasts.js')
+  city.state.lost = undefined; city.pendingEvent = null
+  const day = feastTick(FEASTS[3], 5)
+  const heard = []
+  city.bus.on('event', event => heard.push(event.id))
+  city.state.tick = day; city.state.lastFeast = day - 1; city.storyClock = 3
+  city.step(1)
+  if (!heard.some(id => String(id).startsWith('fete-noel'))) throw new Error('FÊTES : la fête de Noël ne s’est pas déclenchée, entendu : ' + heard.join(','))
+  if (city.state.lastFeast !== day) throw new Error('FÊTES : le jour de la fête n’a pas été mémorisé, ' + city.state.lastFeast)
+  city.pendingEvent = null
+  city.state.resources = { wood: 900, stone: 900, food: 900, gold: 900 }
+  if (!city.state.buildings.some(b => b.kind === 'hall')) city.state.buildings.push({ id: 9901, kind: 'hall', x: 3, z: 3 })
+  city.state.lastTournament = -1e9
+  const golden = city.state.resources.gold
+  if (!city.state.buildings.some(b => b.kind === 'ramparts')) city.state.buildings.push({ id: 9902, kind: 'ramparts', x: 5, z: 5 })
+  city.state.knights.gauvain.alive = true; city.state.knights.gauvain.loyalty = 60; city.state.expeditions = []
+  city.holdTournament('gauvain')
+  if (city.state.lastTournament !== city.state.tick) throw new Error('TOURNOI : non tenu (la salle ou le chevalier manque ?)')
+  const again = city.state.resources.food
+  city.holdTournament('gauvain')
+  if (city.state.resources.food !== again) throw new Error('TOURNOI : un second tournoi a eu lieu sans délai')
+  console.log('FÊTES ET TOURNOI OK : Noël résolu, tournoi tenu (deniers ' + golden + ' → ' + city.state.resources.gold + ')')
+}
+
+// Lot D : les nouveaux enchantements se lancent depuis le monde (Brume, Prophétie, Guérison) avec les effets annoncés.
+{
+  city.state.lost = undefined; city.pendingEvent = null
+  city.story.era = Math.max(city.story.era, 2)
+  city.state.merlin = 3; city.state.resources.gold = 500
+  const at = city.state.next.at
+  city.castSpell('brume')
+  if (city.state.next.at !== at + 12) throw new Error('MERLIN : la Brume n’a pas repoussé la crise')
+  city.castSpell('prophetie')
+  if (city.state.foresight !== true) throw new Error('MERLIN : la Prophétie n’a pas été enregistrée')
+  city.castSpell('guerison')
+  if (city.state.merlin !== 0) throw new Error('MERLIN : les charges ne sont pas décomptées, reste ' + city.state.merlin)
+  console.log('MERLIN OK : brume, prophétie et guérison')
+}
+
+// Régulateur de fluidité : un gel coupe les arbres détaillés, le niveau est mémorisé, le réglage manuel tourne et revient en automatique.
+{
+  city.startGovernor(0)
+  city.setSceneStep(0)
+  for (let i = 0; i < 6; i += 1) city.regulate(600, 10 + i * 0.6)
+  if (city.sceneStep !== 4) throw new Error('FLUIDITÉ : un gel n’a pas coupé les arbres détaillés, niveau ' + city.sceneStep)
+  if (storage.get('camelot.quality.v1') !== '{"step":4}') throw new Error('FLUIDITÉ : le niveau n’est pas mémorisé : ' + storage.get('camelot.quality.v1'))
+  const labels = []
+  for (let i = 0; i < 4; i += 1) labels.push(city.cycleSceneMode())
+  if (!labels[0].includes('complet') || !labels[3].includes('automatique')) throw new Error('FLUIDITÉ : le réglage manuel ne tourne pas : ' + labels.join(' | '))
+  city.setSceneStep(0)
+  console.log('FLUIDITÉ OK : gel détecté, niveau mémorisé, réglage manuel : ' + labels.join(' → '))
 }

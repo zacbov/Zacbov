@@ -53,6 +53,12 @@ export const CHAPTER_MIN_TICK = {
 };
 export const ENDING_MIN_TICK = 540;
 export const CYCLE_SECONDS = 10;
+export function wastelandLevel(story, city) {
+    if (story.era < 4 || story.flags.includes('queste-achevee')) return 0;
+    const growth = Math.max(0.15, Math.min(1, ((city.tick ?? 0) - (CHAPTER_MIN_TICK[4] ?? 0)) / 120));
+    const relief = story.flags.filter((flag)=>flag.startsWith('soulage-')).length;
+    return Math.round(Math.max(0, Math.min(1, growth - 0.2 * relief)) * 100);
+}
 export function objectivesFor(story, city) {
     const has = (kind, label, count = 1)=>({
             label,

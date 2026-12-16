@@ -118,6 +118,11 @@ export const GOVERN_ACTIONS = [
         'trade',
         'Commerce',
         'Acheter et vendre aux marchands'
+    ],
+    [
+        'diplomacy',
+        'Diplomatie',
+        'Orcanie, Galles, Gorre et Rome'
     ]
 ];
 export function visibleAlerts(alerts, max = 3) {

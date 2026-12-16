@@ -40,6 +40,7 @@ export const GOVERN_ACTIONS = [
   ['defense', 'Défense', 'Remparts, garnison, posture'],
   ['expeditions', 'Expéditions', 'Envoyer un chevalier au loin'],
   ['trade', 'Commerce', 'Acheter et vendre aux marchands'],
+  ['diplomacy', 'Diplomatie', 'Orcanie, Galles, Gorre et Rome'],
 ] as const
 
 /** Alertes affichées : les plus urgentes d'abord (l'ordre reçu), au plus `max`, et le nombre de celles qu'on masque. */

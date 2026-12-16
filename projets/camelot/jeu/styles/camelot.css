@@ -298,3 +298,30 @@ button:focus-visible { outline: 2px solid #b58c47; outline-offset: 3px; }
 .tip-actions{display:flex;gap:6px;flex-wrap:wrap}
 .tip-actions .text-button{margin:0;padding:6px 10px;font-size:12px}
 @media (max-width:760px){.tip-card{top:auto;bottom:calc(150px + var(--safe-bottom));font-size:12px}}
+
+.realm-relics{margin:8px 0 2px;padding-top:8px;border-top:1px solid var(--line)}
+.realm-relics .panel-kicker{display:block;margin-bottom:5px}
+.relic-list{display:flex;flex-wrap:wrap;gap:4px}
+.relic,.relic-none{padding:3px 8px;border-radius:999px;font-size:11px}
+.relic{background:rgba(215,184,115,.35);border:1px solid rgba(161,126,61,.5);color:#4b3a16;cursor:help}
+.relic-none{color:#8b8670}
+.land-note{margin:6px 0 0;font-size:11px;color:#8a5a2a}
+
+.loading-tip{margin:12px 0 0;font:italic 12.5px/1.45 Georgia,serif;color:#6b6a55;min-height:2.9em}
+.loading-start{margin-top:14px;width:100%;padding:11px 16px;font:700 15px Georgia,serif;cursor:pointer}
+.loading-start[hidden]{display:none}
+.loading-progress.is-done i{background:#a9c27a}
+
+.realm-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.realm-row-card{padding:9px 11px;border:1px solid rgba(98,87,58,.25);border-radius:10px;background:rgba(255,253,245,.6)}
+.realm-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.realm-title b{font:700 15px Georgia,serif}
+.realm-title span{font-size:11px;color:#6b6a55}
+.relation-bar{position:relative;height:8px;margin:7px 0 5px;border-radius:4px;background:rgba(98,87,58,.18)}
+.relation-bar::before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:rgba(60,50,30,.5)}
+.relation-bar i{position:absolute;top:0;bottom:0;border-radius:4px}
+.relation-bar i.pos{background:#6f9a4a}
+.relation-bar i.neg{background:#b5503f}
+.realm-effect{margin:0 0 7px;font-size:11.5px;color:#7b7761}
+.realm-effect.is-active{color:#2f4a2f;font-weight:600}
+.realm-row-card .text-button{margin:0;padding:6px 10px;font-size:12px}

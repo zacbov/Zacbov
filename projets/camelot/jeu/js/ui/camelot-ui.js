@@ -1,6 +1,10 @@
 import { BUILDINGS, countBuildings, definition, isUnlocked, population, storageCap, SEASONS, seasonOf, CRISES, LAWS, nextThreat, warningLead, KNIGHTS, KNIGHT_POWERS, SPELLS, seated, forecast, workforceInfo, SEATS, caravanIn, caravanOpen, marketPrice, tradeQuote, wearOf, DESTINATIONS, expeditionRisk, isAway, MAX_WALL_LEVEL, RECRUIT_COST, canGarrison, defense, garrisonCap, wallRepairCost, wallUpgradeCost } from '../game/camelot-rules.js';
 import { BUILDING_ICONS } from '../game/camelot-assets.js';
 import { CHAPTERS, canChoose as storyCanChoose, objectivesFor } from '../game/camelot-story.js';
+import { RELICS } from '../game/camelot-rules.js';
+import { REALMS, RELATION_ALLY, RELATION_FOE, giftCost, relationOf } from '../game/camelot-rules.js';
+import { TOURNAMENT_COOLDOWN, TOURNAMENT_COST, TOURNAMENT_REASONS, prowessOf, tournamentBlock } from '../game/camelot-tournament.js';
+import { GameAudio } from '../render/audio.js';
 import { TIPS_KEY, TIP_COOLDOWN, nextTip, sanitizeTips } from '../game/camelot-tips.js';
 import { seriesOf, sparkPath, trendArrow } from '../game/camelot-stats.js';
 import { RESOURCE_NAMES, costText, inspectBuilding, signedList } from '../game/camelot-inspect.js';
@@ -30,6 +34,14 @@ const knightNote = (id)=>{
     const owner = definition(id).knight, knight = KNIGHTS.find((entry)=>entry.id === owner);
     return knight ? ` Se bâtit uniquement dans le secteur de ${knight.name} (zone colorée à son nom sur la carte). Bonus du siège une fois achevée : ${KNIGHT_POWERS[knight.id]}` : '';
 };
+const LOADING_LINES = [
+    'Arthur, dit Geoffroy de Monmouth, fut couronné roi des Bretons à quinze ans.',
+    'La Table Ronde, raconte-t-on, n’avait pas de haut bout : nul chevalier n’y passait avant un autre.',
+    'Chrétien de Troyes fit de Lancelot le chevalier de la charrette, et de Perceval le chevalier du Graal.',
+    'Selon Malory, nul ne put tirer l’épée de la pierre avant le jeune Arthur.',
+    'Merlin, disent les récits, fut enfermé par Viviane dans la forêt de Brocéliande.',
+    'Camelot, pour Chrétien de Troyes, était la ville où Arthur tenait sa cour.'
+];
 export class CamelotUI {
     root;
     city;
@@ -37,6 +49,8 @@ export class CamelotUI {
     openCategory = 'habitat';
     restartTimer = 0;
     pendingImport = null;
+    audio = new GameAudio();
+    unlockAudio = ()=>this.audio.unlock();
     tipMemory = sanitizeTips((()=>{
         try {
             return JSON.parse(localStorage.getItem(TIPS_KEY) ?? 'null');
@@ -51,10 +65,20 @@ export class CamelotUI {
         this.city = city;
         this.root.innerHTML = this.template();
         this.root.addEventListener('click', this.handleClick);
+        this.city.bus.on('sfx', (name)=>this.audio.play(name));
+        this.city.bus.on('ambient', (inputs)=>this.audio.update(inputs));
+        window.addEventListener('pointerdown', this.unlockAudio);
+        window.addEventListener('keydown', this.unlockAudio);
         this.city.bus.on('change', ()=>this.update());
-        this.city.bus.on('toast', (message, tone = 'good')=>this.toast(message, tone));
+        this.city.bus.on('toast', (message, tone = 'good')=>{
+            if (tone === 'warn') this.audio.play('warn');
+            this.toast(message, tone);
+        });
         this.city.bus.on('win', ()=>this.update());
-        this.city.bus.on('event', (event)=>this.showEvent(event));
+        this.city.bus.on('event', (event)=>{
+            this.audio.play('event');
+            this.showEvent(event);
+        });
         this.city.bus.on('hover', (text, x, y)=>this.hint(text, x, y));
         this.city.bus.on('defeat', (reason)=>this.showDefeat(reason));
         this.city.bus.on('ending', (ending)=>this.showEnding(ending));
@@ -99,6 +123,32 @@ export class CamelotUI {
         if (bar) bar.style.transform = `scaleX(${Math.max(0.04, Math.min(1, fraction))})`;
         if (copy) copy.textContent = label;
     }
+    awaitStart() {
+        const loader = this.root.querySelector('.loading-card');
+        const button = loader?.querySelector('.loading-start');
+        if (!loader || !button) return Promise.resolve();
+        const copy = loader.querySelector('.loading-copy');
+        if (copy) copy.textContent = 'Tout est prêt : les chemins, les forêts, les remparts et le ciel.';
+        loader.querySelector('.loading-progress')?.classList.add('is-done');
+        button.hidden = false;
+        button.focus();
+        return new Promise((resolve)=>{
+            const go = ()=>{
+                window.removeEventListener('keydown', onKey);
+                button.removeEventListener('click', go);
+                this.audio.unlock();
+                resolve();
+            };
+            const onKey = (event)=>{
+                if (event.code === 'Enter' || event.code === 'Space') {
+                    event.preventDefault();
+                    go();
+                }
+            };
+            button.addEventListener('click', go);
+            window.addEventListener('keydown', onKey);
+        });
+    }
     ready() {
         this.root.querySelector('.loading-screen')?.classList.add('is-hidden');
         this.root.querySelector('.game-shell')?.classList.add('is-ready');
@@ -117,6 +167,9 @@ export class CamelotUI {
         this.root.removeEventListener('click', this.handleClick);
         window.clearTimeout(this.toastTimer);
         window.clearTimeout(this.restartTimer);
+        window.removeEventListener('pointerdown', this.unlockAudio);
+        window.removeEventListener('keydown', this.unlockAudio);
+        this.audio.dispose();
     }
     update() {
         const state = this.city.state;
@@ -190,6 +243,10 @@ export class CamelotUI {
         if (state.mood.discontent >= 60) alerts.push([
             'data-action="codex"',
             'Colère du peuple : voir le Codex'
+        ]);
+        if ((state.wasteland ?? 0) >= 25) alerts.push([
+            'data-build="farm"',
+            `Terre gaste : cultures −${Math.round((state.wasteland ?? 0) / 2)} %`
         ]);
         if (state.buildings.some((building)=>wearOf(building) >= 70)) alerts.push([
             'data-tool="repair"',
@@ -265,6 +322,9 @@ export class CamelotUI {
         }
         this.updateObjectives();
         this.updateInspector();
+        this.refreshSoundLabel();
+        this.refreshSceneLabel();
+        this.refreshRelics();
         this.maybeShowTip();
     }
     objectivesSignature = '';
@@ -286,6 +346,52 @@ export class CamelotUI {
         if (fill) fill.style.transform = `scaleX(${steps.length ? done / steps.length : 0})`;
         const list = this.root.querySelector('[data-objective-steps]');
         if (list) list.innerHTML = steps.map((step)=>`<div class="objective-step${step.done ? ' is-done' : ''}"><i></i><span>${step.label}</span><b>${step.done ? 'FAIT' : step.note ?? 'À FAIRE'}</b></div>`).join('');
+    }
+    cycleSound() {
+        const settings = this.audio.settings;
+        if (settings.muted) {
+            this.audio.setMuted(false);
+            this.audio.setMusic(true);
+        } else if (settings.music) this.audio.setMusic(false);
+        else this.audio.setMuted(true);
+        this.audio.unlock();
+        this.refreshSoundLabel();
+        this.audio.play('click');
+    }
+    refreshSceneLabel() {
+        const label = this.root.querySelector('[data-scene-label]');
+        if (label) label.textContent = this.city.sceneLabel();
+    }
+    refreshSoundLabel() {
+        const settings = this.audio.settings;
+        const label = this.root.querySelector('[data-sound-label]'), hint = this.root.querySelector('[data-sound-hint]');
+        if (label) label.textContent = settings.muted ? 'Son : coupé' : settings.music ? 'Son : ambiance et musique' : 'Son : ambiance seule';
+        if (hint) hint.textContent = this.audio.supported ? 'Cliquer pour changer (ambiance, musique et bruitages générés par le jeu)' : 'Ce navigateur ne gère pas le son';
+    }
+    relicsSignature = '';
+    refreshRelics() {
+        const box = this.root.querySelector('[data-relics]');
+        if (!box) return;
+        const owned = this.city.state.relics ?? [], land = this.city.state.wasteland ?? 0;
+        const signature = `${owned.join(',')}|${land}`;
+        if (signature === this.relicsSignature) return;
+        this.relicsSignature = signature;
+        const relics = owned.length ? owned.map((id)=>`<span class="relic" title="${RELICS[id].text}">${RELICS[id].name}</span>`).join('') : '<span class="relic-none">Aucune relique pour l’instant</span>';
+        box.innerHTML = `<span class="panel-kicker">RELIQUES</span><div class="relic-list">${relics}</div>${land > 0 ? `<p class="land-note">Terre gaste : ${land} % (cultures et pâturages −${Math.round(land / 2)} %)</p>` : ''}`;
+    }
+    showDiplomacy() {
+        const box = this.root.querySelector('.event-card');
+        if (!box) return;
+        const state = this.city.state;
+        const rows = Object.keys(REALMS).map((id)=>{
+            const realm = REALMS[id], relation = relationOf(state, id), cost = giftCost(state, id);
+            const mood = relation >= RELATION_ALLY ? 'allié' : relation <= RELATION_FOE ? 'hostile' : relation > 15 ? 'amical' : relation < -15 ? 'méfiant' : 'indifférent';
+            const effect = relation >= RELATION_ALLY ? realm.friend : relation <= RELATION_FOE ? realm.foe : `À ${RELATION_ALLY} d’amitié : ${realm.friend.charAt(0).toLowerCase()}${realm.friend.slice(1)}`;
+            const left = Math.max(0, Math.min(50, 50 - relation / 2)), width = Math.abs(relation) / 2;
+            return `<div class="realm-row-card"><div class="realm-title"><b>${realm.name}</b><span>${realm.ruler} · ${mood} (${relation})</span></div><div class="relation-bar" role="img" aria-label="Relation ${relation} sur 100"><i class="${relation < 0 ? 'neg' : 'pos'}" style="left:${relation < 0 ? 50 - width : 50}%;width:${width}%"></i></div><p class="realm-effect${relation >= RELATION_ALLY || relation <= RELATION_FOE ? ' is-active' : ''}">${effect}</p><button class="text-button" type="button" data-gift="${id}" data-nav${relation >= 100 ? ' disabled' : ''}>Offrir un présent (−${cost} deniers)</button></div>`;
+        }).join('');
+        box.innerHTML = `<span class="panel-kicker">DIPLOMATIE</span><h2>Les royaumes voisins</h2><p>Les relations vont de −100 à 100 et dérivent lentement vers l’indifférence. Alliés (${RELATION_ALLY} et plus) ils vous servent chaque cycle ; ennemis (${RELATION_FOE} et moins) ils vous nuisent. Les épisodes du récit les font varier.</p><div class="realm-list">${rows}</div><button class="text-button" type="button" data-action="close-card" data-nav>Fermer</button>`;
+        this.root.querySelector('.event-overlay')?.classList.add('is-visible');
     }
     saveTips() {
         try {
@@ -342,7 +448,7 @@ export class CamelotUI {
         ]);
         if (info.built && Object.keys(info.output).length) rows.push([
             'Rendement',
-            `×${number(info.factors.level * info.factors.road * info.factors.staff * info.factors.wear * info.factors.season)} (route ×${number(info.factors.road)}, personnel ×${number(info.factors.staff)}, usure ×${number(info.factors.wear)}${info.factors.season !== 1 ? `, saison ×${number(info.factors.season)}` : ''})`
+            `×${number(info.factors.level * info.factors.road * info.factors.staff * info.factors.wear * info.factors.season * info.factors.land)} (route ×${number(info.factors.road)}, personnel ×${number(info.factors.staff)}, usure ×${number(info.factors.wear)}${info.factors.season !== 1 ? `, saison ×${number(info.factors.season)}` : ''}${info.factors.land !== 1 ? `, Terre gaste ×${number(info.factors.land)}` : ''})`
         ]);
         if (info.deposit) rows.push([
             'Gisement',
@@ -581,8 +687,14 @@ export class CamelotUI {
             return `<li style="border-left:4px solid ${SECTOR_HEX[KNIGHTS.indexOf(knight)]};padding-left:.5rem"><b>${knight.name}</b> : ${status} (loyauté ${knightState.loyalty}).<br>Bonus : ${KNIGHT_POWERS[knight.id]}</li>`;
         }).join('');
         const closed = state.merlin <= 0 || story.era < 2;
+        const waiting = Math.max(0, TOURNAMENT_COOLDOWN - ((state.tick ?? 0) - (state.lastTournament ?? -1e9)));
+        const tournament = KNIGHTS.map((knight)=>{
+            const sits = seated(state, knight.id) && !isAway(state, knight.id), block = tournamentBlock(state, knight.id, sits);
+            return `<button class="text-button event-choice" type="button" data-tournament="${knight.id}" data-nav${block ? ' disabled' : ''} title="${block ? TOURNAMENT_REASONS[block] : ''}"><b>${knight.name}</b> : prouesse ${prowessOf(knight.id)}${block === 'knight' ? ' (ne siège pas)' : ''}</button>`;
+        }).join('');
+        const tournamentHtml = `<h3>Tournoi aux lices</h3><p>Un chevalier assis à la Table affronte un rival. Coût : ${TOURNAMENT_COST.gold} deniers et ${TOURNAMENT_COST.food} vivres ; la salle de la Table est requise. ${waiting > 0 ? `Prochain tournoi possible dans ${Math.ceil(waiting / 6)} min de jeu.` : 'Les lices sont prêtes.'}</p>${tournament}`;
         const spells = Object.keys(SPELLS).map((id)=>`<button class="text-button event-choice" type="button" data-spell="${id}" data-nav${closed ? ' disabled' : ''}><b>${SPELLS[id].name}</b> : ${SPELLS[id].text}</button>`).join('');
-        box.innerHTML = `<span class="panel-kicker">Chapitre ${story.era} · ${chapter.volume}</span><h2>${chapter.title}</h2><p>Objectif : ${chapter.goal}</p><p>Chaque chevalier bâtit un type de structure, <b>uniquement dans son secteur</b> (la zone à son nom et à sa couleur sur la carte). Une fois la structure achevée, il prend son siège à la Table et son bonus s’applique, tant qu’il est vivant et loyal (au moins 30).</p><ul class="knight-list">${knights}</ul><span class="panel-kicker">Merlin : ${state.merlin} enchantement(s) restant(s), 15 deniers l’unité${story.era < 2 ? ' (il arrive au chapitre 2)' : ''}</span>${spells}<button class="text-button" type="button" data-action="close-card" data-nav>Fermer</button>`;
+        box.innerHTML = `<span class="panel-kicker">Chapitre ${story.era} · ${chapter.volume}</span><h2>${chapter.title}</h2><p>Objectif : ${chapter.goal}</p><p>Chaque chevalier bâtit un type de structure, <b>uniquement dans son secteur</b> (la zone à son nom et à sa couleur sur la carte). Une fois la structure achevée, il prend son siège à la Table et son bonus s’applique, tant qu’il est vivant et loyal (au moins 30).</p><ul class="knight-list">${knights}</ul><span class="panel-kicker">Merlin : ${state.merlin} enchantement(s) restant(s), 15 deniers l’unité${story.era < 2 ? ' (il arrive au chapitre 2)' : ''}</span>${spells}${tournamentHtml}<button class="text-button" type="button" data-action="close-card" data-nav>Fermer</button>`;
         this.root.querySelector('.event-overlay')?.classList.add('is-visible');
     }
     showDefense() {
@@ -787,6 +899,8 @@ export class CamelotUI {
           <span class="panel-kicker">GOUVERNER</span>
           <div class="realm-grid">${govern}</div>
           <button class="realm-item wide" type="button" data-action="saves" data-nav><b>Sauvegardes</b><small>Emplacements, export et import de fichier</small></button>
+          <button class="realm-item wide" type="button" data-action="sound" data-nav><b data-sound-label>Son et musique</b><small data-sound-hint>Ambiance, musique et bruitages générés par le jeu</small></button>
+          <button class="realm-item wide" type="button" data-action="scene" data-nav><b data-scene-label>Décor : automatique</b><small>Cliquer pour fixer : complet, économe, simple. L’automatique allège seul si le jeu ralentit.</small></button>
           <button class="realm-item wide" type="button" data-action="stats" data-nav><b>Courbes du royaume</b><small>Réserves, habitants, espoir et colère dans le temps</small></button>
           <span class="panel-kicker">GESTION</span>
           <div class="realm-row"><span>Bâtisseurs</span><div class="tool-row">${shares}</div></div>
@@ -800,6 +914,7 @@ export class CamelotUI {
             'concorde'
         ].map((gauge)=>`<span>${gauge === 'piete' ? 'Piété' : gauge[0].toUpperCase() + gauge.slice(1)} <b data-gauge="${gauge}">50</b></span>`).join('')}
           </div>
+          <div class="realm-relics" data-relics></div>
           <div class="realm-foot">
             <button class="text-button" type="button" data-action="help" data-nav>Aide</button>
             <button class="text-button" type="button" data-action="restart-ask" data-nav>Recommencer</button>
@@ -868,19 +983,20 @@ export class CamelotUI {
         </div>
 
         <div class="toast" aria-live="polite" role="status"></div>
-        <div class="loading-screen"><div class="loading-card parchment-panel"><div class="loading-seal">✦</div><span class="panel-kicker">UN ROYAUME PREND FORME</span><h2>Les plans de Camelot</h2><div class="loading-progress"><i></i></div><p class="loading-copy">Le conseil prépare les plans…</p><button class="loading-retry" type="button" hidden onclick="location.reload()">Réessayer</button></div></div>
+        <div class="loading-screen"><div class="loading-card parchment-panel"><div class="loading-seal">✦</div><span class="panel-kicker">UN ROYAUME PREND FORME</span><h2>Les plans de Camelot</h2><div class="loading-progress"><i></i></div><p class="loading-copy">Le conseil prépare les plans…</p><p class="loading-tip">${LOADING_LINES[Math.floor(Math.random() * LOADING_LINES.length)]}</p><button class="loading-start primary-button" type="button" hidden>Entrer dans Camelot</button><button class="loading-retry" type="button" hidden onclick="location.reload()">Réessayer</button></div></div>
         <div class="ghost-tip" hidden></div>
         <div class="event-overlay"><div class="event-card parchment-panel"></div></div>
         <div class="help-popover" hidden><b>Un village devient royaume</b><p>Bâtissez une scierie et une carrière. Chaque atelier ajoute des ressources à la cloche. Avec assez de bois, de pierre et de vivres, le donjon se déverrouille.</p><p><b>Vue 3D</b> : clic droit glissé pour tourner et incliner, Maj + clic droit (ou clic molette) glissé pour déplacer, molette pour zoomer jusqu’au gros plan ; au tactile, deux doigts pour zoomer, tourner et déplacer ; boutons à droite de l’écran, ou <b>Q E</b> tourner, <b>R F</b> incliner, <b>+ −</b> zoomer, <b>V</b> vue d’origine. <b>Commandes</b> : clic gauche pour bâtir, <b>Espace</b> pause, <b>1 2 3</b> vitesses, <b>B</b> catégories, <b>M</b> menu Royaume, <b>Échap</b> annuler.</p></div>
       </div>`;
     }
     handleClick = (event)=>{
-        const target = event.target.closest('[data-build], [data-tip], [data-inspect], [data-camera], [data-category], [data-action], [data-choice], [data-tool], [data-law], [data-spell], [data-speed], [data-overlay], [data-share], [data-trade], [data-expedition], [data-priority], [data-defense]');
+        const target = event.target.closest('[data-build], [data-gift], [data-tournament], [data-tip], [data-inspect], [data-camera], [data-category], [data-action], [data-choice], [data-tool], [data-law], [data-spell], [data-speed], [data-overlay], [data-share], [data-trade], [data-expedition], [data-priority], [data-defense]');
         if (!target) return;
         if (target.dataset.tip) {
             this.dismissTip(target.dataset.tip === 'off');
             return;
         }
+        if (target.dataset.nav !== undefined) this.audio.play('click');
         if (target.dataset.inspect) {
             this.handleInspect(target);
             return;
@@ -908,6 +1024,15 @@ export class CamelotUI {
             return;
         }
         if (GOVERN_ACTIONS.some(([action])=>action === target.dataset.action)) this.closeMenu();
+        if (target.dataset.action === 'scene') {
+            this.city.cycleSceneMode();
+            this.refreshSceneLabel();
+            return;
+        }
+        if (target.dataset.action === 'sound') {
+            this.cycleSound();
+            return;
+        }
         if (target.dataset.action === 'stats') {
             this.closeMenu();
             this.showStats();
@@ -930,11 +1055,25 @@ export class CamelotUI {
             this.root.querySelector('[data-import-file]')?.click();
             return;
         }
+        if (target.dataset.action === 'diplomacy') {
+            this.showDiplomacy();
+            return;
+        }
         if (target.dataset.action === 'codex') {
             this.showCodex();
             return;
         }
         if (target.dataset.action === 'table') {
+            this.showTable();
+            return;
+        }
+        if (target.dataset.gift) {
+            this.city.giftToRealm(target.dataset.gift);
+            this.showDiplomacy();
+            return;
+        }
+        if (target.dataset.tournament) {
+            this.city.holdTournament(target.dataset.tournament);
             this.showTable();
             return;
         }

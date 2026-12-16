@@ -52,3 +52,23 @@
 - [ ] Simulateur : apprendre aux robots à améliorer leurs bâtiments pour mesurer l'effet sur l'équilibre
 - [x] Conseils contextuels (14) avec « Compris » et « Plus de conseils » — à valider sur navigateur : moment d'apparition, position sur téléphone, ton des textes
 - [ ] Musique et sons : le jeu est muet ; piste procédurale (WebAudio : vent, oiseaux, cloches, bruits de chantier et de bataille) avec bouton muet
+- [x] Cadre jaune de chantier masqué en mode Contempler
+- [x] Remparts en pierre crénelée et tours rondes de la Fabrique (fusionnés), tabourets autour de la Table Ronde — à valider sur captures : échelle et orientation du mur, teinte des dégâts, hauteur des tours, tabourets
+- [ ] Rendu : drapeaux sur les tours, torches de part et d'autre de la herse, colonnes et escalier pour le donjon, gargouilles sur la cathédrale
+- [x] Son et musique procéduraux (ambiance, musique, bruitages, bouton à trois états) — à valider à l'oreille : volumes relatifs, agrément de la musique, répétitivité des oiseaux, aucune coupure ni claquement
+- [x] Lot A : Terre Gaste (chapitre 4) et cinq reliques — à valider avec un vrai joueur : la Terre gaste est-elle assez menaçante sans être injuste, les reliques assez désirables ?
+- [x] Lot B : tournois aux lices (écran Table Ronde) et quatre fêtes annuelles — à valider en jeu : fréquence des fêtes, équilibre des gains du tournoi
+- [ ] Lices : un vrai bâtiment visible (champ de joute) à la place de l'action de la Table
+- [x] Lot C : six chevaliers de plus (Keu, Yvain, Érec, Pellinore, Bédivier, Gareth) — à valider en jeu : l'écran de la Table avec douze chevaliers (longueur sur téléphone), équilibre des pouvoirs cumulés
+- [x] Lot D : trois enchantements de plus et le départ de Merlin en Brocéliande — à valider en jeu : le choix entre six sorts pour trois charges, le coût du retenir
+- [ ] Lot E : voisins et diplomatie, nouvelles crises
+- [ ] Lot F : secret de la reine et fins multiples
+- [ ] Lot G : armoiries et interface de manuscrit enluminé
+- [ ] Modèles ProcThreeTree : exporter 4 à 8 arbres (préréglage Mobile) depuis l'éditeur en ligne et les déposer avec un manifeste dans `jeu/assets/models/` ; le chargeur est prêt mais n'a jamais lu un vrai GLB (non testé hors du navigateur)
+- [ ] Remplir la licence « à vérifier » de la Fabrique dans `SOURCES.md`
+- [x] Rochers : catalogue de neuf roches de ProcThreeTree (données, MIT) et générateur propre à Camelot, pour les gisements et le décor — à valider sur captures : taille des rochers, lisibilité des couleurs, lichen, coût en images par seconde
+- [x] Arbres de ProcThreeTree intégrés (code copié, 8 espèces, instanciés avec vent) — JAMAIS EXÉCUTÉS : à valider au premier lancement (échec éventuel, temps de génération, trois 0.180 contre 0.187, nombre d'images par seconde, taille du fichier)
+- [ ] Rochers : remplacer mon générateur par celui du dépôt (`src/rocks/`) si le rendu le justifie
+- [x] Écran de chargement complet : décor, arbres, rochers et modèles préparés avant l'ouverture, bouton « Entrer dans Camelot », phrases de légende — à valider sur navigateur : durée totale du chargement (arbres), lisibilité de l'écran sur téléphone
+- [x] Régulateur de fluidité du décor (niveaux, gel détecté en trois images, mémoire, sonde de génération, réglage manuel, ?arbres=0 et ?decor=N) — à valider sur navigateur : seuils (40 ms, 120 ms, 700 ms de sonde), message à l'allègement, durée du chargement
+- [ ] Lot E : voisins et diplomatie, nouvelles crises (code et épisodes écrits, tests de la diplomatie et documentation à terminer)

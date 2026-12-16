@@ -4,8 +4,8 @@ import { BUILDINGS } from '../src/game/camelot-rules'
 import type { StoryEvent } from '../src/game/camelot-story'
 
 const events: StoryEvent[] = JSON.parse(readFileSync('jeu/assets/data/evenements.json', 'utf8'))
-const KEYS = ['wood', 'stone', 'food', 'gold', 'honneur', 'piete', 'concorde', 'hope', 'discontent', 'refugees', 'flag', 'era', 'loyalty', 'fall', 'ending']
-const KNIGHTS = ['gauvain', 'lancelot', 'galaad', 'tristan', 'perceval', 'bohort']
+const KEYS = ['wood', 'stone', 'food', 'gold', 'honneur', 'piete', 'concorde', 'hope', 'discontent', 'refugees', 'flag', 'era', 'loyalty', 'fall', 'ending', 'relic', 'merlin', 'relation']
+const KNIGHTS = ['gauvain', 'lancelot', 'galaad', 'tristan', 'perceval', 'bohort', 'keu', 'yvain', 'erec', 'pellinore', 'bedivere', 'gareth']
 
 describe('données des événements', () => {
   it('chaque événement est complet et cohérent', () => {

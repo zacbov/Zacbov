@@ -11,6 +11,15 @@ import { seededRandom } from '../render/shapes.js';
 import { WeatherFx } from '../render/weatherFx.js';
 import { Ambient } from '../render/ambient.js';
 import { Battle } from '../render/battle.js';
+import { MAX_STEP, SCENE_STEPS, SKIP_GENERATION_STEP, SceneGovernor, readSavedStep, writeSavedStep } from './camelot-governor.js';
+import { feastDue, feastEvent } from './camelot-feasts.js';
+import { ModelLibrary } from '../render/modelLibrary.js';
+import { depositRock, scatterRocks, warmRocks } from '../render/rockMesh.js';
+import { ProcTrees } from '../render/procTrees.js';
+import { PROC_TREE_COUNT, planProcTrees } from './camelot-proctrees.js';
+import { assignVariants, scatterSpots } from './camelot-models.js';
+import { TOURNAMENT_COST, TOURNAMENT_REASONS, resolveTournament, tournamentBlock } from './camelot-tournament.js';
+import { mergeByMaterial } from '../render/mergeObject.js';
 import { HISTORY_KEY, recordSample, sanitizeHistory } from './camelot-stats.js';
 import { DEFAULT_VIEW, clampTarget, clampView, dragPan, pinch, rotateView, stickPan, cameraOffset, zoomView } from './camelot-camera.js';
 import { autosave, deleteSlot, listSlots, makeEnvelope, readSlot, writeSlot } from './camelot-saves.js';
@@ -21,8 +30,8 @@ import { readData } from '../engine/data.js';
 import { proceduralModel } from '../render/procedural.js';
 import { createSmoke, smokeAlpha, smokeSize, stepSmoke } from './camelot-fx.js';
 import { AVAILABLE_BUILDINGS } from './camelot-assets.js';
-import { CHAPTERS, advanceChapter, STORY_SAVE_KEY, STORY_TICK_SECONDS, applyChoice, canChoose as storyCanChoose, initialStory, pickEvent, restoreStory } from './camelot-story.js';
-import { BUILDINGS, CITY_SAVE_KEY, ECONOMY_TICK_SECONDS, GRID_HEIGHT, GRID_WIDTH, canAfford, checkPlacement, definition, initialCityState, isUnlocked, placeBuilding, population, produceResources, restoreCityState, LAWS, SEASONS, SPELLS, adoptLaw, applyCityEffects, castSpell as castSpellRule, seasonOf, upgradeRequirement, BUILD_TIME, CENTER, DEPOSITS, fortifyWalls, mendWalls, recruitSoldier, setStance, DESTINATIONS, sendExpedition as sendRule, caravanOpen, checkMove, repairBuilding, repairCost, trade as tradeRule, wearOf, depositAt, efficiency, moveBuilding, moveCost, roadDistances, MAX_LEVEL, accessCell, advanceConstruction, demolishBuilding, isComplete, levelOf, roadPath, upgradeBuilding, upgradeCost, KNIGHTS, RADIUS, countBuildings, seated as seatedRule, nextThreat, ringOf, ringUnlocked, sectorOf, terrainAt } from './camelot-rules.js';
+import { CHAPTERS, advanceChapter, wastelandLevel, STORY_SAVE_KEY, STORY_TICK_SECONDS, applyChoice, canChoose as storyCanChoose, initialStory, pickEvent, restoreStory } from './camelot-story.js';
+import { BUILDINGS, CITY_SAVE_KEY, ECONOMY_TICK_SECONDS, GRID_HEIGHT, GRID_WIDTH, canAfford, checkPlacement, definition, initialCityState, isUnlocked, placeBuilding, population, produceResources, restoreCityState, LAWS, SEASONS, SPELLS, adoptLaw, applyCityEffects, castSpell as castSpellRule, seasonOf, giveGift, REALMS, upgradeRequirement, BUILD_TIME, CENTER, DEPOSITS, fortifyWalls, mendWalls, recruitSoldier, setStance, DESTINATIONS, sendExpedition as sendRule, caravanOpen, checkMove, repairBuilding, repairCost, trade as tradeRule, wearOf, depositAt, efficiency, moveBuilding, moveCost, roadDistances, MAX_LEVEL, accessCell, advanceConstruction, demolishBuilding, isComplete, levelOf, roadPath, upgradeBuilding, upgradeCost, CRISES, KNIGHTS, RADIUS, countBuildings, seated as seatedRule, isAway, nextThreat, ringOf, ringUnlocked, sectorOf, terrainAt } from './camelot-rules.js';
 const CELL = 1.15;
 const clamp = (value, min, max)=>Math.max(min, Math.min(max, value));
 const TERRAIN_NAMES = {
@@ -154,6 +163,7 @@ export class CamelotCity {
     tilesFull = null;
     sectorLabels = [];
     wallMaterial = null;
+    fabWallMaterials = [];
     defeated = false;
     angry = false;
     season = -1;
@@ -249,21 +259,31 @@ export class CamelotCity {
         await Promise.all(tasks.map(async (task)=>{
             await task.run();
             finished += 1;
-            onProgress(finished / tasks.length, task.label);
+            onProgress(0.04 + 0.4 * (finished / tasks.length), task.label);
         }));
         try {
             this.events = await readData('evenements', 'assets/data/evenements.json');
         } catch  {
             this.events = [];
         }
+        onProgress(0.45, 'Les chroniques sont copiées…');
+        await this.preloadScenery((fraction, label)=>onProgress(0.45 + 0.4 * fraction, label));
         this.ready = true;
         this.syncMeshes();
+        onProgress(0.88, 'Le ciel se peint…');
         guard('ciel', ()=>{
             this.updateLight(0);
             this.sky?.bake(this.scene);
         });
+        await new Promise((resolve)=>setTimeout(resolve, 0));
+        onProgress(0.92, 'Les ombres et les lumières se préparent…');
         guard('compilation', ()=>this.renderer.gl?.compile(this.scene, this.camera));
         this.updateHover();
+        onProgress(0.96, 'Le soleil se lève sur Camelot…');
+        for(let frame = 0; frame < 3; frame += 1){
+            guard('échauffement', ()=>this.render(1, 0.016));
+            await new Promise((resolve)=>setTimeout(resolve, 16));
+        }
         onProgress(1, 'Les portes de la cité sont ouvertes.');
         this.bus.emit('change');
     }
@@ -299,6 +319,57 @@ export class CamelotCity {
         this.save();
         this.bus.emit('toast', choice.result, 'good');
         if (choice.effects.ending && next.story.ending) this.bus.emit('ending', next.story.ending);
+        this.bus.emit('change');
+    }
+    giftToRealm(id) {
+        if (this.state.lost || this.pendingEvent) return;
+        const result = giveGift(this.state, id);
+        if (!result.ok) {
+            this.bus.emit('toast', result.reason === 'max' ? `${REALMS[id].name} ne peut vous aimer davantage.` : 'Pas assez de deniers pour un présent digne de ce nom.', 'warn');
+            return;
+        }
+        Object.assign(this.state, {
+            resources: result.state.resources,
+            relations: result.state.relations
+        });
+        this.bus.emit('sfx', 'coin');
+        this.bus.emit('toast', `${REALMS[id].name} apprécie votre présent.`, 'good');
+        this.save();
+        this.bus.emit('change');
+    }
+    holdTournament(id) {
+        const knight = KNIGHTS.find((entry)=>entry.id === id);
+        if (!knight || this.state.lost || this.pendingEvent) return;
+        const block = tournamentBlock(this.state, id, seatedRule(this.state, id) && !isAway(this.state, id));
+        if (block) {
+            this.bus.emit('toast', TOURNAMENT_REASONS[block], 'warn');
+            return;
+        }
+        this.state.resources.gold -= TOURNAMENT_COST.gold;
+        this.state.resources.food -= TOURNAMENT_COST.food;
+        const outcome = resolveTournament(this.state, id, knight.name, Math.random);
+        const choice = {
+            label: 'Tournoi',
+            result: outcome.text,
+            effects: outcome.effects
+        };
+        const next = applyChoice({
+            id: 'tournoi',
+            volume: 'La vie de Camelot',
+            era: this.story.era,
+            title: 'Tournoi',
+            text: '',
+            choices: [
+                choice
+            ]
+        }, choice, this.state.resources, this.story);
+        this.state.resources = next.resources;
+        this.story = next.story;
+        applyCityEffects(this.state, choice.effects);
+        this.state.lastTournament = this.state.tick ?? 0;
+        this.bus.emit('sfx', outcome.result === 'blessure' ? 'warn' : 'horn');
+        this.bus.emit('toast', `${outcome.text}`, outcome.result === 'blessure' ? 'warn' : 'good');
+        this.save();
         this.bus.emit('change');
     }
     canChoose(kind) {
@@ -514,6 +585,7 @@ export class CamelotCity {
         const chapter = CHAPTERS[next.era - 1];
         this.bus.emit('toast', `Chapitre ${next.era} : ${chapter.volume}. ${chapter.goal}`, 'good');
         this.tickAutosave(0, true);
+        this.bus.emit('sfx', 'bell');
         return true;
     }
     castSpell(id) {
@@ -530,9 +602,16 @@ export class CamelotCity {
             resources: result.state.resources,
             walls: result.state.walls,
             mood: result.state.mood,
-            merlin: result.state.merlin
+            merlin: result.state.merlin,
+            next: result.state.next,
+            buildings: result.state.buildings,
+            foresight: result.state.foresight
         });
         this.bus.emit('toast', `${SPELLS[id].name} !`, 'good');
+        if (id === 'prophetie') {
+            const threat = nextThreat(this.state);
+            if (threat) this.bus.emit('toast', `Merlin voit : ${CRISES[threat.kind].toLowerCase()} dans ${Math.max(1, Math.round(threat.inTicks * 10 / 60))} min de jeu.`, 'good');
+        }
         if (this.state.merlin === 0) this.bus.emit('toast', 'Viviane referme son cercle d’air : Merlin ne reviendra pas.', 'warn');
         this.save();
         this.bus.emit('change');
@@ -562,8 +641,17 @@ export class CamelotCity {
             }
             return;
         }
+        this.state.wasteland = wastelandLevel(this.story, this.state);
         if (this.pendingEvent) return;
         const scaled = dt * this.speed;
+        if (!this.pendingEvent && this.storyClock > 2) {
+            const due = feastDue(this.state.tick ?? 0, this.state.lastFeast ?? 0);
+            if (due) {
+                this.state.lastFeast = due.tick;
+                this.pendingEvent = feastEvent(due, this.state, this.story.era);
+                this.bus.emit('event', this.pendingEvent);
+            }
+        }
         this.storyClock += scaled;
         if (this.storyClock >= STORY_TICK_SECONDS && !this.pendingEvent) {
             this.storyClock = 0;
@@ -597,6 +685,7 @@ export class CamelotCity {
                 if (kind === 'raid') guard('assaut', ()=>{
                     this.battle ??= new Battle(this.scene, new THREE.Vector3(0, 0, 0), 10.1 * CELL);
                     const seatedKnights = KNIGHTS.filter((knight)=>seatedRule(this.state, knight.id)).length;
+                    this.bus.emit('sfx', 'horn');
                     this.battle.start(planBattle({
                         seated: seatedKnights,
                         garrison: this.state.garrison,
@@ -685,7 +774,12 @@ export class CamelotCity {
         this.updateHover();
         this.bus.emit('change');
     }
+    groundMaterial = null;
+    greenGround = new THREE.Color('#718d60');
+    dryGround = new THREE.Color('#b09a5c');
     autosaveClock = 0;
+    soundClock = 0;
+    clashClock = 0;
     store() {
         try {
             return localStorage;
@@ -792,7 +886,7 @@ export class CamelotCity {
         const boardHeight = GRID_HEIGHT * CELL;
         const groundGeometry = new THREE.PlaneGeometry(boardWidth + 24, boardHeight + 24, 80, 80);
         guard('relief', ()=>this.shapeRelief(groundGeometry));
-        const ground = new THREE.Mesh(groundGeometry, applySurface(new THREE.MeshStandardMaterial({
+        const ground = new THREE.Mesh(groundGeometry, this.groundMaterial = applySurface(new THREE.MeshStandardMaterial({
             color: '#718d60',
             roughness: 1,
             vertexColors: true
@@ -916,11 +1010,17 @@ export class CamelotCity {
                         max: DEPOSITS.forest.max
                     });
                 } else if (terrain === 'rock') {
-                    const fabRock = this.fabRock(random);
-                    const rock = fabRock ?? new THREE.Mesh(new THREE.DodecahedronGeometry(0.34 + random() * 0.2), rockMaterial);
-                    rock.position.set(px, fabRock ? 0 : 0.2, pz);
-                    rock.rotation.set(fabRock ? 0 : random() * 3, random() * 3, 0);
-                    if (!fabRock) rock.castShadow = true;
+                    let own = null;
+                    try {
+                        own = depositRock(random);
+                    } catch  {
+                        own = null;
+                    }
+                    const fabRock = own ? null : this.fabRock(random);
+                    const rock = own ?? fabRock ?? new THREE.Mesh(new THREE.DodecahedronGeometry(0.34 + random() * 0.2), rockMaterial);
+                    rock.position.set(px, own || fabRock ? 0 : 0.2, pz);
+                    rock.rotation.set(own || fabRock ? 0 : random() * 3, random() * 3, 0);
+                    if (!own && !fabRock) rock.castShadow = true;
                     this.scene.add(rock);
                     this.depositMeshes.set(`${x},${z}`, {
                         object: rock,
@@ -1008,12 +1108,164 @@ export class CamelotCity {
         this.ambient = new Ambient(this.scene, this.treeObjects, anchors);
         this.weatherFx = new WeatherFx(this.scene, seededRandom(this.seed * 31 + 7), ()=>this.forcedWeather);
     }
+    scenery = null;
+    sceneryHalf = {
+        x: 0,
+        z: 0
+    };
+    library = ModelLibrary.empty();
+    procTrees = null;
+    sceneStep = (()=>{
+        try {
+            return readSavedStep(localStorage);
+        } catch  {
+            return 0;
+        }
+    })();
+    sceneManual = null;
+    governor = null;
+    applySceneStep() {
+        const level = SCENE_STEPS[Math.max(0, Math.min(MAX_STEP, this.sceneStep))];
+        const detailed = !!this.procTrees || this.library.has('tree');
+        this.scenery?.traverse((node)=>{
+            const mesh = node;
+            if (!mesh.isInstancedMesh) return;
+            const full = typeof mesh.userData.full === 'number' ? mesh.userData.full : mesh.count;
+            const kind = mesh.userData.kind;
+            if (kind === 'tree') {
+                mesh.count = Math.floor(full * level.trees);
+                mesh.visible = mesh.count > 0;
+                mesh.castShadow = level.treeShadows;
+            } else if (kind === 'rock') {
+                mesh.count = Math.floor(full * level.rocks);
+                mesh.visible = mesh.count > 0;
+            } else if (kind === 'cones') mesh.visible = !detailed || level.trees < 0.35;
+        });
+    }
+    setSceneStep(step, remember = true) {
+        this.sceneStep = Math.max(0, Math.min(MAX_STEP, Math.round(step)));
+        this.applySceneStep();
+        if (remember) {
+            try {
+                writeSavedStep(localStorage, this.sceneStep);
+            } catch  {}
+        }
+    }
+    startGovernor(seconds) {
+        this.governor = new SceneGovernor(this.sceneStep, seconds);
+        if (this.sceneManual !== null) this.governor.locked = true;
+    }
+    regulate(ms, seconds) {
+        if (!this.governor) return;
+        const result = this.governor.push(ms, seconds);
+        if (!result.changed) return;
+        this.setSceneStep(result.step);
+        const name = SCENE_STEPS[result.step].name;
+        this.bus.emit('toast', result.reason === 'marge' ? `Décor rétabli (niveau ${name}).` : `Décor allégé (niveau ${name}) pour garder la fluidité.`, result.reason === 'marge' ? 'good' : 'warn');
+    }
+    cycleSceneMode() {
+        const choices = [
+            null,
+            0,
+            2,
+            4
+        ];
+        this.sceneManual = choices[(choices.indexOf(this.sceneManual) + 1) % choices.length];
+        if (this.governor) this.governor.locked = this.sceneManual !== null;
+        if (this.sceneManual !== null) {
+            this.setSceneStep(this.sceneManual, false);
+            if (this.governor) this.governor.step = this.sceneManual;
+        }
+        return this.sceneLabel();
+    }
+    sceneLabel() {
+        return this.sceneManual === null ? `Décor : automatique (${SCENE_STEPS[this.sceneStep].name})` : `Décor : ${SCENE_STEPS[this.sceneManual].name} (fixé)`;
+    }
+    async preloadScenery(report) {
+        report(0, 'Les carriers taillent la pierre…');
+        guard('rochers', ()=>warmRocks());
+        await new Promise((resolve)=>setTimeout(resolve, 0));
+        report(0.15, 'Les forêts de Bretagne poussent…');
+        if (this.sceneStep >= SKIP_GENERATION_STEP) report(0.75, 'Machine modeste : arbres simples (le régulateur de fluidité reste actif).');
+        else {
+            try {
+                this.procTrees = await ProcTrees.create((done, total, name)=>report(0.15 + 0.6 * (done / total), `Les forêts de Bretagne poussent : ${name}`));
+            } catch  {
+                this.procTrees = null;
+            }
+            if (ProcTrees.lastReport.aborted) this.setSceneStep(MAX_STEP);
+        }
+        report(0.78, 'Les arbres venus d’ailleurs arrivent…');
+        try {
+            this.library = await ModelLibrary.load();
+        } catch  {
+            this.library = ModelLibrary.empty();
+        }
+        report(0.92, 'On plante les collines…');
+        guard('décor', ()=>this.plantScenery(this.sceneryHalf.x, this.sceneryHalf.z));
+        report(1, 'Les collines sont plantées.');
+    }
     plantScenery(halfWidth, halfHeight) {
+        this.sceneryHalf = {
+            x: halfWidth,
+            z: halfHeight
+        };
+        if (this.scenery) {
+            this.scene.remove(this.scenery);
+            this.scenery = null;
+        }
+        const group = new THREE.Group();
+        this.scenery = group;
+        this.scene.add(group);
+        const flat = 10.4 * CELL + 1.5, half = {
+            x: halfWidth,
+            z: halfHeight
+        };
+        const tag = (object, kind)=>{
+            object.traverse((node)=>{
+                const mesh = node;
+                if (mesh.isInstancedMesh) {
+                    mesh.userData.kind = kind;
+                    mesh.userData.full = mesh.count;
+                }
+            });
+            group.add(object);
+        };
+        for (const [kind, count] of [
+            [
+                'tree',
+                420
+            ],
+            [
+                'shrub',
+                220
+            ],
+            [
+                'rock',
+                70
+            ],
+            [
+                'flower',
+                260
+            ]
+        ]){
+            if (!this.library.has(kind)) continue;
+            const spots = scatterSpots(kind, flat, half, this.seed, count);
+            tag(this.library.scatter(kind, spots, assignVariants(this.library.entries(kind), spots.length, this.seed + count)), kind === 'rock' ? 'rock' : kind === 'tree' ? 'tree' : 'other');
+        }
+        if (!this.library.has('rock')) guard('rochers', ()=>tag(scatterRocks(scatterSpots('rock', flat, half, this.seed, 90), this.seed), 'rock'));
+        if (!this.library.has('tree') && this.procTrees) {
+            const spots = scatterSpots('tree', flat, half, this.seed, PROC_TREE_COUNT);
+            guard('arbres procéduraux', ()=>tag(this.procTrees.scatter(planProcTrees(spots, this.seed)), 'tree'));
+        }
         const trees = sceneryTrees(10.4 * CELL + 1.5, {
             x: halfWidth,
             z: halfHeight
         }, this.seed, 420);
-        if (!trees.length) return;
+        if (!trees.length) {
+            this.applySceneStep();
+            return;
+        }
         const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.09, 0.5, 5), new THREE.MeshStandardMaterial({
             color: '#5a4630',
             roughness: 1
@@ -1038,9 +1290,12 @@ export class CamelotCity {
         ]){
             mesh.instanceMatrix.needsUpdate = true;
             mesh.frustumCulled = false;
-            this.scene.add(mesh);
+            mesh.userData.kind = 'cones';
+            mesh.userData.full = mesh.count;
+            group.add(mesh);
         }
         if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+        this.applySceneStep();
     }
     shapeRelief(geometry) {
         const position = geometry.attributes?.position;
@@ -1062,6 +1317,26 @@ export class CamelotCity {
         this.weatherIntensity = weather ? weather.intensity : 0;
         this.ambient?.update(dt, this.clock, this.dayLight, this.weatherIntensity);
         this.battle?.update(dt, this.clock);
+        this.procTrees?.update(this.clock, 0.35 + this.weatherIntensity * 0.5);
+        this.soundClock += dt;
+        if (this.battle?.active) {
+            this.clashClock += dt;
+            if (this.clashClock >= 0.7) {
+                this.clashClock = 0;
+                this.bus.emit('sfx', 'clash');
+            }
+        }
+        if (this.soundClock >= 1) {
+            this.soundClock = 0;
+            this.groundMaterial?.color.copy(this.greenGround).lerp(this.dryGround, (this.state.wasteland ?? 0) / 100 * 0.85);
+            this.bus.emit('ambient', {
+                day: this.dayLight,
+                season: this.seasonIndex(),
+                rain: weather?.kind === 'pluie' ? weather.intensity : 0,
+                snow: weather?.kind === 'neige' ? weather.intensity : 0,
+                battle: !!this.battle?.active
+            });
+        }
         if (this.selectionMarker?.visible) this.selectionMarker.material.opacity = 0.3 + 0.14 * Math.sin(this.clock * 3.2);
         this.tickAutosave(dt);
         this.updateGate(dt);
@@ -1077,6 +1352,7 @@ export class CamelotCity {
         });
         for (const mesh of this.placedMeshes.values()){
             const frame = mesh.userData.frame;
+            if (frame) frame.visible = mesh.userData.done === false && this.tool !== 'view';
             if (frame?.visible) frame.scale.setScalar(1 + 0.02 * Math.sin(this.clock * 6 + mesh.position.x));
         }
     }
@@ -1114,6 +1390,73 @@ export class CamelotCity {
         this.gate.open += (target - this.gate.open) * (1 - Math.exp(-dt / 0.7));
         this.gate.grille.position.y = this.gate.open * this.gate.lift;
     }
+    buildFabRamparts(reach, segments, gateIndex) {
+        try {
+            const chord = 2 * reach * Math.sin(Math.PI / segments);
+            const parts = [];
+            const scale = new THREE.Matrix4().makeScale(UNITS_PER_METER, UNITS_PER_METER, UNITS_PER_METER);
+            const place = (x, z, rotation)=>new THREE.Matrix4().makeTranslation(x, 0, z).multiply(new THREE.Matrix4().makeRotationY(rotation)).multiply(scale);
+            for(let i = 0; i < segments; i += 1){
+                if (gateIndex !== null && i === gateIndex) continue;
+                const phi = i / segments * Math.PI * 2;
+                const wall = fabObject('mur_pierre', {
+                    graine: this.seed + i,
+                    largeur: chord * 1.04 / UNITS_PER_METER,
+                    hauteur: 0.9 / UNITS_PER_METER,
+                    epaisseur: 0.36 / UNITS_PER_METER,
+                    creneaux: true
+                });
+                if (!wall) return null;
+                parts.push({
+                    object: wall,
+                    matrix: place(Math.cos(phi) * reach, Math.sin(phi) * reach, -phi - Math.PI / 2)
+                });
+            }
+            for(let i = 0; i < 6; i += 1){
+                const phi = i * 60 * Math.PI / 180;
+                const tower = fabObject('tour_ronde', {
+                    graine: this.seed + 100 + i,
+                    rayon: 0.46 / UNITS_PER_METER,
+                    hauteur: 1.75 / UNITS_PER_METER
+                });
+                if (!tower) return null;
+                parts.push({
+                    object: tower,
+                    matrix: place(Math.cos(phi) * reach, Math.sin(phi) * reach, 0)
+                });
+            }
+            const meshes = mergeByMaterial(parts);
+            if (!meshes.length) return null;
+            for (const mesh of meshes){
+                const material = mesh.material.clone();
+                mesh.material = material;
+                this.fabWallMaterials.push(material);
+                this.scene.add(mesh);
+            }
+            return meshes;
+        } catch  {
+            return null;
+        }
+    }
+    seatTheTable(radius) {
+        const scale = new THREE.Matrix4().makeScale(UNITS_PER_METER * 1.3, UNITS_PER_METER * 1.3, UNITS_PER_METER * 1.3);
+        const parts = [];
+        for(let i = 0; i < 12; i += 1){
+            const stool = fabObject('tabouret', {
+                graine: this.seed + i
+            });
+            if (!stool) return;
+            const phi = i / 12 * Math.PI * 2 + Math.PI / 12, reach = radius + 0.3;
+            parts.push({
+                object: stool,
+                matrix: new THREE.Matrix4().makeTranslation(Math.cos(phi) * reach, 0, Math.sin(phi) * reach).multiply(new THREE.Matrix4().makeRotationY(-phi)).multiply(scale)
+            });
+        }
+        for (const mesh of mergeByMaterial(parts)){
+            mesh.castShadow = true;
+            this.scene.add(mesh);
+        }
+    }
     buildCircle() {
         const wallMaterial = applySurface(new THREE.MeshStandardMaterial({
             color: '#a9a499',
@@ -1130,8 +1473,9 @@ export class CamelotCity {
         }), 'wall');
         const reach = 10.3 * CELL, segments = 56;
         const hasGate = this.buildGate(reach);
+        const fabRing = this.buildFabRamparts(reach, segments, hasGate ? 14 : null);
         const segment = new THREE.BoxGeometry(2 * Math.PI * reach / segments * 1.03, 0.9, 0.34);
-        for(let i = 0; i < segments; i += 1){
+        for(let i = 0; i < segments && !fabRing; i += 1){
             if (hasGate && i === 14) continue;
             const phi = i / segments * Math.PI * 2;
             const wall = new THREE.Mesh(segment, wallMaterial);
@@ -1148,6 +1492,10 @@ export class CamelotCity {
             tower.castShadow = true;
             const cap = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.6, 10), capMaterial);
             cap.position.set(tower.position.x, 2, tower.position.z);
+            if (fabRing) {
+                tower.visible = false;
+                cap.visible = false;
+            }
             const line = new THREE.Mesh(new THREE.BoxGeometry(8.2 * CELL, 0.012, 0.045), new THREE.MeshBasicMaterial({
                 color: '#f1e3b5',
                 transparent: true,
@@ -1170,6 +1518,7 @@ export class CamelotCity {
         table.castShadow = true;
         table.receiveShadow = true;
         this.scene.add(table);
+        guard('sièges de la Table', ()=>this.seatTheTable(1.4 * CELL));
         this.addAmbience();
         this.lockRings = [
             [
@@ -1547,7 +1896,9 @@ export class CamelotCity {
             const rise = done ? 1 : 0.2 + 0.8 * ((building.progress ?? 0) / BUILD_TIME[building.kind]);
             const grow = 1 + 0.06 * (levelOf(building) - 1), base = mesh.userData.base;
             mesh.children[0].scale.set(base.x * grow, base.y * rise * grow, base.z * grow);
-            mesh.userData.frame.visible = !done;
+            if (mesh.userData.done === false && done) this.bus.emit('sfx', 'done');
+            mesh.userData.done = done;
+            mesh.userData.frame.visible = !done && this.tool !== 'view';
         }
         for (const [cellKey, deposit] of this.depositMeshes){
             const ratio = (this.state.deposits[cellKey] ?? deposit.max) / deposit.max;
@@ -1565,6 +1916,7 @@ export class CamelotCity {
         });
         this.syncVillagers();
         this.wallMaterial?.color.set(this.state.walls.hp > 60 ? '#a9a499' : this.state.walls.hp > 30 ? '#b39a86' : '#b8806a');
+        for (const material of this.fabWallMaterials)material.color.set(this.state.walls.hp > 60 ? '#ffffff' : this.state.walls.hp > 30 ? '#e8d3c4' : '#e2a98f');
         this.applySeason();
         this.refreshOverlay();
     }
@@ -1802,6 +2154,7 @@ export class CamelotCity {
             this.bus.emit('toast', describe(result.result), 'warn');
             return;
         }
+        this.bus.emit('sfx', 'build');
         const built = result.state.buildings[result.state.buildings.length - 1];
         this.state.resources = result.state.resources;
         this.state.buildings = result.state.buildings;

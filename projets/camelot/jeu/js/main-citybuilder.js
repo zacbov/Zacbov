@@ -66,6 +66,11 @@ async function boot() {
     const ui = new CamelotUI(root, city);
     ui.setLoading(0.04, 'Le conseil prépare les plans…');
     try {
+        const query = new URLSearchParams(location.search), forced = query.get('arbres') === '0' ? 4 : query.has('decor') ? Number(query.get('decor')) : null;
+        if (forced !== null && Number.isFinite(forced)) {
+            city.setSceneStep(forced, false);
+            city.sceneManual = Math.max(0, Math.min(4, Math.round(forced)));
+        }
         await city.load((fraction, label)=>ui.setLoading(fraction, label));
     } catch (error) {
         console.error(error);
@@ -76,7 +81,10 @@ async function boot() {
         return;
     }
     if (params.vue) city.debugView(params.vue);
+    if (!(params.vue || params.heure !== null || params.saison !== null || params.fps)) await ui.awaitStart();
     ui.ready();
+    city.startGovernor(performance.now() / 1000);
+    let lastFrame = performance.now();
     const meter = params.fps ? installMeter(renderer, ()=>level) : null;
     const dynamic = new DynamicResolution(performance.now() / 1000);
     const loop = new GameLoop({
@@ -85,6 +93,9 @@ async function boot() {
         render: (alpha, frameSeconds)=>{
             guard('rendu', ()=>city.render(alpha, frameSeconds));
             meter?.(frameSeconds * 1000);
+            const nowMs = performance.now(), realMs = nowMs - lastFrame;
+            lastFrame = nowMs;
+            if (!loop.paused) guard('régulateur', ()=>city.regulate(realMs, nowMs / 1000));
             if (!params.dynamicResolution || loop.paused) return;
             const result = dynamic.push(frameSeconds * 1000, performance.now() / 1000);
             if (result.scale !== renderer.scale) renderer.setRenderScale(result.scale);
@@ -99,6 +110,7 @@ async function boot() {
     loop.start();
     document.addEventListener('visibilitychange', ()=>{
         loop.paused = document.hidden;
+        lastFrame = performance.now();
     });
     window.addEventListener('pagehide', ()=>{
         loop.stop();

@@ -7,7 +7,7 @@ export const STORY_TICK_SECONDS = 36
 export type Gauges = { honneur: number; piete: number; concorde: number }
 export type StoryState = { era: number; gauges: Gauges; flags: string[]; seen: string[]; ending?: string }
 /** `flag` accepte plusieurs drapeaux séparés par des virgules ; `ending: 'auto'` déclenche la fin du jeu. */
-export type Effects = Partial<Resources & Gauges> & { flag?: string; era?: number; loyalty?: Partial<Record<KnightId, number>>; fall?: KnightId; hope?: number; discontent?: number; refugees?: number; ending?: string }
+export type Effects = Partial<Resources & Gauges> & { flag?: string; era?: number; loyalty?: Partial<Record<KnightId, number>>; fall?: KnightId; hope?: number; discontent?: number; refugees?: number; relic?: string; merlin?: number; relation?: Record<string, number>; ending?: string }
 export type StoryChoice = { label: string; result: string; effects: Effects }
 export type StoryEvent = {
   id: string; volume: string; era: number; title: string; text: string
@@ -35,6 +35,17 @@ export const CHAPTERS = [
 export const CHAPTER_MIN_TICK: Readonly<Record<number, number>> = { 2: 50, 3: 180, 4: 320, 5: 450 }
 export const ENDING_MIN_TICK = 540
 export const CYCLE_SECONDS = 10
+
+/**
+ * Terre gaste (0 à 100) : à partir du chapitre 4, la blessure du Roi Pêcheur dessèche le pays et les terres cultivées rendent jusqu'à moitié moins.
+ * Elle croît pendant vingt minutes de jeu, chaque épisode qui soulage le royaume (drapeaux « soulage-… ») la réduit de 20 points, et la fin de la Queste la guérit.
+ */
+export function wastelandLevel(story: StoryState, city: CityState): number {
+  if (story.era < 4 || story.flags.includes('queste-achevee')) return 0
+  const growth = Math.max(0.15, Math.min(1, ((city.tick ?? 0) - (CHAPTER_MIN_TICK[4] ?? 0)) / 120))
+  const relief = story.flags.filter(flag => flag.startsWith('soulage-')).length
+  return Math.round(Math.max(0, Math.min(1, growth - 0.2 * relief)) * 100)
+}
 
 export type Objective = { label: string; done: boolean; note?: string }
 

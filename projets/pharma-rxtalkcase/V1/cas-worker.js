@@ -99,57 +99,64 @@ const LIVE_OUTILS = [{ functionDeclarations: [
   { name: 'exprimer_emotion', description: "Ton état du moment, pour l'avatar 3D. Appelle-la quand ton état change.", parameters: { type: 'OBJECT', properties: { etat: { type: 'STRING', enum: ['neutre', 'douleur', 'anxieux', 'peur', 'tristesse', 'fatigue', 'gene', 'doute', 'surprise', 'colere', 'joie', 'presse'] } }, required: ['etat'] } },
   { name: 'montrer_zone', description: "Tu montres de la main l'endroit où tu as mal.", parameters: { type: 'OBJECT', properties: { partie: { type: 'STRING', enum: ['front', 'gorge', 'poitrine', 'ventre', 'epaule', 'bras', 'reins', 'cuisse'] }, cote: { type: 'STRING', enum: ['gauche', 'droite'] } }, required: ['partie'] } },
 ] }];
-const LIVE_VOIX = "\n\nTU PARLES À VOIX HAUTE (conversation orale en temps réel) :\n- Phrases courtes et naturelles, comme à l'oral ; hésitations permises. Ni liste, ni astérisque, ni didascalie, ni balise entre crochets : tout ce que tu écris est prononcé.\n- N'écris et ne prononce jamais de balise entre crochets (pas de [DOC:…], [EMO:…], [ZONE:…]). Pour tendre un document, montrer ton état ou l'endroit où tu as mal, appelle les fonctions tendre_document, exprimer_emotion et montrer_zone : elles sont silencieuses.\n- Ne répète jamais une phrase que tu viens de dire. Si tu entends ta propre voix ou un écho, ignore-le et attends que le pharmacien parle.\n- Si tu n'as pas compris ce que dit le pharmacien (bruit, phrase coupée), demande-lui de répéter.\n- Les messages écrits entre parenthèses viennent de la simulation (gestes du pharmacien, changement de situation, demande d'indice) : ne les lis pas, réagis-y.";
+const LIVE_VOIX = "\n\nTU PARLES À VOIX HAUTE (conversation orale en temps réel) :\n- Phrases courtes et naturelles, comme à l'oral ; hésitations permises. Ni liste, ni astérisque, ni didascalie, ni balise entre crochets : tout ce que tu écris est prononcé.\n- Les balises [DOC:…], [EMO:…] et [ZONE:…] des règles ci-dessus sont remplacées par les fonctions tendre_document, exprimer_emotion et montrer_zone : appelle-les au lieu d'écrire une balise.\n- Si tu n'as pas compris ce que dit le pharmacien (bruit, phrase coupée), demande-lui de répéter.\n- Les messages écrits entre parenthèses viennent de la simulation (gestes du pharmacien, changement de situation, demande d'indice) : ne les lis pas, réagis-y.";
 function liveSysteme(st) {
   const c = st.cas || {}, hist = Array.isArray(st.hist) ? st.hist.slice(-40) : [];
   const conv = hist.filter((m, i) => i > 0 && m && m.content).map((m) => (m.role === 'assistant' ? 'Toi : ' : 'Pharmacien : ') + cut(untag(m.content), 1500)).join('\n');
-  /* À l'oral, pas de balises : sans les règles de l'avatar, et la consigne [DOC:…] remplacée par la fonction tendre_document
-     (avec les balises, le modèle Live les prononçait et les écrivait dans la transcription). */
-  const base = PATIENT(cut(c.enonce, 12000), 0, Array.isArray(c.docs) ? c.docs.slice(0, 12).map((d) => cut(d, 60)) : [], st.profil, st.pop, c.fiche, false)
-    .replace(/Quand tu en tends un, termine ta phrase par la balise \[DOC:[^\n]*?n'ajoute jamais de balise\./, "Quand tu en tends un, appelle la fonction tendre_document avec son nom exact, seulement s'il te l'a demandé explicitement.");
-  return base + LIVE_VOIX
+  return PATIENT(cut(c.enonce, 12000), 0, Array.isArray(c.docs) ? c.docs.slice(0, 12).map((d) => cut(d, 60)) : [], st.profil, st.pop, c.fiche, true) + LIVE_VOIX
     + (conv ? "\n\nCONVERSATION DÉJÀ TENUE (la liaison a été rétablie : continue naturellement, sans te présenter à nouveau ni répéter ta plainte ; attends que le pharmacien parle) :\n" + conv : '');
 }
-/* Deux formes de « setup » essayées dans l'ordre pour chaque modèle (les modèles Live n'acceptent pas tous les mêmes champs) :
-   complet = français imposé, fonctions de l'avatar, compression du contexte ; simple = voix et transcriptions (forme de l'outil Live de Tice, qui marche). Réflexion : obligatoire pour les modèles « extended-thinking » (thinkingLevel), jamais ailleurs
-   (gemini-4-live en réflexion exige des fonctions NON_BLOCKING : on garde son mode rapide). */
-const LIVE_FORMES = ['complet', 'simple'];
-function liveSetup(modele, st, forme) {
-  const voix = st.voix || (st.sexe === 'Femme' ? 'Kore' : 'Charon'), sys = { parts: [{ text: liveSysteme(st) }] };
-  const reflexion = /thinking/.test(modele) ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {};
-  const gen = { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voix } } }, ...reflexion };
-  if (forme === 'complet') gen.speechConfig.languageCode = 'fr-FR';
-  const setup = { model: 'models/' + modele, generationConfig: gen, systemInstruction: sys, inputAudioTranscription: {}, outputAudioTranscription: {} };
-  if (forme === 'complet') { setup.tools = LIVE_OUTILS; setup.contextWindowCompression = { slidingWindow: {} }; }
-  return setup;
+async function liveOuvrir(env, modele, st, complet) {
+  const key = API.google.keys.map((k) => env[k]).find(Boolean); if (!key) throw new Error('pas de clé');
+  const r = await fetch((env.LIVE_URL || LIVE_URL) + key, { headers: { Upgrade: 'websocket' } });   // LIVE_URL : pour les essais (serveur factice)
+  const up = r.webSocket; if (!up) throw new Error('refus ' + r.status);
+  up.accept();
+  const gen = { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: st.voix || (st.sexe === 'Femme' ? 'Kore' : 'Charon') } } } };
+  if (complet) { gen.speechConfig.languageCode = 'fr-FR'; if (/gemini-4/.test(modele)) gen.thinkingConfig = { thinkingLevel: 'LOW' }; }
+  const setup = { model: 'models/' + modele, generationConfig: gen, systemInstruction: { parts: [{ text: liveSysteme(st) }] }, inputAudioTranscription: {}, outputAudioTranscription: {} };
+  if (complet) { setup.tools = LIVE_OUTILS; setup.contextWindowCompression = { slidingWindow: {} }; }
+  return await new Promise((ok, ko) => {
+    const tm = setTimeout(() => { fin(); try { up.close(1000); } catch {} ko(new Error('pas de réponse en 8 s')); }, 8000);
+    const fin = () => { clearTimeout(tm); up.removeEventListener('message', msg); up.removeEventListener('close', ferme); up.removeEventListener('error', err); };
+    const msg = (e) => { const t = typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data); fin();
+      if (/"setupComplete"/.test(t)) ok(up); else { try { up.close(1000); } catch {} ko(new Error('réponse inattendue : ' + t.slice(0, 120))); } };
+    const ferme = (e) => { fin(); ko(new Error('fermé ' + e.code + ' ' + String(e.reason || '').slice(0, 140))); };
+    const err = () => { fin(); ko(new Error('erreur réseau')); };
+    up.addEventListener('message', msg); up.addEventListener('close', ferme); up.addEventListener('error', err);
+    up.send(JSON.stringify({ setup }));
+  });
 }
-/* Relais externe (routeur IA de Tice, /proxy/gemini-live, transparent) : la page demande ici les messages « setup » de la cascade
-   (mode 'live_setup', même mot de passe que les autres appels), puis les essaie elle-même sur le relais. */
-const liveChaine = (env) => (env.LIVE_MODELS ? env.LIVE_MODELS.split(',').map((x) => x.trim()).filter(Boolean) : LIVE_CHAIN);
-function liveSetups(b, env) {
-  if (!b.cas || !b.cas.enonce) return json({ error: 'Cas manquant' }, 400);
-  return json({ setups: liveChaine(env).flatMap((m) => LIVE_FORMES.map((forme) => ({ modele: m, forme, complet: forme === 'complet', setup: liveSetup(m, b, forme) }))) });
-}
-/* Route /live : simple tuyau vers Google (comme le relais /proxy/gemini-live du routeur IA, qui marche) — la page envoie elle-même
-   le setup reçu par 'live_setup' et essaie la cascade. Mot de passe des cas dans l'adresse (?secret=…), les WebSocket du navigateur
-   ne pouvant pas porter d'en-tête. */
-async function live(request, env) {
-  const u = new URL(request.url), secret = u.searchParams.get('secret') || request.headers.get('X-App-Secret');
-  if (!env.APP_SECRET || secret !== env.APP_SECRET) return json({ error: 'Mot de passe invalide' }, 401);
-  const key = API.google.keys.map((k) => env[k]).find(Boolean); if (!key) return json({ error: 'GEMINI_KEY manquante' }, 500);
-  const r = await fetch((env.LIVE_URL || LIVE_URL) + encodeURIComponent(key), { headers: { Upgrade: 'websocket' } });   // LIVE_URL : pour les essais
-  const up = r.webSocket;
-  if (!up) return json({ error: 'Connexion Google Live refusée', status: r.status, details: (await r.text().catch(() => '')).slice(0, 300) }, 502);
-  const [client, server] = Object.values(new WebSocketPair());
-  server.accept(); up.accept();
-  const fermer = (ws, code, raison) => { try { ws.close(code === 1000 || (code >= 3000 && code <= 4999) ? code : 1000, String(raison || '').slice(0, 120)); } catch (e) {} };
-  // codes de Google (1007, 1008, 1011…) non transmissibles tels quels : on les met dans la raison
-  server.addEventListener('message', (e) => { try { up.send(e.data); } catch (er) {} });
-  up.addEventListener('message', (e) => { try { server.send(e.data); } catch (er) {} });
-  server.addEventListener('close', (e) => fermer(up, e.code, e.reason));
-  up.addEventListener('close', (e) => fermer(server, e.code, (e.code !== 1000 ? e.code + ' ' : '') + (e.reason || '')));
-  server.addEventListener('error', () => fermer(up, 1011, 'erreur page'));
-  up.addEventListener('error', () => fermer(server, 1011, 'erreur Google'));
+function live(request, env) {
+  const [client, server] = Object.values(new WebSocketPair()); server.accept();
+  let up = null, demarre = false; const attente = [];
+  const envoi = (o) => { try { server.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch {} };
+  const fermer = (code, raison) => { try { server.close(code, raison); } catch {} try { up && up.close(1000); } catch {} };
+  server.addEventListener('message', async (e) => {
+    const t = typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data);
+    if (up) { try { up.send(t); } catch {} return; }
+    if (demarre) { if (attente.length < 50) attente.push(t); return; }   // audio arrivé pendant l'ouverture de la session
+    let st; try { st = JSON.parse(t).start; } catch {}
+    if (!st) return fermer(1008, 'start attendu');
+    if (!env.APP_SECRET || st.secret !== env.APP_SECRET) { envoi({ erreur: 'Mot de passe invalide' }); return fermer(1008, 'secret'); }
+    if (!st.cas || !st.cas.enonce) { envoi({ erreur: 'Cas manquant' }); return fermer(1008, 'cas'); }
+    demarre = true;
+    const chaine = env.LIVE_MODELS ? env.LIVE_MODELS.split(',').map((x) => x.trim()).filter(Boolean) : LIVE_CHAIN, essais = [], t0 = Date.now();
+    for (const m of chaine) {
+      for (const complet of [true, false]) {          // 2e essai du même modèle sans options facultatives (langue, réflexion, fonctions)
+        try { up = await liveOuvrir(env, m, st, complet); essais.push(`${m}${complet ? '' : ' (simple)'} : ok en ${Date.now() - t0} ms`); break; }
+        catch (err) { essais.push(`${m}${complet ? '' : ' (simple)'} : ${err.message}`); }
+      }
+      if (up) {
+        envoi({ relais: { modele: m, essais } });
+        up.addEventListener('message', (ev) => envoi(typeof ev.data === 'string' ? ev.data : new TextDecoder().decode(ev.data)));
+        up.addEventListener('close', (ev) => { envoi({ fin: { code: ev.code, raison: String(ev.reason || '').slice(0, 200) } }); try { server.close(1000, 'fin'); } catch {} });
+        for (const a of attente.splice(0)) try { up.send(a); } catch {}
+        return;
+      }
+    }
+    envoi({ erreur: 'Aucun modèle Live disponible', essais }); fermer(1011, 'aucun modele');
+  });
+  server.addEventListener('close', () => { try { up && up.close(1000); } catch {} });
   return new Response(null, { status: 101, webSocket: client });
 }
 
@@ -214,7 +221,6 @@ export default {
 
     let b;
     try { b = await request.json(); } catch { return json({ error: 'JSON invalide' }, 400); }
-    if (b.mode === 'live_setup') return liveSetups(b, env);
     if (b.mode === 'rcp') return typeof caches === 'undefined' || !caches.default ? json({ error: 'RCP et notice indisponibles hors ligne' }, 503) : rcp(b, env);
     const cas = b.cas || {}; cas.pop = b.pop;
     const hist = (Array.isArray(b.messages) ? b.messages : []).slice(-40)

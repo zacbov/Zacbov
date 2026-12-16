@@ -13,7 +13,16 @@ Principe
 - Un nouveau clic sur « Live » repasse en mode écrit, sans perdre la conversation.
 - Si aucun modèle Live ne répond, la page le signale et continue en mode écrit.
 
-Côté worker (cas-worker.js, à redéployer)
+Relais utilisé
+- Par défaut : votre routeur IA (https://routeur-ia-proxy.zacharybov.workers.dev/proxy/gemini-live, v4.3), avec son mot de passe
+  (APP_SECRET du routeur). La page le demande une fois au premier lancement du Live et le garde sur le poste (localStorage « liveMdp »).
+  S'il est refusé, il est oublié et redemandé la fois suivante.
+  Le routeur relaie tel quel : c'est la page qui envoie la configuration et essaie la cascade.
+  Elle demande cette configuration (consignes du patient) au worker des cas (mode « live_setup », mot de passe habituel des cas).
+- Autre possibilité : la route /live du worker des cas, sans autre mot de passe que celui des cas
+  (LIVE_RELAIS = '' dans index.html, ou ?relais=cas dans l'adresse).
+
+Côté worker des cas (cas-worker.js, à redéployer dans les deux cas)
 - Nouvelle route WebSocket /live sur le même worker. La clé GEMINI_KEY reste dans le worker.
   Le mot de passe APP_SECRET est vérifié au premier message.
 - Cascade des modèles, du plus fiable au plus léger : gemini-4-live, gemini-3.8-live-extended-thinking, gemini-3.8-live.

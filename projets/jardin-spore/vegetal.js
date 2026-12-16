@@ -1,4 +1,5 @@
 import { PJM, PJ_IDS } from './plantes-json.js';
+import { DETAIL } from './detail.js';
 import * as THREE from 'three/webgpu';
 import { vertexColor, positionLocal, time, vec3, sin, cos, float } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -45,7 +46,7 @@ const axis=(H,lean,az,w,n=10)=>{const pts=[];for(let i=0;i<=n;i++){const t=i/n;p
 const PHI=2.399963,pCord=u=>Math.pow(Math.sin(Math.PI*Math.pow(u,.55)),.7),pLanc=u=>Math.pow(Math.sin(Math.PI*Math.pow(u,.9)),1.1);
 // feuille pennée : rachis + paires de folioles produites par `mk`
 function pinnate(bag,x,y,z,az,el,L,n,dr,mk,c0='#4a7a35',c1='#3a6a2c'){const ca=Math.cos(el),f=u=>[x+Math.sin(az)*ca*L*u,y+Math.sin(el)*L*u-dr*L*u*u,z+Math.cos(az)*ca*L*u],p=[];for(let i=0;i<=5;i++)p.push(f(i/5));
-  stem(bag,curveOf(p),.0022*(1+L*4),.0006,c0,c1,{sides:4,n:10});for(let k=1;k<=n;k++){const u=.14+.76*k/n,q=f(u),s=.45+.55*Math.sin(Math.PI*Math.min(1,u*.9));for(const sg of [-1,1])mk(q[0],q[1],q[2],az+sg*1.05,el-.08,s)}const e=f(1);mk(e[0],e[1],e[2],az,el-dr*1.2,.85)}
+  stem(bag,curveOf(p),.0022*(1+L*4),.0006,c0,c1,{sides:L<.06?3:4,n:L<.02?3:L<.06?5:10});for(let k=1;k<=n;k++){const u=.14+.76*k/n,q=f(u),s=.45+.55*Math.sin(Math.PI*Math.min(1,u*.9));for(const sg of [-1,1])mk(q[0],q[1],q[2],az+sg*1.05,el-.08,s)}const e=f(1);mk(e[0],e[1],e[2],az,el-dr*1.2,.85)}
 // petit cône (filament, soie) avec dégradé
 const coneG=(r,h,c0,c1)=>{const g=new THREE.ConeGeometry(r,h,3,1);g.translate(0,h/2,0);const a=rgb(c0),b=rgb(c1);return finish(colorize(g,(x,y)=>mix3(a,b,clamp(y/h,0,1))))};
 const dome=(r,h,c0,c1,seed)=>{const a=rgb(c0),b=rgb(c1);return lathe([[.0003,h],[r*.5,h*.97],[r*.85,h*.7],[r,h*.25],[r*1.02,0]],10,info=>{const m=.85+.3*noise3(info.x*400+seed,info.y*400,info.z*400),c=mix3(a,b,clamp(info.r/r,0,1));return[c[0]*m,c[1]*m,c[2]*m]},info=>.0004*(noise3(info.x*500,info.y*500,info.z*500)-.5))};
@@ -349,7 +350,7 @@ function species(id,rnd,bag){const R=(a,b)=>a+(b-a)*rnd();
     for(let i=0;i<3;i++){const p=cv.getPointAt(.18+.2*i);for(const sg of [0,Math.PI])pinnate(bag,p.x,p.y,p.z,i*1.1+sg,.45,.16*(1-.2*i),4,.3,fe,'#6a8a50','#5a7a45')}
     umbel(cv.getPointAt(1),12,.08,.035,8,'#f0c4d2','#fff0f4')}
   // ---- sixième série : plantes de Plantes.json, par archétypes paramétrés (plantes-json.js : h, lc, fc, lt, ls, s…)
-  const PJA=PJM[id];
+  const PJA=DETAIL[id]?null:PJM[id];   // une plante qui a un modèle détaillé (detail.js) remplace son archétype
   if(PJA){const h=PJA.h,[l0,l1]=PJA.lc,[f0,f1]=PJA.fc||['#e8e8e0','#ffffff'],ls=PJA.ls||.08,q=clamp(h/.6,.5,1.8),s=PJA.s,fs=PJA.fs,lt=PJA.lt||'ov';
     const SHP={ov:pOv,la:pLanc,li:pLin,co:pCord},RAT={ov:.55,la:.28,li:.1,co:.85,lobe:.9,holly:.45};
     const fe=(x,y,z,az,el,sc)=>leafAt(sheet({L:ls*.3*sc,W:ls*.07*sc,pf:pLanc,nu:4,nv:2,fold:.3,droop:.2,tooth:.3,nt:5,nl:3,c0:l0,c1:l1,cv:'#b8d898',cu:l1,seed:rnd()*9}),x,y,z,az,el,0,1);
@@ -459,6 +460,8 @@ function species(id,rnd,bag){const R=(a,b)=>a+(b-a)*rnd();
         else if(s==='cup')for(let j=0;j<3;j++){const p=cv.getPointAt(.78+.11*j),a=j*2.1;pl(p.x+Math.sin(a)*.02,p.y,p.z+Math.cos(a)*.02,a,.02,5,.55);tuft(p.x+Math.sin(a)*.02,p.y+.003,p.z+Math.cos(a)*.02,10,'#e8c010','#f8e460',.008,.8,.0004)}
         else if(s==='bract')for(let j=0;j<6;j++){const p=cv.getPointAt(.7+.3*j/5),a=j*PHI;for(const sg of [0,Math.PI])leafAt(sheet({L:.03,W:.022,pf:pOv,nu:5,nv:4,fold:.2,droop:.2,c0:f0,c1:f1,cv:f1,cu:f1,nl:2,seed:rnd()*9}),p.x,p.y,p.z,a+sg,.7,0,1);bag.petal.push(at(dome(.004,.004,'#d8c820','#f0e060',rnd()*9),p.x+Math.sin(a)*.004,p.y+.006,p.z+Math.cos(a)*.004))}
         else if(s==='cone'){bag.petal.push(at(lathe([[.0005,0],[.012,.006],[.014,.03],[.008,.05],[.0005,.058]],8,info=>{const m=.8+.4*noise3(info.x*400,info.y*400,info.z*400),c2=mix3(rgb(f0),rgb('#a83028'),clamp(info.y*14,0,1));return[c2[0]*m,c2[1]*m,c2[2]*m]}),top.x,top.y-.02,top.z))}}}}
+  // ---- niveau de détail 2 : modèles propres à une espèce (detail.js)
+  if(DETAIL[id])DETAIL[id]({bag,R,PHI,TAU,rnd,leafAt,petalAt,stem,curveOf,axis,sheet,palmate,put,lathe,rgb,mix3,noise3,clamp,at,berry,dome,petiole,tuft,pinnate,pOv,pOvate,pCord,pLanc,pLin,pPet,pKid});
 }
 
 export async function createHerbs(night,sssNode,own,tick){
@@ -469,5 +472,5 @@ export async function createHerbs(night,sssNode,own,tick){
   const make=(id,seed)=>{const bag={leaf:[],stem:[],petal:[]};species(id,mulberry32(seed),bag);const g=new THREE.Group();
     for(const [k,m] of [['leaf',leafM],['stem',stemM],['petal',petalM]])if(bag[k].length)g.add(new THREE.Mesh(mergeGeometries(bag[k]),m));return g};
   const ids=['achillee','napel','lycoctonum','actee','thym','romarin','florence','dalmatie','pelargonium','viperine','rhubarbe','scille','aloes','marrube','rhodiole','sanguinaire','hydraste','piment','crotalaire','astragale','gelsemium','kalmia','noisetier','manioc','mimosa','hordeum','arabette','paturin','mercuriale','heliotrope','tribule','lycopode','lichen','schisandra','vanille','digitale','lavande','coquelicot','bleuet','tournesol','angelique','fenouil','prele','fougere','bourrache','echinacee','molene','pissenlit','chardon','roseau','saule','nenuphar','massette','camomille','menthe','sauge','ortie','plantain','millepertuis','souci','belladone','consoude','valeriane',...PJ_IDS],out={};
-  for(let i=0;i<ids.length;i++){const id=ids[i];out[id]=PJM[id]?[make(id,100+id.length*13)]:[make(id,100+id.length*13),make(id,900+id.length*29)];if(tick)await tick(id,i+1,ids.length)}
+  for(let i=0;i<ids.length;i++){const id=ids[i];out[id]=PJM[id]&&!DETAIL[id]?[make(id,100+id.length*13)]:[make(id,100+id.length*13),make(id,900+id.length*29)];if(tick)await tick(id,i+1,ids.length)}
   return out}

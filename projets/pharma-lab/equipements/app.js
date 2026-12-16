@@ -26,7 +26,7 @@ function scene() {
 }
 const vers = (p, t, d = 0.9) => { const c = v.camera, o = v.controls, p0 = c.position.clone(), t0 = o.target.clone(); return R.tween(d, (e) => { const k = e * e * (3 - 2 * e); c.position.lerpVectors(p0, p, k); o.target.lerpVectors(t0, t, k); }); };
 const monde = (p) => G.localToWorld(V3(...p));
-function vueGenerale() { const c = V3(...A.cible); const d = A.dist; const p = A.vueHaut ? c.clone().add(V3(0.02, d * 0.85, d * 0.45)) : c.clone().add(V3(d * 0.25, d * 0.35, d)); return vers(p, c); }
+function vueGenerale() { if (!A || !A.cible) return Promise.resolve(); const c = V3(...A.cible); const d = A.dist; const p = A.vueHaut ? c.clone().add(V3(0.02, d * 0.85, d * 0.45)) : c.clone().add(V3(d * 0.25, d * 0.35, d)); return vers(p, c); }
 
 /* ---------- repères ---------- */
 function creerPins() {
@@ -57,8 +57,9 @@ async function ouvrir(id) {
   $$('#parties li').forEach((li) => li.onclick = () => choisir(+li.dataset.i));
   $('#fiche').innerHTML = '<p class="petit">Cliquez un repère numéroté dans la scène ou une partie de la liste.</p>';
   $('#etapesAnim').innerHTML = A.etapes.map((t, i) => `<li>${t}</li>`).join('');
-  if (G) { v.scene.remove(G); G = null; } $('#chargement').hidden = false;
-  const g = A.proc ? PROCS[A.proc]() : (await charger(A.fichier)).scene.clone(true); if (A.scen && A.up === 'z') g.rotation.x = -Math.PI / 2; g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone(); if (!o.material.transparent) o.material.side = THREE.DoubleSide; } });   // faces simples ou normales inversées des OBJ convertis : sinon l'appareil paraît creux
+  if (G) { v.scene.remove(G); G = null; } const ch = $('#chargement'); ch.dataset.html ??= ch.innerHTML; ch.innerHTML = ch.dataset.html; ch.hidden = false;
+  let g; try { g = A.proc ? PROCS[A.proc]() : (await charger(A.fichier)).scene.clone(true); }
+  catch (e) { console.warn(e); A.cible = null; const c = $('#chargement'); c.hidden = false; c.textContent = `Modèle 3D introuvable sur le serveur : ${A.fichier}. Vérifiez que le dossier labo/modeles/industrie/ a bien été déposé.`; return; } if (A.scen && A.up === 'z') g.rotation.x = -Math.PI / 2; g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone(); if (!o.material.transparent) o.material.side = THREE.DoubleSide; } });   // faces simples ou normales inversées des OBJ convertis : sinon l'appareil paraît creux
   G = new THREE.Group(); G.add(g); G.rotation.y = A.rotY || 0; G.userData.modele = g; v.scene.add(G); G.updateMatrixWorld(true);
   if (A.scen) preparerInd();
   ACCESSOIRES[A.anim] && ACCESSOIRES[A.anim](G);
@@ -244,7 +245,7 @@ const ACCESSOIRES = {
 
 /* animations : chaque étape met en évidence sa ligne */
 async function jouer() {
-  if (!A) return; const id = ++anim; const ok = () => id === anim; halo.visible = false; $('#pins').classList.add('cache');
+  if (!A || !G) return; const id = ++anim; const ok = () => id === anim; halo.visible = false; $('#pins').classList.add('cache');
   const lis = $$('#etapesAnim li'); const etape = async (i, f) => { if (!ok()) throw 0; lis.forEach((l, k) => l.classList.toggle('courant', k === i)); $('#legende').hidden = false; $('#legende').textContent = `${i + 1}. ${A.etapes[i]}`; await f(); await R.attendre(0.5); };
   $('#jouer').disabled = true;
   try { await vueGenerale();
@@ -336,6 +337,7 @@ function accueilExo() {
   $('#exercer').onclick = lancerExo;
 }
 function lancerExo() {
+  if (!G) return;
   arreterExo(); anim++; halo.visible = false; $('#legende').hidden = true; $('#pins').classList.add('cache'); $('#jouer').disabled = true;
   exo = creerExercice(A.id, { THREE, G, v, R, hote: $('#exo'),
     cadrer: (c, d, o = [0.12, 0.55, 0.85]) => { const w = monde(c); return vers(w.clone().add(V3(d * o[0], d * o[1], d * o[2])), w, 0.9); },

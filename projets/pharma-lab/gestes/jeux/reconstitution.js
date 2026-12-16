@@ -4,7 +4,7 @@
    Repères : RCP / notice Clamoxyl 250 mg/5 mL, poudre pour suspension buvable (reconstitution ; 14 jours à 25 °C maximum). */
 import { cadre, attendre, clamp } from './base.js';
 import { kit3d, THREE, V3 } from './kit3d.js';
-import { flaconBuvable, cuillereMesure } from './instruments3d.js';
+import { flaconBuvable, cuillereMesure, desserte, carafe } from './instruments3d.js';
 
 export async function jouer(hote, o = {}) {
   const DOSE = o.dose || 375, ML = DOSE / 50;
@@ -12,15 +12,12 @@ export async function jouer(hote, o = {}) {
     etapes: ["Vérifier l'opercule", 'Décoller la poudre', "Eau un peu sous le trait", 'Agiter, laisser retomber la mousse', 'Compléter au trait', 'Agiter', 'Étiqueter', 'Expliquer la dose'],
     sources: ['RCP et notice Clamoxyl 250 mg/5 mL, poudre pour suspension buvable (reconstitution, conservation après reconstitution)'] });
   const K = await kit3d(J);
-  const Y = 0.9, pail = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.6), new THREE.MeshStandardMaterial({ color: 0xd9d2c3, roughness: 0.6 })); pail.position.set(0, Y - 0.02, 0); K.add(pail);
+  const DES = desserte(K, { x: 0.02, z: 0, y: 0.86, l: 0.56, p: 0.38 }), Y = DES.userData.y;   /* desserte du préparatoire */
   const fl = flaconBuvable(); fl.position.set(0, Y, 0); K.add(fl); const U = fl.userData;
-  /* carafe d'eau */
-  const car = new THREE.Group(); const prof = [[0, 0], [0.028, 0], [0.029, 0.08], [0.024, 0.088]].map(([x, y]) => new THREE.Vector2(x, y));
-  car.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 32), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false })));
-  const eauC = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.05, 24), new THREE.MeshStandardMaterial({ color: 0xcfe6f5, transparent: true, opacity: 0.5 })); eauC.position.y = 0.026; car.add(eauC);
-  const bec = new THREE.Group(); bec.position.set(-0.024, 0.088, 0); car.add(bec);
-  car.position.set(0.12, Y, 0.02); K.add(car);
-  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 1, 8), new THREE.MeshStandardMaterial({ color: 0xcfe6f5, transparent: true, opacity: 0.7 })); jet.visible = false; K.add(jet);
+  /* carafe d'eau (verre, anse, bec) */
+  const car = carafe({ h: 0.13, r: 0.034 }); const bec = car.userData.bec; car.position.set(0.15, Y, 0.02); K.add(car);
+  { const bt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 0.035), new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.6 })); bt.position.set(-0.13, Y + 0.055, -0.08); bt.rotation.y = 0.3; K.add(bt); }   /* boîte du médicament */
+  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0016, 1, 10), new THREE.MeshPhysicalMaterial({ color: 0xd6ecf8, roughness: 0.02, transparent: true, opacity: 0.6, clearcoat: 1, depthWrite: false })); jet.visible = false; K.add(jet);
   Object.assign(K.o, { fl, car });
   let v = 13, yeux = false; U.niveau(v);
   const HAUT = { p: V3(0.08, Y + 0.36, 0.3), l: V3(0.04, Y + 0.05, 0) }, YEUX = { p: V3(0.05, Y + U.yDe(60), 0.46), l: V3(0.04, Y + U.yDe(60), 0) };
@@ -39,10 +36,10 @@ export async function jouer(hote, o = {}) {
   Bo.oeil.onclick = vue;
   /* verser : maintenir la carafe ; débit en mL/s ; renvoie la fonction d'arrêt */
   const verser = (debit) => K.cible(car, () => { const t0 = performance.now(); let on = true, last = t0;
-    const f = () => { if (!on) return; const now = performance.now(), t = now - t0, k = Math.min(1, t / 400); car.rotation.z = k * 1.7; car.position.x = 0.12 - k * 0.029; car.position.y = Y + k * 0.14; car.position.z = 0.02 - k * 0.02;
+    const f = () => { if (!on) return; const now = performance.now(), t = now - t0, k = Math.min(1, t / 400); car.rotation.z = k * 1.45; car.position.x = 0.15 - k * 0.02; car.position.y = Y + k * 0.11; car.position.z = 0.02 - k * 0.02;
       const b = bec.getWorldPosition(V3(0, 0, 0)), h = Y + U.yDe(v); jet.visible = t > 350; jet.position.set(b.x, (b.y + h) / 2, b.z); jet.scale.y = Math.max(0.001, b.y - h);
-      if (t > 350) { v = clamp(v + debit * (now - last) / 1000, 13, 70); U.niveau(v); } last = now; requestAnimationFrame(f); }; f();
-    return { up: () => { on = false; jet.visible = false; car.rotation.z = 0; car.position.set(0.12, Y, 0.02); } }; }, 5);
+      if (t > 350) { v = clamp(v + debit * (now - last) / 1000, 13, 70); U.niveau(v); car.userData.setEau(Math.max(0.1, 0.75 - (v - 13) / 120)); } last = now; requestAnimationFrame(f); }; f();
+    return { up: () => { on = false; jet.visible = false; car.rotation.z = 0; car.position.set(0.15, Y, 0.02); } }; }, 5);
   let stop = verser(10);
   await J.clic(Bo.fin); Bo.fin.disabled = true; stop();
   if (v > 60) J.faute(`Eau au-dessus du trait dès le premier ajout (${v.toFixed(0)} mL) : suspension trop diluée. On s'arrête un peu en dessous, puis on complète après la mousse.`, 'trop');

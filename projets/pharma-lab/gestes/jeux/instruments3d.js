@@ -1,5 +1,6 @@
 /* Instruments des gestes, dessinés en code (taille réelle, mètres). Axe principal le long de x sauf indication. */
 import { THREE, V3 } from './kit3d.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /* plastiques et métaux : vernis léger (reflets nets du studio), sauf matières mates (roughness ≥ 0,8 : bois, coton, carton) */
 const M = (c, o = {}) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.42, metalness: 0.05, clearcoat: (o.roughness ?? 0.42) >= 0.8 ? 0 : 0.35, clearcoatRoughness: 0.25, ...o });
@@ -11,6 +12,33 @@ const plan = (w, h, tex, o = {}) => mesh(new THREE.PlaneGeometry(w, h), new THRE
 
 /* ---------- mobilier ---------- */
 export function comptoir(K, y = 0.92, z = 0.55) { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(1.6, 0.04, 0.5), M(0xb89a72, { roughness: 0.6 }), [0, y - 0.02, z])); g.add(mesh(new THREE.BoxGeometry(1.6, y - 0.04, 0.46), M(0xe9e2d4, { roughness: 0.8 }), [0, (y - 0.04) / 2, z + 0.02])); K.add(g); g.userData.y = y; g.userData.z = z; return g; }
+/* desserte de soins (inox, deux plateaux à rebord, roulettes) : plus discrète qu'une table ; y = dessus du plateau du haut */
+export function desserte(K, { x = 0.45, z = 0.3, y = 0.8, l = 0.5, p = 0.36, rot = 0 } = {}) {
+  const g = new THREE.Group(), inox = M(0xc8ced3, { metalness: 0.7, roughness: 0.32, clearcoat: 0 }), dessus = M(0xf3f4f2, { roughness: 0.5 }), noir = M(0x2a2a2a, { roughness: 0.7 });
+  const tablette = (h) => { const t = new THREE.Group(); t.add(mesh(new THREE.BoxGeometry(l, 0.012, p), dessus, [0, h - 0.006, 0]));
+    for (const [w, d, px, pz] of [[l, 0.006, 0, p / 2], [l, 0.006, 0, -p / 2], [0.006, p, l / 2, 0], [0.006, p, -l / 2, 0]]) t.add(mesh(new THREE.BoxGeometry(w + 0.006, 0.022, d + 0.006), inox, [px, h + 0.005, pz]));
+    return t; };
+  g.add(tablette(y), tablette(0.24));
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    g.add(mesh(new THREE.CylinderGeometry(0.009, 0.009, y - 0.05, 12), inox, [sx * (l / 2 - 0.01), (y + 0.05) / 2, sz * (p / 2 - 0.01)]));
+    const r = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.016, 18), noir, [sx * (l / 2 - 0.01), 0.024, sz * (p / 2 - 0.01)], [Math.PI / 2, 0, 0]); g.add(r);
+    g.add(mesh(new THREE.BoxGeometry(0.02, 0.03, 0.02), inox, [sx * (l / 2 - 0.01), 0.05, sz * (p / 2 - 0.01)]));
+  }
+  const poignee = mesh(new THREE.TorusGeometry(0.1, 0.007, 8, 24, Math.PI), inox, [-l / 2 - 0.02, y + 0.02, 0], [0, Math.PI / 2, -Math.PI / 2]); poignee.scale.set(1, 0.35, 1); g.add(poignee);
+  g.position.set(x, 0, z); g.rotation.y = rot; K.add(g); g.userData.y = y; g.userData.haut = y; return g;
+}
+/* fauteuil de prélèvement : assise, dossier, accoudoir gauche réglable en hauteur (coussin) — setH(h) */
+export function fauteuilSoins(K, { z = -0.04 } = {}) {
+  const g = new THREE.Group(), sk = M(0x3c6e8f, { roughness: 0.55, clearcoat: 0.15 }), inox = M(0xc8ced3, { metalness: 0.7, roughness: 0.3, clearcoat: 0 });
+  const assise = mesh(new THREE.BoxGeometry(0.5, 0.07, 0.46), sk, [0, 0.47, z]); g.add(assise);
+  const dos = mesh(new THREE.BoxGeometry(0.5, 0.58, 0.07), sk, [0, 0.8, z - 0.25], [-0.12, 0, 0]); g.add(dos);
+  for (const [x, zz] of [[-0.22, 0.17], [0.22, 0.17], [-0.22, -0.2], [0.22, -0.2]]) g.add(mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.44, 12), inox, [x, 0.22, z + zz]));
+  const bras = new THREE.Group(), poteau = mesh(new THREE.CylinderGeometry(0.016, 0.016, 1, 12), inox), coussin = mesh(new THREE.BoxGeometry(0.15, 0.06, 0.52), sk);
+  bras.add(poteau, coussin); g.add(bras); bras.position.set(0.33, 0, z + 0.05);
+  const pied = mesh(new THREE.BoxGeometry(0.09, 0.02, 0.09), inox, [0.33, 0.47, z + 0.05]); g.add(pied);
+  g.userData.setH = (h) => { coussin.position.set(0, h - 0.03, 0.08); poteau.scale.y = h - 0.5; poteau.position.y = 0.5 + (h - 0.5) / 2; g.userData.h = h; };
+  g.userData.setH(0.68); g.userData.coussin = coussin; K.add(g); return g;
+}
 export function plateau(K, p) { const g = mesh(new THREE.BoxGeometry(0.36, 0.008, 0.24), M(0xdfe6ea, { roughness: 0.4 }), p); K.add(g); return g; }
 export function dasri(p) { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(0.09, 0.11, 0.07), M(0xf2c218), [0, 0.055, 0])); g.add(mesh(new THREE.BoxGeometry(0.095, 0.015, 0.075), M(0xe0a800), [0, 0.115, 0])); const e = canevas(0.07, 0.04, 200, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d1b18'; c.font = 'bold 34px monospace'; c.textAlign = 'center'; c.fillText('DASRI', w / 2, h * 0.45); c.font = '22px monospace'; c.fillText('aiguilles', w / 2, h * 0.8); }); g.add(plan(0.07, 0.04, e.t, { }, ), ); g.children[2].position.set(0, 0.06, 0.0351); g.position.set(...p); return g; }
 export function poubelle(p) { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.14, 28, 1, true), M(0x7d8790, { side: THREE.DoubleSide }), [0, 0.07, 0])); g.position.set(...p); return g; }
@@ -45,19 +73,56 @@ export function styloAdre() {
   Object.assign(g.userData, { emb, cap, aig }); return g;
 }
 /* ---------- aérosol doseur (cartouche vers +y, embout vers +z) ---------- */
-export function aerosol(couleur = 0x5a8fc9) {
-  const g = new THREE.Group(); const cart = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.06, 24), M(couleur, { metalness: 0.3 }), [0, 0.045, 0]); g.add(cart);
-  g.add(mesh(new THREE.BoxGeometry(0.032, 0.06, 0.03), M(0xe9e6df), [0, 0.012, 0]));
-  const emb = mesh(new THREE.BoxGeometry(0.026, 0.02, 0.03), M(0xe9e6df), [0, -0.012, 0.028]); g.add(emb);
-  const cap = mesh(new THREE.BoxGeometry(0.028, 0.022, 0.012), M(0x8a8a8a), [0, -0.012, 0.048]); g.add(cap);
-  Object.assign(g.userData, { cart, emb, cap, bouche: () => g.localToWorld(V3(0, -0.012, 0.044)) }); return g;
+export function aerosol(couleur = 0x5a8fc9, { nom = 'Ventoline', doses = 120 } = {}) {   /* aérosol doseur pressurisé : boîtier coudé (corps + embout ovale), cartouche alu étiquetée, compteur de doses, capuchon */
+  const g = new THREE.Group(), plast = M(couleur, { roughness: 0.35 }), alu = M(0xd4d8dc, { metalness: 0.85, roughness: 0.28, clearcoat: 0 }), gris = M(0x6d737a, { roughness: 0.5 });
+  /* corps : tube ovale vertical arrondi (lathe aplati) */
+  const pr = [V3(0, -0.035, 0), V3(0.012, -0.035, 0), V3(0.0145, -0.031, 0), V3(0.015, -0.02, 0), V3(0.0152, 0.02, 0), V3(0.0148, 0.026, 0), V3(0.0135, 0.027, 0), V3(0.0118, 0.027, 0)].map((v) => new THREE.Vector2(v.x, v.y));
+  const corps = mesh(new THREE.LatheGeometry(pr, 40), plast); corps.scale.set(1, 1, 0.82); g.add(corps);
+  /* embout : tube ovale incliné vers l'avant (+z), ouverture sombre */
+  const em = new THREE.Group(); em.position.set(0, -0.022, 0.012); em.rotation.x = Math.PI / 2 - 0.18; g.add(em);
+  const emb = mesh(new THREE.CylinderGeometry(0.0125, 0.0135, 0.03, 36, 1, true), M(couleur, { roughness: 0.35, side: THREE.DoubleSide }), [0, 0.015, 0]); emb.scale.set(1.25, 1, 0.78); em.add(emb);
+  const trou = mesh(new THREE.CircleGeometry(0.0115, 32), M(0x1c1c1c, { roughness: 0.9 }), [0, 0.029, 0], [-Math.PI / 2, 0, 0]); trou.scale.set(1.2, 0.74, 1); em.add(trou);
+  const gicleur = mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.006, 12), gris, [0, -0.004, 0]); em.add(gicleur);
+  /* cartouche : cylindre alu, collet serti, étiquette */
+  const cart = new THREE.Group(); cart.position.y = 0.045; g.add(cart);
+  const lab = canevas(0.07, 0.035, 256, (c, w, h) => { c.fillStyle = '#eef1f3'; c.fillRect(0, 0, w, h); c.fillStyle = '#' + new THREE.Color(couleur).getHexString(); c.fillRect(0, 0, w, h * 0.28); c.fillStyle = '#1d1b18'; c.font = `bold ${h * 0.22}px sans-serif`; c.fillText(nom, 6, h * 0.55); c.font = `${h * 0.13}px sans-serif`; c.fillText(`${doses} doses · usage inhalé`, 6, h * 0.78); });
+  const cyl = mesh(new THREE.CylinderGeometry(0.0112, 0.0112, 0.052, 32), M(0xffffff, { map: lab.t, metalness: 0.4, roughness: 0.35 }), [0, 0.004, 0]); cart.add(cyl);
+  cart.add(mesh(new THREE.SphereGeometry(0.0112, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), alu, [0, 0.03, 0]));
+  cart.add(mesh(new THREE.CylinderGeometry(0.0118, 0.0118, 0.006, 32), alu, [0, -0.022, 0]));
+  /* compteur de doses (fenêtre) */
+  const cpt = canevas(0.012, 0.008, 64, (c, w, h, n = doses) => { c.fillStyle = '#f7f7f2'; c.fillRect(0, 0, w, h); c.fillStyle = '#1d1b18'; c.font = `bold ${h * 0.7}px monospace`; c.textAlign = 'center'; c.fillText(String(n), w / 2, h * 0.78); });
+  const fen = plan(0.012, 0.008, cpt.t); fen.position.set(0, -0.008, -0.0126); fen.rotation.y = Math.PI; g.add(fen);
+  /* capuchon de l'embout */
+  const cap = new THREE.Group(); cap.position.copy(em.position); cap.rotation.copy(em.rotation); g.add(cap);
+  const cc = mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.016, 36), M(0x8a8f96, { roughness: 0.45 }), [0, 0.026, 0]); cc.scale.set(1.25, 1, 0.8); cap.add(cc);
+  Object.assign(g.userData, { cart, emb, cap, compteur: cpt, bouche: () => g.localToWorld(V3(0, -0.022 + 0.028 * Math.sin(0.18), 0.012 + 0.028 * Math.cos(0.18))) }); return g;
 }
 /* ---------- tensiomètre automatique et brassards ---------- */
-export function tensiometre() {
-  const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(0.11, 0.05, 0.13), M(0xf2f2ef), [0, 0.025, 0])); const ec = canevas(0.07, 0.05, 256, (c, w, h, s = '', d = '', p = '') => { c.fillStyle = '#b9c7b0'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b231b'; c.textAlign = 'right'; c.font = `bold ${h * 0.34}px monospace`; c.fillText(s, w - 10, h * 0.38); c.font = `bold ${h * 0.28}px monospace`; c.fillText(d, w - 10, h * 0.7); c.font = `${h * 0.18}px monospace`; c.fillText(p ? '♥ ' + p : '', w - 10, h * 0.93); });
-  const e = plan(0.07, 0.05, ec.t); e.rotation.x = -Math.PI / 2 + 0.35; e.position.set(0, 0.052, -0.01); g.add(e); g.userData.ecran = ec; return g;
+export function tensiometre() {   /* tensiomètre automatique de bras : boîtier arrondi, façade inclinée, écran SYS/DIA/PUL, boutons, prise du tuyau */
+  const g = new THREE.Group(), blanc = M(0xf4f4f1, { roughness: 0.35 }), gris = M(0x9aa3ab, { roughness: 0.4 });
+  const corps = mesh(new RoundedBoxGeometry(0.12, 0.05, 0.14, 4, 0.012), blanc, [0, 0.025, 0]); g.add(corps);
+  const face = mesh(new RoundedBoxGeometry(0.104, 0.012, 0.1, 3, 0.005), M(0xdfe3e6, { roughness: 0.3 }), [0, 0.05, -0.005], [-0.22, 0, 0]); g.add(face);   /* façade relevée vers l'arrière : lisible de face (+z) */
+  const ec = canevas(0.07, 0.05, 256, (c, w, h, s = '', d = '', p = '') => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#c9d6c0'); gr.addColorStop(1, '#aebca5'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#3d4a3a'; c.font = `${h * 0.1}px monospace`; c.textAlign = 'left'; c.fillText('SYS', 8, h * 0.2); c.fillText('DIA', 8, h * 0.55); c.fillText('PUL', 8, h * 0.86); c.fillText('mmHg', 8, h * 0.32);
+    c.fillStyle = '#1b231b'; c.textAlign = 'right'; c.font = `bold ${h * 0.34}px monospace`; c.fillText(s, w - 10, h * 0.38); c.font = `bold ${h * 0.28}px monospace`; c.fillText(d, w - 10, h * 0.7); c.font = `${h * 0.18}px monospace`; c.fillText(p ? '♥ ' + p : '', w - 10, h * 0.93); });
+  const e = plan(0.07, 0.05, ec.t); e.rotation.x = -Math.PI / 2; e.position.set(-0.008, 0.0062, -0.012); face.add(e);   /* sur la façade inclinée */
+  const bouton = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.004, 24), M(0x2f6fb0, { roughness: 0.3 }), [0.036, 0.007, -0.012]); face.add(bouton);
+  const marque = canevas(0.05, 0.012, 200, (c, w, h) => { c.fillStyle = '#5b6670'; c.font = `bold ${h * 0.55}px sans-serif`; c.fillText('START', w * 0.66, h * 0.75); c.font = `${h * 0.5}px sans-serif`; c.fillText('BP 300', 2, h * 0.75); });
+  const mq = plan(0.05, 0.012, marque.t); mq.rotation.x = -Math.PI / 2; mq.position.set(0.01, 0.0062, 0.035); face.add(mq);
+  const prise = mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.012, 12), gris, [-0.066, 0.024, 0], [0, 0, Math.PI / 2]); g.add(prise);
+  g.userData.ecran = ec; g.userData.prise = prise; g.userData.bouton = bouton; return g;
 }
-export function brassard(largeur = 0.13, rayon = 0.05, couleur = 0x28527a) { const g = new THREE.Group(); const b = mesh(new THREE.CylinderGeometry(rayon, rayon, largeur, 32, 1, true), M(couleur, { side: THREE.DoubleSide, roughness: 0.8 })); g.add(b); const rep = mesh(new THREE.BoxGeometry(0.012, largeur * 0.6, 0.003), M(0xffffff), [0, 0, rayon + 0.001]); g.add(rep); g.userData.b = b; return g; }
+export function brassard(largeur = 0.13, rayon = 0.05, couleur = 0x28527a) {   /* brassard épais (tour de lathe arrondi), bande auto-agrippante, repère « artère », sortie du tuyau */
+  const g = new THREE.Group(), e = 0.007, h = largeur / 2, pr = [];
+  for (let k = 0; k <= 6; k++) { const a = -Math.PI / 2 + k / 6 * Math.PI; pr.push(new THREE.Vector2(rayon + e / 2 + Math.cos(a) * e / 2 * -1 + e / 2, -h + 0.004 + Math.sin(a) * 0.004)); }
+  pr.length = 0; pr.push(new THREE.Vector2(rayon, -h + 0.003), new THREE.Vector2(rayon + 0.002, -h), new THREE.Vector2(rayon + e - 0.002, -h), new THREE.Vector2(rayon + e, -h + 0.003), new THREE.Vector2(rayon + e, h - 0.003), new THREE.Vector2(rayon + e - 0.002, h), new THREE.Vector2(rayon + 0.002, h), new THREE.Vector2(rayon, h - 0.003));
+  const tissu = canevas(0.3, largeur, 256, (c, w, hh) => { c.fillStyle = '#' + new THREE.Color(couleur).getHexString(); c.fillRect(0, 0, w, hh); c.fillStyle = 'rgba(255,255,255,.06)'; for (let y = 0; y < hh; y += 3) c.fillRect(0, y, w, 1); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, 0, w, hh * 0.06); c.fillRect(0, hh * 0.94, w, hh * 0.06); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(w * 0.08, hh * 0.15, w * 0.3, hh * 0.7); });
+  tissu.t.wrapS = THREE.RepeatWrapping;
+  const b = mesh(new THREE.LatheGeometry(pr, 40), M(0xffffff, { map: tissu.t, roughness: 0.85, side: THREE.DoubleSide })); g.add(b);
+  const rep = mesh(new THREE.BoxGeometry(0.012, largeur * 0.55, 0.0015), M(0xffffff, { roughness: 0.6 }), [0, 0, rayon + e + 0.0008]); g.add(rep);
+  const embout = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.018, 12), M(0x9aa3ab, { metalness: 0.4 }), [0, h + 0.006, rayon + e]); g.add(embout);
+  g.userData.b = b; g.userData.e = e; g.userData.embout = embout; return g;
+}
 /* ---------- TROD : gorge, écouvillon, tube, flacons, bandelette ---------- */
 export function gorge() {
   const g = new THREE.Group(), chair = M(0x9c3b3b, { roughness: 0.55, side: THREE.BackSide });
@@ -128,6 +193,19 @@ export function flaconBuvable() {
   const yDe = (mL) => 0.02 + (mL - 13) / 47 * 0.042;   // 13 mL de poudre au fond, trait à 60 mL (y 0,062)
   const niveau = (mL, foam = 0) => { const y = Math.max(0.0001, yDe(mL)); eau.scale.y = y; eau.position.y = y / 2; poudre.visible = mL < 24; mousse.scale.y = Math.max(0.0001, foam); mousse.position.y = y + foam / 2; };
   Object.assign(g.userData, { niveau, yDe, op, bouchon, etiquette: lab.set }); return g;
+}
+/* carafe d'eau en verre (lathe), anse, bec verseur vers −x ; eau dont le niveau suit le volume ; userData.bec = point de versement */
+export function carafe({ h = 0.16, r = 0.042 } = {}) {
+  const g = new THREE.Group(), pr = [[0, 0.002], [r * 0.82, 0], [r * 0.9, 0.006], [r, h * 0.35], [r * 0.93, h * 0.75], [r * 0.82, h * 0.92], [r * 0.9, h]].map(([x, y]) => new THREE.Vector2(x, y));
+  const verre = mesh(new THREE.LatheGeometry(pr, 48), Verre({ opacity: 0.22 })); g.add(verre);
+  const fond = mesh(new THREE.CircleGeometry(r * 0.82, 40), Verre({ opacity: 0.35 }), [0, 0.003, 0], [-Math.PI / 2, 0, 0]); g.add(fond);
+  const anse = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(r * 0.95, h * 0.82, 0), V3(r * 1.7, h * 0.78, 0), V3(r * 1.75, h * 0.45, 0), V3(r * 1.0, h * 0.28, 0)]), 24, 0.005, 10), Verre({ opacity: 0.35 })); g.add(anse);
+  const bec = new THREE.Group(); bec.position.set(-r * 1.02, h, 0); g.add(bec);
+  const eauM = new THREE.MeshPhysicalMaterial({ color: 0xcfe8f7, roughness: 0.05, transparent: true, opacity: 0.42, depthWrite: false, clearcoat: 1 });
+  const eau = mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.8, 1, 40), eauM); g.add(eau);
+  const surf = mesh(new THREE.CircleGeometry(r * 0.9, 40), new THREE.MeshPhysicalMaterial({ color: 0xe6f4fc, roughness: 0.02, transparent: true, opacity: 0.55, clearcoat: 1, depthWrite: false }), [0, 0, 0], [-Math.PI / 2, 0, 0]); g.add(surf);
+  const setEau = (k) => { const y = Math.max(0.004, k * h * 0.72); eau.scale.y = y; eau.position.y = y / 2 + 0.003; surf.position.y = y + 0.003; surf.visible = k > 0.02; };
+  setEau(0.75); Object.assign(g.userData, { bec, setEau, h }); return g;
 }
 export function cuillereMesure() { const g = new THREE.Group(); const c = mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.022, 24, 1, true), M(0xffffff, { side: THREE.DoubleSide, transparent: true, opacity: 0.9 }), [0, 0.011, 0]); g.add(c); g.add(mesh(new THREE.BoxGeometry(0.07, 0.003, 0.012), M(0xffffff), [0.045, 0.022, 0])); const t = mesh(new THREE.TorusGeometry(0.0128, 0.0004, 6, 30), M(0x2f5f9e), [0, 0.013, 0]); t.rotation.x = Math.PI / 2; g.add(t); return g; }
 /* ---------- seringue graduée (embout vers −x) ---------- */

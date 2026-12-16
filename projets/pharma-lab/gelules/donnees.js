@@ -54,6 +54,15 @@ export const FORMULES = [
     source: { titre: 'Formulaire national 2021 — Gélules de spironolactone 0,5 à 25 mg', url: 'https://ansm.sante.fr/uploads/2021/03/25/gelules-de-spironolactone-0-5-a-25-mg.pdf' },
   },
   {
+    id: 'spiro10', nom: 'Gélules de spironolactone à 10 mg', court: 'Spironolactone 10 mg · 60 gélules',
+    pa: 'spiro', exc: 'lactose', bons: ['spiro', 'lactose'], dose: 10, sel: 1, n: 60, taille: '4', rhoPA: 0.35, rhoExc: 0.60,
+    tamis: true, cap: '#8a4fb0', corps: '#ffffff', couleurPA: '#efe2a8',
+    ordo: { patient: 'Sarah Kader, 12 ans, 38 kg', prescripteur: 'Dr Marc Fabre, cardiopédiatre', texte: 'Spironolactone 10 mg, gélules. Une gélule matin et soir pendant 30 jours. Quantité : 60 gélules.' },
+    formule: 'Spironolactone 10 mg · lactose monohydraté qsp 1 gélule n° 4 (Formulaire national 2021).',
+    conservation: 'À l\'abri de la lumière', dlu: 180, dluTxt: '6 mois (Formulaire national)', een: 'Lactose',
+    source: { titre: 'Formulaire national 2021 — Gélules de spironolactone 0,5 à 25 mg', url: 'https://ansm.sante.fr/uploads/2021/03/25/gelules-de-spironolactone-0-5-a-25-mg.pdf' },
+  },
+  {
     id: 'amox125', nom: 'Gélules d\'amoxicilline à 125 mg', court: 'Amoxicilline 125 mg · 21 gélules',
     pa: 'amox', exc: null, bons: ['amox'], dose: 125, sel: 1.14776, n: 21, taille: '4', rhoPA: 0.683, rhoExc: null,
     tamis: false, cap: '#b8323a', corps: '#f2d34b', couleurPA: '#f6f1e4', sensibilisant: true,

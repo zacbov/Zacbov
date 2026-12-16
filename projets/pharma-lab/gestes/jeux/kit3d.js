@@ -135,6 +135,7 @@ export async function kit3d(J, o = {}) {
     racine.updateMatrixWorld(true);
     function gonfler(mesh, m, metres) { const k = metres / Math.max(1e-6, mesh.matrixWorld.getMaxScaleOnAxis()); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n transformed += normalize(objectNormal) * ${k.toFixed(6)};`); }; m.customProgramCacheKey = () => 'gonfle' + k.toFixed(6); m.needsUpdate = true; }
     const os = {}, meshes = []; racine.traverse((x) => { if (x.isBone) os[x.name.replace(/^mixamorig[_:]?/, '')] = x; if (x.isMesh) { meshes.push(x); x.frustumCulled = false; x.material = Array.isArray(x.material) ? x.material.map((m) => m.clone()) : x.material.clone();
+      for (const m of [].concat(x.material)) { m.clippingPlanes = null; m.clipIntersection = false; }   /* plans de coupe hérités de l'avatar du chat (manches relevées, bas qui se déroule) : ils suivent l'avatar du chat, pas ce clone, et coupaient des bouts de bras */
       if (/^(Shirt|Sweatshirt|Debardeur)/.test(x.name)) for (const m of [].concat(x.material)) { Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 }); gonfler(x, m, 0.0035); }
       if (/^Maillot/.test(x.name)) for (const m of [].concat(x.material)) Object.assign(m, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); } });   /* maillot : la peau dessous est déjà retirée (CorpsBras) ; gonflé, il laissait des fentes au bord */   /* vêtements tirés vers l'avant : évite que la peau perce le tissu quand le bras ou le dos bougent */   /* matériaux propres au jeu (découpe de la bouche, etc.) */
     /* repos : la pose de liaison (T) */
@@ -186,13 +187,35 @@ export async function kit3d(J, o = {}) {
     };
     /* tenues : habillé, ventre (abdomen découvert), bras (bras nus), cuisse */
     P.tenue = (mode) => { for (const m of meshes) { const n = m.name.replace(/\.\d+$/, ''); let v = true;
-        if (/^(BasContention|CeintureLombaire|Corset|SoutienGorgeMastectomie|ProtheseMammaire_[GD]|Poignet|Debardeur|Bracelet)$/.test(n)) v = false;
+        if (/^(BasContention|CeintureLombaire|Corset|SoutienGorgeMastectomie|ProtheseMammaire_[GD]|Poignet|Debardeur|Bracelet|ShirtSansManches)/.test(n) && !/^SoutienGorge$/.test(n)) v = false;
         if (/^(CorpsHaut|CorpsTaille|CorpsBas|CorpsBras|Maillot)$/.test(n)) v = false;
         if (mode === 'ventre') { if (/^(Shirt|Sweatshirt|Maillot)$/.test(n)) v = false; if (/^(CorpsHaut|CorpsTaille)$/.test(n)) v = true; }
         if (mode === 'bras') { if (/^(Sweatshirt|Shirt)$/.test(n) && !P.femme) v = false; if (/^(Sweatshirt)$/.test(n)) v = false; if (!P.femme && /^(Maillot|CorpsBras)$/.test(n)) v = true; }
         if (n === 'Culotte' && meshes.some((x) => /^Pants/.test(x.name))) v = false;
         if (n === 'SoutienGorge' && mode !== 'ventre' && meshes.some((x) => /^Shirt/.test(x.name))) v = false;
-        m.visible = v; } };
+        m.visible = v; }
+      manches(mode === 'bras' && P.femme); };
+    /* patiente bras nus : les manches du t-shirt sont coupées par deux plans liés au tronc (comme les manches relevées du chat) ;
+       avant, la manche restait et cachait le brassard posé sur la peau du bras */
+    const plansManches = [new THREE.Plane(), new THREE.Plane()], tickManches = () => { const L = P.os('LeftArm'), Rr = P.os('RightArm'), S2 = P.os('Spine2'), N = P.os('Neck');
+      const X = L.clone().sub(Rr).normalize(), U = N.clone().sub(S2).normalize(), ec = L.distanceTo(Rr) * 0.06;
+      [[L, X], [Rr, X.clone().negate()]].forEach(([A, x], k) => { const n = x.clone().addScaledVector(U, 0.3).normalize(), P0 = A.clone().addScaledVector(x, -ec); plansManches[k].set(n.clone().negate(), n.dot(P0)); }); };
+    /* triangles de la manche (portés par les os du bras au-delà de 4 % du bras, en pose de liaison) retirés, comme dans le chat :
+       les plans seuls laissaient des lambeaux sous l'aisselle quand le bras est en avant */
+    const sansManche = (src) => { if (src.userData.geoSans !== undefined) return src.userData.geoSans; src.userData.geoSans = null; src.userData.geo0 = src.geometry;
+      const sk = src.skeleton, g = src.geometry; if (!sk || !g.index || !g.attributes.skinIndex) return null;
+      const iOs = (n) => sk.bones.findIndex((b) => b.name.replace(/^mixamorig[_:]?/, '') === n);
+      const bm = (n) => { const i = iOs(n); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(src.bindMatrixInverse.clone().multiply(sk.boneInverses[i].clone().invert())); };
+      const ax = ['Left', 'Right'].map((c) => [bm(c + 'Arm'), bm(c + 'ForeArm')]).filter((x) => x[0] && x[1]);
+      const osBras = new Set(['Left', 'Right'].flatMap((c) => ['Arm', 'ForeArm', 'Hand'].map((n) => iOs(c + n))).filter((i) => i >= 0));
+      const Pp = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, v = new THREE.Vector3(), idx = g.index.array, keep = [];
+      const surBras = (i) => { let w = 0; for (let k = 0; k < 4; k++) if (osBras.has(SI.getComponent(i, k))) w += SW.getComponent(i, k); if (w < 0.5) return false;
+        v.fromBufferAttribute(Pp, i); return ax.some(([S, E]) => { const d = E.clone().sub(S), L = d.length(); d.normalize(); return v.clone().sub(S).dot(d) / L > 0.04; }); };
+      for (let t = 0; t < idx.length; t += 3) if (!(surBras(idx[t]) || surBras(idx[t + 1]) || surBras(idx[t + 2]))) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+      const ng = g.clone(); ng.setIndex(keep); return (src.userData.geoSans = ng); };   /* géométrie copiée : celle de l'avatar du chat reste intacte */
+    const manches = (couper) => { for (const m of meshes) if (/^Shirt$/.test(m.name.replace(/\.\d+$/, ''))) { if (m.isSkinnedMesh) { const ng = couper ? sansManche(m) : null; m.geometry = ng || m.userData.geo0 || m.geometry; }
+        for (const mt of [].concat(m.material)) { mt.clippingPlanes = couper ? plansManches : null; mt.clipShadows = couper; mt.needsUpdate = true; } }
+      if (couper) { tickManches(); ticks.add(tickManches); } else ticks.delete(tickManches); };
     /* ventre découvert (homme) : on remonte les vêtements au lieu de les faire disparaître — peau coupée sous la ceinture, ceinture du pantalon
        et t-shirt + sweat roulés sous la poitrine (anneaux ajustés au corps par lancer de rayons) */
     const anneaux = [];

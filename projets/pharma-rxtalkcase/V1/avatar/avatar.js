@@ -50,33 +50,33 @@ const hip = (D, o) => { const { c, n } = surf(D, D.hipsY + 0.085, 1.85, o); retu
 const aPortee = (D, o, p, f = 0.86) => {                       // cible ramenée vers l'épaule si le bras devrait être tendu (coude plié)
   if (!D.armLen) return p; const S = V3(o * D.armX, D.shoulderY, D.armZ), d = p.clone().sub(S), L = d.length(), m = f * D.armLen;
   return L > m ? S.add(d.multiplyScalar(m / L)) : p; };
-const hang = (D, o) => ({ w: P(o, D.hx(D.hipsY) + 0.045, D.hipsY + 0.03, D.zf(D.hipsY) * 0.35 + 0.035), pole: P(o, 0.35, 0, -1), fing: V3(0, -1, 0.12), palm: P(o, -1, 0, 0.1), curl: 0.32, thumb: 0.15, suit: 0.75 });   // bras ballant, paume contre la cuisse
+const hang = (D, o) => ({ w: P(o, D.hx(D.hipsY) + 0.045, D.hipsY + 0.03, D.zf(D.hipsY) * 0.35 + 0.035), pole: P(o, 0.35, 0, -1), fing: V3(0, -1, 0.12), palm: P(o, -1, 0, 0.1), curl: 0.26, thumb: 0.2, suit: 0.75 });   // bras ballant, paume contre la cuisse
 export const GESTURES = {
   repos: (D, s, o) => hang(D, o),                                                                           // bras détendus le long du corps, coudes à peine pliés (au comptoir)
   hanches: (D, s, o) => hip(D, o),                                                                          // mains sur les hanches
-  explique: (D, s, o) => s === 'Right' ? { w: P(o, 0.19, D.chestY - 0.1, D.zf(D.chestY) + 0.2), pole: P(o, 0.6, -1, -0.3), fing: P(o, 0.1, 0.25, 1), palm: P(o, -0.55, 0.8, 0), curl: 0.25, thumb: 0.1, suit: 0.35 } : hang(D, o),
+  explique: (D, s, o) => s === 'Right' ? { w: P(o, 0.16, D.chestY - 0.1, D.zf(D.chestY) + 0.23), pole: P(o, 0.6, -1, -0.3), fing: P(o, 0.1, 0.25, 1), palm: P(o, -0.55, 0.8, 0), curl: 0.18, thumb: 0.1, suit: 0.35 } : hang(D, o),
   surprise: (D, s, o) => ({ w: P(o, 0.15, D.chestY - 0.13, D.zf(D.chestY - 0.1) + 0.12), pole: P(o, 0.55, -1, -0.25), fing: P(o, 0.15, 0.75, 0.6), palm: P(o, -0.25, -0.15, 1), curl: 0.12, thumb: 0.1, suit: 0.55 }),   // mains un peu levées devant le ventre, paumes vers l'avant, poignets dans l'axe
-  jointes: (D, s, o) => ({ w: aPortee(D, o, P(o, 0.05, D.hipsY + 0.01, D.zf(D.hipsY) + 0.1)), pole: P(o, 1, -0.7, -0.15), fing: P(o, -0.75, -0.6, 0.15), palm: P(o, -0.25, 0.1, -1), curl: 0.4, thumb: 0.25, suit: 0.7 }),   // attente : mains jointes devant le bas-ventre
-  abattu: (D, s, o) => ({ ...hang(D, o), curl: 0.35, shrug: -0.2 }),                                       // bras ballants, épaules affaissées
+  jointes: (D, s, o) => ({ w: aPortee(D, o, P(o, 0.05, D.hipsY + 0.01, D.zf(D.hipsY) + 0.1)), pole: P(o, 1, -0.7, -0.15), fing: P(o, -0.75, -0.6, 0.15), palm: P(o, -0.25, 0.1, -1), curl: 0.3, thumb: 0.25, suit: 0.7 }),   // attente : mains jointes devant le bas-ventre
+  abattu: (D, s, o) => ({ ...hang(D, o), curl: 0.28, shrug: -0.2 }),                                       // bras ballants, épaules affaissées
   ouvert: (D, s, o) => ({ w: P(o, 0.22, D.hipsY + 0.14, D.zf(D.hipsY + 0.1) + 0.17), pole: P(o, 0.6, -1, -0.2), fing: P(o, 0.3, 0.1, 1), palm: V3(0, 1, 0.1), curl: 0.25, thumb: 0.05, suit: 0.5 }),   // paumes ouvertes vers le haut
-  poings: (D, s, o) => ({ w: P(o, D.hx(D.hipsY) + 0.07, D.hipsY + 0.05, 0.07), pole: P(o, 0.5, 0, -1), fing: V3(0, -1, 0.25), palm: P(o, -1, 0, 0), curl: 0.9, thumb: 0.6, shrug: 0.2, suit: 0.8 }),   // poings serrés le long du corps, bras tendus
-  protege: (D, s, o) => ({ w: P(o, 0.11, D.chestY + (D.bust > 0.012 ? 0.04 : -0.07), D.zf(D.chestY + 0.04) + 0.13), pole: P(o, 0.5, -1, 0), fing: P(o, -0.1, 1, 0.1), palm: P(o, -0.35, 0, 1), suit: 0.4, curl: 0.35 }),   // mains devant la poitrine, écartées, paumes vers l'avant
+  poings: (D, s, o) => ({ w: P(o, D.hx(D.hipsY) + 0.07, D.hipsY + 0.05, 0.07), pole: P(o, 0.5, 0, -1), fing: V3(0, -1, 0.25), palm: P(o, -1, 0, 0), curl: 1, thumb: 1, shrug: 0.2, suit: 0.8 }),   // poings serrés le long du corps, bras tendus
+  protege: (D, s, o) => ({ w: P(o, 0.14, D.chestY + 0.03, D.zf(D.chestY) + 0.12), pole: P(o, 0.55, -1, -0.25), fing: P(o, -0.15, 1, 0.2), palm: P(o, -0.25, 0, 1), suit: 0.3, curl: 0.05, thumb: 0.1 }),   // mains levées devant la poitrine, paumes vers l'avant, doigts souples (pas de griffe)
   reflexion: (D, s, o) => s === 'Right'
-    ? { c: D.chin.clone().add(V3(0, -0.065, 0.005)), n: V3(0, -0.5, 0.85), fing: V3(0, 0.75, 0.66), pole: P(o, 0.3, -1, D.bust > 0.012 ? 0.75 : 0), curl: 0.65, thumb: 0.2 }     // main sous le menton
-    : (() => { const { c, n } = surf(D, D.hipsY + 0.2, -0.35, o); return { c, n, fing: P(o, -1, 0.15, 0), pole: P(o, 1, -0.6, 0.1), curl: 0.25 }; })(),   // avant-bras en travers du ventre
+    ? { c: D.chin.clone().add(V3(0, -0.035, 0.02)), n: V3(0, -0.6, 0.8), fing: V3(0, 0.7, 0.7), pole: P(o, 0.3, -1, D.bust > 0.012 ? 0.75 : 0), curl: 0.85, thumb: 0.55 }     // main sous le menton
+    : (() => { const { c, n } = surf(D, D.hipsY + 0.2, -0.35, o); return { c, n, fing: P(o, -1, 0.15, 0), pole: P(o, 1, -0.6, 0.1), curl: 0.2, thumb: 0.15 }; })(),   // avant-bras en travers du ventre
   ventre: (D, s, o) => s === 'Right' ? (() => { const { c, n } = surf(D, D.hipsY + 0.12, 0.15, o); return { c, n, fing: V3(-o, -0.35, 0), pole: P(o, 0.9, -0.6, -0.3), curl: 0.15 }; })() : hang(D, o),   // une main sur le ventre, l'autre bras ballant
-  heure: (D, s, o) => s === 'Left' ? { w: P(o, 0.02, D.chestY - 0.04, D.zf(D.chestY) + 0.15), pole: P(o, 0.5, -1, -0.1), fing: P(o, -1, 0.15, 0.2), palm: V3(0, -1, 0), curl: 0.35 } : hang(D, o),   // regarde sa montre (poignet gauche)
+  heure: (D, s, o) => s === 'Left' ? { w: P(o, 0.02, D.chestY - 0.04, D.zf(D.chestY) + 0.15), pole: P(o, 0.5, -1, -0.1), fing: P(o, -1, 0.15, 0.2), palm: V3(0, -1, 0), curl: 0.2, thumb: 0.15, suit: 0.5 } : hang(D, o),   // regarde sa montre (poignet gauche)
   haussement: (D, s, o) => ({ ...hang(D, o), curl: 0.2, shrug: 1 }),                                     // seules les épaules montent
 };
 /* parties du corps : la paume se pose sur la zone (main opposée pour l'épaule, le bras et la poitrine). Le bras touché est lu sur le squelette, donc la main suit sa position réelle. */
 export const TOUCH = {
   front: (D, s, o, R) => ({ hand: 'Right', c: D.forehead.clone().add(V3(0, 0.02, -0.005)), n: V3(0, 0.35, 1), fing: V3(1, 0.3, 0), pole: P(-1, 1, -0.15, 0.35), curl: 0.2 }),   // coude écarté sur le côté, avant-bras presque horizontal
-  gorge: (D, s, o, R) => ({ hand: 'Right', c: V3(0, D.neckY - 0.03, D.neckFront), n: V3(0, -0.15, 1), fing: V3(1, 0.45, 0), pole: P(-1, 0.4, -1, 0.1), curl: 0.4 }),
+  gorge: (D, s, o, R) => ({ hand: 'Right', c: V3(0, D.neckY - 0.03, D.neckFront), n: V3(0, -0.15, 1), fing: V3(1, 0.45, 0), pole: P(-1, 0.4, -1, 0.1), curl: 0.3 }),
   poitrine: (D, s, o, R) => { const big = D.bust > 0.012, { c, n } = surf(D, big ? (D.chestY + D.shoulderY) / 2 + 0.02 : D.chestY + 0.03, big ? 0.3 : 0.45, o); return { hand: s === 'Left' ? 'Right' : 'Left', c, n, fing: V3(o * 0.5, 0.85, 0), pole: P(-o, 0.3, -1, big ? 1 : 0.45), curl: 0.12 }; },
   ventre: (D, s, o, R) => { const { c, n } = surf(D, D.hipsY + 0.11, s === 'Left' ? 0.35 : -0.2, D.sideSign.Left); return { hand: 'Right', c, n, fing: V3(D.sideSign.Left, -0.3, 0), pole: P(D.sideSign.Right, 0.9, -0.6, -0.3), curl: 0.15 }; },
-  epaule: (D, s, o, R) => ({ hand: s === 'Left' ? 'Right' : 'Left', c: V3(o * 0.175, D.shoulderY + 0.03, D.zf(D.shoulderY) - 0.02), n: V3(o * 0.3, 0.65, 0.7), fing: V3(o * 0.2, 0.45, -0.85), pole: P(-o, 0.15, -0.7, 0.75), curl: 0.4 }),
+  epaule: (D, s, o, R) => ({ hand: s === 'Left' ? 'Right' : 'Left', c: V3(o * 0.175, D.shoulderY + 0.03, D.zf(D.shoulderY) - 0.02), n: V3(o * 0.3, 0.65, 0.7), fing: V3(o * 0.2, 0.45, -0.85), pole: P(-o, 0.15, -0.7, 0.75), curl: 0.22, thumb: 0.15 }),
   bras: (D, s, o, R) => { const a = R.local(s + 'Arm'), e = R.local(s + 'ForeArm'), m = a.lerp(e, 0.5), ax = e.clone().sub(R.local(s + 'Arm')).normalize(), n = V3(o * 0.55, 0, 0.85); n.sub(ax.clone().multiplyScalar(n.dot(ax))).normalize();
-    return { hand: s === 'Left' ? 'Right' : 'Left', c: (() => { const c = m.add(n.clone().multiplyScalar(0.055)); c.z = Math.max(c.z + 0.02 + 1.5 * (D.bust || 0), D.zf(c.y) - 0.02); return c; })(), n, fing: V3(o * 0.6, 0, -0.8), pole: P(-o, 0.3, -1, 0.85), curl: 0.5, thumb: 0.4 }; },   // coude en avant : l'avant-bras passe devant la poitrine
+    return { hand: s === 'Left' ? 'Right' : 'Left', c: (() => { const c = m.add(n.clone().multiplyScalar(0.055)); c.z = Math.max(c.z + 0.02 + 1.5 * (D.bust || 0), D.zf(c.y) - 0.02); return c; })(), n, fing: V3(o * 0.6, 0, -0.8), pole: P(-o, 0.3, -1, 0.85), curl: 0.35, thumb: 0.3 }; },   // coude en avant : l'avant-bras passe devant la poitrine
   reins: (D, s, o, R) => { const { c, n } = surf(D, D.hipsY + 0.08, 2.5, o); return { hand: s, c, n, fing: P(o, -0.45, -1, 0), pole: P(o, 1, 0, -0.5), curl: 0.1 }; },
   cuisse: (D, s, o, R) => ({ hand: s, c: P(o, D.hx(D.hipsY) * 0.55, D.hipsY - 0.1, D.zf(D.hipsY - 0.1) + 0.005), n: P(o, 0.25, 0, 1), fing: P(o, -0.1, -1, 0), pole: P(o, 0.5, 0, -1), curl: 0.2 }),
 };
@@ -122,7 +122,9 @@ export class Rig {
           const p = b.getWorldPosition(V3(0, 0, 0)), q = c ? c.getWorldPosition(V3(0, 0, 0)) : p.clone().add(p.clone().sub(b.parent.getWorldPosition(V3(0, 0, 0))));
           const dir = q.sub(p).normalize(), axisW = fn === 'Thumb' ? dir.clone().cross(pn).normalize().multiplyScalar(-1) : dir.clone().cross(V3(0, -1, 0)).normalize();
           if (fn === 'Thumb' && this.out[s] < 0) axisW.negate();
-          chain.push({ b, key: `${s}Hand${fn}${k}`, axis: axisW.applyQuaternion(wq(b).invert()).normalize() });
+          const ent = { b, key: `${s}Hand${fn}${k}`, axis: axisW.applyQuaternion(wq(b).invert()).normalize() };
+          if (k === 1 && fn !== 'Thumb') { const sd = side.clone().multiplyScalar({ Index: 1, Middle: 0.15, Ring: -1, Pinky: -1 }[fn]); const sa = dir.clone().cross(sd); if (sa.lengthSq() > 1e-6) ent.spread = sa.normalize().applyQuaternion(wq(b).invert()).normalize(); }   // écartement : chaque doigt s'éloigne un peu du majeur (main détendue en éventail)
+          chain.push(ent);
         }
         if (chain.length) (fn === 'Thumb' ? this.thumbs[s] : this.fingers[s]).push({ f: fn, chain });
       }
@@ -210,11 +212,20 @@ export class Rig {
     this.setWorldQ(H, R.multiply(hq));
   }
   curl(s, amount, thumb = 0) {                                     // 0 = main ouverte, 1 = poing
-    const ang = [0.95, 1.2, 0.85], tang = [0.25, 0.55, 0.6];
-    for (const { f, chain } of this.fingers[s]) chain.forEach(({ b, key, axis }, i) => {
-      b.quaternion.copy(this.tpose[key]).multiply(new THREE.Quaternion().setFromAxisAngle(axis, ang[i] * clamp(amount + (f === 'Pinky' ? 0.05 : 0) - (f === 'Index' ? 0.04 : 0), 0, 1)));
-    });
-    for (const { chain } of this.thumbs[s]) chain.forEach(({ b, key, axis }, i) => { b.quaternion.copy(this.tpose[key]).multiply(new THREE.Quaternion().setFromAxisAngle(axis, tang[i] * clamp(thumb, -0.3, 1))); });
+    /* main naturelle : les doigts ne plient pas tous pareil. Cascade de l'index (le plus droit) à l'auriculaire (le plus fléchi), l'articulation du milieu plie plus que la base,
+       et les doigts s'écartent légèrement en éventail quand la main est ouverte (ils se resserrent en fermant). Avant (v50), quatre doigts parallèles et pliés à l'identique : main « en râteau ». */
+    const ang = [1.5, 1.8, 1.15], tang = [0.35, 0.7, 0.75], casc = { Index: -0.09, Middle: 0, Ring: 0.07, Pinky: 0.14 }, ecart = { Index: 0.1, Middle: 0.03, Ring: 0.07, Pinky: 0.17 };
+    const a0 = clamp(amount, 0, 1);
+    for (const { f, chain } of this.fingers[s]) {
+      const a = clamp(a0 + (casc[f] || 0) * (1 - 0.6 * a0), 0, 1);          // la cascade s'efface dans le poing
+      chain.forEach(({ b, key, axis, spread }, i) => {
+        const k = i === 0 ? Math.pow(a, 1.15) : i === 1 ? Math.min(1, a * 1.08) : a;   // base un peu moins pliée que le milieu (main détendue)
+        b.quaternion.copy(this.tpose[key]).multiply(new THREE.Quaternion().setFromAxisAngle(axis, ang[i] * k));
+        if (spread) b.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(spread, (ecart[f] || 0) * (1 - 0.85 * a)));
+      });
+    }
+    const tb = clamp(thumb, -0.3, 1);
+    for (const { chain } of this.thumbs[s]) chain.forEach(({ b, key, axis }, i) => { b.quaternion.copy(this.tpose[key]).multiply(new THREE.Quaternion().setFromAxisAngle(axis, tang[i] * tb + (i ? 0.12 : 0.05))); });   // pouce jamais tout raide
   }
   turn(name, ax, ang, add = false) {                               // rotation autour d'un axe du monde ; add = s'ajoute à la rotation déjà appliquée dans l'image
     const b = this.bones[name]; if (!b) return; const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()), q = new THREE.Quaternion().setFromAxisAngle(ax, ang);
@@ -316,10 +327,15 @@ export async function createAvatar(el, opts = {}) {
     VQ = visemes(txt); charPos = 0; cps = 14 * API.rate; lastB = null;
     const end = () => { API.speaking = false; resolve(); };
     const V = API.voixExterne;                                    // voix locale (Piper) : audio synthétisé dans la page, lèvres sur l'enveloppe du son
-    if (V && !API.muted && V.active()) {
+    if (V && !API.muted && V.active() && !opt.navigateur) {
       if (hasTTS) speechSynthesis.cancel(); if (ext) ext.stop();
       API.speaking = false; const e = ext = V.parler(txt, { sexe: API.voixSexe, vitesse: API.rate });   // bouche et gestes de parole : seulement quand le son part (voir boucle)
-      e.fin.then(() => { API._echecsVoix = 0; if (ext === e) { ext = null; end(); } }, (err) => { console.warn('Voix locale indisponible, repli sur la voix du navigateur', err); if (ext === e) ext = null; API._echecsVoix = (API._echecsVoix || 0) + 1; if (API._echecsVoix >= 3 && V.desactiver) V.desactiver(); /* repli ponctuel ; voix locale coupée après 3 échecs */ API.speaking = false; API.say(txt).then(resolve); });
+      if (!e) { ext = null; return API.say(txt, { ...opt, navigateur: true }).then(resolve); }   // pas de voix locale du bon sexe : voix du navigateur
+      const repli = () => { if (ext === e) { e.stop(); ext = null; } API.speaking = false; API.say(txt, { ...opt, navigateur: true }).then(resolve); };   // cette réplique par la voix du navigateur
+      const lent = setTimeout(() => { if (ext === e && !e.demarre()) { console.warn('Voix locale : pas de son après 20 s (modèle en chargement ?), réplique lue par le navigateur'); repli(); } }, 20000);
+      e.fin.then(() => { clearTimeout(lent); API._echecsVoix = 0; if (ext === e) { ext = null; end(); } }, (err) => { clearTimeout(lent); if (ext !== e) return; console.warn('Voix locale indisponible, repli sur la voix du navigateur', err);
+        API._echecsVoix = (API._echecsVoix || 0) + 1; if (API._echecsVoix >= 3 && V.suspendre) { V.suspendre(120000); API._echecsVoix = 0; }   // après 3 échecs : voix du navigateur 2 min, puis nouvel essai
+        repli(); });
       return;
     }
     if (API.muted || !hasTTS) { API.speaking = true; setTimeout(end, Math.min(20000, txt.length / cps * 1000)); return; }   // sans voix : l'avatar parle quand même
@@ -328,10 +344,15 @@ export async function createAvatar(el, opts = {}) {
     u.onboundary = (e) => { const now = performance.now(); if (lastB && e.charIndex > lastB.i && now > lastB.t) cps = clamp((e.charIndex - lastB.i) / ((now - lastB.t) / 1000), 5, 40); charPos = e.charIndex; lastB = { i: e.charIndex, t: now }; };
     speechSynthesis.speak(u);
   });
+  /* voix venant d'un flux (mode Live : audio de l'API Gemini Live joué par live.js). h : { fin, stop(), demarre(), position(), amp(), texte() }.
+     Les lèvres suivent le volume du son ; les visèmes suivent la transcription, qui arrive en même temps que l'audio. */
+  API.flux = (h) => { if (hasTTS) speechSynthesis.cancel(); if (ext && ext !== h) ext.stop(); ext = h; h._n = -1; VQ = visemes('a'); charPos = 0; API._relance = true;
+    h.fin.then(() => { if (ext === h) { ext = null; API.speaking = false; } }, () => { if (ext === h) { ext = null; API.speaking = false; } }); };
   API.stop = () => { if (hasTTS) speechSynthesis.cancel(); if (ext) { ext.stop(); ext = null; } API.speaking = false; touchState = null; };
   API.gestes = (url) => chargerGestes(url).catch((e) => { console.warn('Gestes capturés indisponibles :', e); return null; });
   API.jouer = (nom, o) => jouer(nom, o);
   API._mc = () => ({ MC, echantillon });   // essais : couche de capture
+  API._morphs = () => ({ ...cur });        // essais : poids des morphs du visage
   /* arrivée au comptoir : le patient attend hors champ (à droite, un peu en retrait), puis marche jusqu'au comptoir et se tourne vers le pharmacien.
      A.arriver({ attendre: true }) le place hors champ ; A.arriver() le fait venir ; A.arriver(false) l'installe directement. */
   let ARR = null; const ARR_DE = V3(1.2, 0, -0.45);
@@ -348,7 +369,7 @@ export async function createAvatar(el, opts = {}) {
   API.view = view; API.canvas = canvas; API.root = gltf.scene; API.renderer = renderer; API.flip = () => { gltf.scene.rotation.y += Math.PI; }; API.resize = fit;
   API.dispose = () => { renderer.setAnimationLoop(null); ro.disconnect(); API.stop(); renderer.dispose(); canvas.remove(); };
   // --- prise de tension : patient assis, brassard sur le haut du bras gauche, tensiomètre au premier plan ---
-  let T = null, seat = 0, lie = 0, hose = null, table = null, stool = null;
+  let T = null, seat = 0, lie = 0, jb = 0, hose = null, table = null, stool = null;
   /* scène courante : posture, bras imposés, caméra, table. Utilisée par la prise de tension et par les objets à placer (equip.js) */
   API.stage = { seat: 0, arms: null, cam: null, table: false };
   const camPos = V3(0, 0, 0), camLook = V3(0, 0, 0); let camInit = false;
@@ -396,9 +417,25 @@ export async function createAvatar(el, opts = {}) {
     el.style.background = on ? 'linear-gradient(#eef2f1 0%, #e1e8e6 62%, #c9d1cf 62.2%, #d7dcd9 100%)' : bg0; DECOR.cle = '';   // mur et sol de chambre
     API.base = on ? 'lit' : null; API.debout(); return true;
   };
+  /* ---------- malaise (vagal) : pâleur et sueurs de la peau ; allongé au sol, jambes surélevées (angle en radians) ---------- */
+  API.paleur = (k = 0, sueur = k) => {
+    for (const m of (API._skin ? API._skin.skins : [])) { const M = m.material, u = M.userData; if (!u.c0) { u.c0 = M.color.clone(); u.e0 = M.emissive ? M.emissive.clone() : null; u.r0 = M.roughness; }
+      M.color.copy(u.c0).lerp(new THREE.Color(0.84, 0.93, 0.9), 0.6 * k);                                   // moins de rouge : teint pâle, un peu gris-vert
+      if (u.e0) M.emissive.copy(u.e0).add(new THREE.Color(0.075, 0.08, 0.078).multiplyScalar(k));            // éclairci
+      if (u.r0 !== undefined) M.roughness = Math.max(0.3, u.r0 - 0.28 * sueur); }                           // peau moite : plus brillante
+  };
+  API.allonger = (on = true, jambes = 0, loin = 1) => {
+    if (!sol) { sol = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ color: 0xd7dcd9, roughness: 0.9 })); sol.rotation.x = -Math.PI / 2; sol.position.y = 0.001; scene.add(sol); }
+    if (lit) lit.visible = false; sol.visible = on; sol.material.color.set(on ? 0x9c9488 : 0xd7dcd9);
+    if (!on) { if (API.base === 'sol') API.base = null; API.debout(); return; }
+    API.base = 'sol'; const y = 0.035 - (D.zb(D.chestY) || -0.1), hz = -(rig.local('Head').y - 0.12);
+    API.stage = { seat: 0, lie: 1, bedY: y, jambes, headPitch: 0.05, headLock: true, arms: (D_, s_, o_) => ({ ...hang(D_, o_), w: P(o_, D_.hx(D_.hipsY) + 0.1, D_.hipsY + 0.02, D_.zb(D_.hipsY) - 0.02), pole: P(o_, 1, 0, 0.15), fing: V3(0, -1, 0), palm: V3(0, 0, -1), curl: 0.3 }),
+      cam: { pos: V3(3.7 * loin, 0.35 + 0.9 * loin, hz * 0.55), look: V3(0, 0.38, hz * 0.55) } };
+    API.posture = 'sol';
+  };
   /* ---------- patient en fauteuil roulant (cas qui le décrivent) : assis dans le fauteuil au lieu de debout ---------- */
   let fauteuil = null, fdrop = 0.43;
-  const surCuisses = (D_, s_, o_) => ({ w: P(o_, 0.14, D_.hipsY + 0.07, 0.28), pole: P(o_, 0.6, -0.4, -0.6), fing: V3(0, -0.3, 1), palm: V3(0, -1, 0), curl: 0.3 });   // mains posées sur les cuisses
+  const surCuisses = (D_, s_, o_) => ({ w: P(o_, 0.14, D_.hipsY + 0.07, 0.28), pole: P(o_, 0.6, -0.4, -0.6), fing: V3(0, -0.3, 1), palm: V3(0, -1, 0), curl: 0.22 });   // mains posées sur les cuisses
   API.fauteuil = async (on = true, url = 'avatar/equip/fauteuil_roulant.glb') => {
     if (on && !fauteuil) {
       try { const g = (await new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(o.draco || 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/')).loadAsync(url)).scene;
@@ -518,15 +555,16 @@ export async function createAvatar(el, opts = {}) {
     const t = ms / 1000, dt = Math.min(0.1, t - last || 0.016); last = t; const E = EMOTIONS[API.emotion] || EMOTIONS.neutre, neg = NEG.has(API.emotion);
     if (API.emotion !== ePrev || API._relance) { ePrev = API.emotion; eT0 = t; gT0 = t; API._relance = false; }
     const vif = VIF[API.emotion], fI = vif ? 1 - (1 - vif[1]) * lisse(vif[0], vif[0] + 1.5, t - eT0) : 1;
-    if (ext && !API.speaking && (!ext.demarre || ext.demarre())) API.speaking = true;   // voix locale : la synthèse de la 1re phrase prend 0,3 à 2 s
+    if (ext && !API.speaking && (!ext.demarre || ext.demarre())) API.speaking = true;
+    if (ext && ext.texte) { const tx = ext.texte(); if (tx.length !== ext._n) { ext._n = tx.length; VQ = visemes(tx || 'a'); } }   // flux Live : visèmes de la transcription reçue   // voix locale : la synthèse de la 1re phrase prend 0,3 à 2 s
     if (rig.body) {                                                                      // visage
       const tw = {}, add = (obj, kk = 1) => { for (const n in obj) tw[n] = (tw[n] || 0) + obj[n] * kk * (neg && n.startsWith('Smile_') ? 0.25 : 1); };
       if (API.speaking && ext) {                                        // voix locale : position réelle dans le texte, ouverture selon le volume
-        charPos = ext.position() * VQ.length; const a = Math.min(1, 0.1 + 1.3 * ext.amp()), i = Math.floor(charPos), f = charPos - i;
+        charPos = ext.position() * VQ.length; const a = Math.min(1, 0.25 + 1.3 * ext.amp()), i = Math.floor(charPos), f = charPos - i;
         add(VIS[VQ[i] || '_'], (1 - f) * a); add(VIS[VQ[i + 1] || '_'], f * a);
       } else if (API.speaking) { charPos += cps * dt; const i = Math.floor(charPos), f = charPos - i; add(VIS[VQ[i] || '_'], 1 - f); add(VIS[VQ[i + 1] || '_'], f); if (i > VQ.length + 2) API.speaking = false; }
       for (const n of new Set([...Object.keys(E.face), ...Object.keys(emoW)])) emoW[n] = (emoW[n] || 0) + ((E.face[n] || 0) - (emoW[n] || 0)) * (1 - Math.exp(-dt * 6));
-      for (const n in emoW) tw[n] = (tw[n] || 0) + emoW[n] * fI * (API.speaking && MOUTH.test(n) ? 0.45 : 1);
+      for (const n in emoW) tw[n] = (tw[n] || 0) + emoW[n] * fI * (API.speaking && MOUTH.test(n) ? 0.2 : 1);   // en parlant, l'expression ne pince plus les lèvres (douleur : MouthNarrow)
       if (API.boucheJaw && tw.Jaw_Down) { tw.BoucheOuverte = (tw.BoucheOuverte || 0) + tw.Jaw_Down * API.boucheJaw; tw.Jaw_Down *= 0.3; if (tw.MouthOpen) tw.MouthOpen *= 0.5; }   // patiente v5 : la vraie ouverture (lèvres, dents, langue) remplace le menton seul
       if (t > nextBlink) { blinkT = t; nextBlink = t + (2.5 + Math.random() * 3) / (E.blink || 1); }
       const x = (t - blinkT) / 0.18, bw = x >= 0 && x < 1 ? Math.sin(x * Math.PI) : 0;
@@ -612,7 +650,8 @@ export async function createAvatar(el, opts = {}) {
     const SG = API.stage; seat += ((SG.seat || 0) - seat) * (1 - Math.exp(-dt * 4)); lie += ((SG.lie || 0) - lie) * (1 - Math.exp(-dt * 3));
     const enF = API.base === 'fauteuil' && fauteuil; if (fauteuil) fauteuil.visible = !!enF && seat > 0.5;
     gltf.scene.position.y = -(enF ? fdrop : SG.drop ?? 0.43) * seat + (SG.bedY ?? 0.15) * lie; gltf.scene.rotation.x = -Math.PI / 2 * lie;            // posture assise ; allongé sur le dos (réanimation)            // posture assise
-    for (const s of ['Left', 'Right']) { rig.turn(s + 'UpLeg', AX.x, -1.45 * seat); rig.turn(s + 'Leg', AX.x, (SG.knee ?? 1.5) * seat); rig.turn(s + 'Foot', AX.x, (SG.ankle || 0) * seat); }
+    jb += ((SG.jambes || 0) - jb) * (1 - Math.exp(-dt * 5));   /* malaise : jambes surélevées, patient allongé */
+    for (const s of ['Left', 'Right']) { rig.turn(s + 'UpLeg', AX.x, -1.45 * seat - jb * lie); rig.turn(s + 'Leg', AX.x, (SG.knee ?? 1.5) * seat + 0.08 * jb * lie); rig.turn(s + 'Foot', AX.x, (SG.ankle || 0) * seat); }
     const pas = marche > 0.01 && ARR ? ARR.ph : null;
     if (MP) for (const k of MC_TRONC.slice(6)) if (MP[k] && rig.bones[k]) { if (MC.debout && rig.tpose[k]) rig.bones[k].quaternion.copy(rig.tpose[k]); rig.bones[k].quaternion.slerp(MP[k], MC.w * Math.min(1, MC.amp + 0.1)); }   // jambes capturées (debout seulement), même amplitude que le bassin
     if (pas !== null) {                                                                // marche (arrivée) : hanche, genou et cheville de chaque jambe, en opposition ; le corps monte et descend à chaque pas
@@ -646,15 +685,16 @@ export async function createAvatar(el, opts = {}) {
       const beat = API.speaking && s === 'Right' && gn === 'explique' && s !== th ? Math.sin(t * 4) : 0, w = q.w.clone(); w.y += beat * 0.03; w.z += beat * 0.015;
       if (pas !== null) { const bal = Math.sin(pas + (s === 'Left' ? 0 : Math.PI)) * marche; w.z -= 0.13 * bal; w.y += 0.025 * Math.abs(bal); }   // bras opposé à la jambe
       q.plat = !!spec.plat; rig.souple = !!raw.c; rig.reach(s, w, q.pole, q.shrug, q.fing, q.palm, q.suit, q.plat);
-      {                                                                                  // le coude ne rentre pas dans le tronc : sinon on l'écarte (vers l'extérieur et l'avant) et on refait l'IK
-        rig.root.updateMatrixWorld(true); const el = rig.local(s + 'ForeArm');
+      {   /* le coude ne rentre pas dans le tronc : on l'écarte (vers l'extérieur et l'avant). La pénétration est mesurée sur la solution SANS correction
+             (pas de rebouclage) et la correction est lissée dans le temps : avant (v43), elle s'activait une image sur deux et le coude scintillait. */
+        rig.root.updateMatrixWorld(true); const el = rig.local(s + 'ForeArm'); let cible = 0, dir = null, r = 2;
         if (el.y > D.hipsY - 0.12 && el.y < D.shoulderY + 0.02 && D.hx(el.y) > 0.05) {
-          const rx = D.hx(el.y) + 0.04, zf = D.zf(el.y) + 0.04, zb = D.zb(el.y) - 0.02, zc = (zf + zb) / 2, rz = Math.max((zf - zb) / 2, 0.06), u = el.x / rx, v = (el.z - zc) / rz, r = Math.hypot(u, v);
-          if (r < 1) {
-            const dir = V3(u / rx, 0, Math.max(v, 0.2) / rz).normalize(), pole2 = q.pole.clone().normalize().addScaledVector(dir, 1.5 + 3 * (1 - r)).normalize();
-            rig.reach(s, w, pole2, q.shrug, q.fing, q.palm, q.suit, q.plat); q.pole.lerp(pole2, 0.1);
-          }
+          const rx = D.hx(el.y) + 0.04, zf = D.zf(el.y) + 0.04, zb = D.zb(el.y) - 0.02, zc = (zf + zb) / 2, rz = Math.max((zf - zb) / 2, 0.06), u = el.x / rx, v = (el.z - zc) / rz; r = Math.hypot(u, v);
+          if (r < 1.2) { cible = Math.min(1, (1.2 - r) / 0.35); dir = V3(u / rx, 0, Math.max(v, 0.2) / rz).normalize(); }
         }
+        const ka = 1 - Math.exp(-dt * 9); q.ecart = (q.ecart || 0) + (cible - (q.ecart || 0)) * ka;
+        if (dir) q.dirE = q.dirE ? q.dirE.lerp(dir, ka).normalize() : dir.clone();
+        if (q.ecart > 0.002 && q.dirE) { const pole2 = q.pole.clone().normalize().addScaledVector(q.dirE, (1.5 + 3 * Math.max(0, 1 - r)) * q.ecart).normalize(); rig.reach(s, w, pole2, q.shrug, q.fing, q.palm, q.suit, q.plat); }
       } rig.curl(s, q.curl, q.thumb);
       if (q.plat) {                                                                      // main posée à plat : les doigts ne s'enfoncent pas dans la table (le repos des doigts du modèle les fait plonger)
         rig.root.updateMatrixWorld(true); const Hb = rig.bones[s + 'Hand'], hw = Hb.getWorldPosition(V3(0, 0, 0)), up = V3(0, 1, 0).transformDirection(rig.root.matrixWorld), sol = rig.root.localToWorld(w.clone()).dot(up) - 0.03;
@@ -688,10 +728,10 @@ export async function createAvatar(el, opts = {}) {
   const byName = (n) => gltf.scene.getObjectByName(n);
   const MED = ['BasContention', 'CeintureLombaire', 'Corset', 'SoutienGorgeMastectomie', 'ProtheseMammaire_G', 'ProtheseMammaire_D'];
   API.femme = !!byName('SoutienGorge'); API.corps = !!byName('CorpsHaut');
-  API.boucheJaw = names.includes('BoucheOuverte') && !byName('Tete') ? 0.6 : 0;
+  API.boucheJaw = names.includes('BoucheOuverte') && !byName('Tete') ? 1.2 : 0;   // v50 : 0,6 → 1,2 (lèvres trop peu mobiles avec la voix locale)
   gltf.scene.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) if (/^Tissu_Bas/.test(mt.name)) { mt.roughness = 1; mt.metalness = 0; if ('specularIntensity' in mt) mt.specularIntensity = 0.15; } });   // bas en tricot : mat
   if (API.boucheJaw) gltf.scene.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) if (mt.name === 'Bouche') mt.color.setScalar(0.82); });   // dents un peu moins blanches   // v37 : intérieur de bouche refait (cavité sombre), la parole ouvre vraiment la bouche
-  if (API.corps) for (const n of ['Body', 'CorpsHaut']) { const o = byName(n); if (o) o.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) mt.side = THREE.DoubleSide; }); }   // bord coupé de l'avant-bras sous la manche : l'intérieur rend couleur peau (plus de dents sombres)   // patient homme v31 : corps complet sous les vêtements
+  if (API.corps) for (const n of ['CorpsHaut', 'Sweatshirt']) { const o = byName(n); if (o) o.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) mt.side = THREE.DoubleSide; }); }   // bord coupé de l'avant-bras sous la manche : l'intérieur rend couleur peau (plus de dents sombres)   // patient homme v31 : corps complet sous les vêtements
   {                                                                      // culotte de la couleur du soutien-gorge (bleue comme le pantalon, elle passait pour un reste de pantalon)
     const mats = (n) => { const r = []; const o_ = byName(n); if (o_) o_.traverse((m) => { if (m.isMesh) r.push(m); }); return r; };
     const sg = mats('SoutienGorge')[0];
@@ -707,7 +747,7 @@ export async function createAvatar(el, opts = {}) {
       if (t.jambes) { hide('Pants'); hide('Shoes'); }
       if (haut) hide('Shirt');
       if (API.femme && (t.poitrine || API.porte.has('SoutienGorgeMastectomie'))) hide('SoutienGorge');
-      if (API.corps) { if (!haut) hide('CorpsHaut'); if (!t.jambes) hide('CorpsBas'); }
+      if (API.corps) { if (!haut) { hide('CorpsHaut'); hide('CorpsTaille'); } if (!t.jambes) hide('CorpsBas'); hide('CorpsBras'); hide('Maillot'); hide('Debardeur'); }
       if (API.femme) { const vu = (n) => { const o = byName(n); return !!o && o.visible; };   // sous-vêtements cachés sous un vêtement opaque (ils traversaient le jean / le t-shirt par endroits)
         if (vu('Pants')) hide('Culotte'); if (vu('Shirt') && !API.manches) hide('SoutienGorge'); }   // corps du patient : seulement la partie découverte (pas de peau qui traverse les vêtements)
     }
@@ -798,15 +838,50 @@ export async function createAvatar(el, opts = {}) {
     const surBras = (i) => { if (poidsBras(i) < 0.5) return false; v.fromBufferAttribute(P, i); return ax.some(([S, E]) => { const d = E.clone().sub(S), L = d.length(); d.normalize(); return v.clone().sub(S).dot(d) / L > 0.04; }); };
     for (let t = 0; t < idx.length; t += 3) if (!(surBras(idx[t]) || surBras(idx[t + 1]) || surBras(idx[t + 2]))) keep.push(idx[t], idx[t + 1], idx[t + 2]);
     const ng = g.clone(); ng.setIndex(keep);
-    mancheM = new THREE.SkinnedMesh(ng, src.material); mancheM.position.copy(src.position); mancheM.quaternion.copy(src.quaternion); mancheM.scale.copy(src.scale);
+    /* emmanchures nettes : en plus des triangles retirés, deux plans de coupe liés au tronc (épaule, axe des épaules incliné vers le haut)
+       coupent ce qui dépasse — plus de bords en dents de scie ni de lambeaux de manche sous l'aisselle quand le bras est baissé */
+    const mats = [].concat(src.material).map((m) => { const c = m.clone(); c.clippingPlanes = [new THREE.Plane(), new THREE.Plane()]; c.clipShadows = true; return c; });
+    mancheM = new THREE.SkinnedMesh(ng, Array.isArray(src.material) ? mats : mats[0]); mancheM.position.copy(src.position); mancheM.quaternion.copy(src.quaternion); mancheM.scale.copy(src.scale);
     mancheM.bind(src.skeleton, src.bindMatrix); mancheM.frustumCulled = false; mancheM.visible = false; mancheM.name = 'ShirtSansManches'; src.parent.add(mancheM);
+    const pw = (n) => rig.bones[n] ? rig.bones[n].getWorldPosition(new THREE.Vector3()) : null;
+    API.extras.push(() => { if (!mancheM.visible) return; const L = pw('LeftArm'), R = pw('RightArm'), S2 = pw('Spine2'), N = pw('Neck'); if (!L || !R || !S2 || !N) return;
+      const X = L.clone().sub(R).normalize(), U = N.clone().sub(S2).normalize(), ec = L.distanceTo(R) * 0.06;
+      [[L, X], [R, X.clone().negate()]].forEach(([A, x], k) => { const n = x.clone().addScaledVector(U, 0.3).normalize(), P0 = A.clone().addScaledVector(x, -ec);
+        for (const m of mats) m.clippingPlanes[k].set(n.clone().negate(), n.dot(P0)); }); });
     if (src.morphTargetInfluences) { mancheM.morphTargetInfluences = src.morphTargetInfluences; mancheM.morphTargetDictionary = src.morphTargetDictionary; }
     return mancheM;
+  }
+  /* patient homme (corps du scan) : bras nus quand le sweat est retiré (vaccin, perfusion…). Le débardeur couvre le tronc ; on ne montre
+     de CorpsHaut que les triangles portés par les os du bras et de l'épaule (sinon la peau du tronc traverserait le débardeur). */
+  let brasH = null;
+  function corpsBras() {
+    if (brasH !== null) return brasH; brasH = false;
+    const cuit = byName('CorpsBras'); if (cuit) return (brasH = cuit);   // précalculé (mh/homme/bras.py), même peau que le buste (torse.py)   // précalculé dans le modèle (mh/homme/bras.py : peau non couverte par le débardeur)
+    const o = byName('CorpsHaut'); let src = null; if (o) o.traverse((c) => { if (!src && c.isSkinnedMesh) src = c; }); if (!src) return false;
+    const g = src.geometry, idx = g.index.array, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, keep = [];
+    const os = (L) => new Set(['Left', 'Right'].flatMap((c) => L.map((n) => src.skeleton.bones.indexOf(rig.bones[c + n]))).filter((i) => i >= 0));
+    const OB = os(['Arm', 'ForeArm', 'Hand']), OE = os(['Shoulder']);
+    const w = (i, S) => { let t = 0; for (let k = 0; k < 4; k++) if (S.has(SI.getComponent(i, k))) t += SW.getComponent(i, k); return t; };
+    const bras = (i) => w(i, OB) > 0.5 || (w(i, OB) + w(i, OE) > 0.75 && w(i, OB) > 0.15);
+    for (let t = 0; t < idx.length; t += 3) if (bras(idx[t]) && bras(idx[t + 1]) && bras(idx[t + 2])) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+    const ng = g.clone(); ng.setIndex(keep);
+    brasH = new THREE.SkinnedMesh(ng, src.material); brasH.position.copy(src.position); brasH.quaternion.copy(src.quaternion); brasH.scale.copy(src.scale);
+    brasH.bind(src.skeleton, src.bindMatrix); brasH.frustumCulled = false; brasH.visible = false; brasH.name = 'CorpsBras'; src.parent.add(brasH);
+    return brasH;
   }
   API.manches = false;                                                   // true : la patiente relève ses manches (vaccin, perfusion…)
   const applyTenue0 = applyTenue;
   function applyTenueH() {
-    applyTenue0(); if (!PEAU_H) return;
+    applyTenue0();
+    if (API.corps) {   /* sweat retiré (vaccin, perfusion…) : peau du buste entière (CorpsHaut + CorpsTaille) sous un débardeur ajusté au corps du scan
+                          (mh/homme/debardeur.py) ; l'ancien débardeur, trop étroit pour ce corps, est caché. Ancien modèle : CorpsBras + Maillot. */
+      const o = byName('Sweatshirt'), ch = byName('CorpsHaut'), deb = byName('Debardeur'); let sw = !!o && o.visible; if (o) o.traverse((c) => { if (c.isMesh && !c.visible) sw = false; });
+      const buste = !!(ch && ch.visible), nu = !sw && !buste;
+      if (deb) { const shirt = byName('Shirt'), ct = byName('CorpsTaille');
+        if (nu && shirt && shirt.visible) { deb.visible = true; shirt.visible = false; ch.visible = true; if (ct) ct.visible = true; } }
+      else { const m = nu ? corpsBras() : brasH; if (m) m.visible = nu; const ma = byName('Maillot'), shirt = byName('Shirt'); if (ma && nu && shirt && shirt.visible) { ma.visible = true; shirt.visible = false; } }
+      const pg = byName('Poignet'); if (pg) pg.visible = !(nu || buste); }
+    if (!PEAU_H) return;
     const vis = (n) => { const o = byName(n); let v = !!o; if (o) { v = o.visible; o.traverse((c) => { if (c.isMesh && !c.visible) v = false; }); } return v; };
     PEAU_H.bras.visible = !vis('Sweatshirt'); if (PEAU_H.torse) PEAU_H.torse.visible = !vis('Shirt');
   }

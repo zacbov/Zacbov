@@ -392,10 +392,11 @@ export async function createAvatar(el, opts = {}) {
       hose = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0x5b6066, roughness: 0.5 })); scene.add(hose);
     }
     API.values = { sys: vals.sys ?? '', dia: vals.dia ?? '', pul: vals.pul ?? '' }; T.show({ sys: '', dia: '', pul: '', heart: false });
+    if (!API._tens) { API._tens = { eq: API._eqHide, manches: API.manches }; API._eqHide = [...(API._eqHide || []), 'Sweatshirt']; API.manches = true; API.applyTenue(); }   /* brassard sur le bras nu : sweat retiré, manches relevées (avant, il serrait le sweat ou la manche du t-shirt) */
     T.box.visible = T.cuff.visible = hose.visible = true; API.stage = { seat: 1, arms: SEATED, cam: { pos: V3(0.55, 1.08, 1.45), look: V3(0.12, 0.93, 0.15) }, table: true }; API.posture = 'assis';
   };
   API.mesurer = async () => { if (!T || !T.cuff.visible) return null; const v = API.values || {}; return T.measure(v, (ph, p) => { T.cuff.userData.inflate = ph === 'fin' ? 0 : p; }); };
-  API.quitterTension = () => { API.debout(); if (T) T.box.visible = T.cuff.visible = hose.visible = false; };
+  API.quitterTension = () => { API.debout(); if (T) T.box.visible = T.cuff.visible = hose.visible = false; if (API._tens) { API._eqHide = API._tens.eq; API.manches = API._tens.manches; API._tens = null; API.applyTenue(); } };
   /* ---------- chambre d'hôpital : patient allongé sur le lit ---------- */
   let lit = null, sol = null, bg0 = null;
   async function chargerLit(url) {

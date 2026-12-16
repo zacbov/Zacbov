@@ -135,7 +135,9 @@ export async function kit3d(J, o = {}) {
     racine.updateMatrixWorld(true);
     function gonfler(mesh, m, metres) { const k = metres / Math.max(1e-6, mesh.matrixWorld.getMaxScaleOnAxis()); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n transformed += normalize(objectNormal) * ${k.toFixed(6)};`); }; m.customProgramCacheKey = () => 'gonfle' + k.toFixed(6); m.needsUpdate = true; }
     const os = {}, meshes = []; racine.traverse((x) => { if (x.isBone) os[x.name.replace(/^mixamorig[_:]?/, '')] = x; if (x.isMesh) { meshes.push(x); x.frustumCulled = false; x.material = Array.isArray(x.material) ? x.material.map((m) => m.clone()) : x.material.clone();
-      if (/^(Maillot|Shirt|Sweatshirt|Debardeur)/.test(x.name)) for (const m of [].concat(x.material)) { Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 }); gonfler(x, m, 0.0035); } } });   /* vêtements tirés vers l'avant : évite que la peau perce le tissu quand le bras ou le dos bougent */   /* matériaux propres au jeu (découpe de la bouche, etc.) */
+      for (const m of [].concat(x.material)) { m.clippingPlanes = null; m.clipIntersection = false; }   /* plans de coupe hérités de l'avatar du chat (manches relevées, bas qui se déroule) : ils suivent l'avatar du chat, pas ce clone, et coupaient des bouts de bras */
+      if (/^(Shirt|Sweatshirt|Debardeur)/.test(x.name)) for (const m of [].concat(x.material)) { Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 }); gonfler(x, m, 0.0035); }
+      if (/^Maillot/.test(x.name)) for (const m of [].concat(x.material)) Object.assign(m, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); } });   /* maillot : la peau dessous est déjà retirée (CorpsBras) ; gonflé, il laissait des fentes au bord */   /* vêtements tirés vers l'avant : évite que la peau perce le tissu quand le bras ou le dos bougent */   /* matériaux propres au jeu (découpe de la bouche, etc.) */
     /* repos : la pose de liaison (T) */
     racine.traverse((x) => { if (x.isSkinnedMesh) { x.skeleton.pose(); } });
     racine.updateMatrixWorld(true);
@@ -146,6 +148,27 @@ export async function kit3d(J, o = {}) {
       const d0 = wp(c).sub(wp(b)).normalize(), q = new THREE.Quaternion().setFromUnitVectors(d0, dir.clone().normalize());
       const qw = b.getWorldQuaternion(new THREE.Quaternion()), qp = b.parent.getWorldQuaternion(new THREE.Quaternion());
       b.quaternion.copy(qp.invert().multiply(q.multiply(qw))); b.updateMatrixWorld(true); };
+    /* IK à deux os : amène le poignet (os Hand) de `cote` ('Left' | 'Right') sur `cible`, coude vers `pole` ; `doigts` = direction main → majeur */
+    P.ik = (cote, cible, pole = V3(0, -1, 0), doigts = null, paume = null) => { racine.updateMatrixWorld(true);
+      const S = wp(os[cote + 'Arm']), L1 = P._L1 || (P._L1 = {}), L2 = P._L2 || (P._L2 = {});
+      if (!L1[cote]) { L1[cote] = wp(os[cote + 'ForeArm']).distanceTo(S); L2[cote] = wp(os[cote + 'Hand']).distanceTo(wp(os[cote + 'ForeArm'])); }
+      const a1 = L1[cote], a2 = L2[cote], v = cible.clone().sub(S), d = Math.min(a1 + a2 - 1e-4, Math.max(Math.abs(a1 - a2) + 1e-4, v.length())), u = v.normalize();
+      const w = pole.clone().addScaledVector(u, -pole.dot(u)); if (w.lengthSq() < 1e-8) w.set(0, -1, 0); w.normalize();
+      const a = (a1 * a1 - a2 * a2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a1 * a1 - a * a)), E = S.clone().addScaledVector(u, a).addScaledVector(w, h), T = S.clone().addScaledVector(u, d);
+      P.orienter(cote + 'Arm', cote + 'ForeArm', E.clone().sub(S)); P.orienter(cote + 'ForeArm', cote + 'Hand', T.clone().sub(E));
+      if (doigts && os[cote + 'HandMiddle1']) P.orienter(cote + 'Hand', cote + 'HandMiddle1', doigts);
+      if (paume && os[cote + 'HandIndex1'] && os[cote + 'HandPinky1']) {   /* roulis de la main : la paume regarde `paume` */
+        racine.updateMatrixWorld(true); const W = wp(os[cote + 'Hand']), f = wp(os[cote + 'HandMiddle1']).sub(W).normalize(), ac = wp(os[cote + 'HandIndex1']).sub(wp(os[cote + 'HandPinky1'])).normalize();
+        const n = V3(0, 0, 0).crossVectors(f, ac).multiplyScalar(cote === 'Right' ? -1 : 1).normalize(), want = paume.clone().addScaledVector(f, -paume.dot(f)).normalize();
+        let ang = Math.acos(Math.max(-1, Math.min(1, n.dot(want)))); if (V3(0, 0, 0).crossVectors(n, want).dot(f) < 0) ang = -ang;
+        const b = os[cote + 'Hand'], qw = b.getWorldQuaternion(new THREE.Quaternion()), qp = b.parent.getWorldQuaternion(new THREE.Quaternion());
+        b.quaternion.copy(qp.invert().multiply(new THREE.Quaternion().setFromAxisAngle(f, ang).multiply(qw))); b.updateMatrixWorld(true); } };
+    /* repère de la paume : poignet W, doigts f, paume n (normale côté paume), travers a (de l'auriculaire vers l'index) */
+    P.paume = (cote) => { racine.updateMatrixWorld(true); const W = wp(os[cote + 'Hand']), f = wp(os[cote + 'HandMiddle1']).sub(W).normalize(), a = wp(os[cote + 'HandIndex1']).sub(wp(os[cote + 'HandPinky1'])).normalize();
+      return { W, f, a, n: V3(0, 0, 0).crossVectors(f, a).multiplyScalar(cote === 'Right' ? -1 : 1).normalize() }; };
+    /* doigts fléchis (prise d'un objet) : 0 = ouverts, 1 = poing */
+    P.serrer = (cote, k = 0.6, pouce = 0.4) => { for (const d of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']) for (const i of [1, 2, 3]) { const b = os[cote + 'Hand' + d + i]; if (!b) continue; const kk = d === 'Thumb' ? pouce * (i === 1 ? 0.3 : 0.6) : k * (i === 1 ? 0.9 : 0.7);
+      b.quaternion.copy(b.userData.q0 || (b.userData.q0 = b.quaternion.clone())).multiply(new THREE.Quaternion().setFromAxisAngle(d === 'Thumb' ? V3(0, 0, cote === 'Left' ? -1 : 1) : V3(1, 0, 0), kk)); }   /* flexion des doigts : axe x local (Mixamo) */ racine.updateMatrixWorld(true); };
     P.pose = (nom) => {
       racine.traverse((x) => { if (x.isSkinnedMesh) x.skeleton.pose(); }); racine.position.set(0, 0, 0); racine.updateMatrixWorld(true);
       const bras = (s, x) => { P.orienter(s + 'Arm', s + 'ForeArm', V3(x * 0.24, -1, 0.02)); P.orienter(s + 'ForeArm', s + 'Hand', V3(x * 0.08, -1, 0.12)); };
@@ -164,13 +187,56 @@ export async function kit3d(J, o = {}) {
     };
     /* tenues : habillé, ventre (abdomen découvert), bras (bras nus), cuisse */
     P.tenue = (mode) => { for (const m of meshes) { const n = m.name.replace(/\.\d+$/, ''); let v = true;
-        if (/^(BasContention|CeintureLombaire|Corset|SoutienGorgeMastectomie|ProtheseMammaire_[GD]|Poignet|Debardeur|Bracelet)$/.test(n)) v = false;
+        if (/^(BasContention|CeintureLombaire|Corset|SoutienGorgeMastectomie|ProtheseMammaire_[GD]|Poignet|Debardeur|Bracelet|ShirtSansManches)/.test(n) && !/^SoutienGorge$/.test(n)) v = false;
         if (/^(CorpsHaut|CorpsTaille|CorpsBas|CorpsBras|Maillot)$/.test(n)) v = false;
         if (mode === 'ventre') { if (/^(Shirt|Sweatshirt|Maillot)$/.test(n)) v = false; if (/^(CorpsHaut|CorpsTaille)$/.test(n)) v = true; }
         if (mode === 'bras') { if (/^(Sweatshirt|Shirt)$/.test(n) && !P.femme) v = false; if (/^(Sweatshirt)$/.test(n)) v = false; if (!P.femme && /^(Maillot|CorpsBras)$/.test(n)) v = true; }
         if (n === 'Culotte' && meshes.some((x) => /^Pants/.test(x.name))) v = false;
         if (n === 'SoutienGorge' && mode !== 'ventre' && meshes.some((x) => /^Shirt/.test(x.name))) v = false;
-        m.visible = v; } };
+        m.visible = v; }
+      manches(mode === 'bras' && P.femme); };
+    /* patiente bras nus : les manches du t-shirt sont coupées par deux plans liés au tronc (comme les manches relevées du chat) ;
+       avant, la manche restait et cachait le brassard posé sur la peau du bras */
+    const plansManches = [new THREE.Plane(), new THREE.Plane()], tickManches = () => { const L = P.os('LeftArm'), Rr = P.os('RightArm'), S2 = P.os('Spine2'), N = P.os('Neck');
+      const X = L.clone().sub(Rr).normalize(), U = N.clone().sub(S2).normalize(), ec = L.distanceTo(Rr) * 0.06;
+      [[L, X], [Rr, X.clone().negate()]].forEach(([A, x], k) => { const n = x.clone().addScaledVector(U, 0.3).normalize(), P0 = A.clone().addScaledVector(x, -ec); plansManches[k].set(n.clone().negate(), n.dot(P0)); }); };
+    /* triangles de la manche (portés par les os du bras au-delà de 4 % du bras, en pose de liaison) retirés, comme dans le chat :
+       les plans seuls laissaient des lambeaux sous l'aisselle quand le bras est en avant */
+    const sansManche = (src) => { if (src.userData.geoSans !== undefined) return src.userData.geoSans; src.userData.geoSans = null; src.userData.geo0 = src.geometry;
+      const sk = src.skeleton, g = src.geometry; if (!sk || !g.index || !g.attributes.skinIndex) return null;
+      const iOs = (n) => sk.bones.findIndex((b) => b.name.replace(/^mixamorig[_:]?/, '') === n);
+      const bm = (n) => { const i = iOs(n); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(src.bindMatrixInverse.clone().multiply(sk.boneInverses[i].clone().invert())); };
+      const ax = ['Left', 'Right'].map((c) => [bm(c + 'Arm'), bm(c + 'ForeArm')]).filter((x) => x[0] && x[1]);
+      const osBras = new Set(['Left', 'Right'].flatMap((c) => ['Arm', 'ForeArm', 'Hand'].map((n) => iOs(c + n))).filter((i) => i >= 0));
+      const Pp = g.attributes.position, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, v = new THREE.Vector3(), idx = g.index.array, keep = [];
+      const surBras = (i) => { let w = 0; for (let k = 0; k < 4; k++) if (osBras.has(SI.getComponent(i, k))) w += SW.getComponent(i, k); if (w < 0.5) return false;
+        v.fromBufferAttribute(Pp, i); return ax.some(([S, E]) => { const d = E.clone().sub(S), L = d.length(); d.normalize(); return v.clone().sub(S).dot(d) / L > 0.04; }); };
+      for (let t = 0; t < idx.length; t += 3) if (!(surBras(idx[t]) || surBras(idx[t + 1]) || surBras(idx[t + 2]))) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+      const ng = g.clone(); ng.setIndex(keep); return (src.userData.geoSans = ng); };   /* géométrie copiée : celle de l'avatar du chat reste intacte */
+    const manches = (couper) => { for (const m of meshes) if (/^Shirt$/.test(m.name.replace(/\.\d+$/, ''))) { if (m.isSkinnedMesh) { const ng = couper ? sansManche(m) : null; m.geometry = ng || m.userData.geo0 || m.geometry; }
+        for (const mt of [].concat(m.material)) { mt.clippingPlanes = couper ? plansManches : null; mt.clipShadows = couper; mt.needsUpdate = true; } }
+      if (couper) { tickManches(); ticks.add(tickManches); } else ticks.delete(tickManches); };
+    /* ventre découvert (homme) : on remonte les vêtements au lieu de les faire disparaître — peau coupée sous la ceinture, ceinture du pantalon
+       et t-shirt + sweat roulés sous la poitrine (anneaux ajustés au corps par lancer de rayons) */
+    const anneaux = [];
+    const anneau = (y, marge, r, couleur, rugo = 0.85) => { racine.updateMatrixWorld(true); const c = P.os('Hips'), pts = [];
+      const peau = (m) => /^(CorpsHaut|CorpsTaille|CorpsBas|Body|Tete|Peau)/.test(m.name);
+      const vis = meshes.filter((m) => m.visible && peau(m)); vis.forEach((m) => { if (m.isSkinnedMesh) m.computeBoundingSphere(); }); const rc2 = new THREE.Raycaster();
+      for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2, d = V3(Math.cos(a), 0, Math.sin(a)); rc2.set(V3(c.x, y, c.z).addScaledVector(d, 0.45), d.clone().negate());
+        const hs = rc2.intersectObjects(vis, false); let rr = 0.15; if (hs.length) rr = Math.min(...hs.map((h) => Math.hypot(h.point.x - c.x, h.point.z - c.z)));   /* le tronc = le point le plus proche de l'axe (pas le bras) */
+        pts.push(V3(c.x, y, c.z).addScaledVector(d, rr + marge)); }
+      const lis = pts.map((p, i) => p.clone().add(pts[(i + 1) % 40]).add(pts[(i + 39) % 40]).multiplyScalar(1 / 3));
+      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lis, true), 96, r, 10, true), new THREE.MeshStandardMaterial({ color: couleur, roughness: rugo })); scene.add(m); anneaux.push(m); return m; };
+    P.relever = (on) => { anneaux.splice(0).forEach((m) => { scene.remove(m); m.geometry.dispose(); });
+      const peaux2 = meshes.filter((m) => /^(CorpsHaut|CorpsTaille)/.test(m.name));
+      if (!on) { for (const m of peaux2) for (const mt of [].concat(m.material)) { mt.clippingPlanes = null; mt.needsUpdate = true; } return; }
+      racine.updateMatrixWorld(true); const pants = meshes.find((m) => /^Pants/.test(m.name)); let top = P.os('Hips').y + 0.08;
+      if (pants) { const v = V3(0, 0, 0), pos = pants.geometry.attributes.position, ys = []; for (let i = 0; i < pos.count; i += 7) { pants.getVertexPosition(i, v); v.applyMatrix4(pants.matrixWorld); ys.push(v.y); } ys.sort((a, b) => a - b); top = ys[Math.floor(ys.length * 0.985)]; }
+      const ceinture = top + 0.018, pl = [new THREE.Plane(V3(0, 1, 0), -(ceinture - 0.004))];   /* jean remonté à la taille : ceinture épaisse qui couvre le bord du pantalon */
+      for (const m of peaux2) for (const mt of [].concat(m.material)) { mt.clippingPlanes = pl; mt.needsUpdate = true; }
+      anneau(ceinture, 0.006, 0.021, 0x2c2e33, 0.9).scale.y = 1;                                   /* ceinture du jean */
+      const ch = P.os('Spine2').y - 0.05; for (const [dy, mg, r, c] of [[0, 0.012, 0.024, 0xa9c2dc], [0.038, 0.024, 0.03, 0x4a4d52]]) { const a = anneau(ch + dy, mg, r, c); a.geometry.translate(0, -(ch + dy), 0); a.scale.y = 0.7; a.position.y = ch + dy; }   /* t-shirt et sweat roulés */
+    };
     P.morph = (nom, v) => { for (const m of meshes) if (m.morphTargetDictionary && nom in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[nom]] = v; };
     P.os = (nom) => wp(os[nom]);
     /* point de la peau (ou du vêtement) touché par un rayon */
@@ -197,6 +263,66 @@ export async function kit3d(J, o = {}) {
     /* découpe une boîte dans le patient (intérieur de la bouche remplacé par un modèle détaillé) ; null pour annuler */
     P.decouper = (boite) => { const pl = boite ? [new THREE.Plane(V3(-1, 0, 0), boite.min.x), new THREE.Plane(V3(1, 0, 0), -boite.max.x), new THREE.Plane(V3(0, -1, 0), boite.min.y), new THREE.Plane(V3(0, 1, 0), -boite.max.y), new THREE.Plane(V3(0, 0, -1), boite.min.z), new THREE.Plane(V3(0, 0, 1), -boite.max.z)] : null;
       for (const m of meshes) for (const mt of [].concat(m.material)) { mt.clippingPlanes = pl; mt.clipIntersection = !!pl; mt.clipShadows = !!pl; mt.needsUpdate = true; } };
+    /* ---------- anaphylaxie : urticaire géante (plaques en carte de géographie, confluentes, en relief) et angio-œdème ---------- */
+    /* urticaire(k) : papules œdémateuses en carte de géographie, confluentes, en relief, sur fond de rougeur ; dessinées dans le shader de la peau
+       par un bruit 3D sur la position de repos (même taille partout, sans couture d'UV) ; k (0–1) réglable en direct pour la voir apparaître */
+    const peaux = () => meshes.filter((m) => !/Shirt|Sweat|Pants|Shoes|Maillot|Debardeur|Soutien|Culotte|Bas|Cheveux|Hair|Cils|Eye|Yeux|Bouche|Dents|Teeth|Tongue|Langue|Ceinture|Corset|Prothese|Bracelet|Tissu|Scalp/i.test(m.name));
+    let urt = null;
+    P.urticaire = (k = 1, { taille = 1 } = {}) => {
+      if (!urt) { urt = { u: { value: 0 } };
+        for (const m of peaux()) { const sc = 1 / Math.max(1e-6, m.matrixWorld.getMaxScaleOnAxis());
+          for (const mt of [].concat(m.material)) { const prev = mt.onBeforeCompile; mt.onBeforeCompile = (sh, r) => { prev && prev(sh, r); sh.uniforms.uUrt = urt.u;
+              sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vUrt;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvUrt = position / ${sc.toFixed(5)} * ${(1 / taille).toFixed(3)};`);
+              sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vUrt; uniform float uUrt;
+float hU(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float nU(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hU(i), hU(i + vec3(1, 0, 0)), f.x), mix(hU(i + vec3(0, 1, 0)), hU(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hU(i + vec3(0, 0, 1)), hU(i + vec3(1, 0, 1)), f.x), mix(hU(i + vec3(0, 1, 1)), hU(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+float fU(vec3 p) { return 0.55 * nU(p * 16.0) + 0.3 * nU(p * 37.0 + 7.0) + 0.15 * nU(p * 90.0 + 3.0); }`)
+                .replace('#include <map_fragment>', `#include <map_fragment>
+  float nUr = fU(vUrt), sUr = 0.655 - 0.1 * uUrt, plU = smoothstep(sUr, sUr + 0.03, nUr) * step(0.01, uUrt), coU = smoothstep(sUr + 0.05, sUr + 0.11, nUr) * step(0.01, uUrt), bdU = plU - coU;
+  vec3 bU = diffuseColor.rgb;                                                                                         /* teintes multiplicatives : grain, poils et barbe restent visibles */
+  bU = mix(bU, bU * vec3(1.1, 0.84, 0.84), 0.6 * uUrt);                                                               /* rougeur diffuse */
+  bU = mix(bU, bU * vec3(1.26, 0.6, 0.7) + vec3(0.03, 0.0, 0.01), 0.85 * uUrt * plU);                                 /* papule rose-rouge */
+  bU = mix(bU, bU * vec3(1.14, 0.5, 0.6), 0.5 * uUrt * bdU);                                                          /* liseré plus rouge */
+  bU = mix(bU, bU * vec3(1.12, 1.02, 0.98) + vec3(0.04, 0.02, 0.02), 0.45 * uUrt * coU);                              /* centre plus pâle, œdémateux */
+  diffuseColor.rgb = bU;`)
+                .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { float hUr = (plU * 0.6 + coU * 0.4) * uUrt * 0.0012; vec2 dH = vec2(dFdx(hUr), dFdy(hUr)); vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition), R1 = cross(sY, normal), R2 = cross(normal, sX);
+    float fD = dot(sX, R1) * faceDirection; vec3 gU = sign(fD) * (dH.x * R1 + dH.y * R2); normal = normalize(abs(fD) * normal - gU); }   /* relief des papules */`); };
+            const k0 = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => k0() + '|urticaire'; mt.needsUpdate = true; } } }
+      urt.u.value = k;
+    };
+    /* angio-œdème : gonflement des lèvres, des paupières, du visage et des mains (déplacement le long de la normale, amplitudes réglables en direct) */
+    let oed = null;
+    P.oedeme = ({ levres = 0, paupieres = 0, visage = 0, mains = 0 } = {}) => {
+      if (!oed) {
+        racine.updateMatrixWorld(true); const hd = P.os('Head'), v = V3(0, 0, 0), pts = [];
+        for (const m of peaux()) { const pos = m.geometry.attributes.position; for (let i = 0; i < pos.count; i += 3) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); if (Math.abs(v.x - hd.x) < 0.035 && v.y > hd.y - 0.12 && v.y < hd.y + 0.06) pts.push(v.clone()); } }
+        const nez = pts.reduce((a, b) => (b.z > a.z ? b : a), pts[0] || hd.clone().add(V3(0, 0, 0.1)));
+        const bande = pts.filter((p) => p.y < nez.y - 0.022 && p.y > nez.y - 0.055 && Math.abs(p.x - nez.x) < 0.012), lev = bande.reduce((a, b) => (b.z > a.z ? b : a), bande[0] || nez.clone().add(V3(0, -0.035, -0.01)));
+        const yeux = []; for (const m of meshes) if (/eye|oeil|yeux/i.test(m.name) && !/brow|lash|cil/i.test(m.name)) { const bb = new THREE.Box3().setFromObject(m); if (!bb.isEmpty()) { const c = bb.getCenter(V3(0, 0, 0)); if (bb.getSize(V3(0, 0, 0)).x > 0.05) { yeux.push(c.clone().setX(c.x - 0.031), c.clone().setX(c.x + 0.031)); } else yeux.push(c); } }
+        if (yeux.length < 2) yeux.splice(0, yeux.length, nez.clone().add(V3(-0.031, 0.036, -0.02)), nez.clone().add(V3(0.031, 0.036, -0.02)));
+        const lu = lev.clone().add(V3(0, 0.006, -0.002)), ld = lev.clone().add(V3(0, -0.009, -0.004)), pa = yeux.slice(0, 2).map((e) => e.clone().add(V3(0, 0.004, 0.011)));
+        const mainsIdx = new Set(); meshes.forEach((m) => { if (m.skeleton) m.skeleton.bones.forEach((b, i) => { if (/Hand/.test(b.name)) mainsIdx.add(m.uuid + ':' + i); }); });
+        oed = { u: { value: new THREE.Vector4(0, 0, 0, 0) } };
+        for (const m of peaux()) {
+          m.geometry = m.geometry.clone(); const pos = m.geometry.attributes.position, nrm = m.geometry.attributes.normal, n = pos.count, at = new Float32Array(n * 4), inv = new THREE.Matrix4().copy(m.matrixWorld).invert();
+          const loc = (w) => w.clone().applyMatrix4(inv), LU = loc(lu), LD = loc(ld), PA = pa.map(loc), NZ = loc(nez.clone().add(V3(0, -0.01, -0.03))), si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight;
+          const g = (a, b, r) => Math.exp(-a.distanceToSquared(b) / (r * r));
+          for (let i = 0; i < n; i++) { v.fromBufferAttribute(pos, i);
+            at[i * 4] = Math.max(g(v, LU, 0.011), g(v, LD, 0.012)) * (v.z > LU.z - 0.018 ? 1 : 0); at[i * 4 + 1] = Math.max(g(v, PA[0], 0.01), g(v, PA[1], 0.01)) * (v.z > PA[0].z - 0.012 ? 1 : 0);
+            at[i * 4 + 2] = g(v, NZ, 0.06) * (v.z > NZ.z - 0.04 ? 1 : 0);
+            if (si && sw && m.skeleton) { let t = 0; for (let c = 0; c < 4; c++) if (mainsIdx.has(m.uuid + ':' + si.getComponent(i, c))) t += sw.getComponent(i, c); at[i * 4 + 3] = t; } }
+          void nrm; m.geometry.setAttribute('aOed', new THREE.BufferAttribute(at, 4));
+          for (const mt of [].concat(m.material)) { const prev = mt.onBeforeCompile; mt.onBeforeCompile = (sh, r) => { prev && prev(sh, r); sh.uniforms.uOed = oed.u;
+              sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aOed; uniform vec4 uOed;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(objectNormal) * dot(aOed, uOed);'); };
+            const k0 = mt.customProgramCacheKey ? mt.customProgramCacheKey.bind(mt) : () => ''; mt.customProgramCacheKey = () => k0() + '|oedeme'; mt.needsUpdate = true; }
+        }
+        oed.points = { levre: lev, yeux };
+      }
+      const s = racine.matrixWorld.getMaxScaleOnAxis() || 1; oed.u.value.set(levres * 0.009 / s, paupieres * 0.0045 / s, visage * 0.004 / s, mains * 0.0035 / s); return oed.points;
+    };
     P.pose('debout'); P.tenue('habille');
     K.P = P; return P;
   };

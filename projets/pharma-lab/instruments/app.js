@@ -47,9 +47,9 @@ let jeton = 0;
 async function ouvrir(slug) {
   const a = CATALOGUE.find((x) => x.s === slug); if (!a) return; A = a; const mon = ++jeton; history.replaceState(null, '', '?i=' + slug);
   $$('#liste button').forEach((b) => b.classList.toggle('actif', b.dataset.s === slug));
-  $('#fiche').hidden = false; $('#titre').textContent = a.nom; $('#sous').textContent = `${a.marque || ''} ${a.modele || ''} · ${DOMAINES[a.dom] || a.dom}${a.en ? ' · ' + a.en : ''}`; $('#articulations').innerHTML = '';
+  $('#fiche').hidden = false; { const src = $('#source'); if (src) { src.dataset.base ??= src.innerHTML; src.innerHTML = a.src ? `Modèle : « ${a.src.titre} » par <b>${a.src.auteur}</b>, <a href="${a.src.lien}" target="_blank" rel="noopener">Sketchfab</a>, ${a.src.lic} — via Objaverse (Allen AI), chargé depuis Hugging Face. Taille remise à l'échelle réelle.` : src.dataset.base; } } $('#titre').textContent = a.nom; $('#sous').textContent = `${a.marque || ''} ${a.modele || ''} · ${DOMAINES[a.dom] || a.dom}${a.en ? ' · ' + a.en : ''}`; $('#articulations').innerHTML = '';
   $('#chargement').hidden = false; $('#charge').textContent = 'Chargement du modèle…'; etat.tourne = false;
-  let gltf; try { gltf = await new Promise((ok, ko) => loader.load(BASE + a.glb, ok, (e) => { if (e.total) $('#charge').textContent = `Chargement du modèle… ${Math.round(100 * e.loaded / e.total)} %`; else $('#charge').textContent = `Chargement… ${(e.loaded / 1e6).toFixed(1)} Mo`; }, ko)); }
+  let gltf; try { gltf = await new Promise((ok, ko) => loader.load(a.url || BASE + a.glb, ok, (e) => { if (e.total) $('#charge').textContent = `Chargement du modèle… ${Math.round(100 * e.loaded / e.total)} %`; else $('#charge').textContent = `Chargement… ${(e.loaded / 1e6).toFixed(1)} Mo`; }, ko)); }
   catch (e) { $('#charge').textContent = 'Modèle indisponible (connexion à Hugging Face ?)'; console.error(e); return; }
   if (mon !== jeton) return;
   if (I) v.scene.remove(I.Y); piv.clear(); etat.vals = {}; etat.meshes = [];
@@ -64,6 +64,7 @@ async function ouvrir(slug) {
   const f = a.front || [0, -1, 0]; lacet.rotation.z = Math.atan2(-1, 0) - Math.atan2(f[1], f[0]);
   Y.updateMatrixWorld(true); I = { Y, racine, model };
   pivots(a);
+  if (a.dim) { const s0 = new THREE.Box3().setFromObject(Y).getSize(V3(0, 0, 0)); const m = Math.max(s0.x, s0.y, s0.z); if (m > 0) env.scale.setScalar(a.dim / m); Y.updateMatrixWorld(true); }
   const b = new THREE.Box3().setFromObject(Y), c = b.getCenter(V3(0, 0, 0)); Y.position.set(-c.x, -b.min.y, -c.z); Y.updateMatrixWorld(true);
   $('#chargement').hidden = true; panneau(a); await cadrer(); window.__inst = { a, piv, I, poser, etat, THREE };
 }

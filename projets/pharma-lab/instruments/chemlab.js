@@ -13,7 +13,7 @@ const cache = new Map();
 
 export async function chargerInstrument(slug, { progres, tween } = {}) {
   const a = CATALOGUE.find((x) => x.s === slug); if (!a) throw new Error('instrument inconnu ' + slug);
-  if (!cache.has(slug)) cache.set(slug, new Promise((ok, ko) => loader.load(BASE + a.glb, ok, (e) => progres && progres(e.total ? e.loaded / e.total : null, e.loaded), ko)));
+  if (!cache.has(slug)) cache.set(slug, new Promise((ok, ko) => loader.load(a.url || BASE + a.glb, ok, (e) => progres && progres(e.total ? e.loaded / e.total : null, e.loaded), ko)));
   const model = (await cache.get(slug)).scene.clone(true);
   model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); } });
   const sol = new THREE.Group(), Y = new THREE.Group(), lacet = new THREE.Group(), racine = new THREE.Group(), env = new THREE.Group();
@@ -33,6 +33,7 @@ export async function chargerInstrument(slug, { progres, tween } = {}) {
     if (!objs.length) model.traverse((o) => { const s = o.name.split('__'); if (s[1] === j.c || o.name === j.c) objs.push(o); });
     const tops = objs.filter((o) => !objs.some((p) => p !== o && anc(p, o))); tops.forEach((t) => P.attach(t)); piv.set(j.n, { P, j, rest: P.position.clone(), a: tops.length > 0 }); return P; };
   a.j.forEach(faire);
+  if (a.dim) { sol.updateMatrixWorld(true); const s0 = new THREE.Box3().setFromObject(sol).getSize(V3(0, 0, 0)); const m = Math.max(s0.x, s0.y, s0.z); if (m > 0) env.scale.setScalar(a.dim / m); sol.updateMatrixWorld(true); }
   const b = new THREE.Box3().setFromObject(sol), c = b.getCenter(V3(0, 0, 0)); Y.position.set(-c.x, -b.min.y, -c.z); sol.updateMatrixWorld(true);
   const vals = {};
   const poser = (n, q) => { const p = piv.get(n); if (!p) return; vals[n] = q; const ax = V3(...p.j.ax).normalize(); if (p.j.t === 'prismatic') p.P.position.copy(p.rest).addScaledVector(ax, q); else p.P.quaternion.setFromAxisAngle(ax, q); };

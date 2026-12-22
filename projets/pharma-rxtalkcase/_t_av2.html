@@ -1,0 +1,8 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>essai avatar du chat</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<style>html,body{margin:0;height:100%}#a{position:fixed;inset:0}</style></head><body><div id="a"></div>
+<script>window.AVATAR_DRACO="/node_modules/three/examples/jsm/libs/draco/";</script><script type="module">
+import { createAvatar } from './avatar/avatar.js';
+const q = new URLSearchParams(location.search);
+window.__A = await createAvatar(document.getElementById('a'), { glb: 'avatar/' + (q.get('m') || 'patient_homme.glb'), draco: '/node_modules/three/examples/jsm/libs/draco/' });
+</script></body></html>

@@ -4,7 +4,7 @@
    Repères : ANSM, brochure Anapen (2025) ; EMA, auto-injecteurs d'adrénaline. Maintien 10 s : Anapen, Jext (voir la notice). */
 import { cadre, attendre } from './base.js';
 import { kit3d, THREE, V3 } from './kit3d.js';
-import { comptoir, styloAdre } from './instruments3d.js';
+import { desserte, fauteuilSoins, styloAdre } from './instruments3d.js';
 
 export async function jouer(hote, o = {}) {
   const J = await cadre(hote, { titre: "Stylo d'adrénaline", sous: 'anaphylaxie au comptoir', troisD: true,
@@ -12,28 +12,28 @@ export async function jouer(hote, o = {}) {
     sources: ['ANSM, brochure Anapen (avril 2025)', "EMA, auto-injecteurs d'adrénaline (article 31, annexe III)"] });
   const K = await kit3d(J); J.vider('Chargement…', '<p>Installation du patient…</p>');
   const P = await K.patient({ A: o.A, glb: o.glb }); P.pose('debout'); P.tenue('habille');
-  const hy = P.os('Hips').y, cpt = comptoir(K, hy - 0.06, 0.55), yT = cpt.userData.y;
-  /* urticaire : plaques sur le cou et le visage */
-  const hd = P.os('Head'), neck = P.os('Neck');
-  for (let i = 0; i < 16; i++) { const y = neck.y - 0.02 + Math.random() * (hd.y - neck.y + 0.04), x = (Math.random() - 0.5) * 0.1; const s = P.surface(V3(x, y, 1), V3(0, 0, -1)); if (!s) continue;
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.004 + Math.random() * 0.006, 16), new THREE.MeshStandardMaterial({ color: 0xd9534f, transparent: true, opacity: 0.55, depthWrite: false })); m.position.copy(s.point).addScaledVector(s.normal, 0.0008); m.lookAt(s.point.clone().add(s.normal)); K.add(m); (y > hd.y - 0.04 ? P.bones.Head : P.bones.Neck).attach(m); }
-  P.morph('BrowsDown_Left', 0.5); P.morph('BrowsDown_Right', 0.5); P.morph('MouthOpen', 0.25);
-  const st = styloAdre(); st.position.set(0.05, yT + 0.012, 0.5); K.add(st); Object.assign(K.o, { st });
-  await K.vers(V3(0.15, hd.y + 0.02, 1.05), V3(0, hd.y - 0.12, 0.05), 0.01);
+  /* il a retiré son sweat (il a chaud, ça le gratte) : urticaire géante sur les bras, le cou et le visage ; lèvres et paupières qui gonflent */
+  P.tenue('bras'); const DX = -0.45, DZ = 0.42, des = desserte(K, { x: DX, z: DZ, y: 0.84 }), yT = des.userData.y, cpt = des;
+  P.urticaire(0.2); const OE = P.oedeme({ levres: 0.15, paupieres: 0.1, visage: 0.1, mains: 0.1 });
+  const hd = P.os('Head');
+  K.tween(6, (e) => { P.urticaire(0.2 + 0.8 * e); P.oedeme({ levres: 0.15 + 0.85 * e, paupieres: 0.1 + 0.7 * e, visage: 0.1 + 0.6 * e, mains: 0.1 + 0.8 * e }); });   /* l'œdème s'installe sous les yeux du pharmacien */
+  P.morph('BrowsDown_Left', 0.5); P.morph('BrowsDown_Right', 0.5); 
+  const st = styloAdre(); st.position.set(DX, yT + 0.012, DZ); K.add(st); Object.assign(K.o, { st });
+  await K.vers(V3(0.12, hd.y - 0.02, 0.95), V3(0.03, hd.y - 0.16, 0.05), 0.01);
   const t0 = performance.now();
   /* ---------- 1. reconnaître ---------- */
   const F = P.femme, il = F ? 'elle' : 'il', Il = F ? 'Elle' : 'Il', e_ = F ? 'e' : '';
   J.etape(0); J.vider('Au comptoir', `<p class="fiche">${F ? 'Femme' : 'Homme'}, piqué${e_} par une guêpe il y a 5 minutes.
 « J'ai les lèvres qui gonflent… ça me serre la gorge… »
-Plaques rouges qui démangent sur le cou, voix rauque,
-sifflement ; ${il} pâlit et se tient au comptoir.
+Grandes plaques rouges en relief qui démangent (bras, cou, visage),\npaupières et lèvres qui gonflent, mains boudinées, voix rauque,
+sifflement ; ${il} pâlit et s'appuie à la desserte.
 ${Il} a dans sa poche un stylo d'adrénaline prescrit.</p><p>Que se passe-t-il ?</p>`);
   await J.choix([{ k: 'ana', t: '<b>Anaphylaxie</b> (peau + respiration après une piqûre) : adrénaline tout de suite' },
     { k: 'anti', t: "Réaction allergique : un antihistaminique et on attend", pourquoi: "Lèvres qui gonflent, gorge qui serre, sifflement : anaphylaxie. L'antihistaminique ne traite ni l'œdème des voies aériennes ni le choc : adrénaline IM sans attendre." },
     { k: 'vagal', t: "Malaise vagal : l'allonger, jambes surélevées, et surveiller", pourquoi: "Un malaise vagal ne donne ni urticaire, ni œdème, ni sifflement : ici, c'est une anaphylaxie." }], { bon: 'ana' });
   J.ok(0); J.fait("reconnaît une anaphylaxie après piqûre de guêpe");
   /* ---------- 2. capuchon ---------- */
-  J.etape(1); const main = V3(0.05, yT + 0.12, 0.75); await K.tween(0.5, (e) => st.position.lerpVectors(V3(0.05, yT + 0.012, 0.5), main, e)); st.rotation.y = 0.25;
+  J.etape(1); const main = V3(0.05, yT + 0.12, 0.75); await K.tween(0.5, (e) => st.position.lerpVectors(V3(DX, yT + 0.012, DZ), main, e)); st.rotation.y = 0.25;
   await K.vers(V3(0.1, yT + 0.24, 1.22), main, 0.6);
   J.vider('Le stylo', "<p>Tenez-le dans le poing, embout orange vers le bas. Cliquez la partie qu'on retire avant l'injection.</p>");
   for (;;) { const r = await K.clic({ cap: st.userData.cap, emb: st.userData.emb }); if (r.cle === 'cap') break; J.faute("Jamais le pouce ni les doigts sur l'embout orange : c'est par là que sort l'aiguille (injection accidentelle dans le doigt). On retire le capuchon de sécurité, à l'autre bout.", 'pouce'); }
@@ -75,8 +75,8 @@ ${Il} a dans sa poche un stylo d'adrénaline prescrit.</p><p>Que se passe-t-il ?
     { k: 'boire', t: "Lui donner un verre d'eau sucrée", pourquoi: 'Rien par la bouche : œdème de la gorge, risque de fausse route.' }], { bon: '15' });
   J.ajout(`<p>${Il} respire mal et préfère rester assis${e_}. Comment l'installer ?</p>`);
   await J.choix([{ k: 'assis', t: "Assis, puisqu'il a du mal à respirer (sinon allongé, jambes surélevées) ; ne jamais le relever brusquement" },
-    { k: 'debout', t: 'Debout, appuyé au comptoir, pour mieux respirer', pourquoi: "Debout, la tension s'effondre : allongé jambes surélevées, ou assis s'il respire mal ; PLS s'il perd connaissance." }], { bon: 'assis' });
-  cpt.visible = false; const tab = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 32), new THREE.MeshStandardMaterial({ color: 0x4a4f57 })); tab.position.set(0, 0.475, -0.05); K.add(tab); P.pose('assis');
+    { k: 'debout', t: 'Debout, appuyé à la desserte, pour mieux respirer', pourquoi: "Debout, la tension s'effondre : allongé jambes surélevées, ou assis s'il respire mal ; PLS s'il perd connaissance." }], { bon: 'assis' });
+  cpt.visible = false; const fa = fauteuilSoins(K); fa.userData.coussin.parent.visible = false; P.pose('assis');
   J.ok(4); J.fait("appelle le 15, l'installe assis (gêne respiratoire), ne le laisse pas seul");
   /* ---------- 6. 5 minutes plus tard ---------- */
   J.etape(5); J.vider('5 minutes plus tard', `<p class="fiche">Toujours le sifflement, les lèvres restent gonflées.\nLe SAMU est en route. ${Il} a un 2e stylo.</p><p>Que faites-vous ?</p>`);

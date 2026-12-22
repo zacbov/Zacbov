@@ -5,7 +5,7 @@
    Repères : AP-HP « L'injection d'insuline au stylo » ; Fédération française des diabétiques ; FIT France. */
 import { cadre, attendre, clamp } from './base.js';
 import { kit3d, THREE, V3 } from './kit3d.js';
-import { comptoir, plateau, styloInsuline, dasri, poubelle } from './instruments3d.js';
+import { desserte, plateau, styloInsuline, dasri, poubelle } from './instruments3d.js';
 
 export async function jouer(hote, o = {}) {
   const NPH = o.nph ?? Math.random() < 0.4, DOSE = o.dose || [10, 12, 14, 16, 18][Math.floor(Math.random() * 5)];
@@ -15,17 +15,17 @@ export async function jouer(hote, o = {}) {
     sources: ["AP-HP, « L'injection d'insuline au stylo »", 'Fédération française des diabétiques, mémo injection', "FIT France (technique d'injection)"] });
   const K = await kit3d(J); J.vider('Chargement…', '<p>Installation du patient…</p>');
   const P = await K.patient({ A: o.A, glb: o.glb }); P.pose('ventre');
-  const hy = P.os('Hips').y, cpt = comptoir(K, hy - 0.08, 0.5), yT = cpt.userData.y;
-  plateau(K, [0, yT + 0.004, 0.5]);
+  const DX = 0.42, DZ = 0.4, des = desserte(K, { x: DX, z: DZ, y: 0.84 }), yT = des.userData.y;   /* desserte à côté du patient (plus de comptoir) */
+  plateau(K, [DX - 0.02, yT + 0.004, DZ]);
   const st = styloInsuline({ couleur: NPH ? 0xc9682a : 0x6b4fa0, nom: NPH ? 'Insulatard' : 'Lantus', trouble: NPH }), st2 = styloInsuline({ couleur: 0xe0a21f, nom: 'NovoRapid' });
-  st.position.set(0, yT + 0.018, 0.46); st2.position.set(0, yT + 0.018, 0.54); K.add(st); K.add(st2);
-  const col = dasri([0.19, yT, 0.5]), pb = poubelle([-0.26, yT, 0.52]); K.add(col); K.add(pb); Object.assign(K.o, { st, st2, col, pb });
-  await K.vers(V3(0.08, yT + 0.32, 0.95), V3(0, yT + 0.02, 0.5), 0.01);
+  st.position.set(DX - 0.03, yT + 0.018, DZ - 0.05); st2.position.set(DX - 0.03, yT + 0.018, DZ + 0.04); K.add(st); K.add(st2);
+  const col = dasri([DX + 0.17, yT, DZ - 0.08]), pb = poubelle([DX - 0.1, 0.235, DZ]); K.add(col); K.add(pb); Object.assign(K.o, { st, st2, col, pb });
+  await K.vers(V3(DX + 0.1, yT + 0.34, DZ + 0.45), V3(DX, yT + 0.02, DZ), 0.01);
   /* ---------- 1. bon stylo ---------- */
   J.etape(0); J.vider('Ordonnance', `<p class="fiche">${NOM} — ${DOSE} unités le soir\nAiguilles 4 mm</p><p>Le patient pose ses deux stylos sur le plateau. Cliquez celui à utiliser.</p>`);
   for (;;) { const r = await K.clic({ bon: st, mauvais: st2 }); if (r.cle === 'bon') break; J.faute("Mauvais stylo : l'insuline rapide à la dose de la basale expose à une hypoglycémie sévère. Vérifiez le nom sur le stylo à chaque injection.", 'stylo'); }
   st2.visible = false; J.ok(0); J.fait(`prend le stylo ${NOM}`);
-  const main = V3(0, yT + 0.12, 0.72); await K.tween(0.6, (e) => st.position.lerpVectors(V3(0, yT + 0.018, 0.46), main, e)); await K.vers(V3(0.03, yT + 0.2, 1.17), main, 0.6);
+  const main = V3(0, yT + 0.12, 0.72); await K.tween(0.6, (e) => st.position.lerpVectors(V3(DX - 0.03, yT + 0.018, DZ - 0.05), main, e)); await K.vers(V3(0.03, yT + 0.2, 1.17), main, 0.6);
   const U = st.userData; U.setDose(0);
   /* ---------- 2. suspension ---------- */
   J.etape(1);
@@ -52,6 +52,7 @@ export async function jouer(hote, o = {}) {
   let dose = 0, haut = false; const setDose = (d) => { dose = clamp(Math.round(d), 0, 80); U.setDose(dose); };
   const offMol = K.cible(U.mol, (e) => { const x0 = e.clientX, d0 = dose; return { move: (ev) => { setDose(d0 + (ev.clientX - x0) / 9); U.mol.rotation.x = dose * 0.4; } }; }, 3);
   const B = J.boutons([['haut', 'Aiguille vers le haut'], ['tap', 'Tapoter le réservoir']]);
+  if (window.__AUTO) { setDose(2); U.mol.rotation.x = 0.8; }
   const basculer = () => { haut = !haut; B.haut.textContent = haut ? 'Remettre à plat' : 'Aiguille vers le haut'; const h = haut; return K.tween(0.4, (e) => { st.rotation.z = -Math.PI / 2 * (h ? e : 1 - e); }); };
   B.haut.onclick = () => { basculer(); };
   B.tap.onclick = () => K.tween(0.25, (e) => { st.position.x = Math.sin(e * Math.PI * 4) * 0.004; });
@@ -64,11 +65,12 @@ export async function jouer(hote, o = {}) {
   /* ---------- 5. dose ---------- */
   J.etape(4); J.vider('Dose', `<p>Tournez la molette jusqu'à <b>${DOSE}</b> (glissez vers la gauche pour corriger).</p>`);
   const Bv = J.boutons([['v', 'Dose réglée', true]]);
+  if (window.__AUTO) { setDose(DOSE); U.mol.rotation.x = DOSE * 0.4; setTimeout(() => Bv.v.onclick(), 900); }   /* mode d'essai */
   await new Promise((r) => { Bv.v.onclick = () => { if (dose !== DOSE) { J.dire(`La fenêtre affiche ${dose} : il faut ${DOSE}.`, 'ko'); return; } r(); }; });
   offMol(); Bv.v.disabled = true; J.ok(4); J.fait(`règle ${DOSE} unités`);
   /* ---------- 6. site ---------- */
   J.etape(5); J.vider("Point d'injection", "<p>Le patient soulève son tee-shirt. Cliquez sur son ventre l'endroit où piquer. Les petits points sont les piqûres des jours précédents ; la zone en relief est une « boule » (lipodystrophie).</p>");
-  st.visible = false; P.tenue('ventre');
+  st.visible = false; P.tenue('ventre'); if (!P.femme) P.relever(true);   /* t-shirt et sweat remontés, peau coupée à la ceinture */
   const yN = hy + 0.075, front = P.surface(V3(0, yN, 1), V3(0, 0, -1)); const nombril = front ? front.point : V3(0, yN, 0.12);
   const marque = (dx, dy, r, coul, ech = 1) => { const s = P.surface(V3(nombril.x + dx, nombril.y + dy, 1), V3(0, 0, -1)); if (!s) return null; const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), new THREE.MeshStandardMaterial({ color: coul, roughness: 0.7 })); m.position.copy(s.point); m.scale.set(1, 1, ech); m.lookAt(s.point.clone().add(s.normal)); K.add(m); return s.point; };
   marque(0, 0, 0.004, 0x8a5a44, 0.4);
@@ -98,7 +100,7 @@ export async function jouer(hote, o = {}) {
   await K.tween(0.5, (e) => st.position.lerpVectors(pos1, pos0, e)); P.morph('BrowsDown_Left', 0);
   J.fait(`injecte sans pli à 90°, maintien ${Math.max(0, maint).toFixed(0)} s`); J.ok(6);
   /* ---------- 8. élimination ---------- */
-  J.etape(7); P.tenue('habille'); st.quaternion.identity(); st.position.set(-0.05, yT + 0.02, 0.47); await K.vers(V3(0.02, yT + 0.42, 1.2), V3(0.02, yT + 0.03, 0.5), 0.8);
+  J.etape(7); P.relever(false); P.tenue('habille'); st.quaternion.identity(); st.position.set(DX - 0.05, yT + 0.02, DZ - 0.03); await K.vers(V3(DX + 0.05, yT + 0.42, DZ + 0.6), V3(DX, yT + 0.03, DZ), 0.8);
   J.vider("L'aiguille usagée", "<p>Cliquez où va l'aiguille usagée (dévissée avec son capuchon extérieur).</p>");
   const Bl = J.boutons([['laisse', "La laisser sur le stylo jusqu'à la prochaine fois"]]); Bl.laisse.onclick = () => J.faute("Laissée en place, l'aiguille laisse entrer l'air et fuir l'insuline : on la retire après chaque injection.", 'reste');
   for (;;) { const r = await K.clic({ dasri: col, poub: pb }); if (r.cle === 'dasri') break; J.faute('Les aiguilles vont dans un collecteur DASRI (risque de piqûre pour les autres), rapporté au point de collecte.', 'poub'); }

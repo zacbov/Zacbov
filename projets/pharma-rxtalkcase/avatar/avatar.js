@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { debardeur, comblerNuque } from './jeux/debardeur.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const W = 'MouthWhistle_NarrowAdjust_', B2 = (n, v) => ({ [n + '_Left']: v, [n + '_Right']: v });
@@ -552,7 +553,9 @@ export async function createAvatar(el, opts = {}) {
   const CALME = { anxieux: 'jointes', peur: 'jointes', gene: 'jointes', doute: 'jointes' };
   const VIF = { surprise: [2.5, 0.25], peur: [4, 0.5], colere: [4, 0.45], douleur: [6, 0.6], anxieux: [5, 0.7], joie: [4, 0.55] };   // durée pleine, puis part gardée
   const lisse = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+  let tVoile = 0;
   const boucle = (ms) => {
+    if (ms - tVoile > 500) { tVoile = ms; API._voileVerif && API._voileVerif(); }
     const t = ms / 1000, dt = Math.min(0.1, t - last || 0.016); last = t; const E = EMOTIONS[API.emotion] || EMOTIONS.neutre, neg = NEG.has(API.emotion);
     if (API.emotion !== ePrev || API._relance) { ePrev = API.emotion; eT0 = t; gT0 = t; API._relance = false; }
     const vif = VIF[API.emotion], fI = vif ? 1 - (1 - vif[1]) * lisse(vif[0], vif[0] + 1.5, t - eT0) : 1;
@@ -665,7 +668,7 @@ export async function createAvatar(el, opts = {}) {
       }
       gltf.scene.position.y -= 0.018 * marche * (0.5 - 0.5 * Math.cos(2 * pas));
     }
-    if (table) { table.visible = !!SG.table && seat > 0.5; stool.visible = seat > 0.5 && !enF; }
+    if (table) { const hy = rig.bones.Hips ? gltf.scene.worldToLocal(rig.bones.Hips.getWorldPosition(V3(0, 0, 0))).y : 0, debout = !!(MP && MC.debout && MC.w > 0.3) || hy > D.hipsY + 0.2;   /* bassin à hauteur debout : pas de table ni de tabouret */ table.visible = !!SG.table && seat > 0.5 && !debout; stool.visible = seat > 0.5 && !enF && !debout; }   /* animation capturée debout : la table et le tabouret de la prise de tension lui traversaient le buste et la taille */
     if (SG.cam) {                                                                        // caméra de la scène, avec transition douce
       if (!camInit) { camPos.copy(camera.position); camLook.copy(look); camInit = true; }
       const kc = 1 - Math.exp(-dt * 3); camPos.lerp(SG.cam.pos, kc); camLook.lerp(SG.cam.look, kc); camera.position.copy(camPos); camera.lookAt(camLook);
@@ -872,26 +875,118 @@ export async function createAvatar(el, opts = {}) {
   }
   API.manches = false;                                                   // true : la patiente relève ses manches (vaccin, perfusion…)
   const applyTenue0 = applyTenue;
+  /* patient homme jambes découvertes : boxer tiré du haut du pantalon (bassin et haut des cuisses : couvre comme le pantalon), le corps du scan étant nu dessous */
+  /* patient homme, maillot (bras nus) : ourlet ramené sur une ligne (sommets sous la ligne remontés le long de l'axe du corps ; il est caché dans le pantalon).
+     Le bord haut du pantalon reste dentelé : essais refusés (coupe au shader → maillot moulant l'aine visible ; bord redescendu → pubis ; bord remonté → poches étirées) */
+  if (API.corps) for (const [nom, haut, q] of [['Maillot', false, 0.85]]) { const ma = byName(nom); let m = null; if (ma) ma.traverse((c) => { if (!m && c.isSkinnedMesh) m = c; });
+    if (m) { const bind = (n) => { const i = m.skeleton.bones.indexOf(rig.bones[n]); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(m.bindMatrixInverse.clone().multiply(m.skeleton.boneInverses[i].clone().invert())); };
+      const h = bind('Hips'), kl = bind('LeftLeg'), kr = bind('RightLeg');
+      if (h && kl && kr) { const k = kl.clone().lerp(kr, 0.5), u = h.clone().sub(k), L = u.length(); u.normalize();
+        const g = m.geometry, P = g.attributes.position, idx = g.index ? g.index.array : [...Array(P.count).keys()], v = new THREE.Vector3(), sv = new Float32Array(P.count);
+        for (let i = 0; i < P.count; i++) sv[i] = v.fromBufferAttribute(P, i).sub(k).dot(u) / L;
+        const cle = (i) => `${Math.round(P.getX(i) * 4000)},${Math.round(P.getY(i) * 4000)},${Math.round(P.getZ(i) * 4000)}`, ar = new Map();
+        for (let t = 0; t < idx.length; t += 3) for (let e = 0; e < 3; e++) { const a1 = idx[t + e], b1 = idx[t + (e + 1) % 3], ka = cle(a1), kb = cle(b1), c = ka < kb ? ka + '|' + kb : kb + '|' + ka; const o = ar.get(c); if (o) o.n++; else ar.set(c, { n: 1, a: a1, b: b1 }); }
+        const bas = []; for (const o of ar.values()) if (o.n === 1) for (const i of [o.a, o.b]) if (haut ? sv[i] > 0.85 : sv[i] < 1.05) bas.push(sv[i]);
+        if (bas.length > 10) { bas.sort((x, y) => x - y); const ligne = bas[Math.floor(bas.length * q)];
+          for (let i = 0; i < P.count; i++) if (haut ? sv[i] > ligne : sv[i] < ligne) { v.fromBufferAttribute(P, i).addScaledVector(u, (ligne - sv[i]) * L); P.setXYZ(i, v.x, v.y, v.z); }
+          P.needsUpdate = true; g.computeBoundingSphere(); } } } }
+  let DEB_H;   /* patient homme bras nus : débardeur tiré de CorpsHaut/CorpsTaille, peau de la tête retirée dessous ; fente de la nuque recousue */
+  function debH() { if (DEB_H !== undefined) return DEB_H; DEB_H = null; const sk = (n) => { const o = byName(n); let m = null; if (o) o.traverse((c) => { if (!m && c.isSkinnedMesh) m = c; }); return m; };
+    const src = [sk('CorpsHaut'), sk('CorpsTaille')]; if (!src[0] || !src[1]) return null; const d = debardeur(THREE, src, { masques: [sk('Body')].filter(Boolean) }); return (DEB_H = d.length ? d : null); }
+  if (API.corps && !API.femme && !byName('Debardeur')) { const o = byName('Body'); let m = null; if (o) o.traverse((c) => { if (!m && c.isSkinnedMesh) m = c; }); comblerNuque(THREE, m); }
+  let BOXER;
+  function boxer() {                                         // deux morceaux : haut du pantalon coupé à mi-cuisse + slip tiré de la peau du bassin (comble l'échancrure basse du pantalon)
+    if (BOXER !== undefined) return BOXER; BOXER = null;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x2d3646, roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), parts = [];
+    const part = (nom, bas, haut, gonfle) => {
+      const o = byName(nom); let m = null; if (o) o.traverse((c) => { if (!m && c.isSkinnedMesh) m = c; }); if (!m) return;
+      const bind = (n) => { const i = m.skeleton.bones.indexOf(rig.bones[n]); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(m.bindMatrixInverse.clone().multiply(m.skeleton.boneInverses[i].clone().invert())); };
+      const h = bind('Hips'), kl = bind('LeftLeg'), kr = bind('RightLeg'); if (!h || !kl || !kr) return;
+      const k = kl.clone().lerp(kr, 0.5), u = h.clone().sub(k), L = u.length(); u.normalize();
+      const g0 = m.geometry, P = g0.attributes.position, N = g0.attributes.normal, idx = g0.index ? g0.index.array : [...Array(P.count).keys()], v = new THREE.Vector3();
+      const s = new Float32Array(P.count); for (let i = 0; i < P.count; i++) s[i] = v.fromBufferAttribute(P, i).sub(k).dot(u) / L;
+      const dans = (i) => s[i] > bas && s[i] < haut, keep = []; for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; if (dans(a) || dans(b) || dans(c)) keep.push(a, b, c); }
+      if (!keep.length) return;
+      const g = g0.clone(); g.morphAttributes = {}; g.setIndex(keep); const pos = g.attributes.position;
+      for (const i of new Set(keep)) { const d = s[i] > haut ? haut - s[i] : s[i] < bas ? bas - s[i] : 0; if (d) { v.fromBufferAttribute(pos, i).addScaledVector(u, d * L); pos.setXYZ(i, v.x, v.y, v.z); } }   // bords droits : sommets ramenés sur la ligne de coupe
+      if (N && gonfle) for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i) + N.getX(i) * gonfle, pos.getY(i) + N.getY(i) * gonfle, pos.getZ(i) + N.getZ(i) * gonfle);
+      const bx = new THREE.SkinnedMesh(g, mat); bx.frustumCulled = false; bx.position.copy(m.position); bx.quaternion.copy(m.quaternion); bx.scale.copy(m.scale);
+      bx.name = 'Boxer_' + nom; bx.visible = false; m.parent.add(bx); bx.bind(m.skeleton, m.bindMatrix); parts.push(bx);
+    };
+    part('Pants', 0.52, 0.93, 0.004); part('CorpsBas', 0.7, 0.895, 0.009);
+    if (!parts.length) return null;
+    return (BOXER = { parts, set visible(v) { for (const c of parts) c.visible = v; } });
+  }
   function applyTenueH() {
     applyTenue0();
+    if (API.corps) { const bx = boxer(), cb = byName('CorpsBas'), pa = byName('Pants'), ct = byName('CorpsTaille'); if (bx) { const jambes = !!cb && cb.visible && !(pa && pa.visible), torse = !!ct && ct.visible;   /* torse nu : le haut du slip dépasse du pantalon (taille basse, pubis sinon visible) */
+      for (const q of bx.parts) q.visible = jambes || (torse && q.name === 'Boxer_CorpsBas'); } }
     if (API.corps) {   /* sweat retiré (vaccin, perfusion…) : peau du buste entière (CorpsHaut + CorpsTaille) sous un débardeur ajusté au corps du scan
                           (mh/homme/debardeur.py) ; l'ancien débardeur, trop étroit pour ce corps, est caché. Ancien modèle : CorpsBras + Maillot. */
       const o = byName('Sweatshirt'), ch = byName('CorpsHaut'), deb = byName('Debardeur'); let sw = !!o && o.visible; if (o) o.traverse((c) => { if (c.isMesh && !c.visible) sw = false; });
       const buste = !!(ch && ch.visible), nu = !sw && !buste;
       if (deb) { const shirt = byName('Shirt'), ct = byName('CorpsTaille');
         if (nu && shirt && shirt.visible) { deb.visible = true; shirt.visible = false; ch.visible = true; if (ct) ct.visible = true; } }
-      else { const m = nu ? corpsBras() : brasH; if (m) m.visible = nu; const ma = byName('Maillot'), shirt = byName('Shirt'); if (ma && nu && shirt && shirt.visible) { ma.visible = true; shirt.visible = false; } }
+      else { const shirt = byName('Shirt'), D = debH(), ct = byName('CorpsTaille');
+        if (D) { const porte = nu && !!shirt && shirt.visible; D.porter(porte); if (porte) { shirt.visible = false; ch.visible = true; if (ct) ct.visible = true; } }   /* débardeur tiré de la peau (jeux/debardeur.js) au lieu de CorpsBras + Maillot */
+        else { const m = nu ? corpsBras() : brasH; if (m) m.visible = nu; const ma = byName('Maillot'); if (ma && nu && shirt && shirt.visible) { ma.visible = true; shirt.visible = false; } } }
       const pg = byName('Poignet'); if (pg) pg.visible = !(nu || buste); }
     if (!PEAU_H) return;
     const vis = (n) => { const o = byName(n); let v = !!o; if (o) { v = o.visible; o.traverse((c) => { if (c.isMesh && !c.visible) v = false; }); } return v; };
     PEAU_H.bras.visible = !vis('Sweatshirt'); if (PEAU_H.torse) PEAU_H.torse.visible = !vis('Shirt');
   }
+  /* MetaHumans (Amanda, Crowd84) : la culotte du modèle (931 sommets) est froissée et percée à l'entrejambe. Remplacée par une culotte tirée de la peau du corps
+     (même découpe : taille sous le nombril, échancrure des cuisses montant vers les hanches), bords droits, 2,5 mm au-dessus de la peau, matériau de la culotte d'origine */
+  let SLIP;
+  function slipF() {
+    if (SLIP !== undefined) return SLIP; SLIP = null;
+    if (!byName('Tete')) return null;                        // v5 : sa culotte est correcte
+    const cu = byName('Culotte'), bo = byName('Body'); let m = null, mc = null;
+    if (bo) bo.traverse((c) => { if (!m && c.isSkinnedMesh) m = c; }); if (cu) cu.traverse((c) => { if (!mc && c.isMesh) mc = c; }); if (!m || !mc) return null;
+    const bind = (n) => { const i = m.skeleton.bones.indexOf(rig.bones[n]); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(m.bindMatrixInverse.clone().multiply(m.skeleton.boneInverses[i].clone().invert())); };
+    const h = bind('Hips'), kl = bind('LeftLeg'), kr = bind('RightLeg'), ul = bind('LeftUpLeg'), ur = bind('RightUpLeg'); if (!h || !kl || !kr || !ul || !ur) return null;
+    const k = kl.clone().lerp(kr, 0.5), u = h.clone().sub(k), L = u.length(); u.normalize();
+    const lat = ul.clone().sub(ur); lat.addScaledVector(u, -lat.dot(u)); const w = lat.length() / 2; lat.normalize();
+    const g0 = m.geometry, P = g0.attributes.position, N = g0.attributes.normal, idx = g0.index ? g0.index.array : [...Array(P.count).keys()], v = new THREE.Vector3();
+    const s = new Float32Array(P.count), x = new Float32Array(P.count);
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(k); s[i] = v.dot(u) / L; x[i] = Math.abs(v.clone().sub(h.clone().sub(k)).dot(lat)) / w; }
+    const haut = 0.98, bas = (i) => 0.72 + 0.21 * Math.min(1, x[i] / 1.9) ** 2;   // échancrure : 0,72 à l'entrejambe, 0,93 sur la hanche
+    const dans = (i) => s[i] <= haut && s[i] >= bas(i), keep = [];
+    for (let t = 0; t < idx.length; t += 3) { const a = idx[t], b = idx[t + 1], c = idx[t + 2]; if (dans(a) || dans(b) || dans(c)) keep.push(a, b, c); }
+    if (!keep.length) return null;
+    const g = g0.clone(); g.morphAttributes = {}; g.setIndex(keep); const pos = g.attributes.position;
+    for (const i of new Set(keep)) { const d = s[i] > haut ? haut - s[i] : s[i] < bas(i) ? bas(i) - s[i] : 0; v.fromBufferAttribute(pos, i).addScaledVector(u, d * L);
+      if (N) v.addScaledVector(new THREE.Vector3().fromBufferAttribute(N, i), 0.0025); pos.setXYZ(i, v.x, v.y, v.z); }
+    { /* le tissu enjambe les creux (pli de l'entrejambe) : lissage qui ne fait que sortir, jamais rentrer dans la peau ; voisins par position (coutures d'UV) */
+      const cle = new Map(), id = new Int32Array(pos.count); for (const i of new Set(keep)) { const c = `${Math.round(pos.getX(i) * 4000)},${Math.round(pos.getY(i) * 4000)},${Math.round(pos.getZ(i) * 4000)}`; if (!cle.has(c)) cle.set(c, cle.size); id[i] = cle.get(c); }
+      const n = cle.size, voisins = Array.from({ length: n }, () => new Set()), P3 = new Float32Array(n * 3), Nn = new Float32Array(n * 3), bord = new Uint8Array(n);
+      for (let t = 0; t < keep.length; t += 3) for (let e = 0; e < 3; e++) { const a = id[keep[t + e]], b = id[keep[t + (e + 1) % 3]]; voisins[a].add(b); voisins[b].add(a); }
+      for (const i of new Set(keep)) { const j = id[i]; P3[j * 3] = pos.getX(i); P3[j * 3 + 1] = pos.getY(i); P3[j * 3 + 2] = pos.getZ(i); if (N) { Nn[j * 3] = N.getX(i); Nn[j * 3 + 1] = N.getY(i); Nn[j * 3 + 2] = N.getZ(i); } if (!dans(i)) bord[j] = 1; }
+      for (let it = 0; it < 12; it++) { const Q = P3.slice(); for (let j = 0; j < n; j++) { if (bord[j] || !voisins[j].size) continue; let mx = 0, my = 0, mz = 0; for (const q of voisins[j]) { mx += Q[q * 3]; my += Q[q * 3 + 1]; mz += Q[q * 3 + 2]; } const c = voisins[j].size;
+        const dx = mx / c - Q[j * 3], dy = my / c - Q[j * 3 + 1], dz = mz / c - Q[j * 3 + 2]; if (dx * Nn[j * 3] + dy * Nn[j * 3 + 1] + dz * Nn[j * 3 + 2] > 0) { P3[j * 3] += dx * 0.6; P3[j * 3 + 1] += dy * 0.6; P3[j * 3 + 2] += dz * 0.6; } } }
+      for (const i of new Set(keep)) { const j = id[i]; pos.setXYZ(i, P3[j * 3], P3[j * 3 + 1], P3[j * 3 + 2]); } }
+    g.computeVertexNormals();
+    const mat = (Array.isArray(mc.material) ? mc.material[0] : mc.material).clone(); mat.side = THREE.DoubleSide;
+    const sl = new THREE.SkinnedMesh(g, mat); sl.name = 'CulotteNette'; sl.frustumCulled = false; sl.position.copy(m.position); sl.quaternion.copy(m.quaternion); sl.scale.copy(m.scale);
+    m.parent.add(sl); sl.bind(m.skeleton, m.bindMatrix); sl.visible = false;
+    return (SLIP = sl);
+  }
   function applyTenueF() {
     applyTenue0(); if (!API.femme) return;
+    { const sl = slipF(), c = byName('Culotte'); if (sl) { let v = !!c && c.visible; if (c) c.traverse((q) => { if (q.isMesh && !q.visible) v = false; }); sl.visible = v; if (c) c.visible = false; } }
     const o = byName('Shirt'), visible = !!o && o.visible && (() => { let v = true; o.traverse((c) => { if (c.isMesh && !c.visible) v = false; }); return v; })();
     const m = API.manches && visible ? sansManches() : mancheM;
     if (m) { m.visible = !!(API.manches && visible); if (m.visible) o.traverse((c) => { if (c.isMesh) c.visible = false; }); }
   }
+  /* plancher de teinte du tissu (même règle que kit3d) : replis dans l'ombre du vêtement et envers visibles par les coutures ouvertes au gonflement → plus de traits noirs à l'ourlet et dans les manches */
+  const teinteTissu = (m) => { let c = [m.color.r, m.color.g, m.color.b].map((x) => Math.pow(Math.max(0, x), 1 / 2.2));
+    try { const im = m.map && m.map.image; if (im && im.width) { const cv = document.createElement('canvas'); cv.width = cv.height = 8; const g = cv.getContext('2d'); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; const s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k] / 255; c = c.map((x, k) => x * s[k] / 64); } } catch (e) { /* texture illisible */ }
+    const v = (f) => `vec3(${c.map((x) => (x * f).toFixed(3)).join(', ')})`; return `if (!gl_FrontFacing) gl_FragColor.rgb = ${v(0.8)}; gl_FragColor.rgb = max(gl_FragColor.rgb, ${v(0.52)});`; };
+  for (const nom of (API.femme ? (byName('Tete') ? ['Shirt', 'Pants'] : []) : API.corps ? ['Maillot'] : [])) {   /* MetaHumans (t-shirt) et patient homme (maillot des bras nus, le haut du pantalon le perçait) ; MetaHumans : la peau des épaules et des clavicules perçait le t-shirt (taches claires) → t-shirt gonflé de 3,5 mm dans le shader et prioritaire en profondeur (comme dans les jeux 3D) */
+    const sh = byName(nom); if (sh) { sh.updateMatrixWorld(true); sh.traverse((x) => { if (!x.isMesh) return; const k = 0.0035 / Math.max(1e-6, x.matrixWorld.getMaxScaleOnAxis());
+      for (const m of [].concat(x.material)) { Object.assign(m, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 });   /* double face : les coutures qui s'ouvrent au gonflement montrent l'envers du tissu */
+        const tt = teinteTissu(m); m.onBeforeCompile = (sd) => { sd.vertexShader = sd.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n transformed += normalize(objectNormal) * ${k.toFixed(6)};`); sd.fragmentShader = sd.fragmentShader.replace('#include <dithering_fragment>', tt + '\n#include <dithering_fragment>'); };
+        m.customProgramCacheKey = () => 'gonfle' + k.toFixed(6) + tt; m.needsUpdate = true; } }); } }
   API.applyTenue = API.femme ? applyTenueF : applyTenueH;
   API.applyTenue();
   API.decouvrir = (zone) => {                                            // 'jambes' | 'buste' | 'poitrine' | 'rhabille'
@@ -1086,13 +1181,18 @@ export async function createAvatar(el, opts = {}) {
     return parts;
   }
   const VOILE = [];
+  /* voile translucide sur la peau et les vêtements tant que l'intérieur est affiché ; vérifié deux fois par seconde (boucle) : un matériau remplacé
+     ensuite (manches coupées, lésions, teinte) redevenait opaque et les muscles et vaisseaux passaient à travers les vêtements */
+  const voiler = (m) => { if (Array.isArray(m.material)) return; if (m.userData.matOpaque && m.material.userData && m.material.userData.voile) return;
+    m.userData.matOpaque = m.material; const v = m.material.clone(); v.transparent = true; v.opacity = /Hair|Cils/i.test(m.name + v.name) ? 0.08 : 0.16; v.depthWrite = false; v.userData = { ...v.userData, voile: true }; m.material = v; m.renderOrder = 5; if (!VOILE.includes(m)) VOILE.push(m); };
+  API._voileVerif = () => { if (!interOn || !inter) return; gltf.scene.traverse((m) => { if (m.isMesh && m.visible && !inter.includes(m) && m.userData.groupe === undefined && m.name) voiler(m); }); };
   API.interieur = async (on = !interOn, url = o.interieur || (API.femme ? 'avatar/interieur_femme.glb' : 'avatar/interieur_homme.glb'), groupes = null) => {
     if (on && !inter) { try { inter = await chargerInterieur(url); } catch (e) { console.warn('intérieur', e); return false; } }
     interOn = on;
     if (inter) for (const m of inter) m.visible = on && (!groupes || groupes.includes(m.userData.groupe));
     gltf.scene.traverse((m) => {                                       // peau et vêtements en voile translucide
       if (!m.isMesh || (inter && inter.includes(m))) return;
-      if (on) { if (!m.userData.matOpaque) { m.userData.matOpaque = m.material; const v = m.material.clone(); v.transparent = true; v.opacity = /Hair|Cils/i.test(m.name + v.name) ? 0.08 : 0.16; v.depthWrite = false; m.material = v; m.renderOrder = 5; VOILE.push(m); } }
+      if (on) voiler(m);
       else if (m.userData.matOpaque) { m.material = m.userData.matOpaque; delete m.userData.matOpaque; m.renderOrder = 0; }
     });
     return on;

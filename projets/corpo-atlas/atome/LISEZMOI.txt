@@ -1,0 +1,72 @@
+PAGES « À L'ÉCHELLE ATOMIQUE » — 6 fichiers HTML autonomes
+===========================================================
+
+Où les mettre
+-------------
+Posez le dossier « atome » à côté de corpoatlas.html :
+
+    projets/corpo-atlas/
+        corpoatlas.html
+        data/
+        atome/
+            salbutamol.html
+            morphine.html
+            omeprazole.html
+            benzodiazepine.html
+            lidocaine.html
+            gliflozine.html
+
+Chaque page est autonome : un seul fichier, données 3D comprises.
+Elle ne charge de l'extérieur que three.js (cdn.jsdelivr.net, avec
+cdnjs en secours) et les polices Google, comme CorpoAtlas.
+
+Si vous rangez le dossier ailleurs, changez une seule ligne dans
+corpoatlas.html :      const ATOME_BASE = 'atome/';
+
+Ce que fait corpoatlas.html (déjà modifié)
+------------------------------------------
+Dans la fiche d'un organe, section Médicaments :
+  - une carte « ⚛ » en tête quand une page concerne cet organe ;
+  - une pastille ⚛ à côté de chaque molécule concernée
+    (toute la classe, pas seulement la molécule de la page) ;
+  - la page s'ouvre dans une visionneuse intégrée, sans quitter
+    l'atlas, et se ferme par le bouton ou la touche Échap.
+
+Les six pages
+-------------
+salbutamol      bronchiole en crise → récepteur bêta-2 → poche      PDB 7DHI, 2RH1
+morphine        synapse de la douleur → récepteur mu → poche        PDB 8EF6, 4DKL
+omeprazole      cellule pariétale → pompe H+/K+ → site du K+        PDB 5YLU, 6JXH
+benzodiazepine  synapse inhibitrice → GABA-A → poche                PDB 6X3X, 6X3U
+lidocaine       fibre nerveuse → canal sodique → poche              PDB 6LQA, 7DTC
+gliflozine      tubule proximal → SGLT2 → site du sucre             PDB 7VSI
+
+Ce qui est mesuré, ce qui est illustré
+--------------------------------------
+Les protéines, les médicaments et toutes les distances affichées
+viennent de structures expérimentales (coordonnées de la base OPM,
+protéines orientées dans la membrane). Les tissus, les lipides, les
+ions en mouvement et les trajets sont dessinés : chaque page le dit
+dans son encadré « sources », en bas du panneau.
+
+Deux réserves honnêtes, écrites aussi dans les pages :
+  - lidocaine.html montre la QUINIDINE dans le site des anesthésiques
+    locaux : aucune structure publique ne montre la lidocaïne elle-même
+    dans Nav1.5, mais le site et les contacts (Phe1760) sont les mêmes ;
+  - omeprazole.html montre le VONOPRAZAN dans le couloir du potassium :
+    la fixation de l'oméprazole sur Cys813 est établie par la biochimie,
+    pas par une structure.
+
+Refabriquer ou modifier les pages
+---------------------------------
+Dans src/ :
+    pdbtools.py   lecture PDB, alignement, superposition, empaquetage
+    prep.py       prépare les données d'une page (python3 prep.py morphine)
+    fond.py       protéines de fond de la membrane
+    build.py      assemble les fichiers autonomes (python3 build.py)
+    pages.json    titres, couleurs, noms de fichiers
+    _gen*.js      moteur 3D commun
+    <page>.js     les scènes de chaque page
+
+prep.py lit les fichiers PDB téléchargés depuis
+https://opm-assets.storage.googleapis.com/pdb/<code>.pdb

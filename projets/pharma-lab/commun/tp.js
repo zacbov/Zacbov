@@ -21,7 +21,8 @@ export function creerTP({ missions, sources, vues = {}, regarder = () => {}, dem
   T.annonce = (txt, type = '') => { const a = $('#annonce'); if (!a) return; a.textContent = txt; a.className = 'annonce ' + type; a.hidden = false; clearTimeout(T.annonce.t); T.annonce.t = setTimeout(() => { a.hidden = true; }, 4600); };
   T.journal = (txt, ko = false, petit = '') => $('#journal').insertAdjacentHTML('beforeend', `<li class="${ko ? 'ko' : ''}">${txt}${petit ? `<small>${petit}</small>` : ''}</li>`);
   /* erreur : une seule fois par clé ; pts retirés sur 20 */
-  T.erreur = (txt, pourquoi, pts = 2, cle = txt) => { if (!E || E.cles.has(cle)) return false; E.cles.add(cle); E.erreurs.push({ txt, pourquoi, pts }); T.journal(txt, true, pourquoi); T.annonce(pourquoi || txt, 'erreur'); return true; };
+  /* mission « sans filet » (m.consequences) : l'erreur est notée mais pas signalée ; elle fausse les mesures et le bilan remonte du résultat à sa cause */
+  T.erreur = (txt, pourquoi, pts = 2, cle = txt) => { if (!E || E.cles.has(cle)) return false; E.cles.add(cle); E.erreurs.push({ txt, pourquoi, pts }); if (E.m.consequences) { T.journal(txt); return true; }   /* consigné comme un geste ordinaire */ T.journal(txt, true, pourquoi); T.annonce(pourquoi || txt, 'erreur'); return true; };
   T.ouvrir = (o) => { $$('.onglets button').forEach((b) => b.classList.toggle('actif', b.dataset.ong === o)); $$('.volet').forEach((v) => v.classList.toggle('actif', v.dataset.volet === o)); };
   $$('.onglets button').forEach((b) => (b.onclick = () => { if (!b.disabled) T.ouvrir(b.dataset.ong); }));
   $$('.outils-scene button').forEach((b) => (b.onclick = () => { vueCourante = null; T.vue(b.dataset.vue); }));
@@ -36,7 +37,7 @@ export function creerTP({ missions, sources, vues = {}, regarder = () => {}, dem
     const els = liste.map((e, i) => { const d = document.createElement('div'); d.className = 'etape' + (i ? ' attente' : ''); d.innerHTML = `<h4>${i + 1}. ${e.titre}<small>${e.sous || ''}</small></h4>${e.aide ? `<p>${e.aide}</p>` : ''}<div class="actions"></div><div class="resultat"></div>`; zone.appendChild(d); return d; });
     let i = 0;
     const suivant = () => { els[i].classList.add('faite'); i++; if (i < els.length) { els[i].classList.remove('attente'); lancerEtape(); els[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } else termine(); };
-    const lancerEtape = () => { const e = liste[i], el = els[i]; if (e.vue) T.vue(e.vue); Promise.resolve(e.faire(el.querySelector('.actions'), (txt) => { if (txt) el.querySelector('.resultat').innerHTML = txt; suivant(); }, el)).catch((x) => console.error(x)); };
+    const lancerEtape = () => { const e = liste[i], el = els[i]; if (e.vue) T.vue(e.vue); let fait = false; Promise.resolve(e.faire(el.querySelector('.actions'), (txt) => { if (fait) return; fait = true; /* un double clic ne saute pas l'étape suivante */ if (txt) el.querySelector('.resultat').innerHTML = txt; suivant(); }, el)).catch((x) => console.error(x)); };
     lancerEtape();
   });
   /* liste des missions (une mission imposée par la séance SCORM : seule affichée) */
@@ -57,7 +58,7 @@ export function creerTP({ missions, sources, vues = {}, regarder = () => {}, dem
     const pts = E.erreurs.reduce((a, e) => a + e.pts, 0), note = Math.max(0, 20 - pts); FAITES[E.m.id] = note;
     try { localStorage.setItem('labo_' + location.pathname.split('/').pop(), JSON.stringify(FAITES)); } catch (e) { /* stockage indisponible */ }
     T.liste(); $('[data-ong="bilan"]').disabled = false;
-    $('#bilan').innerHTML = `<div class="bloc"><div class="note">${note}/20</div><p>${E.m.titre}</p>${E.q.resultat ? `<p>${E.q.resultat}</p>` : ''}</div>${extra}
+    $('#bilan').innerHTML = `<div class="bloc"><div class="note">${note}/20</div><p>${E.m.titre}</p>${E.q.resultat ? `<p>${E.q.resultat}</p>` : ''}</div>${E.q.extra || ''}${extra}
       <div class="bloc"><h3>À revoir</h3>${E.erreurs.length ? `<ul>${E.erreurs.map((e) => `<li><b>${e.txt}</b> (−${e.pts}) — ${e.pourquoi}</li>`).join('')}</ul>` : '<p>Aucune erreur.</p>'}</div>
       ${E.m.rappel ? `<div class="bloc"><h3>Rappel</h3>${E.m.rappel}</div>` : ''}<div class="bloc"><h3>Sources</h3><ul>${sources.map((s) => `<li>${s}</li>`).join('')}</ul></div>
       <button class="principal" id="autreMission">Autre mission</button>`;

@@ -16,3 +16,17 @@
 .oculaire canvas { width: min(92%, 92vh); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 9999px #0b0b0c; cursor: crosshair; }
 .oculaire .info { position: absolute; right: 12px; top: 12px; text-align: right; color: #e7f1ea; font: 12px/1.45 var(--mono); background: #0009; padding: .35rem .55rem; border-radius: 4px; white-space: pre; }
 .ecart-liste li { margin-bottom: .35rem; }
+/* gestes maintenus, choix et graphes (TP « Solutions et mesures », « Chimie en direct ») */
+.tenir{touch-action:none;user-select:none;-webkit-user-select:none;border:1px solid #1d1b18;background:#fffdf8;padding:10px 14px;border-radius:8px;font:inherit;cursor:pointer;margin:4px 6px 4px 0}
+.tenir.appui{background:#1d1b18;color:#fffdf8}.tenir:disabled{opacity:.45}
+.choix-pl{margin:8px 0}.choix-pl p{margin:0 0 6px}.lecture{font-family:"IBM Plex Mono",monospace;margin:6px 0}
+.graphe-pl{width:100%;max-width:100%;height:auto;border:1px solid #d9d2c3;border-radius:8px;margin:8px 0;display:block}
+.tableau-pl{width:100%;border-collapse:collapse;font-size:.92em;margin:8px 0}.tableau-pl td,.tableau-pl th{border-bottom:1px solid #d9d2c3;padding:5px 6px;text-align:left}
+/* le bouton principal restait crème sur crème à l'intérieur d'une étape */
+.etape .actions button.principal{background:var(--encre,#1d1b18);color:var(--papier,#f6f1e7)}
+.etape .actions button.principal:disabled{opacity:.45}.etape .actions .tenir{font-size:.84rem;padding:.5rem .8rem}
+.etape .actions .tenir.appui{background:var(--corail,#c2410c);color:#fff}
+.rappel:empty{display:none}
+.etape .actions>div,.etape .actions>table,.etape .actions>.lecture,.etape .actions>p{flex-basis:100%}
+.etape .actions .choix-pl>div{display:flex;flex-wrap:wrap;gap:.35rem}
+.etape .actions input[type=range]{width:100%;padding:0;border:0;background:none}

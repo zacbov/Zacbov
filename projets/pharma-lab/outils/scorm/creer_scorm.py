@@ -25,6 +25,8 @@ TP = {
   'ccm': ('ccm.html', 'Chromatographie sur couche mince', 'Mission', 'Allez jusqu’au bilan de la mission (--exo identifier|diagnostic).'),
   'environnement': ('environnement.html', 'Contrôle d’environnement de la ZAC', 'Mission', 'Allez jusqu’au bilan de la mission (--exo prelever|lire|particules).'),
   'audit': ('audit.html', 'Audit BPF', 'Mission', 'Allez jusqu’au bilan de la mission (--exo inspecter|dossier|capa).'),
+  'direct': ('direct.html', 'Chimie en direct', 'Mission', 'Allez jusqu’au bilan de la mission (--exo fer|cuivre|amidon|molybdene|luminol|flammes|dissolution|spectre|eclairement).'),
+  'solutions': ('solutions.html', 'Solutions, séparation et mesures', 'Mission', 'Allez jusqu’au bilan de la mission (--exo saline|centri|polar|tampon|cloche).'),
   'frottis': ('frottis.html', 'Frottis sanguin', 'Mission', 'Allez jusqu’au bilan de la mission (--exo etaler|formule|hematies).'),
 }
 a = argparse.ArgumentParser()

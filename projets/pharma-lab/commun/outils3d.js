@@ -15,7 +15,7 @@ export const etiquette = (w, h, lignes, { fond = '#fffdf6', bord = '#1d1b18', px
   g.fillStyle = '#1d1b18'; lignes.forEach((l, i) => { g.font = `${i ? '' : 'bold '}${Math.round(H * (i ? 0.15 : 0.19))}px sans-serif`; g.fillText(l, W * 0.05, H * (0.38 + i * 0.2)); }); });
 
 /* ---------- atelier : rendu, lumière, décor, caméra, interactions ---------- */
-export async function atelier(R, { decor = 'paillasse', fond = 0xe9eee9, vues = {}, H = 0.9 } = {}) {
+export async function atelier(R, { decor = 'paillasse', fond = 0xe9eee9, vues = {}, H = 0.9, plan: coulPlan = 0x2b2d2f } = {}) {
   const v = R.vue({ fond, fov: 36, orbite: true }), { scene, camera, controls } = v;
   scene.add(new THREE.HemisphereLight(0xfffbf2, 0x7d7a70, decor === 'salle' ? 0.25 : 0.7));
   const key = new THREE.DirectionalLight(0xfff4e2, decor === 'salle' ? 0.9 : 1.6); key.position.set(-1.2, 3, 2.2); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
@@ -24,10 +24,21 @@ export async function atelier(R, { decor = 'paillasse', fond = 0xe9eee9, vues = 
   if (decor === 'salle') {   /* salle propre achetée (laboratoire de 100 m², deux PSM, incubateur, réfrigérateur, paillasses) */
     salle = (await charger('salle/bsl2.glb')).scene; salle.traverse((o) => { if (/collider|^COL_/i.test(o.name)) o.visible = false; if (o.isMesh) { o.receiveShadow = true; } }); scene.add(salle);
     R.renderer.toneMappingExposure = 0.72;
+    /* la caméra reste dans la salle : sinon, en tournant, elle sortait par un mur et montrait l'extérieur du modèle */
+    const B = new THREE.Box3(); salle.updateMatrixWorld(true); salle.traverse((o) => { if (o.isMesh && o.visible && !/Airflow/i.test(o.name)) B.expandByObject(o); });
+    const m = 0.3, bmin = B.min.clone().addScalar(m), bmax = B.max.clone().addScalar(-m); bmin.y = Math.max(bmin.y, B.min.y + 0.4);
+    { const rc = new THREE.Raycaster(), o0 = new THREE.Vector3(0.5, 1.7, 0.8), murs = [];   // murs et plafond réels : rayons tirés du milieu de la salle (la boîte englobante déborde des murs)
+      salle.traverse((o) => { if (o.isMesh && o.visible && !/Airflow/i.test(o.name)) murs.push(o); });
+      const loin = (d) => { rc.set(o0, d); rc.far = 30; const h = rc.intersectObjects(murs, false).filter((x) => x.face && x.face.normal.clone().transformDirection(x.object.matrixWorld).dot(d) < 0); return h.length ? h[d.y > 0 ? 0 : h.length - 1].distance : null; };   // face intérieure la plus lointaine : le mur, pas le mobilier
+      const px = loin(new THREE.Vector3(1, 0, 0)), nx = loin(new THREE.Vector3(-1, 0, 0)), pz = loin(new THREE.Vector3(0, 0, 1)), nz = loin(new THREE.Vector3(0, 0, -1)), py = loin(new THREE.Vector3(0, 1, 0));
+      if (px) bmax.x = Math.min(bmax.x, o0.x + px - m); if (nx) bmin.x = Math.max(bmin.x, o0.x - nx + m); if (pz) bmax.z = Math.min(bmax.z, o0.z + pz - m); if (nz) bmin.z = Math.max(bmin.z, o0.z - nz + m); if (py) bmax.y = Math.min(bmax.y, o0.y + py - 0.15); }
+    controls.maxDistance = 5; controls.minDistance = 0.25;
+    const garder = () => camera.position.clamp(bmin, bmax);
+    controls.addEventListener('change', garder); window.__salleBornes = [bmin.toArray(), bmax.toArray()];
   } else {
     const sol = mesh(new THREE.PlaneGeometry(10, 10), new THREE.MeshStandardMaterial({ map: (() => { const t = carrelage('#d9d3c6', '#cfc8ba', '#b5ad9c', 8); t.repeat.set(8, 8); return t; })(), roughness: 0.85 })); sol.rotation.x = -Math.PI / 2; scene.add(sol);
     const mur = mesh(new THREE.PlaneGeometry(10, 4), new THREE.MeshStandardMaterial({ map: (() => { const t = carrelage('#f1f3ee', '#e8ebe4', '#cfd4c9', 12); t.repeat.set(6, 2.4); return t; })(), roughness: 0.6 })); mur.position.set(0, 2, -0.55); scene.add(mur);
-    scene.add(mesh(new THREE.BoxGeometry(2.4, 0.04, 0.8), M(0x2b2d2f, { roughness: 0.35 }), [0, H - 0.02, -0.12]));            /* plan de travail en résine */
+    scene.add(mesh(new THREE.BoxGeometry(2.4, 0.04, 0.8), M(coulPlan, { roughness: 0.35 }), [0, H - 0.02, -0.12]));            /* plan de travail en résine */
     scene.add(mesh(new THREE.BoxGeometry(2.36, H - 0.04, 0.74), M(0xe6e1d6, { roughness: 0.6 }), [0, (H - 0.04) / 2, -0.12]));
     scene.add(mesh(new THREE.BoxGeometry(2.2, 0.025, 0.25), M(0xcfc6b2), [0, H + 0.5, -0.42]));                                 /* étagère */
   }
@@ -35,6 +46,7 @@ export async function atelier(R, { decor = 'paillasse', fond = 0xe9eee9, vues = 
   const vers = (p, t, d = 0.9) => { const p0 = camera.position.clone(), t0 = controls.target.clone(), j = ++jeton; return R.tween(d, (e) => { if (j !== jeton) return; camera.position.lerpVectors(p0, p, e); controls.target.lerpVectors(t0, t, e); }); };
   /* clics et glissés : un clic gauche sur un objet cible a priorité sur l'orbite */
   const el = R.renderer.domElement, ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), cibles = [];
+  window.__cibles3d = cibles;   /* tests automatiques */
   const viser = (e) => { const r = el.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camera); return ray; };
   const visible = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
   let prise = null;

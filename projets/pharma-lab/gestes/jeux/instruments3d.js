@@ -307,3 +307,30 @@ export function dessinTympan(c, w, type, prof = 1) {
   if (prof < 0.5) { g.fillStyle = `rgba(0,0,0,${0.85 - prof})`; g.fillRect(0, 0, w, w); }
   g.restore();
 }
+/* Entrée du conduit auditif externe, trouvée sur le maillage du patient (oreille droite : côté −x ; gauche : +x).
+   Carte de profondeur de l'oreille par rayons tirés de côté (cheveux exclus) ; le pavillon = ce qui reste à moins de 11 mm du point le plus saillant ;
+   dans sa boîte, l'entrée du conduit (conque, juste derrière le tragus) est dans le tiers antérieur, un peu sous la mi-hauteur.
+   Rend { p : point de la conque, n : normale vers l'extérieur, axe : direction du conduit (vers l'intérieur, en avant, un peu en haut), pavillon : boîte }.
+   Avant : on visait le point le plus latéral de la tête — le bord de l'hélix, au-dessus et en arrière du conduit. */
+export function conduitOreille(P, cote = 'droite') {
+  const s = cote === 'droite' ? -1 : 1, h = P.os('Head'), sansCheveux = (o) => !/Hair|Cheveux|Scalp|Cils|Lash|Brow|Sourcil|Shirt|Sweat|Hood|Maillot|Debardeur|Pants|Soutien|Lunettes|Oxyg|Tubulure/i.test(o.name) && o.visible;   // la peau seule : ni cheveux ni capuche du sweat
+  /* repère de la tête (elle peut être tournée vers le soignant ou inclinée) : latéral = d'un œil à l'autre, haut = du cou à la tête */
+  let lat = new THREE.Vector3(1, 0, 0), up = new THREE.Vector3(0, 1, 0);
+  try { const og = P.os('LeftEye'), od = P.os('RightEye'), cou = P.os('Neck'); if (og && od && og.distanceTo(od) > 0.02) lat = og.clone().sub(od).normalize(); if (cou) up = h.clone().sub(cou).normalize(); } catch (e) {}
+  up.addScaledVector(lat, -up.dot(lat)).normalize(); const av = new THREE.Vector3().crossVectors(lat, up).normalize();   // vers l'avant du visage
+  const L = lat.clone().multiplyScalar(s);   // vers l'oreille examinée
+  const pts = []; let xm = Infinity;
+  for (let dy = -0.01; dy <= 0.13; dy += 0.0025) for (let dz = -0.07; dz <= 0.06; dz += 0.0025) {
+    const o = h.clone().addScaledVector(up, dy).addScaledVector(av, dz).addScaledVector(L, 0.6);
+    const r = P.surface(o, L.clone().negate(), sansCheveux); if (!r) continue;
+    const lt = r.point.clone().sub(h).dot(L); pts.push({ dy, dz, lat: lt, p: r.point }); if (-lt < xm) xm = -lt; }
+  if (!pts.length) return null;
+  const latMax = -xm, pav = pts.filter((q) => q.lat > latMax - 0.011); if (pav.length < 6) return null;   // 11 mm : hélix, anthélix, tragus, lobule (la joue et la tempe restent dessous)
+  const y0 = Math.min(...pav.map((q) => q.dy)), y1 = Math.max(...pav.map((q) => q.dy)), z0 = Math.min(...pav.map((q) => q.dz)), z1 = Math.max(...pav.map((q) => q.dz));
+  const cy = y0 + 0.4 * (y1 - y0), cz = z1 - 0.42 * (z1 - z0);
+  /* le point le plus profond (le moins latéral) du voisinage : le creux de la conque */
+  let best = null; for (const q of pts) { if (Math.abs(q.dy - cy) > 0.008 || Math.abs(q.dz - cz) > 0.008) continue; if (!best || q.lat < best.lat) best = q; }
+  if (!best) return null;
+  const n = L.clone(), axe = L.clone().negate().addScaledVector(up, 0.12).addScaledVector(av, 0.32).normalize();
+  return { p: best.p.clone(), n, axe, up, av, pavillon: { y0, y1, z0, z1 }, latMax };
+}

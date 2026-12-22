@@ -66,6 +66,10 @@ export function cadre(hote, { titre, sous = '', etapes = [], vb = '0 0 400 300',
     J.clic = (b) => new Promise((r) => { b.onclick = () => r(); });
     J.saisie = (label, unite = '') => new Promise((r) => { const p = J.ajout(`<label class="mono">${label} <input type="text" inputmode="decimal"> ${unite} <button type="button">Valider</button></label>`); const i = p.querySelector('input'); i.focus();
       const go = () => { const x = parseFloat(i.value.replace(',', '.')); if (isFinite(x)) { p.querySelector('button').disabled = true; i.disabled = true; r(x); } }; p.querySelector('button').onclick = go; i.onkeydown = (e) => { if (e.key === 'Enter') go(); }; });
+    if (window.__AUTO) {   /* mode d'essai : la bonne réponse (ou la première) est choisie seule */
+      const choix0 = J.choix; J.choix = (opts, o = {}) => { const pr = choix0(opts, o); const d = co.lastElementChild; setTimeout(() => { const i = o.bon != null ? opts.findIndex((x) => x.k === o.bon) : 0; d && d.children[Math.max(0, i)] && d.children[Math.max(0, i)].click(); }, window.__AUTO_PAUSE ?? 900); return pr; };
+      const clic0 = J.clic; J.clic = (b) => { const pr = clic0(b); setTimeout(() => b.onclick && b.onclick(), window.__AUTO_PAUSE ?? 900); return pr; };
+    }
     J.bilan = async (resume, { extra = '', geste = '' } = {}) => {
       J.fini = true; lis.forEach((l) => l.classList.remove('cur'));
       const ok = J.erreurs.length === 0;

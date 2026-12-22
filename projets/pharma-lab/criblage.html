@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cellule robotisée de criblage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..800;1,9..144,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="chimio/chimio.css">
+<link rel="stylesheet" href="equipements/equipements.css">
+<link rel="stylesheet" href="criblage/criblage.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="bandeau">
+  <div class="marque"><span class="pastille pastille-bleu">HTS</span><div><h1>Cellule robotisée de criblage</h1><p>Industrie et recherche — suivre une microplaque 384 puits d'un appareil à l'autre : test cellulaire IP-One d'un peptide, puis stabilité plasmatique</p></div></div>
+  <a class="retour" href="index.html">← Laboratoire</a>
+</header>
+<main>
+  <section class="scene" id="scene">
+    <div id="pins"></div>
+    <div class="chargement" id="chargement"><div class="sablier"></div><p id="charge">Chargement de la cellule robotisée…</p></div>
+    <div id="legende" hidden></div>
+    <div class="horloge" id="horloge"></div>
+  </section>
+  <aside class="panneau eqp cb">
+    <nav class="cellules" id="cellules" aria-label="Cellules robotisées"></nav>
+    <div class="mode"><label><input type="radio" name="mode" value="demo" checked> Démonstration</label><label><input type="radio" name="mode" value="quiz"> Avec questions</label><span class="score" id="score"></span></div>
+    <ol class="etapes-cb" id="etapes"></ol>
+    <section class="detail"><div class="tete-app"><h2 id="titre">Une plaque, neuf étapes</h2><span class="parcours" id="poste" hidden></span></div>
+      <div class="vol actif" id="texte"></div></section>
+    <div class="frise"><input type="range" id="frise" min="0" max="1000" value="0" step="1" aria-label="Position dans le déroulé"></div>
+    <div class="commandes boutons-app"><button id="jouer">▶ Lancer</button><button id="vitesse" class="second">Vitesse ×1</button><button id="ensemble" class="second">⟲ Vue d'ensemble</button></div>
+  </aside>
+</main>
+<script type="module" src="criblage/app.js"></script>
+</body>
+</html>

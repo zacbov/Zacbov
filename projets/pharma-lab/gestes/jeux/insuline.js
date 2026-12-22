@@ -52,6 +52,7 @@ export async function jouer(hote, o = {}) {
   let dose = 0, haut = false; const setDose = (d) => { dose = clamp(Math.round(d), 0, 80); U.setDose(dose); };
   const offMol = K.cible(U.mol, (e) => { const x0 = e.clientX, d0 = dose; return { move: (ev) => { setDose(d0 + (ev.clientX - x0) / 9); U.mol.rotation.x = dose * 0.4; } }; }, 3);
   const B = J.boutons([['haut', 'Aiguille vers le haut'], ['tap', 'Tapoter le réservoir']]);
+  if (window.__AUTO) { setDose(2); U.mol.rotation.x = 0.8; }
   const basculer = () => { haut = !haut; B.haut.textContent = haut ? 'Remettre à plat' : 'Aiguille vers le haut'; const h = haut; return K.tween(0.4, (e) => { st.rotation.z = -Math.PI / 2 * (h ? e : 1 - e); }); };
   B.haut.onclick = () => { basculer(); };
   B.tap.onclick = () => K.tween(0.25, (e) => { st.position.x = Math.sin(e * Math.PI * 4) * 0.004; });
@@ -64,6 +65,7 @@ export async function jouer(hote, o = {}) {
   /* ---------- 5. dose ---------- */
   J.etape(4); J.vider('Dose', `<p>Tournez la molette jusqu'à <b>${DOSE}</b> (glissez vers la gauche pour corriger).</p>`);
   const Bv = J.boutons([['v', 'Dose réglée', true]]);
+  if (window.__AUTO) { setDose(DOSE); U.mol.rotation.x = DOSE * 0.4; setTimeout(() => Bv.v.onclick(), 900); }   /* mode d'essai */
   await new Promise((r) => { Bv.v.onclick = () => { if (dose !== DOSE) { J.dire(`La fenêtre affiche ${dose} : il faut ${DOSE}.`, 'ko'); return; } r(); }; });
   offMol(); Bv.v.disabled = true; J.ok(4); J.fait(`règle ${DOSE} unités`);
   /* ---------- 6. site ---------- */

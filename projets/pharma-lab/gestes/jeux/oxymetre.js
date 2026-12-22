@@ -35,10 +35,12 @@ export async function jouer(hote, o = {}) {
     bo.quaternion.copy(qp.invert().multiply(new THREE.Quaternion().setFromAxisAngle(axe, ang).multiply(qw))); bo.updateMatrixWorld(true); };
   const angle = () => { const k = P.paume('Left'), want = V3(0, -1, 0).addScaledVector(k.f, -(-k.f.y)).normalize(); let a = Math.acos(Math.max(-1, Math.min(1, k.n.dot(want)))); if (V3(0, 0, 0).crossVectors(k.n, want).dot(k.f) < 0) a = -a; return a; };
   { const ax = P.os('LeftHand').sub(P.os('LeftForeArm')).normalize(); tourner('LeftForeArm', ax, angle() * 0.65); const k = P.paume('Left'); tourner('LeftHand', k.f, angle()); }
-  P.serrer('Left', 0.06, 0.1);
+  P.serrer('Left', 0, 0.1); P.mainNaturelle('Left');   /* doigts rapprochés et un peu fléchis, sur leur vrai axe */
   { const el = P.os('LeftForeArm'), w = P.os('LeftHand'); fauteuil.userData.setH(Math.min(el.y, w.y) - 0.035); const bras = fauteuil.userData.coussin.parent; bras.position.x = (el.x + w.x) / 2; bras.position.z = (el.z + w.z) / 2 - 0.08 - 0.05; }
   const pm = P.paume('Left'), DOIGTS = { Index: "l'index", Middle: 'le majeur', Ring: "l'annulaire" };
-  const phal = (d) => { const a = P.os(`LeftHand${d}2`), b = P.os(`LeftHand${d}3`), t = b.clone().add(b.clone().sub(a).multiplyScalar(0.75)); return { b, t, u: t.clone().sub(b).normalize() }; };
+  const phal = (d) => { const a = P.os(`LeftHand${d}2`), b = P.os(`LeftHand${d}3`), u = b.clone().sub(a).normalize(); let L = a.distanceTo(b) * 0.75;   /* bout du doigt : rayon tiré le long du doigt depuis l'avant (le squelette n'a pas d'os du bout) */
+    const r = P.surface(b.clone().addScaledVector(u, 0.08), u.clone().negate(), (m) => !/Shirt|Sweat|Pants/i.test(m.name)); if (r) { const d2 = r.point.clone().sub(b).dot(u); if (d2 > 0.012 && d2 < 0.045) L = d2 - 0.006; }   // 6 mm en deçà de la pulpe : le centre de l'ongle
+    const t = b.clone().addScaledVector(u, L); return { b, t, u }; };
   /* vernis foncé sur l'index et le majeur (pastille posée sur l'ongle, côté dos de la main) */
   const vernis = {};
   for (const d of ['Index', 'Middle']) { const { b, t, u } = phal(d), m = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 20), new THREE.MeshPhysicalMaterial({ color: 0x5a0a1e, roughness: 0.2, clearcoat: 1 }));
@@ -91,7 +93,7 @@ export async function jouer(hote, o = {}) {
     { k: 'bout', t: 'Juste le bout du doigt, pour ne pas serrer', pourquoi: "Le doigt doit aller jusqu'au fond, sinon la lumière passe à côté (lumière ambiante) : mesure fausse." }], { bon: 'ok' });
   { const { b, t, u } = phal(doigt), z = pm.n.clone().negate(); des.remove(oxy); K.add(oxy); oxy.rotation.set(0, 0, 0);
     const zz = u.clone(), yy = z.clone().addScaledVector(zz, -z.dot(zz)).normalize(), xx = V3(0, 0, 0).crossVectors(yy, zz); oxy.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xx, yy, zz));
-    oxy.position.copy(t).addScaledVector(zz, -0.021); }
+    oxy.position.copy(t).addScaledVector(zz, -0.018); }   /* le bout du doigt arrive au fond de la pince (avant : la pince était posée sur la phalange du milieu, ongle dehors) */
   J.ok(2); J.fait("place la pince ongle vers le haut, doigt au fond");
   /* ---------- 4. main immobile ---------- */
   J.etape(3); await K.vers(oxy.getWorldPosition(V3(0, 0, 0)).add(V3(0.14, 0.2, 0.16)), oxy.getWorldPosition(V3(0, 0, 0)), 0.8);

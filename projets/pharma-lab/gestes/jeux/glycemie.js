@@ -39,7 +39,7 @@ export async function jouer(hote, o = {}) {
     bo.quaternion.copy(qp.invert().multiply(new THREE.Quaternion().setFromAxisAngle(axe, ang).multiply(qw))); bo.updateMatrixWorld(true); };
   const angle = () => { const k = P.paume('Left'), want = V3(0, 1, 0).addScaledVector(k.f, -k.f.y).normalize(); let a = Math.acos(Math.max(-1, Math.min(1, k.n.dot(want)))); if (V3(0, 0, 0).crossVectors(k.n, want).dot(k.f) < 0) a = -a; return a; };
   { const ax = P.os('LeftHand').sub(P.os('LeftForeArm')).normalize(); tourner('LeftForeArm', ax, angle() * 0.65); const k = P.paume('Left'); tourner('LeftHand', k.f, angle()); }
-  P.serrer('Left', 0.08, 0.1);
+  P.serrer('Left', 0, 0.1); P.mainNaturelle('Left', 0.3, 0.85);   /* doigts rapprochés et un peu fléchis, sur leur vrai axe */
   { const el = P.os('LeftForeArm'), w = P.os('LeftHand'); fauteuil.userData.setH(Math.min(el.y, w.y) - 0.03); const bras = fauteuil.userData.coussin.parent; bras.position.x = (el.x + w.x) / 2; bras.position.z = (el.z + w.z) / 2 - 0.08 - 0.05; }
   /* bouts des doigts : centre de la pulpe et deux côtés */
   const pm = P.paume('Left'), DOIGTS = { Thumb: 'pouce', Index: 'index', Middle: 'majeur', Ring: 'annulaire', Pinky: 'auriculaire' };

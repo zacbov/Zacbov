@@ -75,6 +75,7 @@ export async function jouer(hote, o = {}) {
     return { move: (ev) => { const a = Math.atan2(ev.clientY - r0.top - c.y, ev.clientX - r0.left - c.x); let d = a - a0; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; a0 = a; debit = Math.max(0, Math.min(5, debit + d / (Math.PI * 1.6) * 5)); majDebit(); } }; }, 4);
   const BD = J.boutons([['m', '− 0,5'], ['p', '+ 0,5'], ['v', 'Valider le débit', true]]);
   BD.m.onclick = () => { debit = Math.max(0, Math.round((debit - 0.5) * 2) / 2); majDebit(); }; BD.p.onclick = () => { debit = Math.min(5, Math.round((debit + 0.5) * 2) / 2); majDebit(); };
+  if (window.__AUTO) { debit = DEB; majDebit(); }
   for (;;) { await J.clic(BD.v); if (Math.abs(debit - DEB) <= 0.2) break;
     J.faute(`Débit lu ${debit.toFixed(1).replace('.', ',')} L/min : ce n'est pas la prescription (${String(DEB).replace('.', ',')} L/min). On ne modifie jamais le débit sans avis médical : trop d'oxygène peut être dangereux chez un insuffisant respiratoire.`, 'debit'); }
   offB(); Object.values(BD).forEach((b) => (b.disabled = true)); J.hud(''); J.ok(2); J.fait(`règle le débit à ${String(DEB).replace('.', ',')} L/min (lecture au milieu de la bille)`);

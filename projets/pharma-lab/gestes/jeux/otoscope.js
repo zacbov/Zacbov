@@ -6,7 +6,7 @@
    antibiothérapie des infections ORL (OMA) ; ANSM / HAS, otite externe et bouchon de cérumen (conseils officinaux). */
 import { cadre } from './base.js';
 import { kit3d, THREE, V3 } from './kit3d.js';
-import { otoscopeModele, dessinTympan, desserte } from './instruments3d.js';
+import { otoscopeModele, dessinTympan, desserte, conduitOreille } from './instruments3d.js';
 
 const DIAG = {
   normal: { nom: 'Tympan normal', vu: 'tympan gris nacré, translucide, manche du marteau visible, triangle lumineux en bas et en avant',
@@ -30,7 +30,10 @@ export async function jouer(hote, o = {}) {
   const des = desserte(K, { x: -0.62, z: 0.32, y: 0.8, l: 0.44, p: 0.32, rot: 0.35 }), yD = des.userData.y;
   const oto = otoscopeModele(); oto.position.set(0, yD + 0.013, 0); oto.rotation.set(-Math.PI / 2, 0, 0); des.add(oto);
   /* oreille droite (côté −x) : point le plus latéral de la tête à hauteur du conduit, trouvé par rayons depuis le côté */
-  const oreille = () => { const h = P.os('Head'); let best = null;
+  /* entrée du conduit : conque juste derrière le tragus (instruments3d.js conduitOreille) ; avant, le point le plus latéral de la tête = le bord de l'hélix,
+     au-dessus et en arrière du conduit : le spéculum se posait sur le haut du pavillon */
+  let C = null;
+  const oreille = () => { C = conduitOreille(P, 'droite'); window.__otoE = C && C.p; if (C) return C.p; const h = P.os('Head'); let best = null;
     for (let dy = 0.02; dy <= 0.07; dy += 0.005) for (let dz = -0.03; dz <= 0.03; dz += 0.005) { const s = P.surface(V3(h.x - 0.6, h.y + dy, h.z + dz), V3(1, 0, 0)); if (s && (!best || s.point.x < best.x)) best = s.point.clone(); }
     return best || h.clone().add(V3(-0.075, 0.045, 0)); };
   let E = oreille();
@@ -73,9 +76,10 @@ export async function jouer(hote, o = {}) {
     { k: 'libre', t: 'Par le manche, bras tendu, sans toucher le patient', pourquoi: "Sans appui, le moindre mouvement de tête enfonce le spéculum et blesse le conduit : la main s'appuie sur la joue." }], { bon: 'ok' });
   J.ok(4); J.fait("tient l'otoscope comme un stylo, main en appui sur la joue");
   /* ---------- 6. introduire ---------- */
-  J.etape(5); const h0 = P.os('Head'), axe = h0.clone().add(V3(0, 0.05, 0.02)).sub(E).normalize().add(V3(0, 0.05, 0.25)).normalize();   /* vers l'intérieur, un peu en avant */
+  J.etape(5); const h0 = P.os('Head'), axe = C ? C.axe.clone() : h0.clone().add(V3(0, 0.05, 0.02)).sub(E).normalize().add(V3(0, 0.05, 0.25)).normalize();   /* conduit : vers l'intérieur, en avant et un peu vers le haut (pavillon tiré) */
   oto.removeFromParent(); K.add(oto); { const z = axe.clone().negate(), y = V3(0, 1, 0).addScaledVector(z, -z.y).normalize(), x = y.clone().cross(z); oto.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }   /* spéculum dans l'axe du conduit, manche vers le bas */
-  const placer = (cm) => oto.position.copy(E).addScaledVector(axe, cm / 100 - 0.012);
+  const placer = (cm) => oto.position.copy(E).addScaledVector(axe, cm / 100 - (C ? 0.005 : 0.012));   /* E est au fond de la conque : 1 cm d'introduction ≈ 5 mm dans le conduit */
+  window.__oto = { E, oto, axe, placer };
   placer(-2); await K.vers(E.clone().add(V3(-0.2, 0.08, 0.14)), E.clone(), 0.8);
   J.vider('Introduire le spéculum', "<p>Maintenez « Avancer » pour introduire doucement le spéculum, et relâchez dès que vous voyez le fond. On reste dans le tiers externe du conduit (1 cm environ).</p>");
   const BI = J.boutons([['av', 'Avancer (maintenir)'], ['re', 'Reculer'], ['obs', 'Observer', true]]); let prof = -0.6, anim = 0, douleur = false;

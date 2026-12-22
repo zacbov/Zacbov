@@ -79,13 +79,14 @@ export async function jouer(hote, o = {}) {
   K.cible(brass, (e) => { if (fixe) return null; return { move: (ev) => { const { S, u } = axe(), pl = K.planVue(brass.position), p = K.surPlan(ev, pl); if (!p) return; sa = p.sub(S).dot(u); poserBrassard(); J.cap(`bord inférieur à ${fr(Math.max(0, E.bord), 1)} cm du pli du coude`); } }; }, 4);
   J.cap(`bord inférieur à ${fr(Math.max(0, E.bord), 1)} cm du pli du coude`);
   const B3 = J.boutons([['v', 'Brassard placé', true]]);
+  if (window.__AUTO) { let best = sa, bd = 1e9; for (let x = -0.1; x < 0.45; x += 0.002) { sa = x; poserBrassard(); const d = Math.abs(E.bord - 2.5); if (d < bd) { bd = d; best = x; } } sa = best; poserBrassard(); setTimeout(() => B3.v.onclick(), 900); }   /* mode d'essai */
   await new Promise((res) => { B3.v.onclick = () => { if (E.bord < 1.5 || E.bord > 3.5) { J.faute(`Bord inférieur à ${fr(E.bord, 1)} cm du pli du coude : on le place à 2–3 cm au-dessus, centré sur l'artère humérale.`, 'place'); return; } res(); }; });
   fixe = true; B3.v.disabled = true; J.cap(''); J.ok(2); J.fait(`brassard ${E.taille} posé à ${fr(E.bord, 1)} cm du pli du coude`);
   /* ---------- 4. hauteur ---------- */
   J.etape(3); await K.vers(V3(1.05, 1.0, 0.6), V3(0.2, 0.92, 0.15), 0.7); poseTout();
   J.vider('Hauteur du bras', '<p>Le milieu du bras doit être au niveau du cœur (ligne rouge). Montez ou descendez l\'accoudoir : faites glisser son coussin vers le haut ou le bas (on peut aussi caler le bras avec un coussin).</p>');
   let ok4 = false; K.cible(fauteuil.userData.coussin, (e) => { if (ok4) return null; const y0 = e.clientY, h0 = haut; return { move: (ev) => { haut = clamp(h0 - (ev.clientY - y0) * 0.0012, 0.55, P.os('LeftArm').y - 0.04); poseTout(); } }; }, 4);
-  const B4 = J.boutons([['v', 'Hauteur réglée', true]]); await J.clic(B4.v); B4.v.disabled = true; ok4 = true;
+  const B4 = J.boutons([['v', 'Hauteur réglée', true]]); if (window.__AUTO) { let best = haut, bd = 1e9; for (let h = 0.55; h < P.os('LeftArm').y - 0.04; h += 0.005) { haut = h; poseTout(); if (Math.abs(E.dh) < bd) { bd = Math.abs(E.dh); best = h; } } haut = best; poseTout(); } await J.clic(B4.v); B4.v.disabled = true; ok4 = true;
   if (Math.abs(E.dh) > 2.5) J.faute(`Milieu du bras à ${fr(Math.abs(E.dh), 0)} cm ${E.dh < 0 ? 'sous le cœur : la pression est surestimée' : 'au-dessus du cœur : la pression est sous-estimée'} (≈ 0,8 mmHg par cm, effet de la colonne de sang).`, 'hauteur');
   else J.dire('Bras soutenu, milieu au niveau du cœur.', 'ok');
   coeurL.visible = false; J.ok(3);

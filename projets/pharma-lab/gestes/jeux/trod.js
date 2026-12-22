@@ -65,7 +65,7 @@ Toux : ${C.toux ? 'oui, avec le nez qui coule' : 'non'}</p><p>Score de Mac Isaac
   const dans = (a, x, y, m = 1) => ((x - a.position.x) / (a.userData.r.x + rT * m)) ** 2 + ((y - a.position.y) / (a.userData.r.y + rT * m)) ** 2;
   const fauteUne = (t, k) => { if (faute) return; faute = true; J.faute(t, k); };
   J.hud('amygdale droite 0 %\namygdale gauche 0 %');
-  await new Promise((r) => { const off = K.cible(zone, () => ({ move: (ev) => { const p = K.surPlan(ev, plan); if (!p) return;
+  await new Promise((r) => { let off = () => {}; const bouge = (ev) => { const p = K.surPlan(ev, plan); if (!p) return;
       const l = loc(p); l.x = clamp(l.x, -U.W * 0.92, U.W * 0.92); l.y = clamp(l.y, U.yLangue - 0.004, U.H * 0.85);
       /* profondeur : contre l'amygdale, contre la paroi du pharynx, ou en avant */
       let z = zPlan; for (const a of [U.G, U.D]) { const d = dans(a, l.x, l.y, 0); if (d < 1) z = Math.max(z, a.position.z + a.userData.r.z * Math.sqrt(1 - d) + rT * 0.6); }
@@ -77,7 +77,10 @@ Toux : ${C.toux ? 'oui, avec le nez qui coule' : 'non'}</p><p>Score de Mac Isaac
       else if (l.y < U.yLangue + 0.0015) fauteUne("L'écouvillon a touché la langue : la salive dilue le prélèvement (faux négatif). On ne frotte que les amygdales et le fond de gorge.", 'langue');
       else if (Math.abs(l.x) > U.W * 0.9) fauteUne("L'écouvillon a frotté la joue : prélèvement contaminé par la flore buccale.", 'joue');
       J.hud(`amygdale droite ${Math.min(100, Math.round(cov.D.size * 100 / BUT))} %\namygdale gauche ${Math.min(100, Math.round(cov.G.size * 100 / BUT))} %`);
-      if (cov.G.size >= BUT && cov.D.size >= BUT) { off(); r(); } } }), 3); });
+      if (cov.G.size >= BUT && cov.D.size >= BUT) { off(); r(); } };
+    off = K.cible(zone, () => ({ move: bouge }), 3);
+    if (window.__AUTO) (async () => { const rc = K.R.domElement.getBoundingClientRect(); for (const a of [U.D, U.G]) for (let k = 0; k < 40 && !(cov.G.size >= BUT && cov.D.size >= BUT); k++) { const t = k * 0.7, x = a.position.x + Math.cos(t) * a.userData.r.x * 0.6 * (k % 7) / 6, y = a.position.y + Math.sin(t) * a.userData.r.y * 0.6 * (k % 7) / 6;   /* mode d'essai : frotte chaque amygdale */
+      const s2 = K.ecran(V.localToWorld(V3(x, y, zPlan))); bouge({ clientX: rc.left + s2.x, clientY: rc.top + s2.y }); await K.attendre(0.08); } })(); });
   K.scene.remove(zone); J.hud(''); J.ok(1); J.fait('frotte les deux amygdales');
   { const s0 = ec.position.clone(), sortie = monde(0, 0.004, 0.09); await K.tween(0.6, (e) => placer(s0.clone().lerp(sortie, e))); }
   await K.vers(V3(c0.x + 0.06, c0.y + 0.02, zL + 0.38), V3(c0.x, c0.y - 0.02, zL), 0.7);

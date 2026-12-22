@@ -78,7 +78,14 @@ export async function jouer(hote, o = {}) {
   const repos = bouche.clone().add(V3(0.06, -0.17, 0.26)); ch.position.copy(repos);
   /* le patient tient l'aérosol de la main droite (pouce sous le fond de la chambre, index sur la cartouche) */
   const tenir = () => { ch.updateMatrixWorld(true); const q = aer.getWorldQuaternion(new THREE.Quaternion()), up = V3(0, 1, 0).applyQuaternion(q), av = V3(0, 0, 1).applyQuaternion(q), C = aer.getWorldPosition(V3(0, 0, 0)).addScaledVector(up, -0.012);
-    const n = V3(0, 0, 0).crossVectors(av, up).normalize(), f = av.clone().negate(); P.ik('Right', C.clone().addScaledVector(n, -0.03).addScaledVector(f, -0.035).addScaledVector(up, -0.012), V3(-1, -0.9, 0.2), f, n); };
+    /* main prise par le côté droit du patient, poignet sous l'aérosol, doigts qui montent autour du boîtier, paume vers lui : l'avant-bras reste dehors
+       (avant : poignet décalé vers le patient, l'avant-bras traversait la chambre transparente) */
+    /* main au bout de la chambre, au-delà du fond : poignet sous l'aérosol, doigts qui montent vers la cartouche, paume tournée vers le patient ;
+       l'avant-bras descend vers le coude sans repasser le long de la chambre transparente */
+    const loin = C.clone().sub(bouche); loin.y = 0; loin.normalize();
+    const d = V3(-1, 0, 0).addScaledVector(loin, -V3(-1, 0, 0).dot(loin)).normalize();   /* vers la droite du patient */
+    const f = up.clone().multiplyScalar(0.9).addScaledVector(loin, -0.3).normalize(), n = loin.clone().negate();
+    P.ik('Right', C.clone().addScaledVector(up, -0.1).addScaledVector(loin, 0.045).addScaledVector(d, 0.015), V3(0, -1, 0).addScaledVector(loin, -0.6).addScaledVector(d, 0.7), f, n); };
   P.serrer('Right', 1.3, 0.8); K.ticks.add(tenir);
   const cou = P.bones.Neck, q0c = cou ? cou.quaternion.clone() : null; let resp = 0; K.ticks.add(() => { if (cou) cou.quaternion.copy(q0c).multiply(new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), -0.08 * resp)); });
   await voirFace();

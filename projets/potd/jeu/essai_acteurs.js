@@ -1,0 +1,4 @@
+installerSondes(); const NN=Object.keys(SILH), LL=[];
+window.planche=(clip,t,lum,torche,noms,px=3700,py=1590)=>{ LL.forEach(a=>a.retire()); LL.length=0; uLieu.value.fill(lum); const x0=xDe(px),z0=zDe(py); (noms||NN).forEach((n,i,T)=>{ const a=new Acteur(n); a.racine.position.set(x0+(i-(T.length-1)/2)*(window.tourne?1.35:.95),0,z0); a.racine.rotation.y=window.tourne?-1.0:0; a.a={c:CLIPS[clip],t:Array.isArray(t)?t[i]:t,v:1}; a.anime(0); LUM_SOL(px,py,0,a.mat.userData.U.uAmb.value).multiplyScalar(lum); LL.push(a); });
+  camera.position.set(x0,1.5,z0+(window.tourne?3.6:noms?2.4:5.2)); camera.lookAt(x0,.85,z0); camera.fov=noms?50:52; uTorche.P.value.copy(camera.position).add(new THREE.Vector3(.35,-.2,0)); camera.getWorldDirection(uTorche.D.value); uTorche.C.value.set(9,8.2,6.6).multiplyScalar(torche); image(0,1,false); };
+window.CL=Object.fromEntries(Object.entries(CLIPS).map(([k,c])=>[k,c.n/30])); window.PRET=1;

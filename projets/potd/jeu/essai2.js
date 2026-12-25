@@ -1,0 +1,5 @@
+window.VUE=(px,py,niv,cap,tang=0,o={})=>{ const x=xDe(px),z=zDe(py),y0=altDe(niv); const s=sol(x,z,y0+1); const y=s.k>=0?s.h:y0; camera.position.set(x,y+(o.h||1.62),z); camera.rotation.order="YXZ"; camera.rotation.set(tang,cap,0); camera.fov=o.fov||74; uJour.value.set(...REGLAGES.nuit).multiplyScalar(o.jour??1); uLieu.value.fill(o.lampe??.06);
+  if(o.torche){ uTorche.D.value.set(0,0,-1).applyEuler(camera.rotation); uTorche.P.value.set(.2,-.22,-.05).applyEuler(camera.rotation).add(camera.position); uTorche.C.value.set(24,21.6,17.2); } else uTorche.C.value.set(0,0,0);
+  camera.updateMatrixWorld(); EXPOSITION.v=0; _pret=false; for(let i=0;i<4;i++){ image(0,1,false,.5); } for(let i=0;i<8;i++) { LUM(x,y+.1,z,_w); image(0,1,false,.6);} return {y,lieu:LIEU_DE(x,z,y),piece:(pieceDe(x,z,y)||{}).n,ex:EXPOSITION.v,calls:renderer.info.render.calls,tri:renderer.info.render.triangles}; };
+window.G={SOLS,RES,ARBRE,PORTES,sol,dMur,rayon,noeud,Champ,LUM,pxDe,pyDe,xDe,zDe,altDe,VIS,FI,bouge,basculer,tickPortes,murPres,pieceDe,LIEU_DE,fermee};
+document.getElementById("chargement").remove(); document.querySelectorAll(".ecran,#hud").forEach(e=>e.remove()); window.PRET=1;

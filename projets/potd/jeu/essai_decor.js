@@ -1,0 +1,5 @@
+installerSondes();
+window.vueA=(px,py,h,ax,ay,ah,lum,torche)=>{ uLieu.value.fill(lum); camera.position.set(xDe(px),h+1.65,zDe(py)); camera.lookAt(xDe(ax),ah+1.5,zDe(ay)); uTorche.P.value.copy(camera.position).add(new THREE.Vector3(.2,-.25,0)); camera.getWorldDirection(uTorche.D.value); uTorche.C.value.setRGB?0:uTorche.C.value.set(9,8.2,6.6).multiplyScalar(torche); uTemps.value+=1; image(h,1,false); return renderer.info.render.triangles+" "+renderer.info.render.calls; };
+window.PRET=1;
+window.dbg=(px,py,h)=>{ const lit=(rt,n)=>{ const b=new Uint16Array(rt.width*rt.height*4); renderer.readRenderTargetPixels(rt,0,0,rt.width,rt.height,b); let mx=0,nan=0,inf=0,s=0; for(let i=0;i<b.length;i++){ if(i%4===3) continue; const v=THREE.DataUtils.fromHalfFloat(b[i]); if(v!==v) nan++; else if(!isFinite(v)) inf++; else { mx=Math.max(mx,v); s+=v; } } return n+" max "+mx.toFixed(2)+" nan "+nan+" inf "+inf+" moy "+(s/b.length).toFixed(4); }; return [lit(RT.r,"miroir"),lit(RT.b[0],"halo")]; };
+window.E={scene,renderer,DECOR,SOLS,uLieu,uMiroir,SONDES,RT:()=>RT,camera,MC,uTorche};

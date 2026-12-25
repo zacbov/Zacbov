@@ -3,6 +3,7 @@ import { color, float, positionLocal, positionWorld, uniform, time, vec2, vec3, 
 import { randomSeed } from './random.js';
 import { createSpeciesMushrooms } from './especes.js';
 import { createHerbs } from './vegetal.js';
+import { loadTreeGen } from './treegen-bridge.js';
 import { BEDS, EXTRAS, ROUTE } from './layout.js';
 import { FICHES } from './fiches.js';
 import { createMouse } from './souris.js';
@@ -36,13 +37,20 @@ export async function createGarden(materials,onStep){
   const dress=o=>{o.traverse(c=>{if(c.isMesh){c.material=skin(c.material);c.castShadow=c.receiveShadow=false}});return o};
   const where={};const rnd=randomSeed(171717),put=(o,x,z,s)=>{const c=o.clone();c.position.set(x,groundHeight(x,z),z);c.rotation.y=rnd()*6.283;c.scale.setScalar(s);group.add(c);const id=o.userData.pid;if(id)(where[id]||(where[id]=[])).push({pos:c.position,h:(o.userData.h0||2)*s});return c};
   // Herbacées : géométrie à couleurs par sommet (vegetal.js) ; le sycomore reste un objet Fabrique.
-  await step(0,'Plantes');const tpl=await createHerbs(night,materials.sss,own,(id,i,n)=>step(.02+.3*i/n,'Plantes : '+id));
+  const leafSSS=(m0)=>{const m=new THREE.MeshSSSNodeMaterial({map:m0.map,color:m0.color,alphaTest:m0.alphaTest,side:THREE.DoubleSide,roughness:.65});
+    m.thicknessColorNode=color('#cfe86a');m.thicknessAttenuationNode=materials.sss.mul(.7);m.thicknessDistortionNode=float(.28);m.thicknessPowerNode=float(3);m.thicknessScaleNode=float(1.2);m.thicknessAmbientNode=float(.06);
+    const hy=positionLocal.y.div(100).clamp(0,1);m.positionNode=positionLocal.add(vec3(sin(time.mul(1.1).add(positionLocal.y.mul(.15)).add(positionLocal.x.mul(.2))),float(0),cos(time.mul(.9).add(positionLocal.z.mul(.2)).add(positionLocal.y.mul(.1)))).mul(hy.mul(.9)));return m};
+  // Arbres, arbustes… générés par TreeGen (lots actifs de treegen-bridge.js) ; ces plantes ne sont pas construites par vegetal.js, sauf repli si leur génération échoue.
+  await step(0,'Arbres et arbustes');const tg=await loadTreeGen({leafSSS,own,onStep:(id,i,n)=>step(.3*i/n,'Arbres et arbustes : '+id)});
+  await step(.3,'Plantes');const tpl=await createHerbs(night,materials.sss,own,(id,i,n)=>step(.3+.04*i/n,'Plantes : '+id),{skip:new Set(Object.keys(tg))});
+  for(const [id,list] of Object.entries(tg))tpl[id]=list;
   await step(.34,'Champignons');const esp=await createSpeciesMushrooms(night,(id,i,n)=>step(.34+.06*i/n,'Champignons : '+id));own.push(...esp.materials);
   const MUSH=['amanita','coprinus','morchella','inocybe','ganoderma','lycoperdon'],SM=.22,SP=5.5;
   for(const k of MUSH)tpl[k]=[esp[k]];
   for(const id of Object.keys(tpl))tpl[id].forEach(o=>{o.userData.pid=id;o.userData.h0=new THREE.Box3().setFromObject(o).max.y});
   // Les plantes de Plantes.json plus hautes que 1,6 m (arbustes, lianes, grandes ombellifères) sont montrées en jeunes sujets : les carrés ne font que 12 unités de large.
-  const scaleOf=id=>MUSH.includes(id)?SM:SP*(PJM[id]?Math.min(1,1.6/PJM[id].h):1);
+  const tgH={};for(const [id,l] of Object.entries(tg))tgH[id]=l[0].userData.targetH;   // hauteurs des plantes générées par TreeGen
+  const scaleOf=id=>MUSH.includes(id)?SM:SP*((tgH[id]??PJM[id]?.h)?Math.min(1,1.6/(tgH[id]??PJM[id].h)):1);
   // ---- Jardinet : carrés de culture (plan dans layout.js) bordés de planches, avec terre, panneau et plantes en deux rangs
   // (hautes au fond, basses devant). 1 m = SP unités pour les plantes, SM pour les champignons (en cm).
   const wood=new THREE.MeshStandardNodeMaterial({color:'#6a4a30',roughness:.85}),soil=new THREE.MeshStandardNodeMaterial({color:'#2a1a10',roughness:.97});own.push(wood,soil);
@@ -56,7 +64,7 @@ export async function createGarden(materials,onStep){
     for(const [w,d,x,z] of [[b.w+.6,.3,b.cx,b.cz-b.d/2-.15],[b.w+.6,.3,b.cx,b.cz+b.d/2+.15],[.3,b.d,b.cx-b.w/2-.15,b.cz],[.3,b.d,b.cx+b.w/2+.15,b.cz]])box(w,.9,d,x,y0,z,wood);
     const list=[];for(const [id,n] of b.items)for(let i=0;i<n;i++)list.push(id);
     const half=Math.ceil(list.length/2);
-    [list.slice(0,half),list.slice(half)].forEach((r,ri)=>r.forEach((id,k)=>{const x=b.cx-b.w/2+(k+.5)*b.w/r.length+(rnd()-.5)*.5,z=b.cz+(ri?1.3:-1.3)+(rnd()-.5)*.5,c=put(tpl[id][(rnd()*2)%tpl[id].length|0],x,z,scaleOf(id)*(.9+rnd()*.2));c.position.y=y0+.05}));
+    [list.slice(0,half),list.slice(half)].forEach((r,ri)=>r.forEach((id,k)=>{const x=b.cx-b.w/2+(k+.5)*b.w/r.length+(rnd()-.5)*.4,z=b.cz+(ri?1:-1)*b.d*.22+(rnd()-.5)*.4,c=put(tpl[id][(rnd()*2)%tpl[id].length|0],x,z,scaleOf(id)*(.9+rnd()*.2));c.position.y=y0+.05}));
     sign(b.label,b.cx,2.6,b.cz+b.d/2+.8);
   }
   // Arbres & arbustes (haie), fougères & cryptogames (derrière le bassin), plantes de bordure (le long de l'allée), autres (entre les rangées)
@@ -67,9 +75,6 @@ export async function createGarden(materials,onStep){
   [['rhubarbe',-10],['chardon',-17],['schisandra',10],['vanille',16]].forEach(([id,x])=>put(tpl[id][0],x,-10.5,SP));
   // Grands arbres en toile de fond (EZ-Tree : chênes, frênes, trembles), bien plus hauts que tout le reste.
   await step(.42,'Arbres');
-  const leafSSS=(m0)=>{const m=new THREE.MeshSSSNodeMaterial({map:m0.map,color:m0.color,alphaTest:m0.alphaTest,side:THREE.DoubleSide,roughness:.65});
-    m.thicknessColorNode=color('#cfe86a');m.thicknessAttenuationNode=materials.sss.mul(.7);m.thicknessDistortionNode=float(.28);m.thicknessPowerNode=float(3);m.thicknessScaleNode=float(1.2);m.thicknessAmbientNode=float(.06);
-    const hy=positionLocal.y.div(100).clamp(0,1);m.positionNode=positionLocal.add(vec3(sin(time.mul(1.1).add(positionLocal.y.mul(.15)).add(positionLocal.x.mul(.2))),float(0),cos(time.mul(.9).add(positionLocal.z.mul(.2)).add(positionLocal.y.mul(.1)))).mul(hy.mul(.9)));return m};
   const ezTree=(preset,seed,h)=>{const t=new Tree();t.loadPreset(preset);t.options.seed=seed;t.generate();const b=t.branchesMesh.material;
     t.branchesMesh.material=new THREE.MeshStandardNodeMaterial({map:b.map,normalMap:b.normalMap,roughnessMap:b.roughnessMap,aoMap:b.aoMap,color:b.color,roughness:1});
     t.leavesMesh.material=leafSSS(t.leavesMesh.material);own.push(t.branchesMesh.material,t.leavesMesh.material);

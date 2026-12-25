@@ -19,7 +19,7 @@ const RESOURCES = ['wood', 'stone', 'food', 'gold'] as const
 const GAUGES = ['honneur', 'piete', 'concorde'] as const
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 
-export const ENDINGS = ['avalon', 'apaise', 'salesbieres']
+export const ENDINGS = ['sarras', 'avalon', 'apaise', 'usurpation', 'salesbieres']
 /** Les cinq volumes du cycle, comme cinq chapitres de la partie. */
 export const CHAPTERS = [
   { volume: 'Estoire del Saint Graal', title: 'Les premières pierres', goal: 'Achever une scierie, une carrière, une ferme et quatre chaumières, puis laisser mûrir le règne.' },
@@ -72,11 +72,24 @@ export function advanceChapter(story: StoryState, city: CityState): StoryState {
   if (story.era >= CHAPTERS.length) return story
   return objectivesFor(story, city).every(objective => objective.done) ? { ...story, era: story.era + 1 } : story
 }
-export function endingFor(story: StoryState): 'avalon' | 'apaise' | 'salesbieres' {
-  if (story.flags.includes('graal-trouve') && story.flags.includes('verite-dite') && story.gauges.piete >= 60) return 'avalon'
+export type EndingId = 'sarras' | 'avalon' | 'apaise' | 'usurpation' | 'salesbieres'
+/**
+ * Les cinq fins, de la plus haute à la plus sombre : Sarras (Galaad et le Graal montent au ciel : Graal trouvé, vérité dite, grande piété et concorde),
+ * Avalon (le roi blessé guéri), un règne apaisé, l'usurpation de Mordred (honneur et concorde effondrés), Salesbières.
+ */
+export function endingFor(story: StoryState): EndingId {
+  const found = story.flags.includes('graal-trouve'), truth = story.flags.includes('verite-dite')
+  if (found && truth && story.gauges.piete >= 80 && story.gauges.concorde >= 55) return 'sarras'
+  if (found && truth && story.gauges.piete >= 60) return 'avalon'
   if (story.gauges.concorde >= 65 && !story.flags.includes('rumeur-etouffee')) return 'apaise'
+  if (story.gauges.honneur < 35 && story.gauges.concorde < 35) return 'usurpation'
   return 'salesbieres'
 }
+
+export const LEGACY_KEY = 'camelot.legacy.v1'
+/** Relique de l'héritage : celle qu'un nouveau règne recevra (le roi qui reviendra), la plus précieuse d'abord. */
+export const LEGACY_ORDER = ['graal', 'excalibur', 'fourreau', 'lance', 'harpe'] as const
+export const legacyRelic = (relics: readonly string[]): string | null => LEGACY_ORDER.find(id => relics.includes(id)) ?? null
 
 export const initialStory = (): StoryState => ({ era: 1, gauges: { honneur: 50, piete: 50, concorde: 50 }, flags: [], seen: [] })
 

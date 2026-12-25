@@ -62,8 +62,9 @@
 - [x] Lot C : six chevaliers de plus (Keu, Yvain, Érec, Pellinore, Bédivier, Gareth) — à valider en jeu : l'écran de la Table avec douze chevaliers (longueur sur téléphone), équilibre des pouvoirs cumulés
 - [x] Lot D : trois enchantements de plus et le départ de Merlin en Brocéliande — à valider en jeu : le choix entre six sorts pour trois charges, le coût du retenir
 - [ ] Lot E : voisins et diplomatie, nouvelles crises
-- [ ] Lot F : secret de la reine et fins multiples
-- [ ] Lot G : armoiries et interface de manuscrit enluminé
+- [x] Lot F : affaire de la reine (trois épisodes), cinq fins, héritage du roi qui reviendra — à valider en jeu : seuils de Sarras et de l'usurpation, force d'une relique offerte dès le départ
+- [x] Lot G : armoiries SVG (13 écus) et cartes d'événements en manuscrit enluminé — à valider sur captures : lisibilité des écus à 18 px, lettrine sur téléphone
+- [x] Bannières armoriées sur les tours et à la porte — à valider sur captures : taille, orientation (vers l'extérieur), netteté de l'écu
 - [ ] Modèles ProcThreeTree : exporter 4 à 8 arbres (préréglage Mobile) depuis l'éditeur en ligne et les déposer avec un manifeste dans `jeu/assets/models/` ; le chargeur est prêt mais n'a jamais lu un vrai GLB (non testé hors du navigateur)
 - [ ] Remplir la licence « à vérifier » de la Fabrique dans `SOURCES.md`
 - [x] Rochers : catalogue de neuf roches de ProcThreeTree (données, MIT) et générateur propre à Camelot, pour les gisements et le décor — à valider sur captures : taille des rochers, lisibilité des couleurs, lichen, coût en images par seconde
@@ -71,4 +72,7 @@
 - [ ] Rochers : remplacer mon générateur par celui du dépôt (`src/rocks/`) si le rendu le justifie
 - [x] Écran de chargement complet : décor, arbres, rochers et modèles préparés avant l'ouverture, bouton « Entrer dans Camelot », phrases de légende — à valider sur navigateur : durée totale du chargement (arbres), lisibilité de l'écran sur téléphone
 - [x] Régulateur de fluidité du décor (niveaux, gel détecté en trois images, mémoire, sonde de génération, réglage manuel, ?arbres=0 et ?decor=N) — à valider sur navigateur : seuils (40 ms, 120 ms, 700 ms de sonde), message à l'allègement, durée du chargement
-- [ ] Lot E : voisins et diplomatie, nouvelles crises (code et épisodes écrits, tests de la diplomatie et documentation à terminer)
+- [x] Lot E : voisins et diplomatie (relations, présents, alliés et ennemis, neuf épisodes) — à valider en jeu : portée des bonus d'alliés, fréquence des variations
+- [x] Piège du secteur plein : conseil et alerte « Plus de place pour … » en place — à valider en jeu ; à envisager encore : réserve visible du secteur
+- [ ] Simulateur : faire jouer aux robots la diplomatie, les tournois, les fêtes et les sorts pour mesurer l'équilibre des lots A à F
+- [x] Chronique du règne et conseils sur les cartes de fin et de chute — à valider sur navigateur : lisibilité de la carte (longue) sur téléphone

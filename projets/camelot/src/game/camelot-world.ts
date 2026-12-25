@@ -14,11 +14,13 @@ import type { WeatherKind } from '../render/weather'
 import { WeatherFx } from '../render/weatherFx'
 import { Ambient } from '../render/ambient'
 import { Battle } from '../render/battle'
+import { LEGACY_KEY, legacyRelic } from './camelot-story'
 import { MAX_STEP, SCENE_STEPS, SKIP_GENERATION_STEP, SceneGovernor, readSavedStep, writeSavedStep } from './camelot-governor'
 import { feastDue, feastEvent } from './camelot-feasts'
 import { ModelLibrary } from '../render/modelLibrary'
 import { depositRock, scatterRocks, warmRocks } from '../render/rockMesh'
 import { ProcTrees } from '../render/procTrees'
+import { Banners } from '../render/banners'
 import { PROC_TREE_COUNT, planProcTrees } from './camelot-proctrees'
 import { assignVariants, scatterSpots, type ModelKind } from './camelot-models'
 import { TOURNAMENT_COST, TOURNAMENT_REASONS, resolveTournament, tournamentBlock } from './camelot-tournament'
@@ -39,7 +41,7 @@ import {
   canAfford, checkPlacement, definition, initialCityState, isUnlocked,
   placeBuilding, population, produceResources, restoreCityState,
   LAWS, SEASONS, SPELLS, adoptLaw, applyCityEffects, castSpell as castSpellRule, type SpellId, seasonOf, type TickReport,
-  giveGift, REALMS, type NeighborId, upgradeRequirement, BUILD_TIME, CENTER, DEPOSITS, fortifyWalls, mendWalls, recruitSoldier, setStance, type JobCategory, type Stance, DESTINATIONS, sendExpedition as sendRule, type ExpeditionId, type KnightId, caravanOpen, checkMove, repairBuilding, repairCost, trade as tradeRule, wearOf, depositAt, efficiency, moveBuilding, moveCost, roadDistances, MAX_LEVEL, accessCell, advanceConstruction, demolishBuilding, isComplete, levelOf, roadPath, upgradeBuilding, upgradeCost,
+  giveGift, REALMS, RELICS, type NeighborId, upgradeRequirement, BUILD_TIME, CENTER, DEPOSITS, fortifyWalls, mendWalls, recruitSoldier, setStance, type JobCategory, type Stance, DESTINATIONS, sendExpedition as sendRule, type ExpeditionId, type KnightId, caravanOpen, checkMove, repairBuilding, repairCost, trade as tradeRule, wearOf, depositAt, efficiency, moveBuilding, moveCost, roadDistances, MAX_LEVEL, accessCell, advanceConstruction, demolishBuilding, isComplete, levelOf, roadPath, upgradeBuilding, upgradeCost,
   CRISES, KNIGHTS, RADIUS, countBuildings, seated as seatedRule, isAway, nextThreat, ringOf, ringUnlocked, sectorOf, terrainAt,
   type Building, type BuildingId, type CityState, type PlacementCheck,
 } from './camelot-rules'
@@ -267,7 +269,12 @@ export class CamelotCity {
     this.pendingEvent = null
     this.save()
     this.bus.emit('toast', choice.result, 'good')
-    if (choice.effects.ending && next.story.ending) this.bus.emit('ending', next.story.ending)
+    if (choice.effects.ending && next.story.ending) {
+      // Le roi qui reviendra : la plus précieuse des reliques sera donnée au prochain règne.
+      const relic = legacyRelic(this.state.relics ?? [])
+      if (relic) { try { localStorage.setItem(LEGACY_KEY, relic) } catch { /* héritage non mémorisé */ } }
+      this.bus.emit('ending', next.story.ending)
+    }
     this.bus.emit('change')
   }
 
@@ -635,8 +642,12 @@ export class CamelotCity {
     this.state.won = false
     this.story = initialStory()
     this.selectedBuilding = 'sawmill'
+    // Héritage du règne précédent : une relique offerte à qui recommence.
+    let legacy: string | null = null
+    try { legacy = localStorage.getItem(LEGACY_KEY) } catch { legacy = null }
+    if (legacy) applyCityEffects(this.state, { relic: legacy })
     this.resetTransient()
-    this.bus.emit('toast', 'Un nouveau plan de ville vous attend.', 'good')
+    this.bus.emit('toast', legacy && (this.state.relics ?? []).includes(legacy) ? `Un nouveau plan de ville vous attend. Le roi qui reviendra apporte : ${RELICS[legacy as keyof typeof RELICS].name}.` : 'Un nouveau plan de ville vous attend.', 'good')
   }
 
   /** Remet à zéro tout ce qui n'est pas dans la sauvegarde (maillages, villageois, événement en cours) et réaffiche la cité. */
@@ -957,6 +968,7 @@ export class CamelotCity {
   private sceneryHalf = { x: 0, z: 0 }
   private library: ModelLibrary = ModelLibrary.empty()
   private procTrees: ProcTrees | null = null
+  private banners: Banners | null = null
 
   // ----- Fluidité : niveau de décor, régulé automatiquement -----
   /** Niveau d'allègement courant (0 = tout, voir SCENE_STEPS), mémorisé d'une partie à l'autre. */
@@ -1102,6 +1114,7 @@ export class CamelotCity {
     this.ambient?.update(dt, this.clock, this.dayLight, this.weatherIntensity)
     this.battle?.update(dt, this.clock)
     this.procTrees?.update(this.clock, 0.35 + this.weatherIntensity * 0.5)
+    this.banners?.update(this.clock, 0.35 + this.weatherIntensity * 0.5)
     this.soundClock += dt
     if (this.battle?.active) { this.clashClock += dt; if (this.clashClock >= 0.7) { this.clashClock = 0; this.bus.emit('sfx', 'clash') } }
     if (this.soundClock >= 1) {
@@ -1213,6 +1226,7 @@ export class CamelotCity {
     const reach = 10.3 * CELL, segments = 56
     const hasGate = this.buildGate(reach)
     const fabRing = this.buildFabRamparts(reach, segments, hasGate ? 14 : null)
+    guard('bannières', () => { this.banners?.dispose(this.scene); this.banners = new Banners(this.scene, reach) })
     const segment = new THREE.BoxGeometry(((2 * Math.PI * reach) / segments) * 1.03, 0.9, 0.34)
     for (let i = 0; i < segments && !fabRing; i += 1) {
       if (hasGate && i === 14) continue

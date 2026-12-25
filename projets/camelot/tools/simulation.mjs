@@ -102,10 +102,10 @@ function turn(city, story, policy, random) {
   const foodGoal = Math.ceil(people / 4) * 9, woodGoal = homes * 10 + 30
   if (count(city, 'warehouse') < 5 && cap < Math.max(foodGoal, woodGoal) + 30) wants.push('warehouse')
   // Les fermes rendent le quart en hiver : en été la production doit couvrir largement la faim du moment.
-  if (city.resources.stone < 40 && count(city, 'quarry') < 2 + Math.floor(homes / 12)) wants.push('quarry')
+  if (city.resources.stone < 40 && count(city, 'quarry') < Math.min(4, 2 + Math.floor(homes / 12))) wants.push('quarry')
   if (season !== 3 && (city.resources.food < foodGoal || net.food < Math.ceil(people / 4) * 0.6)) wants.push('farm')
   // En hiver chaque chaumière brûle un bois par cycle : la production doit suivre le nombre de maisons, pas rester à trois scieries.
-  if (season !== 3 && (city.resources.wood < woodGoal || net.wood < homes * 0.8) && count(city, 'sawmill') < 3 + Math.floor(homes / 8)) wants.push('sawmill')
+  if (season !== 3 && (city.resources.wood < woodGoal || net.wood < homes * 0.8) && count(city, 'sawmill') < Math.min(6, 3 + Math.floor(homes / 8))) wants.push('sawmill')
   if (net.food < 3 || city.resources.food < 40) wants.push('farm')
   if (count(city, 'sawmill') < 1 || (net.wood < 6 && city.resources.wood < 80)) wants.push('sawmill')
   if (count(city, 'quarry') < 1 || (net.stone < 5 && city.resources.stone < 70)) wants.push('quarry')
@@ -118,7 +118,8 @@ function turn(city, story, policy, random) {
   if (net.gold < 1 && count(city, 'market') === 0) wants.unshift('market')
   // Objectifs de chapitre qui ne dépendent que des bâtiments : un joueur attentif les remplit à mesure.
   if (story.era >= 2 && count(city, 'market') === 0) wants.unshift('market')
-  if (story.era >= 3 && people >= 40) for (const kind of ['hall', 'tavern']) if (count(city, kind) === 0) wants.unshift(kind)
+  // Le donjon, la salle de la Table et la taverne ne se posent que dans le secteur de leur chevalier : on les bâtit avant que les chaumières ne remplissent la cité.
+  if (story.era >= 2 && people >= 20) for (const kind of ['hall', 'tavern']) if (count(city, kind) === 0 && R.isUnlocked(city, kind)) wants.unshift(kind)
   wants.push('cottage', 'keep', 'market', 'hall', 'cathedral', 'tavern', 'farm', 'ramparts', 'bakery', 'pasture', 'warehouse', 'carpentry', 'sawmill', 'quarry', 'fishery')
   // Une cité trop pleine n'a plus de place pour la cathédrale : on garde de la place pour les bâtiments du chapitre.
   if (homes >= 30 && story.era >= 2 && !(count(city, 'cathedral') && count(city, 'tavern') && count(city, 'hall'))) for (let i = wants.length - 1; i >= 0; i -= 1) if (wants[i] === 'cottage') wants.splice(i, 1)

@@ -284,3 +284,33 @@ console.log(`MESURE (logique seule, sans GPU) : ${(spent / frames).toFixed(2)} m
   city.setSceneStep(0)
   console.log('FLUIDITÉ OK : gel détecté, niveau mémorisé, réglage manuel : ' + labels.join(' → '))
 }
+
+// Lot E : un présent à un voisin coûte des deniers et améliore la relation ; un voisin allié ou hostile pèse sur les effets du cycle.
+{
+  city.state.lost = undefined; city.pendingEvent = null
+  city.state.resources.gold = 300; city.state.relations = {}
+  city.giftToRealm('galles')
+  if ((city.state.relations.galles ?? 0) <= 0 || city.state.resources.gold >= 300) throw new Error('DIPLOMATIE : le présent n’a rien changé')
+  uiClick({ action: 'diplomacy' })
+  uiClick({ gift: 'rome' })
+  if ((city.state.relations.rome ?? 0) <= 0) throw new Error('DIPLOMATIE : le présent par l’interface a échoué')
+  console.log('DIPLOMATIE OK : galles ' + city.state.relations.galles + ', rome ' + city.state.relations.rome)
+}
+
+// Lot F : l'héritage du règne précédent est offert à qui recommence.
+{
+  storage.set('camelot.legacy.v1', 'excalibur')
+  city.reset()
+  if (!(city.state.relics ?? []).includes('excalibur')) throw new Error('HÉRITAGE : la relique du règne précédent n’a pas été donnée')
+  storage.delete('camelot.legacy.v1')
+  city.reset()
+  if ((city.state.relics ?? []).length) throw new Error('HÉRITAGE : une relique est apparue sans héritage')
+  console.log('HÉRITAGE OK : le roi qui reviendra apporte Excalibur')
+}
+
+// Écrans de fin et de chute : la chronique du règne et les conseils s'affichent sans erreur.
+{
+  ui.showDefeat('walls')
+  ui.showEnding('sarras')
+  console.log('CHRONIQUE OK : écrans de chute et de fin')
+}

@@ -730,3 +730,249 @@ DETAIL.danae_a_feuilles=c=>{const{bag,R,PHI,stem,curveOf,axis,at,berry,leafAt,sh
 // ---------------------------------------------------------------- sarcococca à feuilles de fragon (Sarcococca ruscifolia)
 DETAIL.sarcococca_a_feuilles=c=>{shrub(c,{h:.8,ns:7,nb:4,nl:9,rad:.005,bark:['#5a7a48','#7a9a5c'],Lb:.26,rise:.4,leaf:lfn(c,{L:.06,r:.34,pf:c.pLanc,c:['#144a2a','#2c7a3a'],vein:'#78b880',under:'#6a9a70',nl:5}),
   node:(u,a,i)=>{if(i%3===1)c.tuft(u.x+Math.sin(a)*.004,u.y,u.z+Math.cos(a)*.004,7,'#f0f0e4','#ffffff',.007,.9,.0004);else if(i%3===2)c.bag.petal.push(c.at(c.berry(.0036,i%2?'#b0100e':'#14101a',i%2?'#e83a2a':'#3a2a30'),u.x+Math.sin(a)*.004,u.y-.005,u.z+Math.cos(a)*.004))}})};
+
+// ================================================================ lot 8 : plantes toxiques majeures
+// ---------------------------------------------------------------- férule commune (Ferula communis)
+// feuilles très grandes (50-100 cm) décomposées en segments filiformes vert vif ; tige pleine de 2-3 m ; grandes ombelles jaune vif
+DETAIL.ferule_commune=c=>{const{leafAt,sheet,pLin,R}=c,seg=(x,y,z,az,el,s)=>leafAt(sheet({L:.034*s,W:.0013*s,pf:pLin,nu:3,nv:1,fold:.3,droop:.15,nl:1,c0:'#3a8a30',c1:'#7ac84e',cv:'#a0e070',cu:'#8ccc60',seed:R(0,9)}),x,y,z,az,el,0,1);
+  apiaceae(c,{h:2.4,nb:4,ns:3,nl:3,r0:.0125,r1:.006,stem:['#7aa050','#a4bc6c'],nodes:4,sheath:2,Lb:.7,
+    leaf:(x,y,z,az,el,L)=>bip(c,x,y,z,az,el,L,{n1:3,n2:3,n3:1,L2:.3,L3:.34,leaflet:seg,c0:'#5a9a3a',c1:'#4a8a30'}),
+    umb:{Rad:.1,rays:20,nf:9,fr:.0022,col:['#d8c000','#f4e43c'],flat:.25,bracts:0}})};
+// ---------------------------------------------------------------- ciguë aquatique (Cicuta virosa)
+// tige creuse épaisse striée de pourpre ; feuilles 2-4 fois pennatiséquées, triangulaires, à folioles lancéolées dentées ; ombelles blanches à bractéoles réfléchies
+DETAIL.cigue_aquatique=c=>{const{leafAt,sheet,pLanc,R}=c,seg=(x,y,z,az,el,s)=>leafAt(sheet({L:.04*s,W:.009*s,pf:pLanc,nu:6,nv:2,fold:.3,droop:.2,tooth:.8,nt:5,nl:3,latv:.5,c0:'#1f6a30',c1:'#4aa84a',cv:'#8cd488',cu:'#78c078',under:.3,seed:R(0,9)}),x,y,z,az,el,0,1);
+  apiaceae(c,{h:1.2,nb:4,ns:3,nl:3,r0:.0085,r1:.0045,stem:['#6a8a48','#8a5a5a'],nodes:4,sheath:1.3,Lb:.4,
+    leaf:(x,y,z,az,el,L)=>bip(c,x,y,z,az,el,L,{n1:3,n2:3,L2:.34,leaflet:seg,c0:'#4a7a38',c1:'#3a6a30'}),
+    umb:{Rad:.065,rays:16,nf:9,fr:.002,col:['#eceee0','#ffffff'],flat:.2,bracts:6,bractL:.016}})};
+// ---------------------------------------------------------------- actée rouge et actée à gros pédicelles (Actaea rubra, A. pachypoda)
+// feuilles bi-tripennées à folioles ovales dentées ; grappe terminale de petites fleurs blanches, puis de baies : rouge vif (rubra) ou blanches à point noir sur gros pédicelles rouges (pachypoda)
+const actee=(c,p)=>{const{bag,R,PHI,stem,curveOf,leafAt,sheet,pOvate,at,berry,dome,TAU}=c,fol=(x,y,z,az,el,s)=>leafAt(sheet({L:.05*s,W:.03*s,pf:pOvate,nu:6,nv:3,fold:.3,droop:.2,tooth:.9,nt:6,nl:4,latv:.5,c0:'#2f7a34',c1:'#62b052',cv:'#a8dc98',cu:'#90c880',under:.3,seed:R(0,9)}),x,y,z,az,el,0,1);
+  const lf=(x,y,z,az,el,L)=>bip(c,x,y,z,az,el,L,{n1:2,n2:2,L2:.4,leaflet:fol,c0:'#6a8a58',c1:'#5a7a4c'});
+  for(let i=0;i<3;i++){const a=i*2.1;lf(Math.sin(a)*.02,.02,Math.cos(a)*.02,a,R(.5,.9),.28)}
+  const cv=curveOf([[0,0,0],[.01,.3,.006],[.014,.62,0]]);stem(bag,cv,.0042,.0026,'#8a7a58','#8aa468',{sides:5,n:14});
+  for(let i=0;i<2;i++){const q=cv.getPointAt(.35+.12*i);lf(q.x,q.y,q.z,i*3,.6,.2)}
+  const top=cv.getPointAt(1),n=26;
+  for(let j=0;j<n;j++){const u=j/(n-1),y=top.y-.01+.17*u*.0-.012*0+j*.0055,a=j*PHI,rr=.014*(1-.35*u),ex=top.x+Math.sin(a)*rr*1.6,ez=top.z+Math.cos(a)*rr*1.6,ey=top.y+j*.0058;
+    stem(bag,curveOf([[top.x,ey-.004,top.z],[ex,ey,ez]]),p.ped,p.ped*.8,p.pedc[0],p.pedc[1],{sides:4,n:3});
+    if(u>.78)star(c,ex,ey+.004,ez,a,.5,.006,['#f4f4ec','#ffffff'],{n:5,w:.3,nu:2,nv:1,el:.2});
+    else{bag.petal.push(at(berry(p.r,p.bc[0],p.bc[1]),ex,ey+.002,ez));if(p.dot)bag.petal.push(at(dome(.0017,.0012,'#0a0a0a','#2a2a2a',R(0,9)),ex+Math.sin(a)*p.r*.9,ey+p.r*1.05,ez+Math.cos(a)*p.r*.9))}}};
+DETAIL.actee_rouge=c=>actee(c,{ped:.0007,pedc:['#c0b890','#d8d0a8'],r:.0036,bc:['#b8101a','#f03a2a'],dot:false});
+DETAIL.actee_a_gros=c=>actee(c,{ped:.0016,pedc:['#c02a3a','#e8506a'],r:.0052,bc:['#e8e8e0','#ffffff'],dot:true});
+// ---------------------------------------------------------------- aconit de Carmichael (Aconitum carmichaelii)
+// feuilles palmatiséquées à 5-7 lobes profonds, vert brillant ; longues grappes dressées de grandes fleurs en casque bleu-violet intense
+DETAIL.aconit_de_carmichael=c=>{const{bag,R,PHI,TAU,stem,curveOf,axis,leafAt,palmate,petiole,lathe,rgb,mix3,put,sheet,pOv,pLanc}=c,H=R(1.2,1.4);
+  const lf=(x,y,z,az,s,el=.35)=>leafAt(palmate({n:7,sp:1.9,sg:.2,mn:.4,L:.11*s,cup:.5,crin:.4,nr:5,nf:34,c0:'#1a5a2c',c1:'#3f9a48',cv:'#90d090',cu:'#7ac078',seed:R(0,9)}),x,y,z,az,el,0,1);
+  for(let i=0;i<5;i++){const a=i*PHI,q=petiole(Math.sin(a)*.02,.02,Math.cos(a)*.02,a,.09,.03,'#6a9a50','#5a8a44');lf(q[0],q[1],q[2],a,1.1)}
+  for(let k=0;k<2;k++){const cv=curveOf(axis(H*R(.9,1.05),.06,k*3,.5));stem(bag,cv,.0052,.003,'#5a8a48','#7aa660',{sides:6,nodes:6,swell:.12});
+    for(let i=0;i<8;i++){const t=.1+.5*i/7,q=cv.getPointAt(t),a=i*2.4+k,pt=petiole(q.x,q.y,q.z,a,.05*(1-.5*t),.012,'#6a9a50','#5a8a44');lf(pt[0],pt[1],pt[2],a,.95*(1-.4*t),.4)}
+    const hood=lathe([[.0003,0],[.0055,.003],[.0105,.012],[.0115,.024],[.008,.033],[.0003,.0365]],9,i=>{const q=mix3(rgb('#2020a0'),rgb('#6a64e0'),Math.min(1,i.y/.0365));return[q[0],q[1],q[2]]});
+    for(let j=0;j<22;j++){const u=j/21,t=.58+.42*u,q=cv.getPointAt(Math.min(t,1)),a=j*PHI,s=1-.35*u,x=q.x+Math.sin(a)*.012,z=q.z+Math.cos(a)*.012;
+      stem(bag,curveOf([[q.x,q.y,q.z],[x,q.y+.004,z]]),.0008,.0006,'#6a8a58','#8aa070',{sides:3,n:2});
+      const fl=[hood.clone()];
+      for(const sg of [-1,1])fl.push(put(sheet({L:.018*s,W:.013*s,pf:pOv,nu:4,nv:3,fold:.3,droop:.3,c0:'#2828b0',c1:'#7a76e8',cv:'#2a2a90',nl:2}),.009*sg,.012,0,sg*1.45,-.25,0,1));
+      for(const sg of [-1,1])fl.push(put(sheet({L:.012*s,W:.004*s,pf:pLanc,nu:3,nv:2,fold:.3,droop:.2,c0:'#3a3ab8',c1:'#6a68d8',cv:'#3a3ab8',nl:1}),.003*sg,.002,.003,sg*.5,-.7,0,1));
+      for(const g of fl)bag.petal.push(place(g,x,q.y+.004,z,a,1.15,s))}}};
+// ---------------------------------------------------------------- vératre noir (Veratrum nigrum)
+// grandes feuilles ovales-elliptiques plissées, alternes, à nervures parallèles saillantes ; longues panicules de petites fleurs étoilées brun-noir à rouge foncé
+DETAIL.veratre_noir=c=>{const{bag,R,PHI,stem,curveOf,axis,leafAt,sheet,pLanc,at,TAU}=c,H=R(1.35,1.6);
+  const lf=(x,y,z,az,el,s)=>leafAt(sheet({L:.25*s,W:.11*s,pf:pLanc,nu:14,nv:6,fold:.35,droop:.3,wave:.45,wk:9,par:6,nl:9,latv:.2,midv:.6,mott:.12,nz:14,c0:'#2f7a34',c1:'#62b852',cv:'#a8e098',cu:'#7ac070',under:.4,seed:R(0,9)}),x,y,z,az,el,0,1);
+  for(let i=0;i<5;i++){const a=i*PHI;lf(Math.sin(a)*.02,.02,Math.cos(a)*.02,a,R(.45,.8),1.05)}
+  const cv=curveOf(axis(H,.04,R(0,6),.4));stem(bag,cv,.0085,.0042,'#6a8a48','#8aa860',{sides:6,nodes:5,swell:.1});
+  for(let i=0;i<6;i++){const q=cv.getPointAt(.1+.45*i/5);lf(q.x,q.y,q.z,i*2.4,.55,.85*(1-.55*i/6))}
+  const top=cv.getPointAt(1);
+  for(let b=0;b<9;b++){const t=.62+.04*b,q=cv.getPointAt(Math.min(1,t)),a=b*2.4,Lb=.2*(1-.5*(t-.62)/.4),e=[q.x+Math.sin(a)*Lb*.55,q.y+Lb*.6,q.z+Math.cos(a)*Lb*.55],g=curveOf([[q.x,q.y,q.z],[(q.x+e[0])/2,q.y+Lb*.25,(q.z+e[2])/2],e]);
+    stem(bag,g,.0018,.001,'#7a7a50','#8a7a58',{sides:4,n:6});
+    for(let f=0;f<10;f++){const u=g.getPointAt(.12+.88*f/9),aa=f*PHI;star(c,u.x+Math.sin(aa)*.003,u.y,u.z+Math.cos(aa)*.003,aa,1.0,.0058,['#3a1220','#8a3a48'],{n:6,w:.4,nu:2,nv:1,el:.25})}}
+  for(let f=0;f<14;f++){const u=f/13,q=cv.getPointAt(1-.1*(1-u));star(c,q.x+Math.sin(f*PHI)*.003,q.y,q.z+Math.cos(f*PHI)*.003,f*PHI,1.0,.0056,['#3a1220','#8a3a48'],{n:6,w:.4,nu:2,nv:1,el:.25})}};
+// ---------------------------------------------------------------- lys de Malabar (Gloriosa superba)
+// liane grimpante à feuilles lancéolées terminées en vrille ; grandes fleurs à 6 tépales ondulés et réfléchis, jaunes et rouges, 6 étamines étalées
+DETAIL.lys_de_malabar=c=>{const{bag,R,PHI,TAU,stem,curveOf,leafAt,sheet,pLanc,pLin,put,lathe}=c,H=R(1.7,2.1),pts=[];
+  for(let i=0;i<=40;i++){const t=i/40,a=t*4*TAU;pts.push([.02+Math.cos(a)*.03,H*t,Math.sin(a)*.03])}const cv=curveOf(pts);stem(bag,cv,.0034,.0022,'#5a9a48','#7ab25a',{sides:5,n:80});
+  const lf=(x,y,z,az)=>leafAt(sheet({L:.12,W:.026,pf:pLanc,nu:10,nv:3,fold:.35,droop:.25,nl:5,latv:.4,midv:.8,c0:'#1f7a34',c1:'#4ac058',cv:'#a0f0a8',cu:'#78d888',seed:R(0,9)}),x,y,z,az,.4,0,1);
+  for(let i=0;i<26;i++){const t=.05+.9*i/25,q=cv.getPointAt(t),a=i*PHI*1.3;lf(q.x,q.y,q.z,a);if(i%2)tendril(c,q.x+Math.sin(a)*.1,q.y+.02,q.z+Math.cos(a)*.1,a+.6,.06)}
+  for(let f=0;f<3;f++){const q=cv.getPointAt(.6+.12*f),a=f*2.2,fx=q.x+Math.sin(a)*.05,fz=q.z+Math.cos(a)*.05,fy=q.y-.02;
+    stem(bag,curveOf([[q.x,q.y,q.z],[fx*.5+q.x*.5,q.y+.02,fz*.5+q.z*.5],[fx,fy+.01,fz]]),.0011,.0008,'#7aa060','#9ac078',{sides:4,n:6});
+    for(let k=0;k<6;k++)bag.petal.push(place(put(sheet({L:.065,W:.0125,pf:pLanc,nu:8,nv:3,fold:.35,droop:-.2,wave:.5,wk:6,c0:'#f4c818',c1:'#d4180e',cv:'#e8480e',nl:3,latv:.3,under:.2,cu:'#f0a010',seed:k}),0,0,0,k*TAU/6,1.35,0,1),fx,fy,fz,a,2.6));
+    for(let s=0;s<6;s++){const aa=s*TAU/6+.3;stem(bag,curveOf([[fx,fy,fz],[fx+Math.sin(aa)*.012,fy-.006,fz+Math.cos(aa)*.012],[fx+Math.sin(aa)*.03,fy-.004,fz+Math.cos(aa)*.03]]),.0006,.0004,'#e8d060','#e8d060',{sides:3,n:4});
+      bag.petal.push(place(lathe([[.0003,0],[.0016,.007],[.0003,.014]],5,i=>[.95,.5,.1]),fx+Math.sin(aa)*.03,fy-.004,fz+Math.cos(aa)*.03,aa,1.4))}}};
+// ---------------------------------------------------------------- anis étoilé de Floride (Illicium floridanum)
+// arbuste à feuilles persistantes elliptiques, brillantes, aromatiques ; fleurs rouge foncé à nombreux pétales étroits ; follicules en étoile (toxiques)
+DETAIL.anis_etoile_de=c=>{const{bag,put,sheet,pLanc,TAU}=c;shrub(c,{h:1.9,ns:4,nb:5,nl:8,rad:.01,bark:['#6a5848','#8a7868'],Lb:.28,leaf:lfn(c,{L:.11,r:.36,pf:c.pLanc,c:['#144a2a','#2f7a3c'],vein:'#78b880',under:'#8cc090',nl:6}),
+  node:(u,a,i,t,k,b)=>{const x=u.x+Math.sin(a)*.008,z=u.z+Math.cos(a)*.008;
+    if(i===3||i===6){for(let q=0;q<19;q++){const aa=q*TAU/19,ring=q%2?1:.8;bag.petal.push(place(put(sheet({L:.024*ring,W:.0028,pf:pLanc,nu:4,nv:2,fold:.3,droop:.3,c0:'#7a0a28',c1:'#c8384a',cv:'#5a0a20',nl:1}),0,0,0,aa,.3+.5*(q%2),0,1),x,u.y,z,a,1.2))}}
+    else if(i===5&&(k+b)%2===0){for(let q=0;q<8;q++)bag.petal.push(place(put(sheet({L:.016,W:.006,pf:pLanc,nu:4,nv:2,fold:.6,droop:.1,c0:'#6a4a30',c1:'#a08058',cv:'#4a3020',nl:1}),0,0,0,q*TAU/8,.05,0,1),x,u.y-.012,z,0,0))}}})};
+// ---------------------------------------------------------------- pommier d'amour (Solanum pseudocapsicum)
+// arbrisseau à feuilles lancéolées ondulées vert foncé brillant ; petites fleurs étoilées blanches à cône d'étamines jaunes ; baies globuleuses vertes, jaunes puis rouge-orangé
+DETAIL.pommier_d_amour=c=>{const{bag,at,berry,tuft}=c;shrub(c,{h:.9,ns:6,nb:4,nl:8,rad:.0055,bark:['#6a7a48','#88a060'],Lb:.3,rise:.4,leaf:lfn(c,{L:.065,r:.26,pf:c.pLanc,wave:.4,wk:12,c:['#1a5a2a','#3a8a42'],vein:'#7ab87a',under:'#78b078'}),
+  node:(u,a,i)=>{const x=u.x+Math.sin(a)*.006,z=u.z+Math.cos(a)*.006;
+    if(i%4===1){star(c,x,u.y,z,a,.7,.008,['#f4f4ee','#ffffff'],{n:5,w:.35,nu:2,nv:1,el:-.35});tuft(x,u.y+.003,z,6,'#e8c010','#fce048',.005,.8,.0006)}
+    else if(i%4===3)for(let q=0;q<2;q++){const col=[['#5a9a3a','#9ac860'],['#d8b818','#f0dc48'],['#c8280e','#f06a2a']][(i+q)%3];bag.petal.push(at(berry(.0075,col[0],col[1]),x+Math.sin(a+q*2)*.006,u.y-.017,z+Math.cos(a+q*2)*.006))}}})};
+// ---------------------------------------------------------------- corroyère du Japon (Coriaria japonica)
+// arbrisseau à tiges arquées ; feuilles opposées ovales à 3-5 nervures saillantes (aspect de myrte) ; grappes de faux-fruits noirs brillants ressemblant à des mûres
+DETAIL.corroyere_du_japon=c=>{const{bag,at,berry,stem,curveOf}=c;shrub(c,{h:1.5,ns:5,nb:5,nl:7,rad:.0085,bark:['#6a4a38','#8a6a52'],opp:true,Lb:.32,rise:.2,sides:4,leaf:lfn(c,{L:.045,r:.5,pf:c.pOvate,nl:5,latv:.3,c:['#164a2a','#2f7a3c'],vein:'#a8d8a0',under:'#78b078'}),
+  tip:(e,a,b)=>{if(b%2)return;for(let j=0;j<8;j++){const u=j/7,aa=j*2.4,y=e.y-.003-.036*u,x=e.x+Math.sin(aa)*.006,z=e.z+Math.cos(aa)*.006;stem(bag,curveOf([[e.x,y+.002,e.z],[x,y,z]]),.0006,.0005,'#5a7a48','#7a9a60',{sides:3,n:2});
+    for(let q=0;q<3;q++){const ab=q*2.1;bag.petal.push(at(berry(.0029,'#06040a','#2a2036'),x+Math.sin(ab)*.0035,y-.004+.002*q,z+Math.cos(ab)*.0035))}}}})};
+// ---------------------------------------------------------------- podophylle américain (Podophyllum peltatum)
+// deux grandes feuilles peltées palmatilobées en parasol (30-40 cm) ; fleur solitaire blanche pendante sous les feuilles
+DETAIL.podophylle_americain=c=>{const{bag,R,TAU,stem,curveOf,leafAt,sheet,pLanc,at,lathe,rgb,mix3,put}=c;
+  for(let k=0;k<2;k++){const a=k*Math.PI+R(0,.6),H=R(.3,.38),cv=curveOf([[Math.sin(a)*.012,0,Math.cos(a)*.012],[Math.sin(a)*.014,H*.5,Math.cos(a)*.014],[Math.sin(a)*.016,H,Math.cos(a)*.016]]);
+    stem(bag,cv,.0042,.0028,'#8aa868','#9ab876',{sides:5,n:12});const t=cv.getPointAt(1);
+    for(let l=0;l<7;l++){const aa=l*TAU/7;leafAt(sheet({L:.15,W:.075,pf:pLanc,nu:9,nv:4,fold:.12,droop:.35,tooth:.7,nt:3,nl:6,latv:.4,midv:.7,mott:.1,c0:'#2f7a34',c1:'#62b852',cv:'#a8e098',cu:'#7ac070',under:.35,seed:l+k}),t.x,t.y,t.z,aa,-.12,0,1)}
+    if(k===0){const fx=t.x+Math.sin(a)*.02,fz=t.z+Math.cos(a)*.02;stem(bag,curveOf([[t.x,t.y-.01,t.z],[t.x+.002,t.y-.05,t.z],[fx,t.y-.085,fz]]),.001,.0008,'#8aa868','#a8c088',{sides:4,n:8});
+      for(let q=0;q<7;q++)bag.petal.push(place(put(sheet({L:.032,W:.014,pf:c.pPet,nu:4,nv:3,fold:.25,droop:.3,c0:'#f4f2ec',c1:'#ffffff',cv:'#e0dcc8',nl:2}),0,0,0,q*TAU/7,.55,0,1),fx,t.y-.085,fz,0,Math.PI))}}};
+
+// ================================================================ lot 9 : vivaces diverses (euphorbes, gingembres, rubiacées, plantes isolées)
+// herbe vivace paramétrée : rosette basale, tiges à feuilles le long, inflorescence posée par p.inf(courbe, tige, azimut)
+function herb(c,p){const{bag,R,PHI,TAU,leafAt,sheet,pLanc,stem,curveOf,axis,petiole}=c,h=R(p.h*.9,p.h*1.08),stems=[];
+  const LF=(L,W,x,y,z,az,el,s,o={})=>leafAt(sheet({L:L*s,W:W*s,pf:o.pf||p.pf||pLanc,nu:p.nu||8,nv:p.nv||3,fold:p.fold??.3,droop:o.droop??p.droop??.25,wave:p.wave||0,wk:p.wk||12,tooth:p.tooth||0,nt:p.nt||8,nl:p.nl||5,latv:.5,midv:.6,mott:p.mott??.1,nz:p.nz||24,par:p.par||0,c0:p.lc[0],c1:p.lc[1],cv:p.vein||p.lc[1],cu:p.under||p.lc[1],under:p.ua??.4,seed:R(0,9)}),x,y,z,az,el,0,1);
+  if(p.ros)for(let i=0;i<p.ros.n;i++){const a=i*PHI,s=R(.8,1.1);let q=[Math.sin(a)*.015,.015,Math.cos(a)*.015];if(p.ros.pet)q=petiole(q[0],q[1],q[2],a,p.ros.pet*s,.02,p.stem[1],p.stem[1]);LF(p.ros.L,p.ros.W,q[0],q[1],q[2],a,R(.35,.7),s,p.ros.o)}
+  for(let k=0;k<p.nst;k++){const b0=R(0,6)+k*TAU/p.nst,cv=curveOf(axis(h*R(.85,1.05),p.lean??.1,b0,.5));stem(bag,cv,p.r0,p.r1,p.stem[0],p.stem[1],{sides:p.sides||5,nodes:p.nodes||5,swell:.12});stems.push({cv,b0});
+    if(p.sl){const{n,L,W,from=.06,to=.8,opp=false,el=.5,taper=.4}=p.sl;for(let i=0;i<n;i++){const t=from+(to-from)*i/Math.max(1,n-1),q=cv.getPointAt(t),s=1-taper*t,a=b0+i*(opp?Math.PI/2:2.4);
+      for(const sg of opp?[0,Math.PI]:[0])LF(L,W,q.x,q.y,q.z,a+sg,el,s,p.sl.o)}}
+    if(p.inf)p.inf(cv,k,b0)}
+  return stems}
+
+// euphorbe : cyathes (coupe verte + glandes) entourés de bractées jaune-vert, en ombelle terminale à p.rays rayons (bifurqués si p.fork)
+function euphorbia(c,p){const{bag,R,PHI,TAU,stem,curveOf,leafAt,sheet,pOvate,lathe,rgb,mix3,at,dome}=c;
+  const cy=(x,y,z,a)=>{bag.petal.push(at(lathe([[.0008,0],[.0024,.001],[.0034,.0042],[.0036,.0058]],7,i=>{const q=mix3(rgb('#9ab048'),rgb('#c8d468'),Math.min(1,i.y/.0058));return[q[0],q[1],q[2]]}),x,y,z));
+    for(let g=0;g<3;g++){const ga=g*2.1+a;bag.petal.push(at(dome(.0017,.0011,p.gl[0],p.gl[1],R(0,9)),x+Math.sin(ga)*.0033,y+.0058,z+Math.cos(ga)*.0033))}};
+  const bracts=(x,y,z,a,s)=>{for(const sg of [0,Math.PI])leafAt(sheet({L:p.bl*s,W:p.bl*.8*s,pf:pOvate,nu:5,nv:4,fold:.25,droop:.2,c0:p.bc[0],c1:p.bc[1],cv:p.bc[1],nl:3,latv:.3,under:.2,cu:p.bc[1],seed:R(0,9)}),x,y,z,a+sg,.8,0,1)};
+  herb(c,{...p,inf:(cv,k,b0)=>{const top=cv.getPointAt(1);
+    for(let r=0;r<p.rays;r++){const a=r*TAU/p.rays+b0,Lr=p.Lr*R(.85,1.1),e=[top.x+Math.sin(a)*Lr,top.y+Lr*.55,top.z+Math.cos(a)*Lr];
+      stem(bag,curveOf([[top.x,top.y-.004,top.z],[(top.x+e[0])/2,top.y+Lr*.3,(top.z+e[2])/2],e]),.0016,.0011,p.stem[1],p.stem[1],{sides:4,n:6});
+      bracts(e[0],e[1],e[2],a,1);cy(e[0],e[1]+.004,e[2],a);
+      if(p.fork)for(let f=0;f<2;f++){const af=a+(f?.9:-.9),L2=Lr*.45,e2=[e[0]+Math.sin(af)*L2,e[1]+L2*.5,e[2]+Math.cos(af)*L2];stem(bag,curveOf([[e[0],e[1],e[2]],e2]),.001,.0007,p.stem[1],p.stem[1],{sides:3,n:3});bracts(e2[0],e2[1],e2[2],af,.7);cy(e2[0],e2[1]+.003,e2[2],af)}}
+    bracts(top.x,top.y,top.z,b0,1.3)}})}
+const EUPH_GL=['#a8601a','#6a3a10'];
+DETAIL.euphorbe_des_garrigues=c=>euphorbia(c,{h:1.1,nst:5,r0:.0075,r1:.0042,stem:['#5a8a78','#88b0a0'],lc:['#3a7a72','#78b0a8'],vein:'#a8d0c8',ua:.3,sl:{n:26,L:.1,W:.014,from:.04,to:.9,el:.6,taper:.15},bc:['#a8b838','#d8e070'],bl:.034,rays:7,Lr:.09,fork:true,gl:EUPH_GL,sides:6});
+DETAIL.euphorbe_polychrome=c=>euphorbia(c,{h:.45,nst:9,r0:.0028,r1:.0018,stem:['#6a8a48','#8aaa5a'],lc:['#3a8a3a','#6ac058'],pf:c.pOvate,sl:{n:9,L:.04,W:.02,from:.1,to:.85,el:.5},bc:['#e8d810','#fcf45a'],bl:.024,rays:5,Lr:.045,fork:true,gl:['#d89a10','#b87a08']});
+DETAIL.euphorbe_epurge=c=>euphorbia(c,{h:.85,nst:2,r0:.0058,r1:.0034,stem:['#6a9a88','#9ac0b0'],lc:['#4a8a82','#88c0b4'],vein:'#b0d8cc',sl:{n:14,L:.09,W:.012,from:.04,to:.85,opp:true,el:.45,taper:.35},bc:['#b8c850','#e0e888'],bl:.03,rays:4,Lr:.1,fork:true,gl:EUPH_GL,sides:4});
+DETAIL.euphorbe_des_bois=c=>euphorbia(c,{h:.55,nst:6,r0:.0038,r1:.0024,stem:['#8a3a3a','#aa5a4a'],lc:['#1f5a2c','#3a8a42'],pf:c.pOvate,sl:{n:18,L:.06,W:.02,from:.05,to:.85,el:.55,taper:.2},bc:['#c4d430','#eaf064'],bl:.028,rays:5,Lr:.06,fork:true,gl:EUPH_GL});
+DETAIL.euphorbe_petit_cypres=c=>euphorbia(c,{h:.275,nst:9,nu:4,nv:1,r0:.0016,r1:.001,stem:['#7a9a68','#9ab87a'],lc:['#6a9a82','#a0c4aa'],pf:c.pLin,sl:{n:16,L:.02,W:.0018,from:.05,to:.95,el:.7,taper:.1,o:{pf:c.pLin,fold:.5}},bc:['#c8c040','#e8a030'],bl:.014,rays:5,Lr:.03,fork:true,gl:['#d8a010','#b88008']});
+DETAIL.euphorbe_reveil_matin=c=>euphorbia(c,{h:.25,nst:1,r0:.0028,r1:.002,stem:['#9a4a3a','#7aaa58'],lc:['#3a9a3a','#72d058'],pf:c.pOvate,sl:{n:8,L:.035,W:.017,from:.05,to:.7,el:.5},bc:['#9ac838','#d0e870'],bl:.034,rays:5,Lr:.04,fork:true,gl:['#c89418','#a87610']});
+
+// gingembre et apparentés : pseudo-tiges (gaines emboîtées), feuilles distiques, inflorescence en cône de bractées ou en épi
+function bractCone(c,x,y,z,n,L,W,cols,tilt=0){const{bag,sheet,put,pOvate,PHI}=c;
+  for(let i=0;i<n;i++){const u=i/(n-1),a=i*PHI,rr=.006*(1-.3*u)*(1+L*20),col=u<.7?cols[0]:cols[1];
+    bag.petal.push(place(put(sheet({L:L*(1-.15*u),W:W*(1-.2*u),pf:pOvate,nu:4,nv:3,fold:.3,droop:.15,c0:col[0],c1:col[1],cv:col[1],nl:3,latv:.3,under:.2,cu:col[1],seed:i}),Math.sin(a)*rr,u*L*3.2,Math.cos(a)*rr,a,.9-.4*u,0,1),x,y,z,0,tilt))}}
+function zingi(c,p){const{bag,R,stem,curveOf,leafAt,sheet,pLanc}=c,out=[];
+  for(let k=0;k<p.nst;k++){const b0=k*2.1+R(0,1),H=p.h*R(.85,1.05),cv=curveOf([[Math.sin(b0)*.01,0,Math.cos(b0)*.01],[Math.sin(b0)*.014,H*.5,Math.cos(b0)*.014],[Math.sin(b0)*.018,H*.72,Math.cos(b0)*.018]]);
+    stem(bag,cv,p.r0,p.r1,p.stem[0],p.stem[1],{sides:7,n:16,nodes:p.nl,swell:.15});
+    for(let i=0;i<p.nl;i++){const t=.3+.7*i/(p.nl-1),q=cv.getPointAt(Math.min(1,t)),a=b0+i*Math.PI,s=1-.25*(i/p.nl);
+      leafAt(sheet({L:p.L*s,W:p.W*s,pf:pLanc,nu:12,nv:3,fold:.35,droop:.35,par:5,nl:9,latv:.3,midv:p.mid||.6,c0:p.lc[0],c1:p.lc[1],cv:p.vein||p.lc[1],cu:p.lc[1],under:.3,seed:R(0,9)}),q.x,q.y,q.z,a,.55,0,1)}
+    out.push({cv,b0,top:cv.getPointAt(1)})}
+  if(p.inf)p.inf(out);return out}
+DETAIL.curcuma=c=>zingi(c,{h:.7,nst:4,nl:6,L:.45,W:.075,r0:.007,r1:.0045,stem:['#6a9a50','#8aba68'],lc:['#2a7a34','#58b84e'],vein:'#e8f0e0',mid:1.2,inf:(o)=>{const{top}=o[0];bractCone(c,top.x,top.y+.03,top.z,34,.032,.022,[['#5a9a44','#8aca68'],['#d86a9a','#f4a8c8']])}});
+DETAIL.gingembre=c=>zingi(c,{h:.9,nst:5,nl:9,L:.2,W:.022,r0:.006,r1:.0038,stem:['#7aaa58','#98c470'],lc:['#2f7a34','#5eb450'],inf:()=>{const x=.06,z=.04;for(let k=0;k<2;k++){c.stem(c.bag,c.curveOf([[x+k*.03,0,z],[x+k*.03,.12,z+.01],[x+k*.03,.22,z+.012]]),.0022,.0016,'#a8c088','#98b878',{sides:5,n:8});bractCone(c,x+k*.03,.2,z+.012,26,.02,.014,[['#4a8a3a','#8aaa48'],['#d8c040','#f0e078']])}}});
+DETAIL.gingembre_de_l=c=>zingi(c,{h:1.0,nst:4,nl:9,L:.4,W:.065,r0:.0065,r1:.0045,stem:['#6aa058','#8aba70'],lc:['#2a8a3a','#62c456'],vein:'#a8e0a0',inf:(o)=>{for(const{top,b0} of o){for(let j=0;j<22;j++){const u=j/21,a=j*2.4+b0,y=top.y+.01+.13*u,rr=.01*(1-.3*u);
+    star(c,top.x+Math.sin(a)*rr,y,top.z+Math.cos(a)*rr,a,.9,.018*(1-.2*u),['#f6f0d8','#ffffff'],{n:3,w:.3,nu:3,nv:2,el:.3});
+    c.stem(c.bag,c.curveOf([[top.x+Math.sin(a)*rr,y,top.z+Math.cos(a)*rr],[top.x+Math.sin(a)*(rr+.012),y+.014,top.z+Math.cos(a)*(rr+.012)],[top.x+Math.sin(a)*(rr+.028),y+.012,top.z+Math.cos(a)*(rr+.028)]]),.0006,.0004,'#f0e0c0','#e87a18',{sides:3,n:4})}}}});
+DETAIL.gingembre_du_japon=c=>zingi(c,{h:.8,nst:5,nl:7,L:.35,W:.05,r0:.005,r1:.0034,stem:['#8aa860','#a8c27a'],lc:['#2f7a34','#5eb450'],inf:()=>{for(let k=0;k<3;k++){const a=k*2.2,x=Math.sin(a)*.05,z=Math.cos(a)*.05;bractCone(c,x,0,z,18,.02,.014,[['#e8e0a0','#f6f0c0'],['#f0e8a0','#fffacc']])}}});
+DETAIL.cardamome=c=>zingi(c,{h:1.7,nst:3,nl:10,L:.5,W:.06,r0:.007,r1:.0048,stem:['#7aaa58','#98c470'],lc:['#144a2a','#2f8a3c'],vein:'#e8f0e0',mid:1,inf:()=>{for(let k=0;k<3;k++){const a=k*2.1,pts=[[Math.sin(a)*.03,.01,Math.cos(a)*.03],[Math.sin(a)*.09,.012,Math.cos(a)*.09],[Math.sin(a)*.16,.01,Math.cos(a)*.16]],cv=c.curveOf(pts);c.stem(c.bag,cv,.0012,.0009,'#9aae78','#a8b888',{sides:4,n:10});
+    for(let j=0;j<7;j++){const q=cv.getPointAt(.15+.12*j);star(c,q.x,q.y+.004,q.z,j*2,.7,.011,['#f0ecd8','#fffaf0'],{n:3,w:.35,nu:3,nv:2,el:.3,vein:'#7a4a9a'})}}}});
+DETAIL.cardamome_noire=c=>zingi(c,{h:1.5,nst:3,nl:9,L:.6,W:.075,r0:.0075,r1:.005,stem:['#6a9a50','#8aba68'],lc:['#1f6a30','#48a448'],inf:()=>{for(let k=0;k<2;k++){const a=k*3,x=Math.sin(a)*.05,z=Math.cos(a)*.05;bractCone(c,x,0,z,38,.026,.018,[['#b04a1a','#d8702a'],['#e0481a','#f08a3a']])}}});
+
+// rubiacées : tige quadrangulaire, feuilles en verticilles de p.nw, panicule ou cymes de minuscules fleurs
+function whorled(c,p){const{bag,R,PHI,TAU,stem,curveOf,axis,leafAt,sheet,pLanc,at,berry}=c,h=R(p.h*.9,p.h*1.08);
+  for(let k=0;k<p.nst;k++){const b0=R(0,6)+k*TAU/p.nst,cv=curveOf(axis(h*R(.85,1.05),p.lean??.2,b0,.5));stem(bag,cv,p.r0,p.r1,p.stem[0],p.stem[1],{sides:4,nodes:7,swell:.12,n:14});
+    for(let i=0;i<p.nn;i++){const t=.06+.74*i/(p.nn-1),q=cv.getPointAt(t);for(let m=0;m<p.nw;m++)leafAt(sheet({L:p.L*(1-.3*t),W:p.W,pf:p.pf||pLanc,nu:p.nu||6,nv:2,fold:.4,droop:.2,nl:p.nlv||3,midv:.6,c0:p.lc[0],c1:p.lc[1],cv:p.lc[1],cu:p.lc[1],under:.3,seed:R(0,9)}),q.x,q.y,q.z,b0+i*.7+m*TAU/p.nw,p.el||.5,0,1)}
+    const top=cv.getPointAt(1);for(let f=0;f<p.nf;f++){const u=f/p.nf,a=f*PHI,rr=p.fr*Math.sqrt(u+.05),ex=top.x+Math.sin(a)*rr,ez=top.z+Math.cos(a)*rr,ey=top.y-.02*(1-u)*p.fy+.01;
+      stem(bag,curveOf([[top.x,top.y-.01,top.z],[ex,ey,ez]]),.0006,.0004,p.stem[1],p.stem[1],{sides:3,n:2});
+      if(p.fruit&&f%3===0)bag.petal.push(at(berry(.0034,p.fruit[0],p.fruit[1]),ex,ey,ez));else star(c,ex,ey+.002,ez,a,.6,p.fs,p.fc,{n:4,w:.5,nu:2,nv:1,el:.2})}}}
+DETAIL.caille_lait_jaune=c=>whorled(c,{h:.5,nst:6,nn:9,nw:9,L:.026,W:.0016,pf:c.pLin,lc:['#1f5a2c','#3f8a46'],r0:.0018,r1:.0011,stem:['#8aa468','#a0b87a'],nf:60,fr:.028,fy:2.5,fs:.0034,fc:['#e8b800','#ffe030'],lean:.3,el:.6});
+DETAIL.gaillet_croisette=c=>whorled(c,{h:.375,nst:6,nn:6,nw:4,L:.022,W:.011,pf:c.pOv,lc:['#3a7a38','#6aac52'],r0:.0022,r1:.0014,stem:['#7a9a58','#9ab478'],nf:28,fr:.02,fy:1,fs:.0036,fc:['#e0d070','#f8f0a0'],el:.5});
+DETAIL.asperule_odorante=c=>whorled(c,{h:.275,nst:7,nn:5,nw:8,L:.03,W:.0048,pf:c.pLanc,lc:['#2a7a38','#58b050'],r0:.0016,r1:.001,stem:['#8aaa68','#a0c07e'],nf:12,fr:.022,fy:.5,fs:.0052,fc:['#f6f6f0','#ffffff'],lean:.25,el:.55});
+DETAIL.garance_des_teinturiers=c=>whorled(c,{h:.9,nst:4,nn:8,nw:5,L:.07,W:.014,pf:c.pLanc,lc:['#2a6a32','#52a448'],r0:.0034,r1:.002,stem:['#6a8a48','#8aa862'],nf:46,fr:.05,fy:2,fs:.0046,fc:['#c8d070','#e8ee98'],fruit:['#14081a','#3a2a48'],lean:.3,el:.5});
+
+// fleur papilionacée : étendard dressé, deux ailes latérales, carène (repère local, axe +y puis posée par place)
+function pea(c,x,y,z,az,tilt,s,col){const{bag,sheet,put,pOv,pPet}=c,mk=(L,W,pf,px,pz,a,el)=>bag.petal.push(place(put(sheet({L:L*s,W:W*s,pf,nu:4,nv:3,fold:.35,droop:.25,c0:col[0],c1:col[1],cv:col[0],nl:3,latv:.2,midv:.3,under:.2,cu:col[1]}),px*s,0,pz*s,a,el,0,1),x,y,z,az,tilt));
+  mk(1,.85,pOv,0,0,0,.95);mk(.8,.4,pPet,.35,.1,1.3,.35);mk(.8,.4,pPet,-.35,.1,-1.3,.35);mk(.55,.3,pPet,0,.2,0,.1)}
+// cyme scorpioïde : épi enroulé en crosse portant des fleurs alternes
+function scorpioid(c,x,y,z,a0,R0,n,col,fs,o={}){const{bag,stem,curveOf}=c,pts=[];
+  for(let i=0;i<=24;i++){const t=i/24,ang=t*5.5,r=R0*(1-t)*.9;pts.push([x+Math.sin(a0)*(t*R0*.6),y+Math.sin(ang)*r*.6+t*R0*.4,z+Math.cos(a0)*(t*R0*.6)])}
+  const cv=curveOf(pts);stem(bag,cv,.0009,.0006,'#7a9a68','#8aaa78',{sides:3,n:30});
+  for(let j=0;j<n;j++){const q=cv.getPointAt(.12+.85*j/(n-1));star(c,q.x,q.y+.003,q.z,j*2.2,.8,fs*(1-.3*j/n),col,{n:5,w:.45,nu:2,nv:1,el:.2,vein:o.vein||col[0]})}}
+// feuille palmée à folioles (potentille, lupin) : n folioles en éventail
+function palmLeaf(c,x,y,z,az,n,L,W,col,o={}){const{leafAt,sheet,R}=c;for(let j=0;j<n;j++){const f=j-(n-1)/2,s=1-.2*Math.abs(f)/Math.max(1,(n-1)/2);
+  leafAt(sheet({L:L*s,W:W*s,pf:o.pf||c.pOvate,nu:6,nv:3,fold:.3,droop:.25,tooth:o.tooth||0,nt:o.nt||7,nl:4,latv:.5,midv:.6,c0:col[0],c1:col[1],cv:col[1],cu:o.under||col[1],under:o.ua??.4,seed:R(0,9)}),x,y,z,az+f*.42,.4,0,1)}}
+const TAU2=Math.PI*2;
+
+// ---------------------------------------------------------------- baptisie (Baptisia australis)
+DETAIL.baptisie_australis=c=>herb(c,{h:1.0,nst:5,r0:.0048,r1:.003,stem:['#4a6a58','#6a8a78'],lc:['#4a7a68','#88b4a0'],vein:'#b0d0c4',pf:c.pOvate,sl:{n:9,L:.055,W:.03,from:.12,to:.85,el:.5},
+  inf:(cv,k,b0)=>{for(let j=0;j<28;j++){const u=j/27,q=cv.getPointAt(.62+.38*u),a=j*2.4+b0;pea(c,q.x+Math.sin(a)*.008,q.y,q.z+Math.cos(a)*.008,a,1.1,.02*(1-.25*u),['#2a2a98','#6a62d8'])}}});
+// ---------------------------------------------------------------- lobélie siphilitique (Lobelia siphilitica)
+DETAIL.lobelie_siphilitique=c=>herb(c,{h:.9,nst:3,r0:.0046,r1:.0028,stem:['#6a8a48','#8aaa60'],lc:['#2f7a34','#5eb450'],tooth:.4,nt:10,sl:{n:14,L:.08,W:.022,from:.05,to:.8,el:.5,taper:.35},
+  inf:(cv,k,b0)=>{for(let j=0;j<22;j++){const u=j/21,q=cv.getPointAt(.66+.34*u),a=j*2.4+b0;lip(c,q.x+Math.sin(a)*.005,q.y,q.z+Math.cos(a)*.005,a,.021*(1-.25*u),['#4a7ae0','#a8c6f6'],{tilt:.9,lite:u>.5,calyx:['#5a8a48','#7aaa60']})}}});
+// ---------------------------------------------------------------- coquelourde des jardins (Lychnis coronaria)
+DETAIL.coquelourde_des_jardins=c=>herb(c,{h:.8,nst:4,r0:.0034,r1:.002,stem:['#a0b098','#c0ccb8'],lc:['#8a9c88','#d0d8cc'],vein:'#e8eee4',nz:70,mott:.3,ua:.7,pf:c.pLanc,ros:{n:8,L:.09,W:.035},sl:{n:6,L:.05,W:.018,opp:true,from:.1,to:.55,el:.5},
+  inf:(cv,k,b0)=>{for(let b=0;b<5;b++){const t=.55+.1*b,q=cv.getPointAt(Math.min(1,t)),a=b*2.4+b0,Lb=.1*(1-.2*b),e=[q.x+Math.sin(a)*Lb*.6,q.y+Lb*.6,q.z+Math.cos(a)*Lb*.6];c.stem(c.bag,c.curveOf([[q.x,q.y,q.z],e]),.0013,.0009,'#a0b098','#c0ccb8',{sides:4,n:5});cup(c,e[0],e[1]+.004,e[2],0,.2,.015,['#c8146a','#f06aa8'],{ns:6,stc:['#f0f0f0','#ffffff']})}}});
+// ---------------------------------------------------------------- buglosse officinale / d'Alkanet (Anchusa officinalis, Alkanna tinctoria)
+const buglosse=(c,p)=>herb(c,{h:p.h,nst:p.nst,r0:.0032,r1:.002,stem:['#7a8a68','#9aaa88'],lc:p.lc,vein:'#c8d4c0',nz:60,mott:.3,pf:c.pLanc,sl:{n:p.nl,L:p.L,W:p.W,from:.05,to:.85,el:.5,taper:.3},
+  inf:(cv,k,b0)=>{const top=cv.getPointAt(1);for(let s=0;s<p.nc;s++){const a=b0+s*TAU2/p.nc;scorpioid(c,top.x,top.y-.005,top.z,a,p.cr,p.nf,p.fc,p.fs)}}});
+DETAIL.buglosse_officinale=c=>buglosse(c,{h:.7,nst:3,lc:['#4a7a48','#7aa86c'],nl:12,L:.09,W:.018,nc:3,cr:.05,nf:7,fc:['#2848c0','#8aa4f0'],fs:.0085});
+DETAIL.buglosse_d_alkanet=c=>buglosse(c,{h:.3,nst:6,lc:['#6a8a78','#a0b8a8'],nl:9,L:.05,W:.009,nc:2,cr:.03,nf:6,fc:['#4a3ab8','#9a8ae0'],fs:.0058});
+// ---------------------------------------------------------------- caméline cultivée (Camelina sativa)
+DETAIL.cameline_cultivee=c=>herb(c,{h:.7,nst:4,r0:.0026,r1:.0014,stem:['#6a8a58','#8aaa6a'],lc:['#6a8a60','#a0bc94'],vein:'#c4d4bc',pf:c.pLanc,sl:{n:12,L:.05,W:.008,from:.08,to:.8,el:.55,taper:.4},
+  inf:(cv,k,b0)=>{for(let j=0;j<26;j++){const u=j/25,q=cv.getPointAt(.6+.4*u),a=j*2.4+b0,x=q.x+Math.sin(a)*.007,z=q.z+Math.cos(a)*.007;c.stem(c.bag,c.curveOf([[q.x,q.y,q.z],[x,q.y+.004,z]]),.0005,.0004,'#8aaa6a','#9ab878',{sides:3,n:2});
+    if(u>.6)star(c,x,q.y+.005,z,a,.7,.0042,['#f0e070','#fffaa8'],{n:4,w:.5,nu:2,nv:1,el:.2});else ell(c,x,q.y,z,.0026,.007,['#8aa84a','#c0c868'])}}});
+// ---------------------------------------------------------------- cérinthe majeur (Cerinthe major)
+DETAIL.cerinthe_majeur=c=>herb(c,{h:.5,nst:3,r0:.0034,r1:.0022,stem:['#5a8a88','#88b4b0'],lc:['#4a8a88','#88c0bc'],vein:'#bcdcd8',mott:.7,nz:90,pf:c.pOv,sl:{n:8,L:.07,W:.034,from:.08,to:.9,el:.5,taper:.45},
+  inf:(cv,k,b0)=>{for(let j=0;j<7;j++){const q=cv.getPointAt(.6+.065*j),a=j*2.4+b0;
+    for(const sg of [0,Math.PI])c.leafAt(c.sheet({L:.032,W:.022,pf:c.pOvate,nu:5,nv:3,fold:.4,droop:.2,c0:'#2a2aa8',c1:'#7a62d0',cv:'#4a3ab8',nl:2,seed:j}),q.x,q.y,q.z,a+sg,.8,0,1);
+    bellF(c,q.x+Math.sin(a)*.006,q.y-.002,q.z+Math.cos(a)*.006,a,.02,.0048,['#e8c640','#6a2a8a'])}}});
+// ---------------------------------------------------------------- tolmie de Menzies (Tolmiea menziesii)
+DETAIL.tolmie_de_menzies=c=>herb(c,{h:.4,nst:3,r0:.002,r1:.0012,stem:['#8a7a68','#a08a78'],lc:['#4a9a3a','#82cc62'],vein:'#b8e8a0',pf:c.pCord,tooth:.85,nt:5,wave:.2,nz:36,ros:{n:9,L:.07,W:.065,pet:.07},nl:7,
+  inf:(cv,k,b0)=>{for(let j=0;j<14;j++){const q=cv.getPointAt(.4+.6*j/13),a=j*2.4+b0;star(c,q.x+Math.sin(a)*.005,q.y,q.z+Math.cos(a)*.005,a,.9,.009,['#6a2a3a','#a85a68'],{n:4,w:.18,nu:3,nv:1,el:.1})}}});
+// ---------------------------------------------------------------- arum en corne (Dracunculus vulgaris)
+DETAIL.arum_en_corne=c=>{const{bag,R,PHI,stem,curveOf,leafAt,sheet,pLanc,lathe,rgb,mix3,put}=c,H=R(.95,1.15);
+  const pedate=(x,y,z,az,s)=>{for(let j=0;j<11;j++){const f=j-5,L=.16*s*(1-.08*Math.abs(f));leafAt(sheet({L,W:.019*s,pf:pLanc,nu:8,nv:2,fold:.3,droop:.25,nl:3,midv:.8,mott:.5,nz:60,c0:'#1f6a30',c1:'#5ab450',cv:'#f2f6e8',cu:'#e8f4e0',under:.3,seed:j}),x,y,z,az+f*.22,.35+.04*Math.abs(f),0,1)}};
+  for(let i=0;i<4;i++){const a=i*PHI*1.4,pts=[[Math.sin(a)*.02,0,Math.cos(a)*.02],[Math.sin(a)*.04,.2,Math.cos(a)*.04],[Math.sin(a)*.08,.32,Math.cos(a)*.08]],cv=curveOf(pts);stem(bag,cv,.0062,.0036,'#6a7a48','#9a8a68',{sides:6,n:10});const t=cv.getPointAt(1);pedate(t.x,t.y,t.z,a,R(.85,1.1))}
+  const cv=curveOf([[0,0,0],[.006,H*.5,.004],[.012,H,0]]);stem(bag,cv,.0125,.0075,'#7a8a58','#8a5a58',{sides:7,n:16,nodes:5,swell:.1});
+  const top=cv.getPointAt(1);
+  bag.petal.push(c.at(lathe([[.0035,0],[.0085,.1],[.011,.25],[.0075,.33],[.0006,.34]],9,i=>{const q=mix3(rgb('#1a0412'),rgb('#3a0a26'),Math.min(1,i.y/.34));return[q[0],q[1],q[2]]}),top.x,top.y-.01,top.z));
+  bag.petal.push(place(put(sheet({L:.36,W:.1,pf:pLanc,nu:12,nv:6,fold:.7,droop:.05,wave:.18,wk:8,c0:'#2a0818',c1:'#6a1a48',cv:'#1a0410',nl:7,latv:.25,midv:.4,under:.4,cu:'#7a8a48',seed:5}),0,0,0,0,.18,0,1),top.x,top.y-.14,top.z,0,0))};
+// ---------------------------------------------------------------- digitale à grandes fleurs (Digitalis grandiflora)
+DETAIL.digitale_a_grandes=c=>herb(c,{h:.9,nst:2,r0:.0048,r1:.003,stem:['#7a9a68','#9ab07e'],lc:['#6a8a6a','#a4bca0'],vein:'#d0dccb',nz:60,mott:.3,pf:c.pLanc,wave:.15,ros:{n:8,L:.14,W:.035},sl:{n:8,L:.09,W:.02,from:.1,to:.58,el:.5,taper:.45},
+  inf:(cv,k,b0)=>{for(let j=0;j<13;j++){const u=j/12,q=cv.getPointAt(.58+.42*u);bellF(c,q.x+Math.sin(b0)*.008,q.y,q.z+Math.cos(b0)*.008,b0,.034*(1-.2*u),.0105*(1-.15*u),['#f0e2a0','#a86a2a']);
+    c.leafAt(c.sheet({L:.026*(1-.5*u),W:.007,pf:c.pLanc,nu:4,nv:2,fold:.3,c0:'#6a8a6a',c1:'#a4bca0',cv:'#a4bca0',nl:1}),q.x,q.y+.003,q.z,b0+3,.7,0,1)}}});
+// ---------------------------------------------------------------- grande oseille (Rumex acetosa)
+DETAIL.grande_oseille=c=>{const{bag,R,PHI,leafAt,sheet,pLanc,stem,curveOf,at,dome,petiole}=c,arrow=(x,y,z,az,s,el)=>{leafAt(sheet({L:.16*s,W:.045*s,pf:pLanc,nu:10,nv:3,fold:.35,droop:.3,nl:8,latv:.5,midv:.7,c0:'#2f8a34',c1:'#68c452',cv:'#b0e898',cu:'#8cd478',under:.3,seed:R(0,9)}),x,y,z,az,el,0,1);
+    for(const sg of [-1,1])leafAt(sheet({L:.05*s,W:.016*s,pf:pLanc,nu:5,nv:2,fold:.3,droop:.3,nl:3,c0:'#2f8a34',c1:'#68c452',cv:'#b0e898',cu:'#8cd478',seed:3}),x,y,z,az+Math.PI+sg*.7,el*.6,0,1)};
+  for(let i=0;i<6;i++){const a=i*PHI,q=petiole(Math.sin(a)*.015,.015,Math.cos(a)*.015,a,.08,.04,'#8aa868','#7a9a58');arrow(q[0],q[1],q[2],a,R(.8,1.1),R(.4,.8))}
+  herb(c,{h:.8,nst:2,r0:.0036,r1:.0024,stem:['#9a4a3a','#6a8a48'],lc:['#2f8a34','#68c452'],sl:{n:5,L:.1,W:.03,from:.1,to:.55,el:.5,taper:.5},
+  inf:(cv,k,b0)=>{for(let b=0;b<9;b++){const t=.55+.045*b,q=cv.getPointAt(Math.min(1,t)),a=b*2.4+b0,Lb=.1*(1-.4*(t-.55)),e=[q.x+Math.sin(a)*Lb*.4,q.y+Lb,q.z+Math.cos(a)*Lb*.4],g=curveOf([[q.x,q.y,q.z],e]);stem(bag,g,.0011,.0007,'#8a4a3a','#a85a48',{sides:3,n:4});
+    for(let f=0;f<12;f++){const u=g.getPointAt(.15+.85*f/11),aa=f*2.4;bag.petal.push(at(dome(.0026,.0026,'#8a2a1a','#c8503a',R(0,9)),u.x+Math.sin(aa)*.003,u.y,u.z+Math.cos(aa)*.003))}}}})};
+// ---------------------------------------------------------------- dicliptera (Dicliptera suberecta)
+DETAIL.dicliptera_suberecta=c=>herb(c,{h:.7,nst:5,r0:.0036,r1:.0022,stem:['#7a8a68','#98a880'],lc:['#6a8a70','#a4bca8'],vein:'#c8d8c8',nz:80,mott:.3,pf:c.pOvate,ua:.5,sl:{n:9,L:.08,W:.042,opp:true,from:.08,to:.8,el:.45,taper:.4},
+  inf:(cv,k,b0)=>{for(let j=0;j<8;j++){const q=cv.getPointAt(.7+.04*j),a=j*2.4+b0;lip(c,q.x+Math.sin(a)*.008,q.y,q.z+Math.cos(a)*.008,a,.024,['#d62a10','#f27a3c'],{tilt:.9,lite:true,calyx:['#7a9a60','#9ab878']})}}});
+// ---------------------------------------------------------------- persicaire odorante (Persicaria odorata)
+DETAIL.persicaire_odorante=c=>herb(c,{h:.6,nst:4,r0:.0034,r1:.002,stem:['#9a4a4a','#7a9a58'],lc:['#2a7a34','#58b84e'],vein:'#4a1a5a',mid:1.4,pf:c.pLanc,sl:{n:9,L:.09,W:.026,from:.06,to:.82,el:.5,taper:.35},
+  inf:(cv,k,b0)=>{const top=cv.getPointAt(1);for(let s=0;s<3;s++){const a=b0+s*2.1,Lb=.045;for(let j=0;j<16;j++){const u=j/15,x=top.x+Math.sin(a)*u*.02,z=top.z+Math.cos(a)*u*.02,y=top.y-.006+u*Lb;star(c,x+Math.sin(j*2.4)*.004,y,z+Math.cos(j*2.4)*.004,j*2.4,1.0,.0042*(1-.3*u),['#e8508a','#f8b8d0'],{n:5,w:.5,nu:2,nv:1,el:.2})}}}});
+// ---------------------------------------------------------------- souchet comestible (Cyperus esculentus)
+DETAIL.souchet_comestible=c=>{const{bag,R,PHI,TAU,stem,curveOf,lathe}=c;
+  for(let i=0;i<30;i++){const a=i*PHI;strap(c,Math.sin(a)*.012,.004,Math.cos(a)*.012,a,R(.6,1.1),R(.28,.42),.0085,['#3a9a3a','#6ad45a'],{droop:.5,fold:.7})}
+  for(let k=0;k<5;k++){const a=k*TAU/5+R(0,1),H=R(.42,.52),cv=curveOf([[Math.sin(a)*.014,0,Math.cos(a)*.014],[Math.sin(a)*.016,H*.5,Math.cos(a)*.016],[Math.sin(a)*.02,H,Math.cos(a)*.02]]);stem(bag,cv,.0028,.0018,'#7ab058','#98c470',{sides:3,n:12});const t=cv.getPointAt(1);
+    for(let b=0;b<4;b++)strap(c,t.x,t.y,t.z,b*TAU/4+a,.9,.1,.004,['#4aaa44','#78d868'],{droop:.3});
+    for(let r=0;r<7;r++){const ra=r*TAU/7,Lr=R(.03,.06),e=[t.x+Math.sin(ra)*Lr,t.y+.014,t.z+Math.cos(ra)*Lr];stem(bag,curveOf([[t.x,t.y,t.z],e]),.0008,.0006,'#a8a860','#b8a860',{sides:3,n:4});
+      for(let s=0;s<5;s++){const sa=s*2.4;bag.petal.push(place(lathe([[.0002,0],[.0012,.004],[.0014,.014],[.0002,.02]],5,()=>[.78,.56,.2]),e[0]+Math.sin(ra+sa)*.002,e[1],e[2]+Math.cos(ra+sa)*.002,ra,1.2+.05*s))}}}};
+// ---------------------------------------------------------------- flouve odorante (Anthoxanthum odoratum)
+DETAIL.flouve_odorante=c=>{const{bag,R,PHI,TAU,stem,curveOf,lathe,tuft}=c;
+  for(let i=0;i<34;i++){const a=i*PHI;strap(c,Math.sin(a)*.012,.004,Math.cos(a)*.012,a,R(.5,1.1),R(.12,.24),.0042,['#4a8a38','#82c058'],{droop:.55,fold:.5})}
+  for(let k=0;k<7;k++){const a=k*TAU/7,H=R(.36,.46),cv=curveOf([[Math.sin(a)*.012,0,Math.cos(a)*.012],[Math.sin(a)*.015,H*.5,Math.cos(a)*.015],[Math.sin(a)*.02,H,Math.cos(a)*.02]]);stem(bag,cv,.0012,.0008,'#8aaa58','#a8be70',{sides:3,n:10});
+    for(let j=0;j<14;j++){const u=j/13,q=cv.getPointAt(.82+.18*u),aa=j*2.4;bag.petal.push(place(lathe([[.0002,0],[.0014,.0024],[.0016,.0062],[.0002,.0092]],5,()=>[.8,.66,.22]),q.x+Math.sin(aa)*.004*(1-.4*u),q.y,q.z+Math.cos(aa)*.004*(1-.4*u),aa,.5));
+      if(j%2===0)tuft(q.x+Math.sin(aa)*.004,q.y+.006,q.z+Math.cos(aa)*.004,3,'#e8c820','#fce860',.005,.9,.0003)}}};
+// ---------------------------------------------------------------- potentille argentée (Potentilla argentea)
+DETAIL.potentille_a_feuilles=c=>{const{bag,R,PHI,stem,curveOf,petiole}=c;
+  for(let i=0;i<6;i++){const a=i*PHI,q=petiole(Math.sin(a)*.012,.012,Math.cos(a)*.012,a,.09,.04,'#a8b898','#c0ccb0');palmLeaf(c,q[0],q[1],q[2],a,R(0,1)<.5?5:7,.05,.02,['#4a8a48','#7ab866'],{tooth:.7,nt:5,under:'#eef2ea',ua:.9})}
+  for(let k=0;k<5;k++){const a=k*1.4+R(0,1),H=R(.22,.34),cv=curveOf([[Math.sin(a)*.01,0,Math.cos(a)*.01],[Math.sin(a)*.05,H*.5,Math.cos(a)*.05],[Math.sin(a)*.1,H*.8,Math.cos(a)*.1]]);stem(bag,cv,.0017,.001,'#b0a890','#c4bca4',{sides:4,n:10});
+    for(let f=0;f<4;f++){const q=cv.getPointAt(.5+.15*f),aa=f*2.2;cup(c,q.x,q.y+.004,q.z,0,.2,.0105,['#f0c400','#fce55a'],{ns:10});if(f%2)palmLeaf(c,q.x,q.y,q.z,aa,5,.03,.012,['#4a8a48','#7ab866'],{ua:.8,under:'#eef2ea'})}}};
+// ---------------------------------------------------------------- cochléaire officinale (Cochlearia officinalis)
+DETAIL.cochleaire_officinale=c=>herb(c,{h:.25,nst:6,r0:.0016,r1:.001,stem:['#8aaa68','#a0bc7a'],lc:['#2f8a3a','#62c056'],vein:'#a0e098',pf:c.pKid,ua:.2,ros:{n:10,L:.026,W:.032,pet:.05,o:{pf:c.pKid}},sl:{n:3,L:.02,W:.014,from:.2,to:.6,el:.5},
+  inf:(cv,k,b0)=>{for(let j=0;j<15;j++){const u=j/14,q=cv.getPointAt(.55+.45*u),a=j*2.4+b0,x=q.x+Math.sin(a)*.005,z=q.z+Math.cos(a)*.005;if(u>.45)star(c,x,q.y+.003,z,a,.7,.0048,['#f2f2ee','#ffffff'],{n:4,w:.5,nu:2,nv:1,el:.2});else c.bag.petal.push(c.at(c.berry(.0026,'#7aa850','#a8c870'),x,q.y,z))}}});
+// ---------------------------------------------------------------- igname de Chine (Dioscorea polystachya)
+DETAIL.igname_de_chine=c=>{const{bag,R,PHI,TAU,stem,curveOf,leafAt,sheet,pCord,at,berry}=c,H=R(2.2,2.6),pts=[];
+  for(let i=0;i<=40;i++){const t=i/40,a=t*5*TAU;pts.push([.02+Math.cos(a)*.03,H*t,Math.sin(a)*.03])}const cv=curveOf(pts);stem(bag,cv,.0032,.002,'#7a8a50','#8aa868',{sides:4,n:90});
+  for(let i=0;i<24;i++){const t=.06+.9*i/23,q=cv.getPointAt(t),a=i*PHI*1.6;for(const sg of [0,Math.PI])leafAt(sheet({L:.09*(1-.25*t),W:.075*(1-.25*t),pf:pCord,nu:9,nv:5,fold:.2,droop:.25,nl:7,latv:.5,midv:.6,c0:'#1f7a34',c1:'#4ac05a',cv:'#a8f0a8',cu:'#88d890',seed:R(0,9)}),q.x,q.y,q.z,a+sg,.4,0,1);
+    if(i%3===0)bag.petal.push(at(berry(.005,'#6a4a30','#a08060'),q.x+Math.sin(a)*.006,q.y-.004,q.z+Math.cos(a)*.006))}
+  for(let j=0;j<4;j++){const q=cv.getPointAt(.5+.1*j),a=j*2.1,e=[q.x+Math.sin(a)*.06,q.y-.02,q.z+Math.cos(a)*.06],g=curveOf([[q.x,q.y,q.z],[(q.x+e[0])/2,q.y+.01,(q.z+e[2])/2],e]);stem(bag,g,.0008,.0005,'#8aaa68','#9ab878',{sides:3,n:6});
+    for(let f=0;f<9;f++){const u=f/8,pp=g.getPointAt(.3+.7*u);star(c,pp.x,pp.y-.004,pp.z,f*2.4,2.4,.004,['#f2f6ee','#ffffff'],{n:6,w:.4,nu:2,nv:1,el:.2})}}};

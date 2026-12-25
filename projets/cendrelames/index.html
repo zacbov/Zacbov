@@ -8,7 +8,7 @@
 <style>
 :root{
   --noir:#050505; --fosse:#0b0a09; --suie:#121010; --pierre:#1c1917;
-  --os:#ddd2c0; --cendre:#93887c; --brume:#645a51;
+  --os:#ddd2c0; --cendre:#93887c; --brume:#8b7f73;
   --or:#c9a227; --or-mat:#7d6718; --sang:#8c1c22; --sang-vif:#c62f2a;
   --braise:#e0641a; --verdegris:#5c8073; --spectre:#7d8fb0;
   --bord:rgba(224,120,50,.16); --lueur:rgba(224,100,26,.10);
@@ -29,7 +29,7 @@ body{font-family:var(--disp);color:var(--os);display:flex;align-items:center;jus
 #grain{opacity:.055;mix-blend-mode:overlay;
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>")}
 #vig{position:absolute;inset:0;pointer-events:none;z-index:59;
-  background:radial-gradient(120% 78% at 50% 42%,transparent 34%,rgba(0,0,0,.72) 100%)}
+  background:radial-gradient(120% 78% at 50% 42%,transparent 46%,rgba(0,0,0,.34) 100%)}
 
 /* ---------- HUD ---------- */
 #hud{position:relative;z-index:20;padding:8px 12px;
@@ -126,10 +126,20 @@ p.txt.lead:first-letter{float:left;font-size:44px;line-height:.82;padding:4px 8p
 .act.exit{border-color:#3d5546}.act.exit::before{content:"⌂";color:var(--verdegris)}
 .act.exit small{color:var(--verdegris)}
 .act[disabled]{opacity:.34;pointer-events:none}
-.actrow{display:flex;gap:7px}.actrow .act{flex:1}
+.actrow{display:flex;gap:7px}.actrow .act{flex:1 1 0;min-width:0}
+/* boutons de combat : trois par ligne */
+.act.k{padding:9px 7px 8px 11px;font-size:14px;min-height:50px}.act.k::before{display:none}
+.act.k small{letter-spacing:.02em;text-transform:none;font-size:9.5px;line-height:1.3}
+.act.gold{box-shadow:inset 0 0 18px rgba(201,162,39,.12)}
+.ebar{position:sticky;top:-16px;z-index:3;background:linear-gradient(#0a0908 84%,transparent);padding:14px 0 6px;margin-top:-16px}
+.ebar>div{margin:0!important}.ebar .status:empty{display:none}
+.quirk{font-style:italic;font-size:12px;color:var(--cendre);margin:-2px 0 7px}
+.code{width:100%;height:30vh;background:#0a0908;color:var(--cendre);border:1px solid #2a2420;font:10px var(--ui);padding:8px;word-break:break-all}
+/* les pictogrammes prennent la teinte cendre et or du jeu */
+.it .gl{filter:sepia(.55) saturate(.75) brightness(.92)}
 
 /* ---------- DÉ ---------- */
-#dice{position:absolute;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
+#dice{cursor:pointer;position:absolute;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
   flex-direction:column;background:rgba(4,3,3,.9);backdrop-filter:blur(3px)}
 #dice.on{display:flex}
 #dcv,#dcv3{width:min(66vw,230px);height:min(66vw,230px)}
@@ -346,6 +356,8 @@ lanterne_creuse:{n:"Lanterne creuse",t:"relique",g:"🏮",r:3,v:500,mod:{foc:2},
 gorge_pleureuse:{n:"Gorge de pleureuse",t:"relique",g:"🫁",r:3,v:520,mod:{par:2},d:"+2 aux jets de parade."},
 main_gauche:{n:"La main gauche",t:"relique",g:"🤚",r:3,v:540,mod:{dex:1,dmg:1},d:"+1 Dextérité, +1 dégât. Elle n'était pas à toi."},
 couronne_epines:{n:"Couronne d'épines",t:"relique",g:"👑",r:4,v:880,mod:{dmg:5,pv:-20},d:"MAUDITE — +5 dégâts, −20 PV maximum."},
+besace_double:{n:"Besace à double fond",t:"relique",g:"🎒",r:2,v:340,mod:{sac:4},d:"+4 places dans le sac."},
+sangle_fossoyeur:{n:"Sangles de fossoyeur",t:"relique",g:"🪢",r:3,v:600,mod:{sac:6,end:1},d:"+6 places dans le sac, +1 Endurance."},
 sceau_pacte:{n:"Sceau du Pacte",t:"relique",g:"🔮",r:5,v:1400,mod:{pact:1},d:"+1 emplacement dans la Poche du Pacte. Permanent."},
 oeil_aldrich:{n:"L'œil d'Aldrich",t:"relique",g:"🔥",r:6,v:2200,mod:{dmg:4,foc:3,pv:20},d:"UNIQUE — il regarde dans la même direction que toi. Presque toujours."},
 
@@ -374,8 +386,8 @@ masque_mortuaire:{n:"Masque mortuaire",t:"tresor",g:"🎭",r:3,v:580,d:"Le visag
 oeuf_braise:{n:"Œuf de braise",t:"tresor",g:"🥚",r:4,v:1400,d:"Chaud. Quelque chose bouge dedans. Ne le fais pas éclore."},
 
 /* ================= CLÉS ================= */
-cle_rouille:{n:"Clé rouillée",t:"cle",g:"🗝",r:2,v:0,d:"Ouvre une porte des Fosses. Une seule."},
-braise_pure:{n:"Braise pure",t:"cle",g:"🔆",r:6,v:2000,d:"UNIQUE — le feu à l'état de graine. On dit qu'elle rachète une âme."}
+cle_rouille:{n:"Clé rouillée",t:"cle",g:"🗝",r:2,v:0,d:"Ouvre un coffre des Fosses sans jet ni piège. Une seule fois."},
+braise_pure:{n:"Braise pure",t:"cle",g:"🔆",r:6,v:2000,d:"UNIQUE — le feu à l'état de graine. Au Sanctuaire, elle ramène un porteur mort."}
 };
 const RAR=["","rar1","rar2","rar3","rar4","rar5","rar6"];
 const RARN=["","Commun","Éprouvé","Rare","Maudit","Relique","Unique"];
@@ -395,7 +407,7 @@ const DEPTHS=[
   mats:["sel_gemme","sel_gemme","fer_noir","cuir_tanne","corde_tressee"],
   loot:["larme_sel","calice_terni","peigne_ivoire","os_saint","grande_fiole","maille_rouillee","brigandine_sel",
         "anneau_ver","rapiere_cendree","dent_loup","sel_noir","epieu_noye","katar_sel","fleau_rouille",
-        "pique_ossuaire","robe_penitent","bague_fossoyeur","oeil_verre","baume_os","huile_braise"]},
+        "pique_ossuaire","robe_penitent","bague_fossoyeur","oeil_verre","baume_os","huile_braise","besace_double","cle_rouille"]},
  {id:3,nom:"Les Jardins de Suif",pal:"suif",cendres:[80,160],
   intro:"Des cierges hauts comme des arbres. La cire coule depuis si longtemps qu'elle a formé un sous-bois. Ça respire.",
   pool:["cierge_vivant","greffon","pleureuse","chevalier_fondu","fossoyeur"],elite:["jardinier_cire"],
@@ -403,7 +415,7 @@ const DEPTHS=[
   loot:["grimoire_moisi","couronne_fondue","reliquaire_vide","masque_mortuaire","plastron_cierge","harnois_fossoyeur",
         "coeur_suif","faux_du_suif","lanterne_creuse","clou_martyr","masse_penitente","fiole_ivresse","encens_gris",
         "marteau_forge","fauchon_noir","lame_priere","sceptre_cire","gantelet_braise","gorge_pleureuse","main_gauche",
-        "encens_noir","fiole_supreme","lame_veuve","manteau_ombre"]},
+        "encens_noir","fiole_supreme","lame_veuve","manteau_ombre","sangle_fossoyeur","cle_rouille"]},
  {id:4,nom:"Le Cœur de Braise",pal:"braise",cendres:[150,300],
   intro:"Plus de pierre. Plus d'eau. Une chaleur qui pense. C'est ici que le Premier Feu a été mis en cage.",
   pool:["chevalier_fondu","greffon","garde_braise","cierge_vivant"],elite:["garde_braise"],
@@ -417,25 +429,25 @@ const DEPTHS=[
 const MOBS={
 rat_charnier:{n:"Rat de charnier",g:"🐀",z:{tete:12,torse:26},garde:9,dmg:[3,7],init:3,cen:[8,16],
   d:"Gros comme un chien. Il a mangé mieux que toi ce mois-ci."},
-garde_noye:{n:"Garde noyé",g:"💀",z:{tete:22,torse:58},garde:12,dmg:[5,11],init:1,arm:2,cen:[18,34],
+garde_noye:{n:"Garde noyé",g:"💀",z:{tete:18,torse:44},garde:12,dmg:[6,12],init:1,arm:2,cen:[18,34],
   d:"L'eau lui sort de la bouche quand il parle. Il parle quand même."},
 mendiant_creux:{n:"Mendiant creux",g:"🫥",z:{tete:16,torse:40},garde:10,dmg:[4,9],init:2,cen:[12,24],
   tr:["horde"],d:"Il tend la main. Il n'y a plus rien à mettre dedans, ni personne pour prendre."},
-chien_sel:{n:"Chien de sel",g:"🐕",z:{tete:18,torse:34},garde:13,dmg:[5,10],init:5,cen:[14,28],
+chien_sel:{n:"Chien de sel",g:"🐕",z:{tete:14,torse:30},garde:13,dmg:[6,11],init:5,cen:[14,28],
   tr:["saigne"],d:"Le pelage cristallisé craque à chaque foulée. Rapide."},
-sergent_noye:{n:"Sergent de la Citerne",g:"⚓",z:{tete:30,torse:84},garde:13,dmg:[7,13],init:2,arm:3,cen:[55,95],
+sergent_noye:{n:"Sergent de la Citerne",g:"⚓",z:{tete:24,torse:68},garde:13,dmg:[8,14],init:2,arm:3,cen:[55,95],
   tr:["brise"],el:1,d:"Il tient encore le registre des vivants. Ton nom n'y est pas. Pas encore."},
-momie_saline:{n:"Conservé",g:"🧟",z:{tete:26,torse:68},garde:12,dmg:[6,12],init:1,arm:2,cen:[28,50],
+momie_saline:{n:"Conservé",g:"🧟",z:{tete:20,torse:46},garde:12,dmg:[7,13],init:1,arm:2,cen:[28,50],
   d:"Le sel l'a gardé intact. Personne ne lui a dit qu'il pouvait s'arrêter."},
 pleureuse:{n:"Pleureuse",g:"👻",z:{tete:22,torse:54},garde:14,dmg:[6,12],init:4,cen:[30,58],
   tr:["poison"],d:"Ses larmes tombent avant elle et rongent la pierre."},
-fossoyeur:{n:"Fossoyeur aveugle",g:"⛏",z:{tete:28,torse:70},garde:13,dmg:[7,13],init:2,arm:2,cen:[32,60],
+fossoyeur:{n:"Fossoyeur aveugle",g:"⛏",z:{tete:22,torse:56},garde:13,dmg:[7,13],init:2,arm:2,cen:[32,60],
   tr:["saigne"],d:"Il creuse depuis quarante ans. Il n'a jamais eu de mal à trouver du travail."},
-archiviste_sel:{n:"Archiviste de Sel",g:"📜",z:{tete:36,torse:98},garde:15,dmg:[8,15],init:3,arm:3,cen:[80,140],
+archiviste_sel:{n:"Archiviste de Sel",g:"📜",z:{tete:30,torse:80},garde:15,dmg:[8,15],init:3,arm:3,cen:[80,140],
   tr:["poison","malediction"],el:1,d:"Il récite ta vie à voix haute pendant qu'il te tue. Il n'oublie rien."},
-cierge_vivant:{n:"Cierge vivant",g:"🕯",z:{tete:26,torse:66},garde:13,dmg:[7,13],init:2,arm:2,cen:[38,68],
+cierge_vivant:{n:"Cierge vivant",g:"🕯",z:{tete:22,torse:54},garde:13,dmg:[7,13],init:2,arm:2,cen:[38,68],
   tr:["braise"],d:"Une flamme au sommet d'une colonne de cire humaine."},
-greffon:{n:"Greffon",g:"🫁",z:{tete:28,torse:74},garde:13,dmg:[7,14],init:3,arm:3,cen:[48,86],
+greffon:{n:"Greffon",g:"🫁",z:{tete:24,torse:62},garde:13,dmg:[7,14],init:3,arm:3,cen:[48,86],
   tr:["horde","saigne"],d:"Trois hommes cousus dans un seul manteau de cire. Ils ne sont pas d'accord."},
 chevalier_fondu:{n:"Chevalier fondu",g:"🛡",z:{tete:36,torse:96},garde:15,dmg:[9,17],init:2,arm:5,cen:[70,120],
   tr:["brise"],d:"L'armure et l'homme ont coulé ensemble. On ne sait plus lequel tient l'autre debout."},
@@ -443,7 +455,7 @@ jardinier_cire:{n:"Le Jardinier",g:"🌿",z:{tete:50,torse:134},garde:16,dmg:[11
   tr:["saigne","horde"],el:1,d:"Il taille les cierges. Il taille tout ce qui pousse trop droit."},
 garde_braise:{n:"Garde-Braise",g:"🔥",z:{tete:46,torse:122},garde:17,dmg:[11,20],init:3,arm:6,cen:[110,190],
   tr:["braise","brise"],el:1,d:"Le dernier ordre donné leur ordonnait de rester. Ils sont restés."},
-roi_cendre:{n:"ALDRICH, LE ROI DE CENDRE",g:"👑",z:{tete:64,torse:192},garde:18,dmg:[13,22],init:4,arm:7,
+roi_cendre:{n:"ALDRICH, LE ROI DE CENDRE",g:"👑",z:{tete:66,torse:204},garde:18,dmg:[17,28],init:4,arm:7,
   cen:[400,600],tr:["braise","brise","saigne","malediction"],boss:1,
   d:"Il a mis le Feu en cage il y a mille ans. Il est resté pour tenir la clé. Il n'a plus de mains."}
 };
@@ -454,6 +466,7 @@ const NEWMETA=()=>({
   pacteLvl:0, upg:{},
   roster:[], active:null,
   quests:{}, prog:{kills:{},extracts:{},deliver:0}, corpses:[],
+  fast:false, tips:{}, board:[], run:null,
   raids:0, morts:0, best:0, tue:0, boss:0, deepest:1, dice3d:false, sound:true
 });
 /* ---- porteurs ---- */
@@ -586,7 +599,7 @@ function silh(path,rim){
 }
 function drawPlayer(x,y,h,rim,cls){
   const t=SCENE.t*.001, bob=Math.sin(t*1.2)*h*.012;
-  y+=bob;
+  y+=bob;if(SCENE.hitP>0){SCENE.hitP-=.06;x-=Math.abs(Math.sin(SCENE.hitP*20))*h*.06*SCENE.hitP}
   const S={deserteur:0.38,braconnier:0.30,penitent:0.44,fossoyeur_pj:0.40}[cls]||0.34;
   const w=h*S;
   const M=(a,b)=>fctx.moveTo(x+w*a,y-h*b), L=(a,b)=>fctx.lineTo(x+w*a,y-h*b);
@@ -673,32 +686,141 @@ function drawPlayer(x,y,h,rim,cls){
   }
   fctx.globalAlpha=1;
 }
+/* ============================================================
+   SILHOUETTES DU BESTIAIRE — même langage que les porteurs :
+   masse noire, liseré de lumière, un détail qui bouge
+   ============================================================ */
 function drawEnemy(x,y,h,rim,boss){
-  const t=SCENE.t*.001, sway=Math.sin(t*.9)*h*.02;
-  const w=h*(boss?.62:.40);
-  silh(()=>{
-    fctx.beginPath();
-    fctx.moveTo(x-w*.5+sway,y);
-    fctx.lineTo(x-w*.44+sway,y-h*.55);
-    fctx.quadraticCurveTo(x-w*.5+sway,y-h*.80,x-w*.20+sway,y-h*.86);
-    fctx.lineTo(x-w*.16+sway,y-h*.98);                       // épaule/corne
-    fctx.lineTo(x+sway,y-h*.90);
-    fctx.lineTo(x+w*.16+sway,y-h*.98);
-    fctx.quadraticCurveTo(x+w*.5+sway,y-h*.80,x+w*.44+sway,y-h*.55);
-    fctx.lineTo(x+w*.5+sway,y);
-    fctx.closePath();
-  },rim);
-  if(boss){ // couronne
-    fctx.strokeStyle=rim;fctx.lineWidth=1.4;fctx.beginPath();
-    for(let i=-2;i<=2;i++){fctx.moveTo(x+i*w*.13+sway,y-h*.90);fctx.lineTo(x+i*w*.13+sway,y-h*1.02)}
-    fctx.stroke();
+  const id=SCENE.mob||'garde_noye',t=SCENE.t*.001;
+  const ch=!!(C&&C.charge&&C.id===id);
+  if(SCENE.hitE>0){SCENE.hitE-=.06;x+=Math.sin(SCENE.hitE*40)*h*.05*SCENE.hitE+h*.05*SCENE.hitE}
+  if(ch){ // coup lourd en préparation : halo rouge, corps ramassé vers l'arrière
+    const a=.22+.14*Math.sin(t*7),g=fctx.createRadialGradient(x,y-h*.5,2,x,y-h*.5,h*.85);
+    g.addColorStop(0,`rgba(226,60,40,${a})`);g.addColorStop(1,'rgba(226,60,40,0)');
+    fctx.fillStyle=g;fctx.fillRect(x-h,y-h*1.4,h*2,h*1.5);x+=h*.05;rim='#e8593f';
   }
-  // yeux
-  const blink=Math.sin(t*3)>-.9?1:0;
-  fctx.fillStyle=rim;fctx.globalAlpha=.9*blink;
-  fctx.fillRect(x-w*.17+sway,y-h*.80,w*.11,1.8);
-  fctx.fillRect(x+w*.06+sway,y-h*.80,w*.11,1.8);
-  fctx.globalAlpha=1;
+  const s=Math.sin(t*.9)*.02,X=a=>x+h*(a),Y=b=>y-h*b;
+  // chemin fermé : [x,y] = droite, [cx,cy,x,y] = courbe (unités : hauteur du monstre, 0,0 = pieds)
+  const poly=(...p)=>silh(()=>{fctx.beginPath();p.forEach((q,i)=>{const o=(q[q.length-1])*s;
+    i===0?fctx.moveTo(X(q[0]+o),Y(q[1])):q.length===2?fctx.lineTo(X(q[0]+o),Y(q[1])):fctx.quadraticCurveTo(X(q[0]+o),Y(q[1]),X(q[2]+o),Y(q[3]))});fctx.closePath()},rim);
+  const line=(lw,a,...p)=>{fctx.save();fctx.strokeStyle=rim;fctx.globalAlpha=a;fctx.lineWidth=lw;fctx.lineCap='round';fctx.beginPath();
+    p.forEach((q,i)=>{const o=q[1]*s;i?fctx.lineTo(X(q[0]+o),Y(q[1])):fctx.moveTo(X(q[0]+o),Y(q[1]))});fctx.stroke();fctx.restore()};
+  const eyes=(cx,cy,gap,w)=>{fctx.save();fctx.fillStyle=rim;fctx.globalAlpha=Math.sin(t*3)>-.93?.95:.1;
+    [-1,1].forEach(k=>fctx.fillRect(X(cx+k*gap+cy*s)-h*w/2,Y(cy),h*w,Math.max(1.5,h*.014)));fctx.restore()};
+  const glow=(cx,cy,r,a)=>{const g=fctx.createRadialGradient(X(cx),Y(cy),0,X(cx),Y(cy),h*r);
+    g.addColorStop(0,rim);g.addColorStop(1,rim+'00');fctx.save();fctx.globalAlpha=a;fctx.fillStyle=g;fctx.beginPath();fctx.arc(X(cx),Y(cy),h*r,0,6.3);fctx.fill();fctx.restore()};
+  const flame=(cx,cy,r)=>{const f=.8+.2*Math.sin(t*9+cx*20);glow(cx,cy+r*.6,r*2.6,.35*f);fctx.save();fctx.fillStyle=rim;fctx.globalAlpha=.9;
+    fctx.beginPath();fctx.moveTo(X(cx-r*.5),Y(cy));fctx.quadraticCurveTo(X(cx-r*.6),Y(cy+r),X(cx+Math.sin(t*6)*r*.2),Y(cy+r*2.2*f));
+    fctx.quadraticCurveTo(X(cx+r*.6),Y(cy+r),X(cx+r*.5),Y(cy));fctx.closePath();fctx.fill();fctx.restore()};
+  const drip=(cx,cy,l,k)=>{const f=(t*.5+k)%1;line(1.2,.5,[cx,cy],[cx,cy-l*f]);};
+  switch(id){
+  case 'rat_charnier':
+    line(1.8,.7,[.34,.12],[.5,.1],[.62,.22],[.74,.2]);
+    poly([-.42,0],[-.38,.1],[-.6,.14],[-.52,.26],[-.44,.36,-.36,.33],[-.34,.44],[-.26,.34],[-.05,.52,.2,.4],[.42,.3,.38,0],[.26,0],[.22,.12],[-.2,.12],[-.24,0]);
+    eyes(-.45,.25,.025,.03);line(1,.5,[-.58,.17],[-.72,.21]);line(1,.5,[-.58,.16],[-.72,.13]);break;
+  case 'chien_sel':
+    poly([-.46,0],[-.4,.3],[-.62,.4],[-.72,.5],[-.6,.58],[-.5,.62],[-.48,.76],[-.4,.64],[-.3,.7],[-.24,.6],[-.12,.7],[-.04,.58],[.08,.68],[.16,.56],[.3,.62],[.36,.48],[.58,.66],[.44,.36],[.46,0],[.34,0],[.28,.24],[-.18,.26],[-.32,0]);
+    eyes(-.54,.53,.03,.035);line(1.2,.7,[-.7,.46],[-.6,.45],[-.56,.42]);break;
+  case 'garde_noye':
+    line(2,.75,[.34,0],[.34,1.12]);poly([.34,1.2],[.24,1.0],[.34,.92],[.46,1.04]);
+    poly([-.24,0],[-.22,.5],[-.3,.66],[-.2,.74],[-.14,.78],[-.17,.92,0,.98],[.17,.92,.14,.78],[.24,.72],[.36,.56],[.22,.5],[.22,0]);
+    line(1.2,.5,[-.2,.82],[.2,.82]);eyes(0,.86,.06,.05);drip(-.26,.62,.4,.1);drip(.1,.45,.35,.5);drip(-.08,.5,.4,.8);break;
+  case 'mendiant_creux':
+    poly([-.2,0],[-.26,.3],[-.62,.44],[-.64,.5],[-.28,.44],[-.34,.66,-.2,.72],[-.22,.9,-.06,.88],[.12,.84,.06,.68],[.34,.54,.3,.2],[.36,0],[.24,.06],[.14,0],[.04,.06],[-.06,0]);
+    line(1.2,.8,[-.64,.5],[-.7,.55]);line(1.2,.8,[-.64,.47],[-.72,.47]);eyes(-.09,.77,.045,.03);break;
+  case 'sergent_noye':
+    line(2.6,.75,[.42,.1],[.42,.95]);line(2.6,.75,[.24,.24],[.3,.12],[.42,.08],[.54,.12],[.6,.24]);line(2.2,.75,[.32,.84],[.52,.84]);
+    poly([-.32,0],[-.3,.5],[-.44,.64],[-.38,.8],[-.18,.82],[-.16,.96,0,1],[.16,.96,.18,.82],[.38,.8],[.46,.6],[.3,.5],[.32,0]);
+    line(1.3,.5,[-.28,.5],[.28,.5]);line(1.3,.35,[-.2,.3],[.2,.34]);eyes(0,.89,.07,.06);drip(-.36,.62,.5,.3);drip(.2,.48,.4,.7);break;
+  case 'momie_saline':
+    poly([-.2,0],[-.18,.46],[-.42,.52],[-.44,.6],[-.18,.66],[-.12,.74],[-.15,.96,0,.97],[.15,.96,.12,.74],[.2,.66],[.3,.4],[.22,.38],[.18,.46],[.2,0],[.06,0],[0,.36],[-.06,0]);
+    for(let i=0;i<7;i++)line(1,.32,[-.15,.1+i*.09],[.15,.15+i*.085]);line(1,.4,[-.13,.84],[.12,.9]);eyes(0,.86,.05,.035);line(1.2,.6,[-.44,.56],[-.46,.34+.03*Math.sin(t)]);break;
+  case 'pleureuse':{const f=.08+Math.sin(t*1.3)*.03;y-=h*f;
+    poly([-.16,.06],[-.34,.3],[-.2,.62],[-.22,.96,0,1],[.22,.96,.2,.62],[.34,.3],[.18,.08],[.1,.18],[.02,0],[-.08,.16]);
+    line(1,.4,[-.12,.9],[-.2,.36]);line(1,.4,[.12,.9],[.2,.36]);
+    fctx.save();fctx.fillStyle=rim;for(let i=0;i<4;i++){const k=(t*.45+i*.25)%1;fctx.globalAlpha=.8*(1-k);fctx.fillRect(X((i%2?1:-1)*.055),Y(.76-k*.6),1.6,h*.04)}fctx.restore();
+    eyes(0,.78,.055,.045);y+=h*f;break}
+  case 'fossoyeur':
+    line(2.2,.8,[-.5,.02],[-.2,.95]);poly([-.58,.16],[-.5,-.02],[-.4,.1],[-.46,.2]);
+    poly([-.22,0],[-.2,.42],[-.38,.5],[-.34,.58],[-.16,.62],[-.24,.8,-.08,.86],[.08,.88,.08,.76],[.4,.7,.32,.3],[.34,0]);
+    line(1.4,.6,[-.2,.76],[.04,.8]);line(1,.35,[.1,.6],[.2,.2]);break;
+  case 'archiviste_sel':
+    poly([-.3,0],[-.16,.6],[-.24,.7],[-.1,.8],[-.12,1.0,0,1.02],[.12,1.0,.1,.8],[.24,.7],[.16,.6],[.3,0]);
+    poly([-.42,.46],[-.22,.52],[-.02,.46],[-.02,.6],[-.22,.66],[-.42,.6]);line(1,.6,[-.22,.52],[-.22,.66]);
+    line(1.4,.6,[-.02,.5],[.1,.4],[.02,.2],[.16,.08],[.08,0]);eyes(0,.9,.045,.03);
+    fctx.save();fctx.fillStyle=rim;fctx.font=`${h*.07}px serif`;for(let i=0;i<3;i++){const k=(t*.25+i/3)%1;fctx.globalAlpha=.6*(1-k);fctx.fillText('ᚱᛟᚾ'[i],X(-.36+i*.1),Y(.66+k*.5))}fctx.restore();break;
+  case 'cierge_vivant':
+    poly([-.3,0],[-.24,.08],[-.18,.1],[-.2,.5],[-.34,.4],[-.36,.46],[-.18,.66],[-.16,.86],[.14,.88],[.18,.6],[.34,.7],[.36,.64],[.2,.46],[.18,.12],[.28,.06],[.32,0]);
+    line(1.4,.5,[-.1,.86],[-.1,.62]);line(1.4,.5,[.06,.87],[.06,.7]);line(1.4,.4,[.13,.86],[.13,.5]);eyes(0,.74,.06,.045);flame(0,.88,.08);break;
+  case 'greffon':
+    poly([-.4,0],[-.38,.4],[-.6,.5],[-.58,.58],[-.36,.58],[-.38,.72],[-.42,.86,-.28,.86],[-.16,.86,-.18,.72],[-.1,.78],[-.13,1,.02,1],[.16,1,.12,.78],[.2,.66],[.18,.8,.3,.8],[.44,.78,.38,.6],[.56,.4],[.5,.34],[.38,.44],[.4,0],[.24,0],[.18,.12],[.06,0],[-.12,.1],[-.2,0]);
+    for(let i=0;i<6;i++){line(1,.5,[-.1+i*.012,.62-i*.09],[-.03+i*.012,.6-i*.09]);line(1,.5,[.14,.56-i*.08],[.21,.58-i*.08])}
+    eyes(-.29,.78,.04,.03);eyes(.01,.9,.045,.035);eyes(.3,.72,.04,.03);break;
+  case 'chevalier_fondu':
+    poly([-.3,0],[-.26,.46],[-.44,.6],[-.38,.78],[-.16,.78],[-.16,.98],[0,1.04],[.16,.98],[.16,.78],[.38,.78],[.44,.6],[.26,.46],[.3,0]);
+    poly([-.56,.62],[-.24,.62],[-.24,.3,-.4,.1],[-.56,.3,-.56,.62]);line(1,.5,[-.4,.6],[-.4,.18]);
+    line(2.2,.8,[.4,.52],[.62,.02]);line(1.8,.7,[-.1,.9],[.1,.9]);line(1.2,.6,[0,.95],[0,.82]);
+    [-.34,-.2,.14,.3].forEach((a,i)=>drip(a,.58-i%2*.12,.3,i*.27));break;
+  case 'jardinier_cire':
+    line(2.4,.85,[-.3,.5],[-.72,.86]);line(2.4,.85,[-.3,.58],[-.74,.64]);
+    poly([-.2,0],[-.16,.5],[-.34,.5],[-.34,.6],[-.12,.72],[-.12,.8],[-.3,.84],[-.14,.88],[-.1,1.02,.02,1.02],[.14,1.02,.12,.88],[.28,.84],[.1,.8],[.14,.7],[.3,.4],[.24,.38],[.16,.5],[.22,0]);
+    line(1.2,.5,[.02,1.02],[.08,1.12],[.02,1.18]);line(1.2,.5,[.1,.7],[.24,.82]);eyes(0,.92,.05,.03);break;
+  case 'garde_braise':
+    glow(0,.6,.6,.18+.06*Math.sin(t*2));line(3.4,.85,[.46,.04],[.46,1.1]);line(2,.85,[.34,.4],[.58,.4]);
+    poly([-.32,0],[-.28,.5],[-.48,.62],[-.42,.84],[-.18,.82],[-.14,.92],[-.3,1.1],[-.08,1.0],[.08,1.0],[.3,1.1],[.14,.92],[.18,.82],[.42,.84],[.5,.6],[.28,.5],[.32,0]);
+    line(1.6,.8,[-.06,.7],[0,.56],[-.03,.44],[.04,.3]);line(1.2,.6,[0,.56],[.1,.5]);eyes(0,.9,.06,.055);break;
+  case 'roi_cendre':
+    glow(0,.7,.75,.22+.08*Math.sin(t*1.6));
+    poly([-.5,0],[-.34,.36],[-.46,.5],[-.36,.68],[-.14,.7],[-.13,.84,0,.86],[.13,.84,.14,.7],[.36,.68],[.46,.5],[.34,.36],[.5,0]);
+    poly([-.15,.82],[-.2,.98],[-.1,.9],[-.06,1.04],[0,.92],[.06,1.04],[.1,.9],[.2,.98],[.15,.82]);
+    line(2.2,.7,[-.4,.5],[-.3,.3]);line(2.2,.7,[.4,.5],[.3,.3]);flame(-.3,.24,.05);flame(.3,.24,.05); // moignons en feu
+    line(1.2,.6,[-.06,.62],[.02,.44],[-.04,.24]);eyes(0,.76,.055,.05);break;
+  }
+}
+
+/* ---- le Sanctuaire : ce que tu améliores s'allume ---- */
+function drawSanctuaire(){
+  const w=SCENE.w,h=SCENE.h,rim=PAL.sanct.ember,t=SCENE.t*.001,g=h*.94,po=PORTER();
+  const forge=Object.values(META.upg||{}).reduce((a,b)=>a+b,0),aut=po?po.autel+Object.values(po.base).reduce((a,b)=>a+b,0):0;
+  const fx0=w*.13,fh=h*.44,heat=Math.min(.75,.22+forge*.09)+Math.sin(t*2.2)*.05;
+  silh(()=>{fctx.beginPath();fctx.moveTo(fx0-fh*.34,g);fctx.lineTo(fx0-fh*.34,g-fh*.55);fctx.lineTo(fx0-fh*.13,g-fh*.7);fctx.lineTo(fx0-fh*.1,g-fh*1.3);
+    fctx.lineTo(fx0+fh*.1,g-fh*1.3);fctx.lineTo(fx0+fh*.13,g-fh*.7);fctx.lineTo(fx0+fh*.34,g-fh*.55);fctx.lineTo(fx0+fh*.34,g);fctx.closePath()},rim);
+  const fg=fctx.createRadialGradient(fx0,g-fh*.24,1,fx0,g-fh*.24,fh*.6);
+  fg.addColorStop(0,`rgba(240,120,40,${heat})`);fg.addColorStop(1,'rgba(224,100,26,0)');fctx.fillStyle=fg;fctx.fillRect(fx0-fh*.7,g-fh*.9,fh*1.4,fh);
+  fctx.fillStyle=`rgba(240,130,50,${heat})`;fctx.beginPath();fctx.arc(fx0,g-fh*.12,fh*.17,Math.PI,0);fctx.fill();
+  // autel et cierges
+  const ax=w*.62,ah=h*.34;
+  silh(()=>{fctx.beginPath();fctx.moveTo(ax-ah*.3,g);fctx.lineTo(ax-ah*.24,g-ah*.7);fctx.lineTo(ax-ah*.42,g-ah*.7);fctx.lineTo(ax-ah*.42,g-ah*.82);
+    fctx.lineTo(ax+ah*.42,g-ah*.82);fctx.lineTo(ax+ah*.42,g-ah*.7);fctx.lineTo(ax+ah*.24,g-ah*.7);fctx.lineTo(ax+ah*.3,g);fctx.closePath()},rim);
+  for(let k=0;k<5;k++){const lx=ax-ah*.32+k*ah*.16,hh=ah*(.1+(k*37%5)*.025);fctx.fillStyle='#050404';fctx.fillRect(lx-1.5,g-ah*.82-hh,3,hh);
+    fctx.strokeStyle=rim;fctx.globalAlpha=.4;fctx.strokeRect(lx-1.5,g-ah*.82-hh,3,hh);
+    if(k<aut){const f=.7+.3*Math.sin(t*7+k*2);fctx.globalAlpha=.9*f;fctx.fillStyle=rim;fctx.beginPath();fctx.ellipse(lx,g-ah*.86-hh,1.6,3.6*f,0,0,6.3);fctx.fill();
+      fctx.globalAlpha=.14*f;fctx.beginPath();fctx.arc(lx,g-ah*.86-hh,10,0,6.3);fctx.fill()}fctx.globalAlpha=1}
+  // coffre : l'or dépasse quand il se remplit
+  const cx=w*.86,ch=h*.2,n=Math.min(7,Math.floor(META.cache.length/5));
+  fctx.fillStyle=rim;for(let k=0;k<n;k++){fctx.globalAlpha=.45;fctx.beginPath();fctx.arc(cx-ch*.42+k*ch*.14,g-ch*.72-(k%2)*ch*.09,ch*.08,0,6.3);fctx.fill()}fctx.globalAlpha=1;
+  silh(()=>{fctx.beginPath();fctx.rect(cx-ch*.62,g-ch*.66,ch*1.24,ch*.66)},rim);
+  silh(()=>{fctx.beginPath();fctx.moveTo(cx-ch*.62,g-ch*.78);fctx.quadraticCurveTo(cx-ch*.5,g-ch*1.3,cx,g-ch*1.32);fctx.quadraticCurveTo(cx+ch*.5,g-ch*1.3,cx+ch*.62,g-ch*.78);fctx.closePath()},rim);
+  fctx.fillStyle=rim;fctx.globalAlpha=.75;fctx.fillRect(cx-ch*.06,g-ch*.6,ch*.12,ch*.2);fctx.globalAlpha=1;
+  if(P)drawPlayer(w*.37,g,h*.5,rim,P.cls);
+}
+
+/* ---- pictogrammes gravés de la carte ---- */
+function mapGlyph(c,k,x,y,s,col){
+  c.save();c.translate(x,y);c.scale(s,s);c.strokeStyle=c.fillStyle=col;c.lineWidth=.16;c.lineCap=c.lineJoin='round';
+  const L=(...p)=>{c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.stroke()};
+  if(k==='combat'){L([-.7,-.7],[.6,.6]);L([.7,-.7],[-.6,.6]);L([.25,.65],[.65,.25]);L([-.25,.65],[-.65,.25])}
+  else if(k==='elite'){c.beginPath();c.arc(0,-.15,.6,Math.PI*.8,Math.PI*2.2);c.lineTo(.32,.7);c.lineTo(-.32,.7);c.closePath();c.stroke();
+    c.beginPath();c.arc(-.24,-.1,.15,0,6.3);c.arc(.24,-.1,.15,0,6.3);c.fill();L([-.1,.45],[-.1,.7]);L([.1,.45],[.1,.7])}
+  else if(k==='tresor'){L([-.7,-.05],[.7,-.05],[.7,.6],[-.7,.6],[-.7,-.05]);c.beginPath();c.moveTo(-.7,-.05);c.quadraticCurveTo(-.65,-.6,0,-.6);c.quadraticCurveTo(.65,-.6,.7,-.05);c.stroke();c.fillRect(-.1,-.12,.2,.34)}
+  else if(k==='event'){c.beginPath();c.moveTo(-.8,0);c.quadraticCurveTo(0,-.85,.8,0);c.quadraticCurveTo(0,.85,-.8,0);c.stroke();c.beginPath();c.arc(0,0,.24,0,6.3);c.fill()}
+  else if(k==='repos'){c.beginPath();c.moveTo(0,-.8);c.quadraticCurveTo(.75,0,.4,.5);c.quadraticCurveTo(0,.85,-.4,.5);c.quadraticCurveTo(-.65,.05,-.2,-.2);c.quadraticCurveTo(0,-.4,0,-.8);c.stroke();L([-.6,.75],[.6,.75])}
+  else if(k==='autel'){L([-.22,.7],[-.22,-.15],[.22,-.15],[.22,.7]);L([-.5,.72],[.5,.72]);c.beginPath();c.ellipse(0,-.5,.13,.28,0,0,6.3);c.fill()}
+  else if(k==='porte'){c.beginPath();c.moveTo(-.55,.7);c.lineTo(-.55,-.1);c.arc(0,-.1,.55,Math.PI,0);c.lineTo(.55,.7);c.stroke();L([0,.6],[0,0]);L([-.2,.2],[0,0],[.2,.2])}
+  else if(k==='boss'){L([-.7,.5],[-.8,-.45],[-.35,0],[0,-.7],[.35,0],[.8,-.45],[.7,.5],[-.7,.5])}
+  else if(k==='entree'){L([-.7,-.6],[-.25,-.6],[-.25,-.15],[.2,-.15],[.2,.3],[.65,.3],[.65,.7])}
+  else {c.beginPath();c.arc(0,0,.14,0,6.3);c.fill()}
+  c.restore();
 }
 function drawProp(kind,x,y,h,rim){
   const t=SCENE.t*.001;
@@ -777,6 +899,7 @@ function drawPops(){
   });
 }
 function drawActors(){
+  if(SCENE.pal==='sanct'){drawSanctuaire();drawPops();return}
   const w=SCENE.w,h=SCENE.h,p=PAL[SCENE.pal],rim=p.ember;
   const ground=h*.94;
   // sol
@@ -787,7 +910,7 @@ function drawActors(){
   if(k==='combat'||k==='boss'){
     const m=SCENE.mob&&MOBS[SCENE.mob];
     const boss=!!(m&&m.boss);
-    drawEnemy(w*.70,ground,h*(boss?.82:m&&m.el?.62:.52),rim,boss);
+    drawEnemy(w*.70,ground,h*(boss?.8:m&&m.el?.72:.6),rim,boss);
   } else if(k&&k!=='salle'&&k!=='sanct'){
     drawProp(k,w*.70,ground,h*.42,rim);
   }
@@ -848,7 +971,8 @@ function drawScene(){
   fctx.globalAlpha=1;
   SCENE.t+=16;
 }
-function loopFX(){drawScene();SCENE.raf=requestAnimationFrame(loopFX)}
+/* la scène ne se dessine pas quand la carte ou l'écran-titre la couvre */
+function loopFX(){if(!MAP.on&&!document.hidden)drawScene();SCENE.raf=requestAnimationFrame(loopFX)}
 addEventListener('resize',()=>{sizeFX();buildScene();sizeEmbers()});
 
 /* --- braises d'ambiance sur toute l'appli --- */
@@ -1017,14 +1141,17 @@ async function init3D(){
   const cam=new THREE.PerspectiveCamera(38,1,.1,60);cam.position.set(0,0,7.2);
   const geo=new THREE.IcosahedronGeometry(2,0);
   const pos=geo.attributes.position, nf=pos.count/3;
-  const uv=new Float32Array(pos.count*2), normals=[];
+  const uv=new Float32Array(pos.count*2), normals=[], faces3=[];
   for(let f=0;f<nf;f++){
     const col=f%5,row=Math.floor(f/5);
     const u0=col/5,v0=1-(row+1)/4,uw=1/5,vh=1/4;
     const tri=[[.5,.88],[.08,.12],[.92,.12]];
     for(let k=0;k<3;k++){uv[(f*3+k)*2]=u0+tri[k][0]*uw;uv[(f*3+k)*2+1]=v0+tri[k][1]*vh}
     const v=[0,1,2].map(k=>new THREE.Vector3().fromBufferAttribute(pos,f*3+k));
-    normals.push(v[0].clone().add(v[1]).add(v[2]).normalize());
+    const n=v[0].clone().add(v[1]).add(v[2]).normalize();normals.push(n);
+    const up=v[0].clone().addScaledVector(n,-v[0].dot(n)).normalize();
+    // orientation qui amène la face vers le joueur, chiffre droit
+    faces3.push(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(n),up,n)).invert());
   }
   geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   const mat=new THREE.MeshPhongMaterial({map:faceAtlas(),shininess:24,specular:0x554433,
@@ -1033,7 +1160,7 @@ async function init3D(){
   sc.add(new THREE.AmbientLight(0x50423a,1.1));
   const l1=new THREE.PointLight(0xe0641a,1.5,40);l1.position.set(4,3,6);sc.add(l1);
   const l2=new THREE.PointLight(0x7d8fb0,.7,40);l2.position.set(-5,-2,4);sc.add(l2);
-  D3={rd,sc,cam,die,normals,l1};
+  D3={rd,sc,cam,die,faces3,l1};
   return D3;
 }
 async function roll3D(faces,label,val){
@@ -1043,10 +1170,10 @@ async function roll3D(faces,label,val){
   $('#dice').classList.add('on','d3');sfx('roll');
   const S=document.getElementById('dcv3').clientWidth||230;
   d.rd.setSize(S,S,false);d.cam.aspect=1;d.cam.updateProjectionMatrix();
-  const target=new THREE.Quaternion().setFromUnitVectors(d.normals[(val-1)%d.normals.length],new THREE.Vector3(0,0,1));
+  const target=d.faces3[(val-1)%20];
   const start=new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random()*6.3,Math.random()*6.3,Math.random()*6.3));
   const spinAxis=new THREE.Vector3(Math.random()-.5,1,Math.random()-.5).normalize();
-  const t0=Date.now(),dur=1150;
+  let t0=Date.now();const dur=dfast(CFG.dureeDe*1.3);SKIP=()=>{t0=0};
   await new Promise(res=>{
     (function anim(){
       const e=Math.min(1,(Date.now()-t0)/dur);
@@ -1062,11 +1189,16 @@ async function roll3D(faces,label,val){
   return true;
 }
 
+let SKIP=null;
+const dfast=ms=>ms*(META.fast?CFG.modeRapide:1);
+/* pause de lecture du résultat, abrégée d'un toucher */
+const dwait=ms=>new Promise(r=>{let t;const f=()=>{clearTimeout(t);SKIP=null;r()};t=setTimeout(f,dfast(ms));SKIP=f});
+$('#dice').addEventListener('pointerdown',()=>{SKIP&&SKIP()});
 function rollDie2D(faces,label,v){
   return new Promise(res=>{
     $('#dLbl').textContent=label||'';$('#dRes').textContent='';$('#dRes').className='';
     $('#dice').classList.add('on');sizeDie();sfx('roll');
-    const t0=Date.now(),dur=880;
+    let t0=Date.now();const dur=dfast(CFG.dureeDe);SKIP=()=>{t0=0};
     (function anim(){
       const e=(Date.now()-t0)/dur;
       if(e<1){
@@ -1096,10 +1228,10 @@ async function check(stat,sd,label){
   const tot=v+b, ok=v===20||(v!==1&&tot>=sd);
   dieResult(`${v} ${b>=0?'+':''}${b} = ${tot}  ·  ${v===20?'RÉUSSITE PARFAITE':v===1?'ÉCHEC CRITIQUE':ok?'RÉUSSITE':'ÉCHEC'}`,
     v===20?'crit':ok?'hit':'miss');
-  await sleep(950);hideDie();
+  await dwait(950);hideDie();
   return {ok,v,tot,crit:v===20,fumble:v===1};
 }
-function bonus(s){return Math.floor(((P.s[s]||0)+(s==='DEX'?(P.mod.dex||0):0))/1.5)}
+function bonus(s){return Math.floor(((P.s[s]||0)+(s==='DEX'?P.mod.dex:s==='CHA'?P.mod.cha:0))/1.5)}
 
 /* ---------------- PERSONNAGE ---------------- */
 const CLASSES=[
@@ -1121,7 +1253,7 @@ function mkChar(cls){
   const PB=po?po.base:{FOR:0,DEX:0,FOI:0,CHA:0};
   const AU=po?po.autel:0;
   const c=CLASSES.find(x=>x.id===cls);
-  const mod={pv:0,end:0,foc:0,cha:0,dex:0,dmg:0,arm:0,pact:0,par:0,find:0};
+  const mod={pv:0,end:0,foc:0,cha:0,dex:0,dmg:0,arm:0,pact:0,par:0,find:0,regen:0,garde:0,critx:0,sac:0};
   P={
     name:(po?po.nom:c.n),titre:c.n,cls:c.id,g:c.g,
     s:{FOR:c.s.FOR+PB.FOR,DEX:c.s.DEX+PB.DEX,FOI:c.s.FOI+PB.FOI,CHA:c.s.CHA+PB.CHA},
@@ -1133,30 +1265,32 @@ function mkChar(cls){
   return c;
 }
 function applyMods(){
-  const m={pv:0,end:0,foc:0,cha:0,dex:0,dmg:0,arm:0,pact:0,par:0,find:0};
-  [...P.rel,P.armure].forEach(id=>{const it=id&&ITEMS[id];if(it&&it.mod)for(const k in it.mod)m[k]+=(it.mod[k]||0)});
+  const m={pv:0,end:0,foc:0,cha:0,dex:0,dmg:0,arm:0,pact:0,par:0,find:0,regen:0,garde:0,critx:0,sac:0};
+  [...P.rel,P.armure].forEach(id=>{const it=id&&ITEMS[id];if(it&&it.mod)for(const k in it.mod)m[k]=(m[k]||0)+it.mod[k]});
+  if(RUN&&RUN.boons)RUN.boons.forEach(id=>{const b=BOONS.find(x=>x.id===id);if(b.mod)for(const k in b.mod)m[k]+=b.mod[k]});
+  m.arm+=P.gArm||0;
   P.mod=m;
 }
-function armorVal(){return (P.armure?ITEMS[P.armure].arm:0)+P.mod.arm+(P.ward||0)*0}
+function armorVal(){return (P.armure?ITEMS[P.armure].arm:0)+P.mod.arm}
 const winded=()=>P.end<=3;
-function gardeVal(){return 10+Math.floor(P.s.DEX/2)+(P.ward||0)+(P.rage?-3:0)+(winded()?-3:0)}
+function gardeVal(){return 10+Math.floor((P.s.DEX+P.mod.dex)/2)+P.mod.garde+(P.ward||0)+(P.rage?-3:0)+(winded()?-3:0)}
 function endMax(){return P.endM+P.mod.end+(P.armure&&ITEMS[P.armure].end?ITEMS[P.armure].end:0)}
 function focMax(){return P.focM+P.mod.foc}
 function pactMax(){return META.pactMax+META.pacteLvl+P.mod.pact}
 
-/* dégâts sur zones vitales */
+/* vitalité */
 function hurt(dmg){P.hp=Math.max(0,P.hp-dmg)}
-function heal(amt){const b=P.hp;P.hp=Math.min(maxPV(),P.hp+amt);if(P.hp>b&&SCENE.kind==='combat')0;}
+function heal(amt){P.hp=Math.min(maxPV(),P.hp+amt)}
 const dead=()=>{if(P.hp<=0&&P.second){P.second=0;P.hp=40;P.st=P.st.filter(x=>x.n!=='VIN NOIR');
-    toast('Le vin noir te relève.');flash('#8c1c22',.4);return false}return P.hp<=0};
+    toast('Tu te relèves.');flash('#8c1c22',.4);return false}return P.hp<=0};
 
 /* statuts */
 function addSt(n,c,t){const e=P.st.find(s=>s.n===n);if(e){e.t=Math.max(e.t,t)}else P.st.push({n,c,t})}
 function tickSt(log){
   P.st=P.st.filter(s=>{
-    if(s.n==='SAIGNEMENT'){hurt(4);log&&log('- Le sang coule. −4 PV.')}
-    if(s.n==='VENIN'){hurt(3);P.end=Math.max(0,P.end-2);log&&log('- Le venin brûle. −3 PV, −2 END.')}
-    if(s.n==='BRAISE'){hurt(6);log&&log('- La braise ronge. −6 PV.')}
+    if(s.n==='SAIGNEMENT'){hurt(4);log&&log('Le sang coule. −4 PV.')}
+    if(s.n==='VENIN'){hurt(3);P.end=Math.max(0,P.end-2);log&&log('Le venin brûle. −3 PV, −2 END.')}
+    if(s.n==='BRAISE'){hurt(6);log&&log('La braise ronge. −6 PV.')}
     s.t--;return s.t>0;
   });
   if(!P.st.some(x=>x.n==='CENDRE'||x.n==='SEL NOIR'))P.ward=0;
@@ -1168,7 +1302,14 @@ function tickSt(log){
               · Résolution · Riposte
    ============================================================ */
 let C=null;
-const eDead=()=>C.hp<=0;
+const eDead=()=>{
+  if(C.hp<=0&&!C.releve){const q=QOF[C.id];
+    if(q==='increvable'){C.releve=1;C.hp=Math.round(C.hpM*.25);sfx('charge');clog('Le sel le recristallise sur place. <b>Il se remet debout.</b>','bad')}
+    if(q==='tenace'){C.releve=1;C.hp=1;clog('Il devrait être mort. Il ne le sait pas encore.','bad')}}
+  return C.hp<=0||!!C.fled};
+const hitE=()=>{SCENE.hitE=1};
+/* Garde effective de l'ennemi : manies et feinte comprises */
+const eGarde=()=>Math.max(5,C.m.garde+(C.gUp||0)-(C.ouvert?4:0));
 
 function startFight(mobId,after,ctx){
   const m=MOBS[mobId];
@@ -1185,109 +1326,130 @@ function eBar(){
   const sts=C.st.map(s=>`<div class="st ${s.c}">${s.n}</div>`).join('');
   return `<div style="margin:-4px 0 12px">
     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
-      <div style="font-size:16px">${C.m.g} ${C.m.n}</div>
-      <div style="font-family:var(--ui);font-size:9px;letter-spacing:.14em;color:var(--brume)">GARDE ${C.m.garde}${C.m.arm?' · ARM '+C.m.arm:''}</div>
+      <div style="font-size:16px">${C.m.n}</div>
+      <div style="font-family:var(--ui);font-size:9px;letter-spacing:.14em;color:var(--brume)">GARDE ${eGarde()}${C.m.arm?' · ARM '+C.m.arm:''}</div>
     </div>
+    <div class="quirk">${QUIRK[QOF[C.id]]}</div>
     <div class="zones">${f}</div>
     <div class="status">${sts}</div></div>`;
 }
 function drawFight(){
-  const l=C.log.map(e=>e.c==='p'?`<p class="txt">${e.t}</p>`:`<div class="sysline ${e.c||''}">${e.t}</div>`).join('');
-  const tg=C.charge?`<div class="sysline gold">${C.m.n} prépare un coup lourd. Parer maintenant vaut +4 ; esquiver vaut +9.</div>`:'';
-  $('#body').innerHTML=eBar()+tg+(winded()?'<div class="sysline bad">Tu es à bout de souffle — Garde −3, dégâts −25 %. Il faut souffler.</div>':'')+l;
-  $('#body').scrollTop=$('#body').scrollHeight;
-  $('#loc').textContent='COMBAT';
-  const w=P.arme?ITEMS[P.arme]:null;
-  const cost=w?w.end:1;
-  const acts=[
-   {row:[
-     {t:'Frapper',s:`${w?w.n:'Mains nues'} · ${cost} END`,f:()=>act('atk')},
-     {t:'Charger',s:`${cost+2} END · −2 au jet, ×1.8`,off:P.end<cost+2,f:()=>act('heavy')}
-   ]},
-   {row:[
-     {t:'Parer',s:C.charge?'2 END · +4 · le moment est venu':'2 END · jet opposé',cls:C.charge?'gold':'',f:()=>act('parry')},
-     {t:'Esquiver',s:C.charge?'2 END · +9 Garde':'2 END · +5 Garde',cls:C.charge?'gold':'',f:()=>act('dodge')}
-   ]},
-   {t:'Souffler',s:'+8 END · reprend la garde',cls:'sub',f:()=>act('rest')},
-  ];
-  if(winded())C.warn=1;
-  if(P.foc>0)acts.push({t:'Invoquer',s:`Focus ${P.foc}/${focMax()}`,cls:'gold',f:()=>focusMenu()});
-  acts.push({row:[
-    {t:'Besace',s:'objet',f:()=>openInv(true)},
-    {t:'Fuir',s:'DEX · risqué',cls:'danger',f:()=>act('flee')}
-  ]});
-  drawActs(acts);
+  const l=C.log.map(e=>`<div class="sysline ${e.c||''}">${e.t}</div>`).join('');
+  META.tips=META.tips||{};let tip='';
+  if(C.charge){tip=`<div class="sysline gold"><b>Il arme un coup lourd.</b> Parer : +4 au jet. Esquiver : +9 Garde.</div>`;
+    if(!META.tips.c){META.tips.c=1;tip+='<p class="whisper">Parer est un pari : si ton d20 + DEX bat son jet, tu ripostes sans rien prendre. Sinon tu encaisses davantage. Esquiver est plus sûr, mais ne rend aucun coup.</p>'}}
+  if(winded()){tip+='<div class="sysline bad">À bout de souffle : −3 Garde, −25 % dégâts. Souffle.</div>'}
+  $('#body').innerHTML=`<div class="ebar">${eBar()}</div>`+tip+l;
+  $('#body').scrollTop=0;$('#loc').textContent=`TOUR ${C.turn}`;
+  const w=P.arme?ITEMS[P.arme]:null,cost=w?w.end:1,F=P.arme&&FAMS[FAMOF[P.arme]],g=C.charge?'gold':'';
+  drawActs([
+   {row:[{t:'Frapper',s:`${cost} END`,cls:'k',f:()=>act('atk')},
+     F?{t:F.n,s:`${cost+F.end} END · ${F.s}`,cls:'k'+(C.charge&&F===FAMS.ecrasement?' gold':''),off:P.end<cost+F.end,f:()=>act('fam')}:null,
+     {t:'Charger',s:`${cost+2} END · ×1.8, −2`,cls:'k',off:P.end<cost+2,f:()=>act('heavy')}].filter(Boolean)},
+   {row:[{t:'Parer',s:`2 END · ${C.charge?'+4':'riposte'}`,cls:'k '+g,off:P.end<2,f:()=>act('parry')},
+     {t:'Esquiver',s:`2 END · +${C.charge?9:5} Garde`,cls:'k '+g,off:P.end<2,f:()=>act('dodge')},
+     {t:'Souffler',s:'+8 END',cls:'k'+(winded()?' gold':''),f:()=>act('rest')}]},
+   {row:[{t:'Invoquer',s:`Focus ${P.foc}/${focMax()}`,cls:'k',off:P.foc<1,f:()=>focusMenu()},
+     {t:'Besace',s:'1 tour',cls:'k',f:()=>openInv(true)},
+     {t:'Fuir',s:'DEX · SD 13',cls:'k danger',off:!!C.m.boss,f:()=>act('flee')}]}
+  ]);
   drawHUD();
 }
 async function act(a){
   if(BUSY)return;BUSY=true;
   C.log=[];P.dodge=0;P.parry=0;
   try{
-    if(a==='rest'){P.end=Math.min(endMax(),P.end+8);P.dodge=1;clog('Tu recules d\'un pas, arme haute, et reprends ton souffle. <b>+8 END</b>, garde reformée.','good')}
+    if(a==='rest'){P.end=Math.min(endMax(),P.end+8);P.dodge=2;clog('Tu recules d\'un pas, arme haute, et reprends ton souffle. <b>+8 END</b>, +2 Garde ce tour.','good')}
     if(a==='dodge'){if(P.end<2){clog('Plus assez de souffle pour esquiver.','bad')}else{P.end-=2;P.dodge=C.charge?9:5;
       clog(C.charge?'Tu le laisses armer et tu roules sur le côté. <b>+9 Garde</b>':'Tu te places de biais, poids sur la jambe arrière. <b>+5 Garde</b>','good')}}
     if(a==='parry'){if(P.end<2){clog('Tes bras tremblent trop pour parer.','bad')}else{P.end-=2;P.parry=1;clog('Lame haute, coude bas. Tu guettes le fer.','good')}}
     if(a==='flee'){await tryFlee();if(!C)return}
-    if(a==='atk'||a==='heavy'){await playerAttack(a==='heavy');if(eDead()){await victory();return}}
+    if(a==='atk'||a==='heavy'||a==='fam'){await playerAttack(a==='heavy',a==='fam');if(eDead()){await victory();return}}
     if(!C)return;
     await enemyTurn();
     if(!C)return;
+    if(eDead()){await victory();return}
     tickSt(t=>clog(t,'bad'));
     if(dead()){await death();return}
-    C.turn++;P.end=Math.min(endMax(),P.end+2);
+    C.turn++;P.end=Math.min(endMax(),P.end+2+P.mod.regen);
     drawFight();
   } finally { BUSY=false }
 }
 
-async function playerAttack(heavy){
+async function playerAttack(heavy,special){
   const w=P.arme?ITEMS[P.arme]:{n:'Mains nues',dmg:[2,5],end:1,sc:'FOR',tr:[]};
   const tr=w.tr||[];
-  const cost=w.end+(heavy?2:0);
+  const fam=special&&P.arme?FAMOF[P.arme]:null,FM=fam&&FAMS[fam];
+  const cost=w.end+(heavy?2:0)+(FM?FM.end:0);
   if(P.end<cost){
     clog('Tu frappes à bout de souffle — le coup part mou.','bad');
     var weak=true;P.end=0;
   } else { P.end-=cost }
   if(heavy&&!weak)clog('Tu prends le temps d\'armer. C\'est long, et il te voit venir.','gold');
-  const b=bonus(w.sc)+(tr.includes('preste')?2:0)+(tr.includes('lourde')?-1:0)+(tr.includes('allonge')?1:0)+(heavy?-2:0);
-  const v=await rollDie(20,`ATTAQUE — ${w.sc} · Garde ${C.m.garde}`);
+  if(fam==='feinte'){C.ouvert=3;sfx('miss');pop('−4 garde','e','#c9a227');clog('Tu amorces un coup que tu ne portes pas. Il mord : sa Garde baisse de <b>4</b>.','gold');return}
+  if(fam==='ecrasement'&&C.charge&&!weak){C.charge=0;C.stunned=1;clog('Tu frappes pendant qu\'il arme. Son coup meurt dans son épaule.','good')}
+  const malus=P.malus||0;P.malus=0;
+  const eg=eGarde();
+  const b=-malus+(fam==='estoc'?1:0)+bonus(w.sc)+(tr.includes('preste')?2:0)+(tr.includes('lourde')?-1:0)+(tr.includes('allonge')?1:0)+(heavy?-2:0);
+  const v=await rollDie(20,`${FM?FM.n.toUpperCase():heavy?'COUP CHARGÉ':'ATTAQUE'} — ${w.sc} · Garde ${eg}`);
   const tot=v+b;
-  const crit=v===20, hit=crit||(v!==1&&tot>=C.m.garde);
+  const crit=v>=20-P.mod.critx, hit=crit||(v!==1&&tot>=eg);
   dieResult(`${v} ${b>=0?'+':''}${b} = ${tot} · ${crit?'COUP FATAL':hit?'TOUCHÉ':'MANQUÉ'}`,crit?'crit':hit?'hit':'miss');
-  await sleep(820);hideDie();
+  await dwait(820);hideDie();
+  if(!hit&&QOF[C.id]==='montante'){C.gUp=Math.min(4,(C.gUp||0)+1);clog('Il apprend ton geste. Sa Garde monte.','bad')}
+  if(!hit&&fam==='balayage'&&v!==1){
+    const sd=Math.max(1,Math.round((R(w.dmg[0],w.dmg[1])+Math.floor(P.s[w.sc]/2))*.5)-Math.floor((C.m.arm||0)/2));
+    C.hp-=sd;hitE();sfx('hit');pop('−'+sd,'e','#bcb0a0');clog(`Il se dérobe, mais l'arc de ta lame l'attrape. <b>${sd}</b> dégâts.`,'good');return}
   if(!hit){sfx('miss');pop('manqué','e','#8f8377');clog(`${v===1?'Ta lame ripe sur la pierre. Tu perds l\'équilibre.':'Il se dérobe. Ton coup fend l\'air.'}`,'bad');
-    if(v===1){P.end=Math.max(0,P.end-3);clog('- Déséquilibre : −3 END')}return}
+    if(v===1){P.end=Math.max(0,P.end-3);clog('Déséquilibre : −3 END')}return}
   // dégâts
   let d=R(w.dmg[0],w.dmg[1])+Math.floor(P.s[w.sc]/2)+P.mod.dmg+P.sharp+(P.rage?5:0)+(P.oil?4:0)+((META.upg&&P.arme&&META.upg[P.arme])||0)*2;
   if(weak)d=Math.floor(d*0.5); else if(winded())d=Math.round(d*0.75);
   let arm=C.m.arm||0;
   if(tr.includes('brise'))arm=Math.floor(arm/2);
   if(tr.includes('perce'))arm=Math.max(0,arm-3);
+  if(fam==='estoc')arm=0;
+  if(fam==='ecrasement')arm=Math.floor(arm/2);
   d=Math.max(1,d-arm);
+  if(fam==='estoc')d=Math.max(1,Math.round(d*.85));
   if(heavy)d=Math.round(d*1.8);
-  const ouv=!crit&&!heavy&&tot>=C.m.garde+6;
+  if(C.charge&&hasB('punish'))d=Math.round(d*1.6);
+  const ouv=!crit&&!heavy&&tot>=eg+6;
   if(crit)d=Math.round(d*2.1);else if(ouv)d=Math.round(d*1.5);
-  C.hp-=d;
+  C.hp-=d;hitE();C.gUp=QOF[C.id]==='montante'?0:C.gUp;RUN.best=Math.max(RUN.best||0,d);
+  if(heavy&&hasB('heavyheal')){heal(6);pop('+6','p','#9fc46a')}
+  if(hasB('braise'))C.hp-=5;
   sfx(crit?'crit':'hit');pop('−'+d,'e',crit?'#f0c04a':'#e8dcc6');
   flash('#c9a227',crit?.3:.16);shake(crit?7:4);
   clog(crit?`Il s'ouvre entièrement. Tu frappes à fond — <b>${d}</b> dégâts.`:ouv?`Une ouverture. Tu t'y engouffres — <b>${d}</b> dégâts.`:`Tu ouvres la chair — <b>${d}</b> dégâts.`,'good');
-  if(tr.includes('saigne')&&R(1,100)<=45){C.st.push({n:'SAIGNE',c:'saign',t:3});clog('* La plaie ne se referme pas.','gold')}
-  if(tr.includes('braise')||P.oil){C.hp-=5;clog('* La braise mord la chair. −5 supplémentaires.','gold')}
-  if(tr.includes('vorace')){hurt(2);clog('- Cendrelame prélève son péage : −2 PV.','bad')}
-  if(C.st.some(s=>s.n==='SAIGNE')){C.hp-=5;clog('- Il saigne. −5.','')}
+  if(tr.includes('saigne')&&R(1,100)<=45){C.st.push({n:'SAIGNE',c:'saign',t:3});clog('La plaie ne se referme pas.','gold')}
+  if(tr.includes('braise')||P.oil){C.hp-=5;clog('La braise mord la chair. −5 supplémentaires.','gold')}
+  if(tr.includes('vorace')){hurt(2);clog('L\'arme prélève son péage : −2 PV.','bad')}
+  if(C.st.some(s=>s.n==='SAIGNE')){C.hp-=5;clog('Il saigne. −5.','')}
 }
 
 async function enemyTurn(){
   if(eDead())return;
   const m=C.m,tr=m.tr||[];
-  C.st=C.st.filter(s=>{s.t--;return s.t>0});
+  C.st=C.st.filter(s=>{s.t--;return s.t>0});if(C.ouvert)C.ouvert--;
   if(C.stunned>0){C.stunned--;clog(`${m.n} chancelle et perd son tour.`,'good');return}
-  if(!C.charge&&!C.stunned&&R(1,100)<=(m.boss?28:m.el?32:24)&&!eDead()){
+  const q=QOF[C.id];
+  if(q==='registre'&&C.turn%3===0&&(C.gUp||0)<3){C.gUp=(C.gUp||0)+1;clog('Il note ta façon de bouger. Sa Garde monte.','bad')}
+  if(q==='fournaise'&&R(1,100)<=40){hurt(3);pop('−3','p','#e0641a');clog('Sa chaleur te cuit à travers l\'armure. −3 PV','bad')}
+  if(q==='coule')P.end=Math.max(0,P.end-1);
+  if(q==='litanie'&&R(1,100)<=20){P.endM=Math.max(8,P.endM-1);P.end=Math.min(P.end,endMax());clog('Il prononce ton nom correctement. END max −1.','bad')}
+  if((q==='scinde'||q==='phases')&&!C.split&&C.hp<C.hpM*.5){C.split=1;C.bonus=q==='phases'?4:2;sfx('charge');shake(8);
+    if(q==='scinde')C.hp+=Math.round(C.hpM*.12);
+    clog(q==='phases'?'<b>Aldrich relève la tête.</b> Ce qui lui restait de retenue vient de le quitter.':'Les coutures lâchent. <b>Il se sépare</b>, et les morceaux se relèvent.','bad');return}
+  if(q==='fuyard'&&C.hp<C.hpM*.4&&R(1,100)<=35){C.fled=1;return}
+  if(q==='recule'&&!C.charge&&R(1,100)<=22){P.malus=3;clog('Elle glisse hors de portée. Ton prochain coup partira à −3.','bad');return}
+  if(q!=='montante'&&!C.charge&&R(1,100)<=(m.boss?CFG.chargeBoss:m.el?CFG.chargeElite:CFG.chargeNormal)){
     C.charge=1;sfx('charge');
     clog(`<b>${m.n}</b> ${pick(['recule d\'un pas et arme son coup','prend appui, épaules basses','lève son arme au-dessus de la tête','ramasse son poids sur la jambe arrière'])}. Le prochain coup sera lourd.`,'gold');
     return;
   }
   const charged=C.charge;C.charge=0;
-  const swings=(!charged&&tr.includes('horde')&&R(1,100)<=35)?2:1;
+  const swings=q==='meute'&&!charged?2:(!charged&&tr.includes('horde')&&R(1,100)<=35)?2:1;
   if(swings===2)clog(`${m.n} enchaîne deux attaques.`,'bad');
   for(let i=0;i<swings;i++){
     if(dead())return;
@@ -1296,7 +1458,7 @@ async function enemyTurn(){
     const tot=v+Math.floor(m.init/2)+2;
     const crit=v===20,hit=crit||(v!==1&&tot>=g);
     dieResult(`${v} + ${Math.floor(m.init/2)+2} = ${tot} · ${hit?(crit?'COUP FATAL':'TOUCHÉ'):'ESQUIVÉ'}`,hit?(crit?'miss':'miss'):'hit');
-    await sleep(760);hideDie();
+    await dwait(760);hideDie();
     let parried=false, punish=false;
     if(P.parry){
       P.parry=0;
@@ -1305,12 +1467,12 @@ async function enemyTurn(){
       const ptot=pv+pb;
       const win=pv===20||(pv!==1&&ptot>=tot);
       dieResult(`${pv} ${pb>=0?'+':''}${pb} = ${ptot} contre ${tot} · ${win?'PARADE':'DÉBORDÉ'}`,win?'crit':'miss');
-      await sleep(820);hideDie();
+      await dwait(820);hideDie();
       if(win){
         const w2=P.arme?ITEMS[P.arme]:{dmg:[2,5],sc:'FOR'};
         const parfait=pv===20||ptot>=tot+5;
         const rd=Math.round((R(w2.dmg[0],w2.dmg[1])+Math.floor(P.s[w2.sc]/2)+P.mod.dmg+P.sharp)*(parfait?1.6:1.1));
-        C.hp-=rd;if(parfait)C.stunned=1;
+        C.hp-=rd;hitE();if(parfait)C.stunned=1;if(hasB('ripfoc'))P.foc=Math.min(focMax(),P.foc+1);
         sfx('parry');pop('−'+rd,'e','#c9a227');
         flash('#c9a227',parfait?.32:.18);shake(parfait?7:4);
         clog(parfait?`Tu prends sa lame sur la tienne et la fais glisser. <b>Riposte parfaite : ${rd} dégâts</b> — il est déséquilibré.`
@@ -1320,21 +1482,26 @@ async function enemyTurn(){
       } else { punish=true; clog('Ta parade part trop tôt. Il passe au travers.','bad') }
     }
     if(!hit&&!punish){sfx('miss');pop('esquivé','p','#9fc46a');clog('Le coup passe à côté.','good');continue}
-    let d=R(m.dmg[0],m.dmg[1]);
+    let d=R(m.dmg[0],m.dmg[1])+(C.bonus||0);
+    if(swings===2)d=Math.round(d*(q==='meute'?.6:.8));
     if(charged)d=Math.round(d*1.8);
     if(punish)d=Math.round(d*1.45);
     if(crit)d=Math.round(d*1.8);else if(tot>=g+6)d=Math.round(d*1.35);
     let arm=armorVal();
     if(tr.includes('brise'))arm=Math.floor(arm/2);
     d=Math.max(1,d-arm);
-    hurt(d);
+    hurt(d);SCENE.hitP=1;
     sfx('hurt');pop('−'+d,'p','#e2585c');
     flash('#c62f2a',charged?.42:.3);shake(charged?11:7);
     clog(`${m.n} ${crit?'te cueille en pleine ouverture':'te frappe'} — <b>−${d} PV</b>.`,'bad');
-    if(tr.includes('saigne')&&R(1,100)<=40){addSt('SAIGNEMENT','saign',3);clog('- Tu saignes.','bad')}
-    if(tr.includes('poison')&&R(1,100)<=40){addSt('VENIN','poison',3);clog('- Le venin entre.','bad')}
-    if(tr.includes('braise')&&R(1,100)<=35){addSt('BRAISE','buff',2);clog('- Tes vêtements prennent feu.','bad')}
-    if(tr.includes('malediction')&&R(1,100)<=25){P.endM=Math.max(6,P.endM-1);addSt('MALÉDICTION','malus',5);clog('- Ton souffle se raccourcit. END max −1.','bad')}
+    const im=hasB('immun');
+    if(q==='taille'&&charged&&!im){addSt('SAIGNEMENT','saign',4);clog('Sa lame ouvre une plaie longue.','bad')}
+    if(q==='creuse'&&R(1,3)===1){P.end=Math.max(0,P.end-3);clog('Il te fauche les appuis. −3 END','bad')}
+    if(q==='mendie'&&RUN.cendres){const p=Math.min(RUN.cendres,R(3,8));RUN.cendres-=p;clog(`Il agrippe ta besace : −${p} cendres.`,'bad')}
+    if(!im&&tr.includes('saigne')&&R(1,100)<=30){addSt('SAIGNEMENT','saign',3);clog('Tu saignes.','bad')}
+    if(!im&&tr.includes('poison')&&R(1,100)<=40){addSt('VENIN','poison',3);clog('Le venin entre.','bad')}
+    if(tr.includes('braise')&&R(1,100)<=35){addSt('BRAISE','buff',2);clog('Tes vêtements prennent feu.','bad')}
+    if(tr.includes('malediction')&&R(1,100)<=25){P.endM=Math.max(6,P.endM-1);addSt('MALÉDICTION','malus',5);clog('Ton souffle se raccourcit. END max −1.','bad')}
   }
 }
 
@@ -1361,9 +1528,14 @@ async function tryFlee(){
 }
 
 async function victory(){
-  const m=C.m;
+  const m=C.m;P.ward=0;P.rage=0;P.malus=0;P.st=P.st.filter(x=>!['CENDRE','SEL NOIR','IVRESSE'].includes(x.n));
+  if(C.fled){const af=C.after;C=null;BUSY=false;setScene(DEPTHS[RUN.depth-1].pal,R(1,9999),'salle');
+    return render({loc:'DISPARU',depth:hdr(),title:`${m.n} s'est enfui`,text:['Il a filé dans une fissure large comme deux doigts. Il n\'a rien laissé, sauf le bruit.'],
+      choices:baseChoices([{t:'Poursuivre',cls:'gold',f:()=>af?af():afterNode()}])})}
   sfx('win');
-  const cen=R(m.cen[0],m.cen[1]);
+  let cen=R(m.cen[0],m.cen[1]);if(hasB('greed'))cen=Math.round(cen*1.4);
+  if(hasB('vampire'))heal(10);
+  RUN.kills=(RUN.kills||0)+1;const boon=m.el&&!C.after;
   RUN.cendres+=cen;META.tue++;
   const drops=[];
   const D=DEPTHS[RUN.depth-1];
@@ -1373,7 +1545,7 @@ async function victory(){
   META.prog.kills[C.id]=(META.prog.kills[C.id]||0)+1;
   const po=PORTER();if(po)po.kills++;
   if(m.boss)drops.push('braise_pure');
-  drops.forEach(id=>RUN.sac.push(id));
+  drops.forEach(addLoot);sfx('loot');
   const after=C.after;C=null;BUSY=false;
   setScene(D.pal,R(1,9999),'salle');
   render({loc:'SILENCE',depth:`PROFONDEUR ${RUN.depth} · ${D.nom.toUpperCase()}`,
@@ -1383,8 +1555,7 @@ async function victory(){
       'Ça met un temps ridiculement long à mourir. Puis plus rien, et le silence revient si vite qu\'on croirait qu\'il n\'a jamais bougé.',
       'Tu essuies ta lame sur ce qui lui reste de manteau. C\'est un geste d\'artisan. Tu ne te souviens pas de l\'avoir appris.'])],
     sys:[`* ${cen} cendres absorbées`].concat(drops.map(id=>`+ ${ITEMS[id].n} récupéré`)),
-    choices:[{t:'Continuer',f:()=>{after?after():afterNode()}},
-             {t:'Ouvrir la besace',s:`${RUN.sac.length} objets`,f:()=>openInv(false)}]});
+    choices:baseChoices([{t:boon?'Prendre la braise':'Continuer',cls:'gold',s:boon?'choisir une bénédiction':'',f:()=>boon?offerBoon('elite',afterNode):after?after():afterNode()}])});
   await save();
 }
 
@@ -1401,16 +1572,17 @@ function focusMenu(){
 async function castSpell(s){
   if(BUSY)return;BUSY=true;C.log=[];
   try{
-    if(s==='etin'){P.foc--;const d=R(12,22)+P.s.FOI;C.hp-=d;sfx('crit');pop('−'+d,'e','#e0641a');
+    if(s==='etin'){P.foc--;const d=R(12,22)+P.s.FOI;C.hp-=d;hitE();sfx('crit');pop('−'+d,'e','#e0641a');
       clog(`Tu ouvres la main. Une étincelle part, sans bruit. <b>${d}</b> dégâts.`,'gold');
       flash('#e0641a',.24);shake(5);
       if(eDead()){await victory();return}}
     if(s==='voeu'){P.foc-=2;heal(35);sfx('heal');pop('+35','p','#9fc46a');clog('Ta peau se recoud en tirant. Ça fait mal, mais dans le bon sens. <b>+35 PV</b>','good')}
     if(s==='cendre'){P.foc--;P.ward=6;addSt('CENDRE','buff',3);clog('Une poussière chaude tourne autour de toi. <b>+6 Garde</b>','good')}
     await enemyTurn();if(!C)return;
+    if(eDead()){await victory();return}
     tickSt(t=>clog(t,'bad'));
     if(dead()){await death();return}
-    C.turn++;P.end=Math.min(endMax(),P.end+2);
+    C.turn++;P.end=Math.min(endMax(),P.end+2+P.mod.regen);
     if(!P.st.some(x=>x.n==='CENDRE'))P.ward=0;
     drawFight();
   } finally{BUSY=false}
@@ -1419,7 +1591,6 @@ async function castSpell(s){
 /* ============================================================
    LE RAID — génération, nœuds, extraction
    ============================================================ */
-const NODE_ICONS={combat:'⚔',elite:'☠',tresor:'📦',event:'❔',autel:'🕯',repos:'🔥',porte:'🚪',boss:'👑'};
 const NODE_NAMES={combat:'Rencontre',elite:'Présence',tresor:'Trouvaille',event:'Passage',
   autel:'Autel éteint',repos:'Braisier',porte:'Seuil',boss:'Le Cœur'};
 
@@ -1483,7 +1654,7 @@ function mrnd(){MAP.seed=(MAP.seed*16807)%2147483647;return MAP.seed/2147483647}
 function layoutMap(){
   const box=$('#mscroll').getBoundingClientRect();
   const G=RUN.graph, L=G.length;
-  const GAP=68, top=96, bot=96;
+  const GAP=80, top=124, bot=200;
   const need=top+bot+(L-1)*GAP;
   const W=box.width||360, H=Math.max(box.height||640,need);
   const d=Math.min(devicePixelRatio||1,2);
@@ -1552,9 +1723,9 @@ function drawMap(){
       const live=n.here;
       const done=n.visited&&b.visited;
       mctx.save();
-      mctx.strokeStyle=live?p.ember:done?'#4a5a44':'#2a2320';
+      mctx.strokeStyle=live?p.ember:done?'#7d8f74':'#8a7c6c';
       mctx.globalAlpha=live?.95:done?.55:.42;
-      mctx.lineWidth=live?2:1.1;
+      mctx.lineWidth=live?2:1.2;
       if(!live&&!done)mctx.setLineDash([3,5]);
       // tracé gravé : légère courbure
       const mx=(n.x+b.x)/2+Math.sin((n.x+b.y)*.05)*7, my=(n.y+b.y)/2;
@@ -1586,7 +1757,7 @@ function drawMap(){
     mctx.fillStyle=n.visited&&!n.here?'#0b0f0a':'#080706';
     mctx.globalAlpha=n.known?1:.72;mctx.fill();
     mctx.lineWidth=n.here?2:n.open?1.8:1;
-    mctx.strokeStyle=n.here?p.ember:n.open?'#c9a227':n.visited?'#3d4a38':'#312a25';
+    mctx.strokeStyle=n.here?p.ember:n.open?'#c9a227':n.visited?'#5d6d54':'#6b5f54';
     mctx.globalAlpha=n.known?1:.5;mctx.stroke();
     // couronne de rivets pour les nœuds ouverts
     if(n.open){mctx.globalAlpha=.55;mctx.strokeStyle='#c9a227';mctx.lineWidth=1;
@@ -1594,8 +1765,7 @@ function drawMap(){
         mctx.beginPath();mctx.moveTo(n.x+Math.cos(an)*(rr+4),n.y+Math.sin(an)*(rr+4));
         mctx.lineTo(n.x+Math.cos(an)*(rr+7),n.y+Math.sin(an)*(rr+7));mctx.stroke()}}
     mctx.globalAlpha=n.known?(n.visited&&!n.here?.45:1):.35;
-    mctx.font=(n.here?17:14)+'px serif';mctx.textAlign='center';mctx.textBaseline='middle';
-    mctx.fillText(n.known?(NODE_ICONS[n.nd.t]||'·'):'?',n.x,n.y+1);
+    mapGlyph(mctx,n.known?n.nd.t:'',n.x,n.y,rr*.55,n.here?p.ember:n.open?'#f0d27a':n.visited?'#6d7d64':'#a89a88');
     mctx.restore();
     // étiquette des destinations
     if(n.open){
@@ -1603,7 +1773,7 @@ function drawMap(){
       mctx.font='9px ui-monospace,monospace';mctx.textAlign='center';
       mctx.shadowColor='#000';mctx.shadowBlur=6;
       mctx.fillText((NODE_NAMES[n.nd.t]||'').toUpperCase(),n.x,n.y+rr+15);
-      mctx.globalAlpha=.6;mctx.fillStyle='#93887c';
+      mctx.globalAlpha=.85;mctx.fillStyle='#b3a798';
       mctx.fillText(n.l===RUN.graph.length-1?'':((NODE_HINT[n.nd.t]||'')),n.x,n.y+rr+26);
       mctx.restore();
     }
@@ -1649,9 +1819,9 @@ function carrefour(){
   MAP.on=true;
   $('#mapscr').classList.add('on');
   layoutMap();mapLoop();
-  $('#mtitle').textContent=D.nom;
+  $('#mtitle').textContent=D.nom;saveRun();
   const val=RUN.sac.reduce((a,id)=>a+ITEMS[id].v,0)+RUN.cendres;
-  $('#msub').textContent=`PROFONDEUR ${RUN.depth} · COUCHE ${RUN.pos.l}/${nodeCount()} · ${RUN.sac.length} OBJETS · ${RUN.cendres} ◈`;
+  $('#msub').textContent=`${P.name.toUpperCase()} · ${RUN.pos.l}/${nodeCount()}`;
   const bot=$('#mbot');bot.innerHTML='';
   const hint=document.createElement('div');hint.className='hint';
   hint.textContent='Touche une galerie éclairée pour t\'y engager';
@@ -1661,7 +1831,7 @@ function carrefour(){
     acts.push({t:'Chercher une sortie',cls:'exit',s:`sécuriser ${RUN.sac.length} objets · ${val} ◈ estimés`,
       f:()=>{closeMap();extract()}});
   acts.push({row:[
-    {t:'Besace',cls:'sub',s:`Pacte ${META.pact.length}/${pactMax()}`,f:()=>openInv(false)},
+    {t:'Besace',cls:'sub',s:sacLbl(),f:()=>openInv(false)},
     {t:'État',cls:'sub',s:`${Math.ceil(P.hp)}/${maxPV()} PV`,f:()=>openChron()}
   ]});
   acts.forEach(a=>{
@@ -1672,7 +1842,7 @@ function carrefour(){
 }
 function goNode(l,i){
   closeMap();
-  RUN.pos={l,i};
+  RUN.pos={l,i};RUN.sol=[];RUN.salles=(RUN.salles||0)+1;
   RUN.trail=RUN.trail||[];
   if(!RUN.trail.includes(l+'.'+i))RUN.trail.push(l+'.'+i);
   const nd=RUN.graph[l][i];
@@ -1690,7 +1860,7 @@ function goNode(l,i){
   }
 }
 function startRaid(d){
-  RUN={depth:d,graph:genGraph(d),pos:{l:0,i:0},cendres:0,sac:[]};
+  RUN={depth:d,graph:genGraph(d),pos:{l:0,i:0},cendres:0,sac:[],boons:[],sol:[],t0:Date.now()};
   META.raids++;META.deepest=Math.max(META.deepest||1,d);save();
   const D=DEPTHS[d-1];
   setScene(D.pal,R(1,9999),'porte');
@@ -1705,7 +1875,7 @@ function startRaid(d){
 function hdr(){const D=DEPTHS[RUN.depth-1];return `PROFONDEUR ${RUN.depth} · ${D.nom.toUpperCase()} · ${RUN.pos.l}/${nodeCount()}`}
 function baseChoices(extra){
   const c=(extra||[]).slice();
-  c.push({t:'Besace',s:`${RUN.sac.length} objets · ◈ ${RUN.cendres} · Pacte ${META.pact.length}/${pactMax()}`,cls:'sub',f:()=>openInv(false)});
+  c.push({t:'Besace',s:sacLbl()+` · Pacte ${META.pact.length}/${pactMax()}`,cls:RUN.sol&&RUN.sol.length?'gold':'sub',f:()=>openInv(false)});
   return c;
 }
 
@@ -1722,7 +1892,7 @@ function nodeCombat(elite){
       'Tu l\'entends avant de le voir. Un raclement régulier, patient, comme une meule.',
       'Il ne te charge pas. Il se tourne, simplement, comme on répond à quelqu\'un qui frappe.'])
       ,m.d],
-    sys:[`Garde ${m.garde} · Vitalité ${m.z.tete+m.z.torse}${m.arm?' · Armure '+m.arm:''}`],
+    sys:[`Garde ${m.garde} · Vitalité ${m.z.tete+m.z.torse}${m.arm?' · Armure '+m.arm:''}`,`* ${QUIRK[QOF[id]]}`],
     choices:baseChoices([
       {t:'Engager',cls:'danger',s:'combat',f:()=>startFight(id)},
       {t:'Tenter de le contourner',s:`DEX · SD ${10+RUN.depth*2}`,f:async()=>{
@@ -1750,7 +1920,7 @@ function endBoss(){
       'Tu comprends, trop tard, que la couronne n\'était pas une récompense. C\'était un poste.',
       '>« Le feu ne meurt pas. Il change de propriétaire. »'],
     sys:['* Braise pure obtenue','* Tu peux encore ressortir. Personne ne t\'y oblige.'],
-    choices:[{t:'Franchir le Seuil',cls:'exit',f:()=>extract()}]});
+    choices:[{t:'Franchir le Seuil',cls:'exit',f:()=>finishExtract()}]});
 }
 
 /* ---- TRÉSOR ---- */
@@ -1771,7 +1941,7 @@ function nodeTresor(){
         if(R(1,100)<=55)got.push(pick(D.mats));
         if(R(1,100)<=25)got.push(pick(D.mats));
         const cen=R(D.cendres[0],D.cendres[1]);
-        got.forEach(id=>RUN.sac.push(id));RUN.cendres+=cen;sfx('loot');
+        got.forEach(addLoot);RUN.cendres+=cen;sfx('loot');
         let piege=null;
         if(r.fumble){piege=R(8,18);hurt(piege);flash('#c62f2a',.3);shake(6)}
         render({loc:'TROUVAILLE',depth:hdr(),title:r.crit?'Le fond du coffre':'Tu prends ce qu\'il y a',
@@ -1782,6 +1952,11 @@ function nodeTresor(){
           choices:baseChoices([{t:'Poursuivre',f:()=>afterNode()}])});
         if(dead())death();
       }},
+      ...(RUN.sac.concat(P.sac).includes('cle_rouille')?[{t:'Utiliser la clé rouillée',cls:'gold',s:'trois objets, aucun jet, aucun piège',f:()=>{
+        const a=RUN.sac.includes('cle_rouille')?RUN.sac:P.sac;a.splice(a.indexOf('cle_rouille'),1);
+        const g=[pick(D.loot),pick(D.loot),pick(D.loot),pick(D.mats)];g.forEach(addLoot);sfx('loot');
+        render({loc:'TROUVAILLE',depth:hdr(),title:'La serrure tourne',text:['Quelqu\'un avait fermé ça avec soin. La clé casse dans ta main : elle n\'avait plus rien d\'autre à ouvrir.'],
+          sys:g.map(id=>'+ '+ITEMS[id].n),choices:baseChoices([{t:'Poursuivre',f:()=>afterNode()}])})}}]:[]),
       {t:'Passer sans toucher',s:'prudence',f:()=>afterNode()}
     ])});
 }
@@ -1829,7 +2004,7 @@ function nodeAutel(){
         let sys=[`- ${cost} cendres offertes`];
         if(r.crit){P.hpM+=12;P.hp+=12;P.focM+=1;P.foc+=1;sys.push('+ La main se referme sur la tienne. +12 PV max, +1 Focus max')}
         else if(r.ok){const it=pick(['grande_fiole','sel_noir','pierre_aiguiser','encens_gris',pick(DEPTHS[RUN.depth-1].loot)]);
-          RUN.sac.push(it);heal(25);sys.push('+ 25 PV',`+ ${ITEMS[it].n}`)}
+          addLoot(it);heal(25);sys.push('+ 25 PV',`+ ${ITEMS[it].n}`)}
         else {addSt('MALÉDICTION','malus',99);P.endM=Math.max(6,P.endM-2);sys.push('- La paume se referme sur du vide. END max −2, malédiction')}
         render({loc:'AUTEL ÉTEINT',depth:hdr(),title:r.ok?'Elle accepte':'Elle refuse',
           text:[r.ok?'Quelque chose passe de la pierre à ta paume, comme une poignée de main d\'un mort poli.':
@@ -1841,7 +2016,7 @@ function nodeAutel(){
         BUSY=true;const r=await check('FOI',12,'SAIGNÉE');BUSY=false;
         let sys=['- 20 PV versés'];
         if(r.ok){const rel=pick(['anneau_ver','oeil_verre','dent_loup','clou_martyr','lanterne_creuse','coeur_suif']);
-          RUN.sac.push(rel);sys.push(`+ ${ITEMS[rel].n}`)}
+          addLoot(rel);sys.push(`+ ${ITEMS[rel].n}`)}
         else sys.push('- Le sang coule dans une rainure et disparaît. Rien d\'autre.');
         if(dead())return death();
         render({loc:'AUTEL ÉTEINT',depth:hdr(),title:r.ok?'La paume se referme':'Rien ne vient',
@@ -1849,6 +2024,7 @@ function nodeAutel(){
             'Tu attends. Longtemps. Le sang sèche.'],
           sys,choices:baseChoices([{t:'Poursuivre',f:()=>afterNode()}])});
       }},
+      {t:'Prendre la braise',cls:'gold',s:'une bénédiction pour cette descente',f:()=>offerBoon('autel',afterNode)},
       {t:'Passer',f:()=>afterNode()}
     ])});
 }
@@ -1863,12 +2039,12 @@ const EVENTS=[
                pick(DEPTHS[RUN.depth-1].loot)];
   return stock.map(id=>{const pr=Math.round(ITEMS[id].v*1.4);
     return {t:`Acheter ${ITEMS[id].n}`,s:`${pr} ◈`,cls:'gold',off:RUN.cendres<pr,f:()=>{
-      RUN.cendres-=pr;RUN.sac.push(id);toast(ITEMS[id].n+' acheté');afterNode()}}})
+      RUN.cendres-=pr;addLoot(id);toast(ITEMS[id].n+' acheté');afterNode()}}})
    .concat([{t:'Le voler',cls:'danger',s:'DEX · SD 14',f:async()=>{
       BUSY=true;const r=await check('DEX',14,'VOL');BUSY=false;
-      if(r.ok){for(let i=0;i<3;i++)RUN.sac.push(pick(DEPTHS[RUN.depth-1].loot));
+      if(r.ok){for(let i=0;i<3;i++)addLoot(pick(DEPTHS[RUN.depth-1].loot));
         evEnd('Il ne bouge pas','Tu prends le panier entier. Il ne se retourne pas. Ce détail te suivra un moment.',['+ 3 objets volés']);}
-      else {evEnd('Le panier mord','Ce n\'était pas un panier.','- Il te manque un doigt. −18 PV'.split('|'));hurt(18);flash('#c62f2a',.3)}
+      else {hurt(18);evEnd('Le panier mord','Ce n\'était pas un panier.',['- Il te manque un doigt. −18 PV']);flash('#c62f2a',.3)}
     }},{t:'Passer sans rien dire',f:()=>afterNode()}])
  }},
 {n:'Le puits qui répond',
@@ -1877,13 +2053,13 @@ const EVENTS=[
  c:()=>[
   {t:'Descendre dans le puits',cls:'danger',s:'FOR · SD 12',f:async()=>{
     BUSY=true;const r=await check('FOR',12,'DESCENTE');BUSY=false;
-    if(r.ok){const g=[pick(DEPTHS[RUN.depth-1].loot),pick(DEPTHS[RUN.depth-1].loot)];g.forEach(i=>RUN.sac.push(i));
+    if(r.ok){const g=[pick(DEPTHS[RUN.depth-1].loot),pick(DEPTHS[RUN.depth-1].loot)];g.forEach(addLoot);
       RUN.cendres+=R(60,140);evEnd('Le fond','Il y a une chambre sèche au fond, et des affaires bien rangées. Personne dedans.',g.map(i=>'+ '+ITEMS[i].n))}
     else{hurt(R(14,26));flash('#c62f2a',.3);evEnd('La corde','Elle ne casse pas. Elle se détache — c\'est différent, et c\'est pire.',['- Chute violente'])}
   }},
   {t:'Jeter une offrande',s:'50 ◈',f:()=>{
     if(RUN.cendres<50){toast('Pas assez de cendres');return}
-    RUN.cendres-=50;const it=pick(['grande_fiole','larme_sel','os_saint','sel_noir']);RUN.sac.push(it);
+    RUN.cendres-=50;const it=pick(['grande_fiole','larme_sel','os_saint','sel_noir']);addLoot(it);
     evEnd('Ça remonte','Quelque chose remonte à la place. Tiède.',[`- 50 cendres`,`+ ${ITEMS[it].n}`])}},
   {t:'S\'éloigner',f:()=>afterNode()}]},
 {n:'La procession',
@@ -1892,13 +2068,13 @@ const EVENTS=[
  c:()=>[
   {t:'Prendre la place du douzième',cls:'danger',s:'FOI · SD 13',f:async()=>{
     BUSY=true;const r=await check('FOI',13,'PROCESSION');BUSY=false;
-    if(r.ok){P.focM++;P.foc=focMax();heal(20);const it=pick(['os_saint','grimoire_moisi','calice_terni']);RUN.sac.push(it);
+    if(r.ok){P.focM++;P.foc=focMax();heal(20);const it=pick(['os_saint','grimoire_moisi','calice_terni']);addLoot(it);
       evEnd('On te repose','Elles te portent trois cents pas et te reposent sur un seuil que tu n\'aurais pas trouvé seul.',['+ Focus max +1','+ 20 PV',`+ ${ITEMS[it].n}`])}
     else{addSt('MALÉDICTION','malus',99);hurt(R(10,20));evEnd('Elles serrent','Elles t\'ont accepté. Elles ne comptaient pas te reposer.',['- Malédiction','- Blessure à la tête'])}
   }},
   {t:'Voler le corps porté',cls:'danger',s:'DEX · SD 15',f:async()=>{
     BUSY=true;const r=await check('DEX',15,'LARCIN');BUSY=false;
-    if(r.ok){RUN.cendres+=R(120,260);const it=pick(DEPTHS[RUN.depth-1].loot);RUN.sac.push(it);
+    if(r.ok){RUN.cendres+=R(120,260);const it=pick(DEPTHS[RUN.depth-1].loot);addLoot(it);
       evEnd('Léger','Tu coupes les liens. Le corps tombe dans tes bras, plus léger qu\'un corps.',[`+ ${ITEMS[it].n}`,'* Beaucoup de cendres'])}
     else{startFight(pick(DEPTHS[RUN.depth-1].pool));toast('La file s\'arrête.')}
   }},
@@ -1914,7 +2090,7 @@ const EVENTS=[
   }},
   {t:'Le briser',s:'FOR · butin',f:async()=>{
     BUSY=true;const r=await check('FOR',10,'BRIS');BUSY=false;
-    if(r.ok){for(let i=0;i<2;i++)RUN.sac.push(pick(['larme_sel','larme_sel','dent_or','os_saint']));
+    if(r.ok){for(let i=0;i<2;i++)addLoot(pick(['larme_sel','larme_sel','dent_or','os_saint']));
       evEnd('Éclats','Le sel se fend en larmes. Elles valent cher.',['+ 2 objets'])}
     else{hurt(R(8,16));flash('#c62f2a',.28);evEnd('Il ne casse pas','Ton poing casse en premier.',['- Blessure'])}
   }},
@@ -1930,7 +2106,7 @@ const EVENTS=[
       ['- 15 PV'].concat(rest))}},
   {t:'Le décrocher',cls:'gold',s:'CHA · SD 12',f:async()=>{
     BUSY=true;const r=await check('CHA',12,'CORDE');BUSY=false;
-    if(r.ok){const it=pick(['grande_fiole','sel_noir',pick(DEPTHS[RUN.depth-1].loot)]);RUN.sac.push(it);RUN.cendres+=R(80,180);
+    if(r.ok){const it=pick(['grande_fiole','sel_noir',pick(DEPTHS[RUN.depth-1].loot)]);addLoot(it);RUN.cendres+=R(80,180);
       evEnd('Il tombe bien','Il se relève, s\'époussette, te donne ce qu\'il a et repart en marchant au plafond.',[`+ ${ITEMS[it].n}`,'* Cendres'])}
     else{startFight(pick(DEPTHS[RUN.depth-1].pool));toast('Il ne voulait pas descendre.')}
   }},
@@ -1946,7 +2122,7 @@ const EVENTS=[
       ['+ Vitalité maximale +35%','- Focus maximal −2'])}},
   {t:'Voler une autre lanterne',s:'CHA',f:async()=>{
     BUSY=true;const r=await check('CHA',12,'LARCIN');BUSY=false;
-    if(r.ok){P.foc=focMax();RUN.cendres+=R(90,200);RUN.sac.push('lanterne_creuse');
+    if(r.ok){P.foc=focMax();RUN.cendres+=R(90,200);addLoot('lanterne_creuse');
       evEnd('Quelqu\'un s\'éteint ailleurs','Tu ne sauras jamais qui. C\'est peut-être ce qui rend ça facile.',['+ Lanterne creuse','* Cendres'])}
     else{hurt(R(10,22));evEnd('Toutes s\'éteignent en même temps','Sauf la tienne. Le silence qui suit est franchement hostile.',['- Blessure'])}
   }},
@@ -1958,7 +2134,7 @@ const EVENTS=[
   {t:'Descendre à fond',cls:'danger',s:'gros butin, gros risque',f:async()=>{
     BUSY=true;const r=await check('FOR',13,'ENDURANCE');BUSY=false;
     const dd=Math.min(4,RUN.depth+1);
-    if(r.ok){for(let i=0;i<3;i++)RUN.sac.push(pick(DEPTHS[dd-1].loot));RUN.cendres+=R(150,320);
+    if(r.ok){for(let i=0;i<3;i++)addLoot(pick(DEPTHS[dd-1].loot));RUN.cendres+=R(150,320);
       evEnd('Une réserve oubliée','Une salle basse, sèche, pleine de choses qui n\'ont rien à faire à cette profondeur.',['+ 3 objets d\'une profondeur inférieure','* Beaucoup de cendres'])}
     else{P.end=1;startFight(pick(DEPTHS[dd-1].pool));toast('Quelque chose montait.')}
   }},
@@ -1969,16 +2145,70 @@ const EVENTS=[
  c:()=>[
   {t:'Prendre ce qu\'elles offrent',cls:'gold',s:'CHA · SD 10',f:async()=>{
     BUSY=true;const r=await check('CHA',10,'ÉCHANGE');BUSY=false;
-    if(r.ok){const g=[pick(DEPTHS[RUN.depth-1].loot),pick(['fiole_sang','onguent_lie','pain_cendre'])];g.forEach(i=>RUN.sac.push(i));
+    if(r.ok){const g=[pick(DEPTHS[RUN.depth-1].loot),pick(['fiole_sang','onguent_lie','pain_cendre'])];g.forEach(addLoot);
       evEnd('Elles lâchent prise','Une à une, sans rancune.',g.map(i=>'+ '+ITEMS[i].n))}
     else{hurt(R(12,22));addSt('SAIGNEMENT','saign',3);evEnd('Elles serrent','Trois d\'entre elles t\'ont attrapé l\'avant-bras. Il faut tirer fort.',['- Blessure','- Saignement'])}
   }},
-  {t:'Leur donner un objet',s:'sacrifier 1 objet du sac',off:!RUN||!RUN.sac.length,f:()=>{
+  {t:'Leur donner un objet',s:'sacrifier 1 objet du sac',off:!RUN.sac.length,f:()=>{
     const i=R(0,RUN.sac.length-1);const lost=RUN.sac.splice(i,1)[0];
     const cen=R(140,300);RUN.cendres+=cen;heal(25);
     evEnd('Elles referment le poing','Elles emportent ça dans la pierre. Le mur se lisse.',[`- ${ITEMS[lost].n} donné`,`* ${cen} cendres`,'+ 25 PV'])}},
   {t:'Longer l\'autre mur',f:()=>afterNode()}]}
 ];
+/* ---- événements propres à une profondeur (d = profondeurs où il peut apparaître) ---- */
+const lootD=n=>pick(DEPTHS[(n||RUN.depth)-1].loot);
+/* t : libellé, st : caractéristique, sd : difficulté, ok / ko : [titre, texte, lignes, effet, combat éventuel] */
+const jet=(t,st,sd,ok,ko,cls)=>({t,cls:cls||'',s:`${st} · SD ${sd}`,f:async()=>{
+  BUSY=true;const r=await check(st,sd,t.toUpperCase());BUSY=false;const x=r.ok?ok:ko;
+  const li=(x[3]&&x[3]())||x[2]||[];
+  if(dead())return death();
+  if(x[4]){toast(x[0]);return startFight(typeof x[4]==='string'?x[4]:pick(DEPTHS[RUN.depth-1].pool))}
+  evEnd(x[0],x[1],li)}});
+const sur=(t,s,ti,tx,fx)=>({t,s,f:()=>evEnd(ti,tx,fx()||[])});
+const partir=t=>({t,f:()=>afterNode()});
+const don=(...ids)=>ids.map(id=>{addLoot(id);return '+ '+ITEMS[id].n});
+const mal=(a,b,st)=>{const d=R(a,b);hurt(d);flash('#c62f2a',.3);sfx('hurt');if(st)addSt(...st);return [`- ${d} PV`].concat(st?['- '+st[0].toLowerCase()]:[])};
+const cend=(a,b)=>{const c=R(a,b);RUN.cendres+=c;return `* ${c} cendres`};
+EVENTS.push(
+{d:[1],n:'La citerne',t:['Une citerne circulaire, pleine à ras bord d\'une eau noire parfaitement immobile. Quelque chose flotte au milieu.','>L\'eau ne bouge pas quand tu y jettes une pierre. Elle l\'avale.'],
+ c:()=>[jet('Nager jusqu\'au paquet','FOR',12,['Un sac de garnison','Il coule dès que tu le sors. Tu as le temps de le vider.',0,()=>[...don('grande_fiole',lootD(),'fer_noir'),cend(60,120)]],
+   ['L\'eau te garde','Elle ne te lâche qu\'après avoir pris quelque chose.',0,()=>mal(12,22,['VENIN','poison',3])],'danger'),
+  jet('Sonder avec une perche','CHA',10,['Tu ramènes un bout','C\'est déjà ça.',0,()=>[...don(lootD()),cend(30,70)]],['Rien','La perche remonte propre. Trop propre.']),partir('Longer le bord')]},
+{d:[1],n:'Le poste de garde',t:['Une pièce sèche, une table, quatre gamelles et une porte barricadée de l\'intérieur.','Les gardes se sont enfermés. Puis ils ont eu faim. On voit très bien la suite au sol.'],
+ c:()=>[jet('Forcer la barricade','FOR',11,['L\'armurerie','Petite, mais intacte. Personne n\'y est entré depuis.',0,()=>don('cuir_cloute','fiole_sang','fer_noir')],['La barricade cède mal','',0,0,1],'gold'),
+  sur('Finir les gamelles','+28 PV','Tu manges','Ce n\'est pas mauvais, et c\'est bien le problème.',()=>{heal(28);return ['+ 28 PV']}),partir('Refermer la porte')]},
+{d:[2],n:'Le registre des noms',t:['Un mur entier gravé de noms, du sol au plafond. Certains sont raturés. Beaucoup ne le sont pas.','>Il y a une ligne vide, exactement à hauteur de ta main.'],
+ c:()=>[sur('Graver ton nom','+20 PV max · −1 Focus max','Le mur t\'accepte','Quelque chose se referme sur toi, et ce n\'est pas désagréable. C\'est ça qui inquiète.',()=>{P.hpM+=20;P.hp+=20;P.focM=Math.max(0,P.focM-1);P.foc=Math.min(P.foc,focMax());return ['+ 20 PV maximum','- 1 Focus maximal']}),
+  jet('Rayer un nom','FOI',12,['Quelqu\'un est libéré','Il te laisse ce qu\'il portait.',0,()=>{P.foc=focMax();return [cend(120,240),'+ Focus plein']}],['Le mur se défend','La pierre te rend le geste.',0,()=>mal(10,20)]),partir('Ne rien écrire')]},
+{d:[2],n:'Le banc des conservés',t:['Douze corps assis en rang, mains sur les genoux, gardés par le sel. Ils portent tous quelque chose.','Aucun ne bouge. Aucun ne bougera, sans doute.'],
+ c:()=>[jet('Fouiller les douze','CHA',13,['Aucun ne se lève','Le douzième te regarde, mais il regardait déjà.',0,()=>don(lootD(),lootD(),lootD(),'sel_gemme')],['Le septième se lève','',0,0,'momie_saline'],'danger'),
+  sur('N\'en fouiller qu\'un','sans risque','Le premier de la rangée','Tu prends et tu pars. C\'est la bonne méthode.',()=>don(lootD())),partir('Passer devant eux')]},
+{d:[3],n:'La ruche de cire',t:['Une masse de cire haute comme une maison, percée d\'alvéoles. Certaines respirent.','>Il fait beaucoup trop chaud pour de la cire.'],
+ c:()=>[jet('Ouvrir trois alvéoles','DEX',13,['Trois bonnes','Ça n\'arrivera pas deux fois.',0,()=>don(lootD(),lootD(),'cire_cierge')],['Quelque chose en sort','',0,()=>mal(8,16),'cierge_vivant'],'danger'),
+  sur('Prélever la cire','matériaux','De la matière','Tu remplis un linge. Ça suffira au Sanctuaire.',()=>don('cire_cierge','cire_cierge')),partir('Contourner la ruche')]},
+{d:[3],n:'Le jardinier absent',t:['Un carré de terre noire, ratissé, parfaitement entretenu. Des outils contre un muret. Personne.','Ce qui pousse ici a des doigts.'],
+ c:()=>[jet('Récolter','FOI',12,['Ça vient tout seul','La terre te rend une chose tiède et lente.',0,()=>{heal(30);return [...don(pick(['coeur_suif','main_gauche','gorge_pleureuse'])),'+ 30 PV']}],['Ça résiste','Les doigts se referment sur ton poignet.',0,()=>mal(14,24)],'gold'),
+  sur('Voler les outils','matériaux rares','Deux outils','Le manche est encore chaud.',()=>don('clou_ossuaire','verre_noir')),partir('Ne rien déranger')]},
+{d:[4],n:'La cage à feu',t:['Un barreau de la cage a cédé. Par la fente, on voit le Premier Feu de très près.','>Il te regarde comme on regarde une porte.'],
+ c:()=>[jet('Y mettre la main','FOI',15,['Il te laisse prendre','Deux graines. Il en avait des milliers.',0,()=>{P.focM+=2;P.foc=focMax();return [...don('braise_scellee','braise_scellee'),'+ 2 Focus maximal']}],['Il ne te laisse pas','Ta main ressort. Pas entièrement.',0,()=>mal(28,45,['BRAISE','buff',3])],'danger'),
+  sur('Remettre le barreau','cendres','Personne ne saura','Ça vaut quand même quelque chose.',()=>[cend(250,450)]),partir('Reculer lentement')]},
+{d:[4],n:'Le cercle des onze',t:['Onze armures vides, agenouillées en cercle. Onze Gardes-Braise qui ont posé genou à terre en même temps.','Au centre, un cercle de sol propre.'],
+ c:()=>[jet('Prendre place au centre','FOI',14,['Ils te reconnaissent','Une armure tombe en pièces à tes pieds. Elle est à ta taille.',0,()=>{P.hpM+=25;P.hp+=25;return [...don('plate_noire'),'+ 25 PV maximum']}],['Ils se relèvent','',0,0,'garde_braise'],'gold'),
+  jet('Dépouiller une armure','DEX',13,['Tu prends et tu files','Les dix autres n\'ont pas bougé.',0,()=>don(lootD(),'braise_scellee')],['L\'un d\'eux se retourne','',0,0,'garde_braise']),partir('Contourner le cercle')]},
+{d:[1,2],n:'Le puisatier',t:['Un homme au fond d\'un trou, qui creuse encore. Il te salue sans lever la tête.','>« Encore trois mètres et je touche l\'eau. Ça fait douze ans. »'],
+ c:()=>[sur('L\'aider à creuser','−6 END · matériaux','Deux heures de pelle','Vous ne touchez pas l\'eau. Il partage ses trouvailles.',()=>{P.end=Math.max(0,P.end-6);const m=DEPTHS[RUN.depth-1].mats;return [...don(pick(m),pick(m)),'- 6 END']}),
+  sur('Lui demander la route','révèle la carte','Il connaît tout','Il décrit les galeries sans cesser de creuser.',()=>{RUN.revealed=true;return ['* Carte révélée']}),partir('Le laisser creuser')]},
+{d:[2,3],n:'Le chandelier tombé',t:['Un chandelier de fer large comme une charrette, effondré au milieu de la salle. Une seule bougie brûle encore.','Dessous, une main dépasse. Elle tient quelque chose.'],
+ c:()=>[jet('Soulever le fer','FOR',13,['Elle lâche prise','Ce qu\'elle tenait vaut le mal de dos.',0,()=>don(lootD(),'fer_noir','fer_noir')],['Trop lourd','Le fer retombe. Sur ton pied, essentiellement.',0,()=>mal(10,20)],'gold'),
+  jet('Souffler la bougie','FOI',11,['Le noir complet','Pendant quelques secondes, tu vois beaucoup mieux.',0,()=>{P.foc=focMax();heal(20);return ['+ Focus plein','+ 20 PV']}],['Elle se rallume','Trois fois. Tu renonces.']),partir('Passer à côté')]},
+{d:[3,4],n:'L\'atelier de greffe',t:['Une table, des sangles, des aiguilles longues comme l\'avant-bras, un registre ouvert à la page du jour.','La dernière ligne décrit une opération qui n\'est pas terminée.'],
+ c:()=>[jet('Se sangler sur la table','FOI',14,['C\'est propre','Tu ne vois pas qui opère. Le résultat est indiscutable.',0,()=>{const k=pick(['FOR','DEX','FOI']);P.s[k]+=2;P.hpM+=15;P.hp+=15;return [`+ 2 ${k} pour cette descente`,'+ 15 PV maximum']}],['C\'est raté','On a commencé, puis on s\'est désintéressé.',0,()=>mal(22,36)],'danger'),
+  sur('Voler les instruments','matériaux rares','Un linge bien plié','Quelqu\'un tenait à son matériel.',()=>don('clou_ossuaire','verre_noir')),partir('Refermer le registre')]},
+{n:'Le tas d\'offrandes',t:['Des choses laissées là par ceux d\'avant : bagues, dents, mèches de cheveux.','>La règle est claire : on prend ou on donne. Pas les deux.'],
+ c:()=>[jet('Prendre','CHA',12,['Personne ne dit rien','Tu pars vite.',0,()=>don(lootD(),lootD())],['On a vu','Quelque chose te suit, simplement.',0,()=>mal(12,20)]),
+  {t:'Donner un objet',s:'+35 PV, Focus, blessures nettoyées',off:!sacPris(),f:()=>{const c=RUN.sac.map((id,i)=>i).filter(i=>ITEMS[RUN.sac[i]].t!=='mat').sort((a,b)=>ITEMS[RUN.sac[a]].v-ITEMS[RUN.sac[b]].v)[0];const id=RUN.sac.splice(c,1)[0];
+    heal(35);P.foc=focMax();P.st=P.st.filter(x=>x.c==='buff'&&x.n!=='BRAISE');evEnd('Tu poses ta part','Ça ne sert à rien. Tu te sens pourtant mieux.',[`- ${ITEMS[id].n} laissé`,'+ 35 PV','+ Focus plein'])}},partir('Ne rien faire')]}
+);
 function evEnd(title,txt,sys){
   render({loc:'PASSAGE',depth:hdr(),title,text:[txt],sys,
     choices:baseChoices([{t:'Poursuivre',f:()=>afterNode()}])});
@@ -1993,7 +2223,7 @@ function nodeCorpse(ci){
     sys:[`${c.items.length} objet${c.items.length>1?'s':''} sur lui · ${c.cendres} cendres`],
     choices:baseChoices([
       {t:'Reprendre ses affaires',cls:'gold',f:()=>{
-        c.items.forEach(id=>RUN.sac.push(id));RUN.cendres+=c.cendres;
+        c.items.forEach(addLoot);RUN.cendres+=c.cendres;
         META.corpses.splice(ci,1);save();
         render({loc:'UN PRÉDÉCESSEUR',depth:hdr(),title:'Tu reprends tout',
           text:['Tu défais les lanières une à une. Il ne proteste pas. C\'est la seule courtoisie qu\'on trouve ici.'],
@@ -2010,8 +2240,10 @@ function nodeCorpse(ci){
 }
 function nodeEvent(){
   const ci=META.corpses.findIndex(c=>c.depth===RUN.depth);
-  if(ci>=0&&R(1,100)<=45)return nodeCorpse(ci);
-  const e=pick(EVENTS);
+  if(ci>=0&&R(1,100)<=CFG.cadavre)return nodeCorpse(ci);
+  RUN.vus=RUN.vus||[];
+  const ok=EVENTS.filter(e=>!e.d||e.d.includes(RUN.depth)),neuf=ok.filter(e=>!RUN.vus.includes(e.n));
+  const e=pick(neuf.length?neuf:ok);RUN.vus.push(e.n);
   render({loc:'PASSAGE',depth:hdr(),title:e.n,text:e.t,
     choices:baseChoices(e.c())});
 }
@@ -2031,33 +2263,20 @@ function doorNode(){
       nxt?'Descendre, c\'est doubler la mise avec le butin déjà en poche. Personne ne t\'oblige à jouer.':
           'Il n\'y a plus rien en dessous. Enfin — plus rien qui ait un nom.'],
     choices:[
-      {t:'Franchir le Seuil',cls:'exit',s:'extraire le butin',f:()=>extract()},
+      {t:'Franchir le Seuil',cls:'exit',s:'sortie sans poursuite',f:()=>finishExtract()},
       nxt?{t:`Descendre à la profondeur ${RUN.depth+1}`,cls:'danger',s:DEPTHS[RUN.depth].nom,f:()=>{
-        const keep={cendres:RUN.cendres,sac:RUN.sac};
-        startRaid(RUN.depth+1);RUN.cendres=keep.cendres;RUN.sac=keep.sac;
+        const {cendres,sac,boons,t0,kills,best,salles}=RUN;
+        startRaid(RUN.depth+1);META.raids--;Object.assign(RUN,{cendres,sac,boons,t0,kills,best,salles});applyMods();drawHUD();
       }}:null,
       {t:'Besace',s:`${RUN.sac.length} objets`,f:()=>openInv(false)}
     ].filter(Boolean)});
 }
-async function extract(){
-  BUSY=true;closeMap();
-  render({loc:'SEUIL',depth:hdr(),title:'Remonter',
-    text:['Tu poses la main dans l\'empreinte. La pierre est tiède.','Il reste toujours quelque chose entre toi et la sortie.'],
-    choices:[]});
-  sfx('door');await sleep(700);
-  const r=await check('CHA',9,'PASSAGE DU SEUIL');
-  BUSY=false;
-  if(!r.ok){
-    render({loc:'SEUIL',depth:hdr(),title:'Un gardien du Seuil',
-      text:['Quelque chose s\'est assis devant la porte pendant que tu descendais. Ça attendait de savoir si tu reviendrais chargé.'],
-      choices:[{t:'Se frayer un chemin',cls:'danger',f:()=>startFight(pick(DEPTHS[RUN.depth-1].elite.concat(DEPTHS[RUN.depth-1].pool)),()=>finishExtract())}]});
-    return;
-  }
-  finishExtract();
-}
+
 function finishExtract(){
-  const val=RUN.sac.reduce((a,id)=>a+ITEMS[id].v,0);
+  const val=RUN.sac.reduce((a,id)=>a+ITEMS[id].v,0),BIL=bilan();closeMap();sfx('win');
   RUN.sac.forEach(id=>META.cache.push(id));
+  META.pact.forEach(id=>META.cache.push(id));META.pact=[];
+  (META.board||[]).forEach(q=>{if(q.type==='riche'&&val+RUN.cendres>=q.seuil)q.ok=1});
   if(P&&P.sac)P.sac.forEach(id=>META.cache.push(id));
   if(P){if(P.arme)META.cache.push(P.arme);if(P.armure)META.cache.push(P.armure);P.rel.forEach(id=>META.cache.push(id));P.arme=null;P.armure=null;P.rel=[];P.sac=[]}
   META.cendres+=RUN.cendres;
@@ -2065,13 +2284,13 @@ function finishExtract(){
   META.prog.extracts[RUN.depth]=(META.prog.extracts[RUN.depth]||0)+1;
   const po=PORTER();if(po){po.raids++;po.deepest=Math.max(po.deepest,RUN.depth)}
   const n=RUN.sac.length,cen=RUN.cendres,d=RUN.depth;
-  RUN=null;save();
+  RUN=null;saveRun();
   setScene('sanct',R(1,9999));
   render({loc:'SURFACE',title:'Le Seuil est derrière toi',
     text:['L\'air du dessus a un goût de métal froid. Tu t\'assieds sur la première marche et tu comptes, parce que c\'est la seule chose qui rend la descente supportable.',
       'Ce que tu as ramené est à toi. Définitivement. C\'est tout ce que ce monde accorde encore comme certitude.'],
-    sys:[`* Profondeur atteinte : ${d}`,`+ ${n} objets déposés dans la Cachette`,`* ${cen} cendres`,
-      `* Valeur du butin : ${val} ◈`],
+    sys:BIL.concat([`+ ${n} objets déposés dans la Cachette`,`* ${cen} cendres`,
+      `* Valeur du butin : ${val} ◈`]),
     choices:[{t:'Rejoindre le Sanctuaire',cls:'gold',f:()=>sanctuary()}]});
 }
 
@@ -2081,6 +2300,7 @@ async function death(){
   sfx('death');flash('#8c1c22',.55);shake(10);
   setScene('mort',R(1,9999));
   await sleep(500);
+  const BIL=RUN?bilan():[];
   const perdu=RUN?RUN.sac.length:0, cen=RUN?RUN.cendres:0;
   const sauve=META.pact.slice();
   META.pact.forEach(id=>META.cache.push(id));
@@ -2094,7 +2314,7 @@ async function death(){
   if(po){po.alive=false;po.mort=d}
   META.active=null;
   P.arme=null;P.armure=null;P.rel=[];P.sac=[];
-  RUN=null;await save();
+  RUN=null;META.run=null;await save();
   BUSY=false;
   render({loc:'FIN',title:'Tu ne te relèves pas',
     text:[pick(['Ça ne fait pas mal longtemps. C\'est la seule bonne nouvelle des Fosses.',
@@ -2103,9 +2323,9 @@ async function death(){
       'Quelque part au-dessus, dans une cave sèche, une poche scellée s\'ouvre toute seule et rend ce qu\'on lui avait confié.',
       'Ton corps, lui, reste où il est tombé. Avec ce qu\'il portait. Quelqu\'un finira par passer par là.',
       '>Le feu ne meurt pas. Toi, si. Aussi souvent qu\'il faudra.'],
-    sys:[`- Profondeur ${d} · besace perdue (${perdu} objets, ${cen} cendres)`]
+    sys:BIL.concat([`- Besace perdue (${perdu} objets, ${cen} cendres)`])
       .concat(sauve.length?sauve.map(id=>`+ ${ITEMS[id].n} sauvé par la Poche du Pacte`):['- La Poche du Pacte était vide.']),
-    choices:[{t:'Engager un nouveau porteur',cls:'gold',f:()=>{P=null;openPorteurs(true)}}]});
+    choices:[{t:'Engager un nouveau porteur',cls:'gold',f:()=>{P=null;sanctuary();openPorteurs(true)}}]});
 }
 
 /* ---- CARTE : intégrée au carrefour, plus d'onglet ---- */
@@ -2136,7 +2356,9 @@ function openInv(inCombat){
   h+=`<div class="sect">Poche du Pacte — ${META.pact.length}/${pw}</div>`;
   h+=`<div class="desc" style="font-size:11.5px">Scellée à la cire. Son contenu revient au Sanctuaire même si tu meurs. Ce que tu y mets, tu ne peux plus l'utiliser pendant le raid.</div>`;
   h+= META.pact.length?META.pact.map((id,i)=>itemRow(id,`onclick="pactOut(${i})"`,'pact')).join(''):'<div class="empty">Vide — tu paries tout</div>';
-  h+=`<div class="sect">Sac — ${P.sac.length+(RUN?RUN.sac.length:0)} objets</div>`;
+  if(RUN&&RUN.sol&&RUN.sol.length)h+=`<div class="sect">Au sol — perdu si tu pars</div>`+RUN.sol.map((id,i)=>itemRow(id,`onclick="ramasser(${i})"`,'eq')).join('');
+  if(RUN&&RUN.boons.length)h+=`<div class="sect">Braises</div>`+RUN.boons.map(id=>{const b=BOONS.find(x=>x.id===id);return `<div class="stat"><span>${b.n}</span><b style="text-align:right;max-width:62%">${b.d}</b></div>`}).join('');
+  h+=`<div class="sect">Sac — ${RUN?sacPris()+'/'+sacMax()+' places':P.sac.length}</div>`;
   const all=(RUN?RUN.sac:[]).map((id,i)=>['run',i,id]).concat(P.sac.map((id,i)=>['p',i,id]));
   h+= all.length?all.map(([src,i,id])=>{
     const it=ITEMS[id];
@@ -2146,7 +2368,7 @@ function openInv(inCombat){
     return `<div class="it" onclick="${act}"><div class="gl">${it.g}</div>
       <div class="nm"><b class="${RAR[it.r]}">${it.n}</b><small>${it.d}</small>
       <small class="${RAR[it.r]}" style="letter-spacing:.16em">${RARN[it.r]}</small>
-      <small style="color:var(--or)">${it.t==='conso'?'▸ Utiliser':(it.t==='arme'||it.t==='armure'||it.t==='relique')?'▸ Équiper':'▸ Mettre au Pacte'}${META.pact.length<pw?'  ·  <span onclick="event.stopPropagation();pactIn(\''+src+'\','+i+')">▸ Pacte</span>':''}</small></div>
+      <small style="color:var(--or)">${it.t==='conso'?'▸ Utiliser':(it.t==='arme'||it.t==='armure'||it.t==='relique')?'▸ Équiper':'▸ Mettre au Pacte'}${META.pact.length<pw?'  ·  <span onclick="event.stopPropagation();pactIn(\''+src+'\','+i+')">▸ Pacte</span>':''}${RUN?'  ·  <span style="color:#c4666c" onclick="event.stopPropagation();jeter(\''+src+'\','+i+')">▸ Jeter</span>':''}</small></div>
       <div class="vl">${it.v} ◈</div></div>`}).join('')
     :'<div class="empty">Sac vide</div>';
   h+=`</div>`;
@@ -2156,6 +2378,7 @@ function openInv(inCombat){
 function grab(src,i){return src==='run'?RUN.sac[i]:P.sac[i]}
 function rm(src,i){return src==='run'?RUN.sac.splice(i,1)[0]:P.sac.splice(i,1)[0]}
 function pactIn(src,i){
+  if(!RUN)return;
   if(META.pact.length>=pactMax()){toast('Poche du Pacte pleine');return}
   const id=rm(src,i);META.pact.push(id);save();
   toast(ITEMS[id].n+' scellé');openInv(INV_CB);drawHUD();
@@ -2186,14 +2409,14 @@ function useItem(src,i){
   if(it.use==='rage'){P.rage=1;addSt('IVRESSE','malus',4);msg='+5 dégâts, −3 Garde'}
   if(it.use==='stam2'){P.end=Math.min(endMax(),P.end+8);msg='+8 END'}
   if(it.use==='oil'){P.oil=1;msg='Arme huilée : +4 dégâts et braise'}
-  if(it.use==='guard'){P.mod.arm+=2;msg='+2 Armure pour le raid'}
+  if(it.use==='guard'){P.gArm=(P.gArm||0)+2;applyMods();msg='+2 Armure pour le raid'}
   if(it.use==='focus'){P.foc=focMax()+2;msg='Focus débordant'}
   if(it.use==='second'){P.second=1;addSt('VIN NOIR','buff',99);msg='Tu ne tomberas pas la première fois'}
   rm(src,i);toast(msg);
   if(INV_CB&&C){closeOv();C.log.push({t:`Tu utilises <b>${it.n}</b>. ${msg}.`,c:'good'});drawFight();
     // l'objet consomme le tour
-    (async()=>{BUSY=true;await enemyTurn();if(C){tickSt(t=>clog(t,'bad'));
-      if(dead()){BUSY=false;return death()}C.turn++;P.end=Math.min(endMax(),P.end+2);drawFight()}BUSY=false})();
+    (async()=>{BUSY=true;await enemyTurn();if(C&&eDead()){BUSY=false;return victory()}if(C){tickSt(t=>clog(t,'bad'));
+      if(dead()){BUSY=false;return death()}C.turn++;P.end=Math.min(endMax(),P.end+2+P.mod.regen);drawFight()}BUSY=false})();
     return}
   openInv(INV_CB);drawHUD();
 }
@@ -2214,12 +2437,12 @@ function sanctuary(){
                {t:'Cachette',s:'inspecter la réserve',f:()=>openCache()}]});
     return;
   }
-  if(!P||P.cls!==po.cls||P.name!==po.nom)mkChar(po.cls);
+  mkChar(po.cls);
   applyMods();P.hp=maxPV();P.end=endMax();P.foc=focMax();P.st=[];P.sharp=0;P.ward=0;P.rage=0;P.oil=0;P.second=0;
   setScene('sanct',R(1,9999));
   const v=META.cache.reduce((a,id)=>a+ITEMS[id].v,0);
   const nm=META.cache.filter(id=>ITEMS[id].t==='mat').length;
-  const qd=QUESTS.filter(q=>!META.quests[q.id]&&questDone(q)).length;
+  const qd=QUESTS.filter(q=>!META.quests[q.id]).concat(META.board||[]).filter(questDone).length;
   render({loc:'LE SANCTUAIRE',title:'Une cave sous une chapelle brûlée',
     text:['Quatre murs secs, une table, un coffre, un autel sans dieu et une forge qui tire mal. C\'est peu. C\'est à toi.',
       'Le Sanctuaire ne meurt pas. Les porteurs, si. Ils se succèdent ici, ouvrent le même coffre, et repartent.'],
@@ -2240,12 +2463,13 @@ function sanctuary(){
 }
 
 /* ============ PORTEURS ============ */
-function recruitCost(){const n=META.roster.length;return 150+n*120}
+/* gratuit quand il ne reste plus personne : la partie ne peut jamais se bloquer */
+function recruitCost(){return META.roster.some(p=>p.alive)?CFG.recruePrix+(META.roster.length-1)*CFG.recrueHausse:0}
 function openPorteurs(forced){
   const ov=$('#ovHold');
   const cost=recruitCost();
   let h=`<div class="ovh"><h3>Porteurs</h3>${forced?'':'<button class="close" onclick="closeOv()">Fermer</button>'}</div><div class="ovc">
-   <p class="desc">Tous les porteurs partagent la Cachette, les cendres et la Poche du Pacte. Ils ne partagent ni leur chair ni leur expérience. Quand l'un meurt, il ne revient pas.</p>`;
+   <p class="desc">Tous les porteurs partagent la Cachette, les cendres et la Poche du Pacte. Ils ne partagent ni leur chair ni leur expérience. Quand l'un meurt, seule une Braise pure peut le racheter.</p>`;
   const vivants=META.roster.filter(p=>p.alive);
   if(vivants.length){h+='<div class="sect">Disponibles</div>';
     h+=vivants.map(p=>{const c=CLASSES.find(x=>x.id===p.cls);
@@ -2255,14 +2479,14 @@ function openPorteurs(forced){
       <small>${p.raids} descente${p.raids>1?'s':''} · ${p.kills} mise${p.kills>1?'s':''} à mort · profondeur ${p.deepest}</small></div>
       <div class="vl">${p.id===META.active?'ACTIF':'▸'}</div></div>`}).join('')}
   else h+='<div class="empty">Aucun porteur vivant. Il faut engager quelqu\'un.</div>';
-  h+=`<div class="sect">Engager — ${cost} ◈</div>`;
+  h+=`<div class="sect">Engager — ${cost?cost+' ◈':'un volontaire se présente'}</div>`;
   h+=CLASSES.map(c=>`<div class="it" onclick="recruit('${c.id}',${cost})"><div class="gl">${c.g}</div>
     <div class="nm"><b>${c.n}</b><small>${c.d}</small>
-    <small style="color:${META.cendres>=cost?'var(--or)':'#5c534b'}">▸ Engager pour ${cost} ◈</small></div></div>`).join('');
+    <small style="color:${META.cendres>=cost?'var(--or)':'#5c534b'}">▸ ${cost?`Engager pour ${cost} ◈`:'Lui confier la lampe'}</small></div></div>`).join('');
   const morts=META.roster.filter(p=>!p.alive);
   if(morts.length){h+='<div class="sect">Épitaphes</div>';
     h+=morts.slice(-8).reverse().map(p=>`<div class="it" style="opacity:.5"><div class="gl">🪦</div>
-      <div class="nm"><b>${p.nom}</b><small>${CLASSES.find(x=>x.id===p.cls).n} · ${p.raids} descente(s) · tombé à la profondeur ${p.mort||p.deepest}</small></div></div>`).join('')}
+      <div class="nm"><b>${p.nom}</b><small>${CLASSES.find(x=>x.id===p.cls).n} · ${p.raids} descente(s) · tombé à la profondeur ${p.mort||p.deepest}</small>${META.cache.includes('braise_pure')?`<small style="color:var(--or)" onclick="racheter('${p.id}')">▸ Racheter son âme (Braise pure)</small>`:''}</div></div>`).join('')}
   h+='</div>';ov.innerHTML=h;ov.classList.add('on');
 }
 function setPorter(id){META.active=id;save();closeOv();sanctuary();toast(PORTER().nom+' prend la lampe')}
@@ -2271,6 +2495,9 @@ function recruit(cls,cost){
   META.cendres-=cost;
   const p=newPorter(cls);META.roster.push(p);
   if(!META.active||!PORTER()||!PORTER().alive)META.active=p.id;
+  if(!META.cache.some(id=>ITEMS[id].t==='arme'))META.cache.push('lame_ebrechee');
+  if(!META.cache.some(id=>ITEMS[id].t==='armure'))META.cache.push('haillons');
+  if(!META.cache.some(id=>ITEMS[id].use==='heal'))META.cache.push('fiole_sang','pain_cendre');
   if(META.roster.length===1)CLASSES.find(c=>c.id===cls).kit.forEach(id=>META.cache.push(id));
   save();closeOv();sanctuary();toast(p.nom+' descend avec toi');
 }
@@ -2299,8 +2526,9 @@ const QUESTS=[
   type:'kill',mob:'roi_cendre',need:1,rew:{cen:2000,mats:['braise_scellee','braise_scellee'],pact:1}}
 ];
 function questProg(q){
-  if(q.type==='kill')return META.prog.kills[q.mob]||0;
-  if(q.type==='extract')return META.prog.extracts[q.depth]||0;
+  if(q.type==='riche')return q.ok?1:0;
+  if(q.type==='kill')return (META.prog.kills[q.mob]||0)-(q.base||0);
+  if(q.type==='extract')return (META.prog.extracts[q.depth]||0)-(q.base||0);
   return countMat(q.item);
 }
 const questDone=q=>questProg(q)>=q.need;
@@ -2308,7 +2536,8 @@ function openQuests(){
   const ov=$('#ovHold');
   let h=`<div class="ovh"><h3>Contrats</h3><button class="close" onclick="closeOv()">Fermer</button></div><div class="ovc">
    <p class="desc">Trois habitués passent au Sanctuaire. Ils ne descendent plus. Ils paient ceux qui descendent encore.</p>`;
-  const open=QUESTS.filter(q=>!META.quests[q.id]);
+  rollQuests();
+  const open=META.board.concat(QUESTS.filter(q=>!META.quests[q.id])).sort((a,b)=>questDone(b)-questDone(a));
   const done=QUESTS.filter(q=>META.quests[q.id]);
   h+='<div class="sect">En cours</div>';
   h+= open.length?open.map(q=>{const p=questProg(q),ok=p>=q.need;
@@ -2322,10 +2551,11 @@ function openQuests(){
   h+='</div>';ov.innerHTML=h;ov.classList.add('on');
 }
 function claimQuest(id){
-  const q=QUESTS.find(x=>x.id===id);
-  if(!questDone(q))return;
+  const q=QUESTS.find(x=>x.id===id)||META.board.find(x=>x.id===id);
+  if(!q||!questDone(q))return;
   if(q.type==='deliver'){const r={};r[q.item]=q.need;payMats(r)}
-  META.quests[id]=1;META.cendres+=q.rew.cen;
+  if(id[0]==='g')META.board=META.board.filter(x=>x.id!==id);else META.quests[id]=1;
+  META.cendres+=q.rew.cen;sfx('loot');
   q.rew.mats.forEach(m=>META.cache.push(m));
   if(q.rew.pact)META.pacteLvl+=q.rew.pact;
   save();openQuests();toast('Contrat honoré : +'+q.rew.cen+' ◈');
@@ -2455,6 +2685,11 @@ function openOpts(){
      <div class="vl">${!META.dice3d?'✓':''}</div></div>
    <div class="sect">Aperçu</div>
    <button class="btn" onclick="testDie()">Lancer un dé</button>
+   <div class="it ${META.fast?'eq':''}" onclick="META.fast=!META.fast;save();openOpts()"><div class="gl">»</div>
+     <div class="nm"><b>Dés rapides</b><small>Lancers presque instantanés. Sinon, touche l'écran pour abréger un jet.</small></div><div class="vl">${META.fast?'✓':''}</div></div>
+   <div class="sect">Sauvegarde</div>
+   <div class="it" onclick="exportSave()"><div class="gl">↑</div><div class="nm"><b>Exporter un code</b><small>Pour changer d'appareil ou se mettre à l'abri.</small></div></div>
+   <div class="it" onclick="importSave()"><div class="gl">↓</div><div class="nm"><b>Restaurer un code</b><small>Remplace la partie en cours.</small></div></div>
    <div class="sect">Le son</div>
    <p class="desc">Aucun fichier audio : tout est synthétisé à la volée. Coups, parades, dés, braises.</p>
    <div class="it ${META.sound?'eq':''}" onclick="setSound(true)"><div class="gl">🔊</div>
@@ -2504,6 +2739,224 @@ function openChron(){
 async function wipe(){
   if(!confirm('Effacer la cachette, les cendres et toutes les améliorations ?'))return;
   META=NEWMETA();await save();closeOv();location.reload();
+}
+
+/* ============================================================
+   RÉGLAGES — à modifier librement, chaque ligne est indépendante
+   ============================================================ */
+const CFG={
+  // Places dans le sac (les matériaux ne comptent pas). 8 = tendu, 10 = normal, 14 = confortable
+  sacPlaces:10,
+  // Durée d'un lancer de dé, en ms. 500 = nerveux, 880 = normal, 1200 = solennel
+  dureeDe:880,
+  // Multiplicateur appliqué aux temps de dé en mode rapide (Options). 0.2 à 0.6
+  modeRapide:.35,
+  // % de chance qu'un ennemi arme un coup lourd : normal / élite / boss. 0 à 60
+  chargeNormal:24, chargeElite:32, chargeBoss:28,
+  // Difficulté de base des trois passages de la fuite. 8 = facile, 10 = normal, 13 = dur
+  fuiteSD:10,
+  // % de chance de retrouver un ancien porteur dans une salle « Passage ». 0 à 100
+  cadavre:45,
+  // Prix du premier porteur supplémentaire, puis hausse par porteur déjà engagé (en cendres)
+  recruePrix:150, recrueHausse:60
+};
+
+/* ---- familles d'armes : une troisième attaque par famille ---- */
+const FAMS={
+ estoc:{n:'Estoc',s:'ignore l\'armure',end:1},
+ balayage:{n:'Balayage',s:'entaille même raté',end:1},
+ ecrasement:{n:'Écrasement',s:'brise sa charge',end:2},
+ feinte:{n:'Feinte',s:'ouvre sa garde',end:0}
+};
+const FAMOF={};
+Object.entries({
+ estoc:'rapiere_cendree katar_sel epieu_noye pique_ossuaire lame_priere dague_maudite',
+ balayage:'hache_bourreau faux_du_suif epee_longue grande_epee_vhalmar fauchon_noir serpe_fossoyeur lame_maudite',
+ ecrasement:'masse_penitente marteau_forge fleau_rouille poing_de_fer gantelet_braise sceptre_cire',
+ feinte:'dague_os lame_veuve lame_ebrechee'
+}).forEach(([f,l])=>l.split(' ').forEach(i=>FAMOF[i]=f));
+
+/* ---- bénédictions de braise : valables une seule descente ---- */
+const BOONS=[
+ {id:'b1',n:'Souffle long',d:'+4 Endurance maximale.',mod:{end:4}},
+ {id:'b2',n:'Poigne de fer',d:'+3 dégâts à toutes les armes.',mod:{dmg:3}},
+ {id:'b3',n:'Peau de suif',d:'+2 Armure.',mod:{arm:2}},
+ {id:'b4',n:'Œil ouvert',d:'+2 aux jets de parade.',mod:{par:2}},
+ {id:'b5',n:'Chair dense',d:'+30 PV maximum, soignés aussitôt.',mod:{pv:30},now:()=>heal(30)},
+ {id:'b6',n:'Second souffle',d:'+2 Endurance récupérée par tour.',mod:{regen:2}},
+ {id:'b7',n:'Lame affamée',d:'Chaque ennemi abattu rend 10 PV.',tag:'vampire'},
+ {id:'b8',n:'Main sûre',d:'Coup fatal sur 19 comme sur 20.',mod:{critx:1}},
+ {id:'b9',n:'Riposte inspirée',d:'Chaque parade réussie rend 1 Focus.',tag:'ripfoc'},
+ {id:'b10',n:'Coup de grâce',d:'Tes coups chargés qui touchent rendent 6 PV.',tag:'heavyheal'},
+ {id:'b11',n:'Lecture du fer',d:'+60 % de dégâts contre un ennemi qui arme son coup.',tag:'punish'},
+ {id:'b12',n:'Doigts crochus',d:'Les fouilles rendent un objet de plus.',mod:{find:1}},
+ {id:'b13',n:'Cendre au fond des yeux',d:'+3 Chance.',mod:{cha:3}},
+ {id:'b14',n:'Ferveur',d:'+2 Focus maximal, rechargé aussitôt.',mod:{foc:2},now:()=>{P.foc=focMax()}},
+ {id:'b15',n:'Pas assuré',d:'+2 Garde.',mod:{garde:2}},
+ {id:'b16',n:'Une fois encore',d:'Tu te relèves à 40 PV la première fois que tu tombes.',tag:'revive',now:()=>{P.second=1}},
+ {id:'b17',n:'Sang qui coagule',d:'Immunisé au saignement et au venin.',tag:'immun'},
+ {id:'b18',n:'Butin gras',d:'+40 % de cendres sur chaque ennemi abattu.',tag:'greed'},
+ {id:'b19',n:'Arme brûlante',d:'Tes coups infligent 5 dégâts de braise en plus.',tag:'braise'},
+ {id:'b20',n:'Vue perçante',d:'Toute la carte de la profondeur est révélée.',tag:'map',now:()=>{RUN.revealed=true}}
+];
+const hasB=t=>!!(RUN&&RUN.boons&&RUN.boons.some(id=>BOONS.find(b=>b.id===id).tag===t));
+function offerBoon(src,after){
+  RUN.boons=RUN.boons||[];
+  const trois=shuf(BOONS.filter(b=>!RUN.boons.includes(b.id))).slice(0,3);
+  if(!trois.length)return after();
+  setScene(DEPTHS[RUN.depth-1].pal,R(1,9999),'autel');
+  render({loc:'BRAISE',depth:hdr(),title:src==='elite'?'Ce qu\'il gardait':'La braise se laisse prendre',
+    text:[src==='elite'
+      ?'Sous ce qui lui servait de cage thoracique, une braise. Elle n\'a pas l\'air de vouloir s\'éteindre.'
+      :'Une braise repose au creux de la paume de pierre. Elle ne brûle pas la main : elle brûle un peu plus loin, à l\'intérieur.',
+      '>Ça ne te suivra pas au Sanctuaire. Ça ne vaut que pour cette descente.'],
+    choices:trois.map(b=>({t:b.n,s:b.d,cls:'gold',f:()=>{
+      RUN.boons.push(b.id);applyMods();if(b.now)b.now();sfx('heal');toast(b.n);after()}}))});
+}
+
+/* ---- manies du bestiaire : une règle propre à chaque créature ---- */
+const QOF={chien_sel:'meute',pleureuse:'recule',greffon:'scinde',chevalier_fondu:'montante',momie_saline:'increvable',
+ archiviste_sel:'litanie',jardinier_cire:'taille',garde_braise:'fournaise',roi_cendre:'phases',rat_charnier:'fuyard',
+ sergent_noye:'registre',cierge_vivant:'coule',fossoyeur:'creuse',mendiant_creux:'mendie',garde_noye:'tenace'};
+const QUIRK={
+ meute:'Mord toujours deux fois, moins fort.',
+ recule:'Se dérobe : ton coup suivant part à −3.',
+ scinde:'À mi-vie, il se sépare et repart.',
+ montante:'N\'arme jamais. Sa Garde monte quand tu le manques.',
+ increvable:'Le sel le relève une fois.',
+ litanie:'Récite ton nom : ton souffle raccourcit.',
+ taille:'Ses coups lourds ouvrent des plaies.',
+ fournaise:'Sa chaleur te brûle à chaque instant.',
+ phases:'À mi-vie, il cesse de se retenir.',
+ fuyard:'Détale quand il est blessé.',
+ registre:'T\'étudie : sa Garde monte tous les trois tours.',
+ coule:'Sa cire te ralentit : −1 END par tour.',
+ creuse:'Un coup sur trois te fauche les appuis.',
+ mendie:'Agrippe ta besace : ses coups font tomber des cendres.',
+ tenace:'Refuse de tomber au premier coup mortel.'
+};
+
+/* ---- le sac ---- */
+const sacPris=()=>RUN?RUN.sac.filter(id=>ITEMS[id].t!=='mat').length:0;
+const sacMax=()=>CFG.sacPlaces+((P&&P.mod&&P.mod.sac)||0);
+/* Range l'objet, ou le laisse au sol si le sac est plein (à trier dans la Besace avant de partir). */
+function addLoot(id){
+  if(ITEMS[id].t!=='mat'&&sacPris()>=sacMax()){(RUN.sol=RUN.sol||[]).push(id);return false}
+  RUN.sac.push(id);return true;
+}
+function ramasser(i){
+  const id=RUN.sol[i];
+  if(ITEMS[id].t!=='mat'&&sacPris()>=sacMax()){toast('Sac plein : jette quelque chose');return}
+  RUN.sol.splice(i,1);RUN.sac.push(id);sfx('loot');openInv(INV_CB);
+}
+function jeter(src,i){const id=rm(src,i);(RUN.sol=RUN.sol||[]).push(id);sfx('tap');openInv(INV_CB)}
+const sacLbl=()=>`${sacPris()}/${sacMax()} places`+(RUN.sol&&RUN.sol.length?` · ${RUN.sol.length} au sol`:'');
+
+/* ---- la fuite : trois passages, un vrai choix à chacun ---- */
+const CHASE=[
+ {n:'La galerie effondrée',t:'Le plafond a cédé. Un trou reste ouvert, à hauteur d\'épaule.',
+  o:[['FOR','Forcer l\'éboulis'],['DEX','Se glisser dans le trou']]},
+ {n:'La passerelle',t:'Deux planches sur du vide. Une corde pend à côté, pourrie ou pas.',
+  o:[['DEX','Courir sur les planches'],['CHA','Se fier à la corde']]},
+ {n:'Le dernier couloir',t:'Trois embranchements. L\'air froid vient de l\'un d\'eux.',
+  o:[['CHA','Suivre ton instinct'],['FOI','Suivre la braise'],['FOR','Abattre la cloison']]}
+];
+function chase(step,fails,msg){
+  setScene(DEPTHS[RUN.depth-1].pal,R(1,9999),'porte');
+  if(step>=CHASE.length){
+    if(fails>=2){
+      const id=pick(DEPTHS[RUN.depth-1].pool);
+      setScene(DEPTHS[RUN.depth-1].pal,R(1,9999),'combat',id);
+      return render({loc:'RATTRAPÉ',depth:hdr(),title:'Il est devant la porte',
+        text:['Il t\'a coupé la route. Il ne halète pas : il n\'a jamais couru.'],sys:msg,
+        choices:[{t:'Se frayer un chemin',cls:'danger',s:MOBS[id].n,f:()=>startFight(id,()=>finishExtract())}]});
+    }
+    return render({loc:'SEUIL',depth:hdr(),title:'La Porte de Cendres',
+      text:[fails?'Tu passes de justesse. Quelque chose referme la main sur du vide.'
+        :'Tu franchis l\'arche sans ralentir. Le pas derrière toi s\'arrête net, comme s\'il y avait une règle.'],
+      sys:msg,choices:[{t:'Remonter',cls:'exit',f:()=>finishExtract()}]});
+  }
+  const c=CHASE[step],sd=CFG.fuiteSD+RUN.depth-1;
+  const opts=c.o.map(([st,t])=>({t,s:`${st} ${bonus(st)>=0?'+':''}${bonus(st)} · SD ${sd}`,f:async()=>{
+    BUSY=true;const r=await check(st,sd,c.n.toUpperCase());BUSY=false;
+    if(r.ok)return chase(step+1,fails,['+ Tu gagnes du terrain']);
+    const d=R(3,9);hurt(d);if(dead())return death();
+    chase(step+1,fails+1,[`- Il se rapproche. −${d} PV`]);
+  }}));
+  if(sacPris())opts.push({t:'Lâcher un objet pour l\'occuper',cls:'danger',s:'passage garanti · l\'objet le moins cher',f:()=>{
+    let bi=-1;RUN.sac.forEach((id,i)=>{if(ITEMS[id].t!=='mat'&&(bi<0||ITEMS[id].v<ITEMS[RUN.sac[bi]].v))bi=i});
+    const id=RUN.sac.splice(bi,1)[0];chase(step+1,fails,[`- ${ITEMS[id].n} abandonné`,'+ Le pas s\'arrête, un instant'])}});
+  render({loc:`POURSUITE ${step+1}/3`,depth:hdr(),title:c.n,
+    text:[c.t,['Le pas derrière toi reste à distance.','Le pas s\'est rapproché.','Il est presque sur toi.'][fails]],
+    sys:msg,choices:opts});
+}
+function extract(){
+  closeMap();sfx('door');
+  chase(0,0,['Trois passages te séparent du Seuil. Deux faux pas, et il te rattrape.']);
+}
+
+/* ---- bilan de descente ---- */
+function bilan(){
+  const s=Math.round((Date.now()-(RUN.t0||Date.now()))/1000);
+  const b=(RUN.boons||[]).map(id=>BOONS.find(x=>x.id===id).n);
+  return [`Profondeur ${RUN.depth} — ${DEPTHS[RUN.depth-1].nom}`,
+    `Salles : ${RUN.salles||0} · Créatures abattues : ${RUN.kills||0}`,
+    `Meilleur coup : ${RUN.best||0} dégâts · Temps : ${Math.floor(s/60)} min ${s%60} s`]
+    .concat(b.length?['Braises : '+b.join(', ')]:[]);
+}
+
+/* ---- reprise d'une descente interrompue ---- */
+function saveRun(){META.run=RUN?JSON.parse(JSON.stringify({RUN,P})):null;save()}
+function resumeRun(){RUN=META.run.RUN;P=META.run.P;$('#title').style.display='none';applyMods();drawHUD();carrefour()}
+
+/* ---- commandes tournantes ---- */
+const QGEN=[
+ ()=>{const m=pick(['garde_noye','chien_sel','mendiant_creux'].concat(META.deepest>1?['momie_saline','pleureuse','fossoyeur']:[],META.deepest>2?['cierge_vivant','greffon']:[])),n=R(3,6);
+   return {d:`Abats ${n} × ${MOBS[m].n}.`,type:'kill',mob:m,need:n,base:META.prog.kills[m]||0,rew:{cen:120+n*45,mats:[pick(DEPTHS[Math.min(4,META.deepest)-1].mats)]}}},
+ ()=>{const it=pick(['fer_noir','cuir_tanne','corde_tressee','dent_or','os_saint'].concat(META.deepest>1?['sel_gemme','larme_sel','calice_terni']:[])),n=R(2,4);
+   return {d:`Rapporte ${n} × ${ITEMS[it].n}.`,type:'deliver',item:it,need:n,rew:{cen:120+n*(60+ITEMS[it].v),mats:[pick(DEPTHS[Math.min(4,META.deepest)-1].mats)]}}},
+ ()=>{const d=R(1,Math.min(4,META.deepest)),n=R(1,2);
+   return {d:`Extrais ${n} fois depuis ${DEPTHS[d-1].nom}.`,type:'extract',depth:d,need:n,base:META.prog.extracts[d]||0,rew:{cen:220*n*d,mats:[pick(DEPTHS[d-1].mats)]}}},
+ ()=>{const v=R(3,6)*150*Math.min(3,META.deepest);
+   return {d:`Extrais en une fois au moins ${v} ◈ de butin.`,type:'riche',need:1,seuil:v,rew:{cen:Math.round(v*.5),mats:[pick(MATS.slice(0,5)),pick(MATS.slice(0,5))]}}}
+];
+function rollQuests(){
+  META.board=META.board||[];
+  for(let g=0;META.board.length<3&&g<30;g++){const q=pick(QGEN)();
+    if(META.board.some(x=>x.type===q.type&&x.d.split(' ').pop()===q.d.split(' ').pop()))continue;
+    q.id='g'+Date.now().toString(36)+R(100,999);
+    q.n=pick(['Le Fossoyeur — « On en a trop vu »','La Veuve — « Fais ça pour moi »','Le Cierge — « Reviens vivant »']);META.board.push(q)}
+}
+
+/* ---- code de sauvegarde ---- */
+function exportSave(){
+  const code=btoa(unescape(encodeURIComponent(JSON.stringify(META))));
+  $('#ovHold').innerHTML=`<div class="ovh"><h3>Code de sauvegarde</h3><button class="close" onclick="openOpts()">Retour</button></div>
+   <div class="ovc"><p class="desc">Garde ce texte. Colle-le dans « Restaurer » sur n'importe quel appareil.</p>
+   <textarea id="expbox" readonly class="code">${code}</textarea>
+   <button class="btn" onclick="copySave()">Copier</button></div>`;
+}
+function copySave(){const t=$('#expbox');t.select();
+  try{navigator.clipboard.writeText(t.value).then(()=>toast('Code copié'),()=>{document.execCommand('copy');toast('Code copié')})}
+  catch(e){document.execCommand('copy');toast('Code copié')}}
+function importSave(){
+  $('#ovHold').innerHTML=`<div class="ovh"><h3>Restaurer</h3><button class="close" onclick="openOpts()">Retour</button></div>
+   <div class="ovc"><p class="desc">La partie actuelle sera remplacée. C'est irréversible.</p>
+   <textarea id="impbox" class="code"></textarea><button class="btn" onclick="doImport()">Restaurer cette partie</button></div>`;
+}
+async function doImport(){
+  let o;try{o=JSON.parse(decodeURIComponent(escape(atob($('#impbox').value.trim()))));if(!Array.isArray(o.roster))throw 0}
+  catch(e){toast('Code illisible');return}
+  META=Object.assign(NEWMETA(),o);await save();closeOv();P=null;$('#title').style.display='none';
+  if(META.run)resumeRun();else sanctuary();
+}
+
+/* ---- racheter une âme ---- */
+function racheter(id){
+  const i=META.cache.indexOf('braise_pure'),p=META.roster.find(x=>x.id===id);
+  if(i<0||!p||p.alive)return;
+  if(!confirm(`Rendre la Braise pure pour ramener ${p.nom} ?`))return;
+  META.cache.splice(i,1);p.alive=true;META.active=p.id;save();closeOv();sanctuary();sfx('heal');toast(p.nom+' rouvre les yeux');
 }
 
 /* ============================================================
@@ -2594,12 +3047,13 @@ function titleBG(){
     const r=h*(.18+i*.09)+Math.sin(t*.0004+i)*4;
     tctx.beginPath();tctx.arc(w/2,h*.72,r,Math.PI,0);tctx.stroke();
   }
-  requestAnimationFrame(titleBG);
+  if($('#title').style.display!=='none')requestAnimationFrame(titleBG);
 }
 function titleScreen(){
   const has=META.roster&&META.roster.length>0;
   const acts=[];
-  if(has){const v=META.roster.filter(p=>p.alive).length;
+  if(META.run)acts.push({t:'Reprendre la descente',cls:'gold',s:`${META.run.P.name} · ${DEPTHS[META.run.RUN.depth-1].nom} · dernier carrefour`,f:()=>resumeRun()});
+  else if(has){const v=META.roster.filter(p=>p.alive).length;
     acts.push({t:'Rejoindre le Sanctuaire',cls:'gold',s:`${META.cendres} ◈ · ${META.cache.length} objets · ${v} porteur${v>1?'s':''} vivant${v>1?'s':''}`,
       f:()=>{$('#title').style.display='none';sanctuary()}})}
   acts.push({t:has?'Recommencer une lignée':'Commencer',cls:has?'sub':'gold',s:has?'efface tout':'choisir un porteur',f:()=>{if(has&&!confirm('Effacer la cachette et recommencer une nouvelle lignée ?'))return;chooseClass()}});

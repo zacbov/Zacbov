@@ -3,6 +3,10 @@ import { BUILDING_ICONS } from '../game/camelot-assets'
 import { CHAPTERS, canChoose as storyCanChoose, objectivesFor, type StoryEvent } from '../game/camelot-story'
 import type { CamelotCity } from '../game/camelot-world'
 import { RELICS, type RelicId } from '../game/camelot-rules'
+import { defeatAdvice, reignSummary } from '../game/camelot-chronicle'
+import { objectiveName, unplaceableObjectives } from '../game/camelot-space'
+import { armsOf, lettrine, shieldSvg } from '../game/camelot-heraldry'
+import { legacyRelic } from '../game/camelot-story'
 import { REALMS, RELATION_ALLY, RELATION_FOE, giftCost, relationOf, type NeighborId } from '../game/camelot-rules'
 import { TOURNAMENT_COOLDOWN, TOURNAMENT_COST, TOURNAMENT_REASONS, prowessOf, tournamentBlock } from '../game/camelot-tournament'
 import { GameAudio, type SfxName } from '../render/audio'
@@ -37,6 +41,7 @@ export class CamelotUI {
   private openCategory: BuildCategory | null = 'habitat'
   private restartTimer = 0
   private pendingImport: SaveEnvelope | null = null
+  private spaceCheck: { tick: number; era: number; kinds: ReturnType<typeof unplaceableObjectives> } = { tick: -1, era: 0, kinds: [] }
   readonly audio = new GameAudio()
   private readonly unlockAudio = (): void => this.audio.unlock()
   private tipMemory: TipsMemory = sanitizeTips((() => { try { return JSON.parse(localStorage.getItem(TIPS_KEY) ?? 'null') } catch { return null } })())
@@ -161,6 +166,10 @@ export class CamelotUI {
     this.root.querySelectorAll<HTMLElement>('[data-overlay]').forEach(button => button.classList.toggle('is-active', button.dataset.overlay === this.city.overlay))
     const runway = (stock: number, delta: number) => (delta < 0 ? Math.floor(stock / -delta) : Infinity)
     const alerts: Array<[string, string]> = []
+    // Blocage : un bâtiment du chapitre ne se pose que dans un secteur, et le secteur est plein. Calculé une fois par cycle.
+    const turn = state.tick ?? 0
+    if (this.spaceCheck.tick !== turn || this.spaceCheck.era !== this.city.story.era) this.spaceCheck = { tick: turn, era: this.city.story.era, kinds: unplaceableObjectives(state, this.city.story) }
+    for (const kind of this.spaceCheck.kinds) alerts.push(['data-tool="demolish"', `Plus de place pour : ${objectiveName(kind).toLowerCase()}. Démolissez une maison.`])
     if (runway(state.resources.food, net.food) <= 6) alerts.push(['data-build="farm"', `Vivres : famine dans ${runway(state.resources.food, net.food)} cycles`])
     if (runway(state.resources.gold, net.gold) <= 6) alerts.push(['data-build="market"', `Deniers : caisse vide dans ${runway(state.resources.gold, net.gold)} cycles`])
     if (runway(state.resources.wood, net.wood) <= 6) alerts.push(['data-build="sawmill"', `Bois : épuisé dans ${runway(state.resources.wood, net.wood)} cycles`])
@@ -481,13 +490,14 @@ export class CamelotUI {
     const knights = KNIGHTS.map(knight => {
       const knightState = state.knights[knight.id]
       const status = !knightState.alive ? 'mort' : isAway(state, knight.id) ? 'en expédition' : knightState.loyalty < 30 ? 'a quitté la Table' : seated(state, knight.id) ? 'siège à la Table, bonus actif' : `siège vide : bâtissez ${definition(SEATS[knight.id]).name.toLowerCase()} dans son secteur`
-      return `<li style="border-left:4px solid ${SECTOR_HEX[KNIGHTS.indexOf(knight)]};padding-left:.5rem"><b>${knight.name}</b> : ${status} (loyauté ${knightState.loyalty}).<br>Bonus : ${KNIGHT_POWERS[knight.id]}</li>`
+      const arms = armsOf(knight.id)
+      return `<li class="knight-row" style="border-left:4px solid ${SECTOR_HEX[KNIGHTS.indexOf(knight)]};padding-left:.5rem">${arms ? `<span class="shield-mini" title="${arms.attested ? 'Armes traditionnelles' : 'Armes inspirées, propres à ce jeu'}">${shieldSvg(arms, 26)}</span>` : ''}<span class="knight-copy"><b>${knight.name}</b> : ${status} (loyauté ${knightState.loyalty}).<br>Bonus : ${KNIGHT_POWERS[knight.id]}</span></li>`
     }).join('')
     const closed = state.merlin <= 0 || story.era < 2
     const waiting = Math.max(0, TOURNAMENT_COOLDOWN - ((state.tick ?? 0) - (state.lastTournament ?? -1e9)))
     const tournament = KNIGHTS.map(knight => {
       const sits = seated(state, knight.id) && !isAway(state, knight.id), block = tournamentBlock(state, knight.id, sits)
-      return `<button class="text-button event-choice" type="button" data-tournament="${knight.id}" data-nav${block ? ' disabled' : ''} title="${block ? TOURNAMENT_REASONS[block] : ''}"><b>${knight.name}</b> : prouesse ${prowessOf(knight.id)}${block === 'knight' ? ' (ne siège pas)' : ''}</button>`
+      return `<button class="text-button event-choice" type="button" data-tournament="${knight.id}" data-nav${block ? ' disabled' : ''} title="${block ? TOURNAMENT_REASONS[block] : ''}"><span class="shield-mini">${armsOf(knight.id) ? shieldSvg(armsOf(knight.id)!, 18) : ''}</span> <b>${knight.name}</b> : prouesse ${prowessOf(knight.id)}${block === 'knight' ? ' (ne siège pas)' : ''}</button>`
     }).join('')
     const tournamentHtml = `<h3>Tournoi aux lices</h3><p>Un chevalier assis à la Table affronte un rival. Coût : ${TOURNAMENT_COST.gold} deniers et ${TOURNAMENT_COST.food} vivres ; la salle de la Table est requise. ${waiting > 0 ? `Prochain tournoi possible dans ${Math.ceil(waiting / 6)} min de jeu.` : 'Les lices sont prêtes.'}</p>${tournament}`
     const spells = (Object.keys(SPELLS) as Array<keyof typeof SPELLS>).map(id => `<button class="text-button event-choice" type="button" data-spell="${id}" data-nav${closed ? ' disabled' : ''}><b>${SPELLS[id].name}</b> : ${SPELLS[id].text}</button>`).join('')
@@ -548,10 +558,14 @@ export class CamelotUI {
     const texts: Record<string, [string, string]> = {
       avalon: ['Avalon', 'Le roi blessé est emporté vers l’île d’Avalon, et la coupe a guéri le royaume : les conteurs diront qu’Arthur dort, non qu’il est mort.'],
       apaise: ['Un règne apaisé', 'Mordred reste un nom que l’on murmure. La Table Ronde tient, la cité prospère et chacun garde son siège.'],
+      sarras: ['Sarras', 'Galaad contemple le Graal et s’élève, et avec lui la vérité que le royaume a eu le courage de dire. Camelot ne sera plus une cité, mais une promesse.'],
+      usurpation: ['L’usurpation', 'Mordred pose la couronne sur son front, et personne n’ose le contredire : la cour est trop divisée, l’honneur trop bas. On dira longtemps que le royaume s’est défait de lui-même.'],
       salesbieres: ['Salesbières', 'La plaine boit le sang des chevaliers. Il ne restera de Camelot qu’un chant et quelques pierres.'],
     }
-    const [title, text] = texts[ending] ?? texts.salesbieres
-    box.innerHTML = `<span class="panel-kicker">FIN DU RÈGNE</span><h2>${title}</h2><p>${text}</p><button class="primary-button" type="button" data-action="close-card" data-nav>Poursuivre le règne</button><button class="text-button" type="button" data-action="restart" data-nav>Tracer un nouveau plan</button>`
+    const [title, textBase] = texts[ending] ?? texts.salesbieres
+    const heir = legacyRelic(this.city.state.relics ?? [])
+    const text = heir ? `${textBase} <br><br><i>Le roi qui reviendra : ${RELICS[heir as RelicId].name} sera confiée à votre prochain règne.</i>` : textBase
+    box.innerHTML = `<span class="panel-kicker">FIN DU RÈGNE</span><h2>${title}</h2><p>${text}</p>${this.chronicleHtml()}<button class="primary-button" type="button" data-action="close-card" data-nav>Poursuivre le règne</button><button class="text-button" type="button" data-action="restart" data-nav>Tracer un nouveau plan</button>`
     this.root.querySelector('.event-overlay')?.classList.add('is-visible')
   }
 
@@ -559,8 +573,13 @@ export class CamelotUI {
     const box = this.root.querySelector<HTMLElement>('.event-card')
     if (!box) return
     const causes: Record<string, string> = { hope: 'Le désespoir a gagné Camelot : plus personne ne croit à la Table Ronde.', discontent: 'Le peuple se révolte et chasse son roi.', walls: 'Les remparts sont tombés : Camelot est prise.' }
-    box.innerHTML = `<span class="panel-kicker">LE ROYAUME SUCCOMBE</span><h2>Camelot est tombée.</h2><p>${causes[reason] ?? 'Camelot a succombé.'}</p><button class="primary-button" type="button" data-action="restart" data-nav>Tracer un nouveau plan</button>`
+    box.innerHTML = `<span class="panel-kicker">LE ROYAUME SUCCOMBE</span><h2>Camelot est tombée.</h2><p>${causes[reason] ?? 'Camelot a succombé.'}</p><h3>Pour le prochain règne</h3><ul class="advice">${defeatAdvice(reason, this.city.state).map(line => `<li>${line}</li>`).join('')}</ul>${this.chronicleHtml()}<button class="primary-button" type="button" data-action="restart" data-nav>Tracer un nouveau plan</button>`
     this.root.querySelector('.event-overlay')?.classList.add('is-visible')
+  }
+
+  /** La chronique du règne : durée, chapitre, reliques, voisins… */
+  private chronicleHtml(): string {
+    return `<h3>Chronique du règne</h3><dl class="chronicle">${reignSummary(this.city.state, this.city.story).map(line => `<dt>${line.label}</dt><dd>${line.value}</dd>`).join('')}</dl>`
   }
 
   private hint(text: string | null, x: number, y: number): void {
@@ -574,7 +593,9 @@ export class CamelotUI {
     const box = this.root.querySelector<HTMLElement>('.event-card')
     if (!box) return
     const list = event.choices.map((choice, index) => `<button class="text-button event-choice" type="button" data-choice="${index}" data-nav${storyCanChoose(choice, this.city.state.resources) ? '' : ' disabled'}>${choice.label}</button>`).join('')
-    box.innerHTML = `<span class="panel-kicker">${event.volume}</span><h2>${event.title}</h2><p>${event.text}</p>${list}`
+    const { initial, rest } = lettrine(event.text)
+    box.classList.add('manuscript-card')
+    box.innerHTML = `<span class="panel-kicker">${event.volume}</span><h2>${event.title}</h2><p class="manuscript">${initial ? `<span class="lettrine" aria-hidden="true">${initial}</span><span class="sr-only">${initial}</span>` : ''}${rest}</p>${list}`
     this.root.querySelector('.event-overlay')?.classList.add('is-visible')
   }
 
@@ -667,7 +688,7 @@ export class CamelotUI {
         </div>
 
         <div class="toast" aria-live="polite" role="status"></div>
-        <div class="loading-screen"><div class="loading-card parchment-panel"><div class="loading-seal">✦</div><span class="panel-kicker">UN ROYAUME PREND FORME</span><h2>Les plans de Camelot</h2><div class="loading-progress"><i></i></div><p class="loading-copy">Le conseil prépare les plans…</p><p class="loading-tip">${LOADING_LINES[Math.floor(Math.random() * LOADING_LINES.length)]}</p><button class="loading-start primary-button" type="button" hidden>Entrer dans Camelot</button><button class="loading-retry" type="button" hidden onclick="location.reload()">Réessayer</button></div></div>
+        <div class="loading-screen"><div class="loading-card parchment-panel"><div class="loading-seal">${shieldSvg(armsOf('arthur')!, 44)}</div><span class="panel-kicker">UN ROYAUME PREND FORME</span><h2>Les plans de Camelot</h2><div class="loading-progress"><i></i></div><p class="loading-copy">Le conseil prépare les plans…</p><p class="loading-tip">${LOADING_LINES[Math.floor(Math.random() * LOADING_LINES.length)]}</p><button class="loading-start primary-button" type="button" hidden>Entrer dans Camelot</button><button class="loading-retry" type="button" hidden onclick="location.reload()">Réessayer</button></div></div>
         <div class="ghost-tip" hidden></div>
         <div class="event-overlay"><div class="event-card parchment-panel"></div></div>
         <div class="help-popover" hidden><b>Un village devient royaume</b><p>Bâtissez une scierie et une carrière. Chaque atelier ajoute des ressources à la cloche. Avec assez de bois, de pierre et de vivres, le donjon se déverrouille.</p><p><b>Vue 3D</b> : clic droit glissé pour tourner et incliner, Maj + clic droit (ou clic molette) glissé pour déplacer, molette pour zoomer jusqu’au gros plan ; au tactile, deux doigts pour zoomer, tourner et déplacer ; boutons à droite de l’écran, ou <b>Q E</b> tourner, <b>R F</b> incliner, <b>+ −</b> zoomer, <b>V</b> vue d’origine. <b>Commandes</b> : clic gauche pour bâtir, <b>Espace</b> pause, <b>1 2 3</b> vitesses, <b>B</b> catégories, <b>M</b> menu Royaume, <b>Échap</b> annuler.</p></div>

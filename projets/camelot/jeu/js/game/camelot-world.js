@@ -11,11 +11,13 @@ import { seededRandom } from '../render/shapes.js';
 import { WeatherFx } from '../render/weatherFx.js';
 import { Ambient } from '../render/ambient.js';
 import { Battle } from '../render/battle.js';
+import { LEGACY_KEY, legacyRelic } from './camelot-story.js';
 import { MAX_STEP, SCENE_STEPS, SKIP_GENERATION_STEP, SceneGovernor, readSavedStep, writeSavedStep } from './camelot-governor.js';
 import { feastDue, feastEvent } from './camelot-feasts.js';
 import { ModelLibrary } from '../render/modelLibrary.js';
 import { depositRock, scatterRocks, warmRocks } from '../render/rockMesh.js';
 import { ProcTrees } from '../render/procTrees.js';
+import { Banners } from '../render/banners.js';
 import { PROC_TREE_COUNT, planProcTrees } from './camelot-proctrees.js';
 import { assignVariants, scatterSpots } from './camelot-models.js';
 import { TOURNAMENT_COST, TOURNAMENT_REASONS, resolveTournament, tournamentBlock } from './camelot-tournament.js';
@@ -31,7 +33,7 @@ import { proceduralModel } from '../render/procedural.js';
 import { createSmoke, smokeAlpha, smokeSize, stepSmoke } from './camelot-fx.js';
 import { AVAILABLE_BUILDINGS } from './camelot-assets.js';
 import { CHAPTERS, advanceChapter, wastelandLevel, STORY_SAVE_KEY, STORY_TICK_SECONDS, applyChoice, canChoose as storyCanChoose, initialStory, pickEvent, restoreStory } from './camelot-story.js';
-import { BUILDINGS, CITY_SAVE_KEY, ECONOMY_TICK_SECONDS, GRID_HEIGHT, GRID_WIDTH, canAfford, checkPlacement, definition, initialCityState, isUnlocked, placeBuilding, population, produceResources, restoreCityState, LAWS, SEASONS, SPELLS, adoptLaw, applyCityEffects, castSpell as castSpellRule, seasonOf, giveGift, REALMS, upgradeRequirement, BUILD_TIME, CENTER, DEPOSITS, fortifyWalls, mendWalls, recruitSoldier, setStance, DESTINATIONS, sendExpedition as sendRule, caravanOpen, checkMove, repairBuilding, repairCost, trade as tradeRule, wearOf, depositAt, efficiency, moveBuilding, moveCost, roadDistances, MAX_LEVEL, accessCell, advanceConstruction, demolishBuilding, isComplete, levelOf, roadPath, upgradeBuilding, upgradeCost, CRISES, KNIGHTS, RADIUS, countBuildings, seated as seatedRule, isAway, nextThreat, ringOf, ringUnlocked, sectorOf, terrainAt } from './camelot-rules.js';
+import { BUILDINGS, CITY_SAVE_KEY, ECONOMY_TICK_SECONDS, GRID_HEIGHT, GRID_WIDTH, canAfford, checkPlacement, definition, initialCityState, isUnlocked, placeBuilding, population, produceResources, restoreCityState, LAWS, SEASONS, SPELLS, adoptLaw, applyCityEffects, castSpell as castSpellRule, seasonOf, giveGift, REALMS, RELICS, upgradeRequirement, BUILD_TIME, CENTER, DEPOSITS, fortifyWalls, mendWalls, recruitSoldier, setStance, DESTINATIONS, sendExpedition as sendRule, caravanOpen, checkMove, repairBuilding, repairCost, trade as tradeRule, wearOf, depositAt, efficiency, moveBuilding, moveCost, roadDistances, MAX_LEVEL, accessCell, advanceConstruction, demolishBuilding, isComplete, levelOf, roadPath, upgradeBuilding, upgradeCost, CRISES, KNIGHTS, RADIUS, countBuildings, seated as seatedRule, isAway, nextThreat, ringOf, ringUnlocked, sectorOf, terrainAt } from './camelot-rules.js';
 const CELL = 1.15;
 const clamp = (value, min, max)=>Math.max(min, Math.min(max, value));
 const TERRAIN_NAMES = {
@@ -318,7 +320,15 @@ export class CamelotCity {
         this.pendingEvent = null;
         this.save();
         this.bus.emit('toast', choice.result, 'good');
-        if (choice.effects.ending && next.story.ending) this.bus.emit('ending', next.story.ending);
+        if (choice.effects.ending && next.story.ending) {
+            const relic = legacyRelic(this.state.relics ?? []);
+            if (relic) {
+                try {
+                    localStorage.setItem(LEGACY_KEY, relic);
+                } catch  {}
+            }
+            this.bus.emit('ending', next.story.ending);
+        }
         this.bus.emit('change');
     }
     giftToRealm(id) {
@@ -746,8 +756,17 @@ export class CamelotCity {
         this.state.won = false;
         this.story = initialStory();
         this.selectedBuilding = 'sawmill';
+        let legacy = null;
+        try {
+            legacy = localStorage.getItem(LEGACY_KEY);
+        } catch  {
+            legacy = null;
+        }
+        if (legacy) applyCityEffects(this.state, {
+            relic: legacy
+        });
         this.resetTransient();
-        this.bus.emit('toast', 'Un nouveau plan de ville vous attend.', 'good');
+        this.bus.emit('toast', legacy && (this.state.relics ?? []).includes(legacy) ? `Un nouveau plan de ville vous attend. Le roi qui reviendra apporte : ${RELICS[legacy].name}.` : 'Un nouveau plan de ville vous attend.', 'good');
     }
     resetTransient() {
         this.lastReport = null;
@@ -1115,6 +1134,7 @@ export class CamelotCity {
     };
     library = ModelLibrary.empty();
     procTrees = null;
+    banners = null;
     sceneStep = (()=>{
         try {
             return readSavedStep(localStorage);
@@ -1318,6 +1338,7 @@ export class CamelotCity {
         this.ambient?.update(dt, this.clock, this.dayLight, this.weatherIntensity);
         this.battle?.update(dt, this.clock);
         this.procTrees?.update(this.clock, 0.35 + this.weatherIntensity * 0.5);
+        this.banners?.update(this.clock, 0.35 + this.weatherIntensity * 0.5);
         this.soundClock += dt;
         if (this.battle?.active) {
             this.clashClock += dt;
@@ -1474,6 +1495,10 @@ export class CamelotCity {
         const reach = 10.3 * CELL, segments = 56;
         const hasGate = this.buildGate(reach);
         const fabRing = this.buildFabRamparts(reach, segments, hasGate ? 14 : null);
+        guard('bannières', ()=>{
+            this.banners?.dispose(this.scene);
+            this.banners = new Banners(this.scene, reach);
+        });
         const segment = new THREE.BoxGeometry(2 * Math.PI * reach / segments * 1.03, 0.9, 0.34);
         for(let i = 0; i < segments && !fabRing; i += 1){
             if (hasGate && i === 14) continue;

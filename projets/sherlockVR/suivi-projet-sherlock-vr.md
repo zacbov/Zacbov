@@ -100,6 +100,14 @@ Récapitulatif des 4 mécaniques VR distinctes couvertes :
 - **Contrainte non-négociable à retenir** : WebXR exige HTTPS (sauf localhost strict). Pour tester entre deux appareils physiques différents (téléphone + Quest 3), il faut héberger les fichiers en HTTPS — solution simple : tunnel `ngrok` pointé sur le serveur relais, ou hébergement statique (GitHub Pages, Vercel…)
 - **Limite persistante** : aucun test sur matériel réel n'a été fait — impossible à faire depuis cet environnement, à valider par l'utilisateur
 
+## ☁️ Hébergement — pivot vers Cloudflare (Worker + Pages)
+
+- **Décision** : remplacer le serveur relais Node.js auto-hébergé (+ tunnel ngrok) par un **Worker Cloudflare avec Durable Objects**, qui résout HTTPS/WSS et l'hébergement en un seul geste, gratuitement
+- **Pourquoi ça marche bien** : un Durable Object = une session de jeu isolée (couple ar/vr), adressée par le code de session — modèle identique à la `Map` de sessions du serveur Node, mais sans serveur à maintenir
+- **Livré** : dossier `cf-worker/` contenant `src/index.js` (routage par session), `src/session.js` (Durable Object, logique identique à `relay-server.js`), `wrangler.toml`, et un `README.md` de déploiement pas à pas (Worker via CLI `wrangler`, pages statiques via glisser-déposer sur Cloudflare Pages)
+- Les deux clients (`sherlock-ar-prototype-zone1.html`, `sherlock-vr-client.html`) pointent désormais vers un `RELAY_URL` à remplacer par l'URL du Worker une fois déployé
+- **Limite honnête** : ce Worker n'a jamais été déployé ni testé réellement (pas d'accès à un compte Cloudflare depuis cet environnement) — la syntaxe est validée et la logique reproduit fidèlement le serveur Node déjà éprouvé côté protocole, mais un test réel après déploiement reste à faire
+
 ## 🧪 Ordre de prototypage
 
 - **Décision validée** :
@@ -153,12 +161,33 @@ Récapitulatif des 4 mécaniques VR distinctes couvertes :
   7. **Reconnexion automatique** : les deux clients (AR et VR) retentent la connexion au relais avec un délai croissant (backoff exponentiel plafonné à 10s) en cas de déconnexion, au lieu de rester bloqués
   8. **Accusation finale portée en JS** : une fois les 4 indices révélés, le client VR affiche un écran avec les suspects de la partie (coupable + fausses pistes, mélangés), le joueur en choisit un, le verdict s'affiche (correct/erroné) avec son associé, et le résultat est envoyé au client AR qui l'affiche aussi — **la boucle complète du jeu (indices → accusation → verdict) est maintenant fonctionnelle des deux côtés**
 - **Limite connue** : le mécanisme de fausse piste par indice (au niveau de chaque objet) n'est pas encore implémenté — seule l'accusation finale distingue coupable et fausses pistes ; les 4 indices physiques ne sont jamais marqués `isRedHerring: true` pour l'instant
+- 🎉 **Premier test matériel réel confirmé** : l'utilisateur a partagé une capture d'écran du client VR tournant réellement sur son Quest 3 (rendu stéréo, rayon du contrôleur visible, géométrie du tiroir/panneau à l'écran) — la chaîne complète (page web → navigateur Quest 3 → session immersive-vr) fonctionne en conditions réelles
+- ⚠️ **Problème identifié sur cette capture** : scène beaucoup trop sombre (objets à peine distinguables, dégradé du ciel invisible) — corrigé :
+  - Ajout d'une lumière "lampe frontale" attachée à la caméra (suit le regard du joueur, garantit la lisibilité de ce qui est regardé de près)
+  - Intensités de toutes les lumières scène nettement augmentées (clé, contre-jour, accent, ambiance)
+  - Exposition du tone mapping relevée (1.1 → 1.5)
+  - Couleurs de base des textures et du skybox éclaircies
+- ⚠️ **Retour de déploiement réel** : premier essai `wrangler deploy` par l'utilisateur → erreur Cloudflare (code 10097) : le plan gratuit exige désormais `new_sqlite_classes` plutôt que `new_classes` pour la migration Durable Objects — corrigé dans `wrangler.toml`
+- 🐛 **Bug critique corrigé (retour de test réel)** : en session `immersive-ar` sur téléphone, le tap à l'écran ne déclenche jamais l'événement DOM `click` (le navigateur prend la main sur l'entrée pendant la session XR) — le code écoutait `click` au lieu de l'événement `select` du contrôleur XR virtuel, donc l'ancrage du tiroir ne se déclenchait jamais malgré un rendu fonctionnel (cercle vert visible). Corrigé : écoute désormais `renderer.xr.getController(0)` + événement `select`
+- **Fichiers déployés par l'utilisateur** : `public/index-ar.html` et `public/index-vr.html` sur Cloudflare Pages, relais sur `https://sherlock-vr-relay.zacharybov.workers.dev` — remplacer le contenu de `index-ar.html` par le fichier corrigé et redéployer
+- ✅ **Code de salle** (remplace l'idée de QR code, plus simple à mettre en œuvre) : le téléphone (Watson) génère un code à 4 chiffres au chargement et l'affiche à l'écran ; le casque (Holmes) affiche un écran de saisie bloquant au démarrage, où on tape ce code (clavier virtuel du navigateur Quest, avant d'entrer en session VR immersive) pour rejoindre exactement la même session — plus de code de session fixe (`TEST_SESSION`) codé en dur
+- 🔍 **Audit complet du flux de synchro effectué** (comparaison automatisée événements envoyés/écoutés + IDs DOM référencés/définis + cohérence des URLs, via script Python plutôt que relecture visuelle) :
+  - ✅ Tous les types d'événements envoyés par un côté sont bien écoutés par l'autre, **sauf un** (voir ci-dessous)
+  - ✅ Aucun `getElementById` ne référence un id HTML inexistant
+  - ✅ La logique du Worker (Durable Object) confirmée correcte : diffusion du seed au démarrage, renvoi automatique au client qui rejoint après coup, retransmission générique des autres événements
+  - 🐛 **Bug trouvé et corrigé** : `clue_detail_ar` (déclenché par la loupe AR) était envoyé mais jamais écouté côté VR — Holmes ne voyait jamais le détail trouvé au zoom par Watson. Corrigé.
+  - 🐛 **Bug critique trouvé et corrigé** : le fichier AR livré contenait encore `ws://localhost:8080` comme adresse de relais (jamais mis à jour vers l'URL réelle du Worker) — aurait cassé silencieusement toute synchro si copié tel quel par-dessus le fichier déployé. Les deux fichiers pointent désormais vers `wss://sherlock-vr-relay.zacharybov.workers.dev`
+- **Verdict de l'audit** : sur le papier, le flux de synchronisation (code de salle → connexion → seed partagé → indices → accusation) est cohérent de bout en bout entre les fichiers actuels, sans dépendance à Unity ou à autre chose qu'un navigateur. **Cela reste une vérification statique du code, pas un test réel** — seul un test sur les deux appareils confirme que ça fonctionne en pratique
+- ✅ **22/12/2026** : détails 3D et réglages `RENDU` côté VR ; zones AR 2, 3 et 4 ajoutées ; loupe remplacée par l'approche physique (le zoom à deux doigts ne fonctionnait pas en AR) ; `dom-overlay` activé. Non testé sur appareil.
+- 🐛 **Corrigé** : messages, pastilles et accusation étaient en HTML, donc invisibles en VR immersive ; ils sont maintenant affichés dans la scène (accusation à la gâchette). Non testé sur casque.
+- ✅ Décor VR : bureau victorien (murs, bibliothèque, cheminée animée, fenêtre sous la pluie, son d'ambiance). Fluidité à vérifier sur casque.
+- 🐛 **Corrigé** : indice 3 impossible (fragment placé hors du tas de cendres) ; indice 4 exigeait de coucher la botte et la faisait sauter si elle était tenue. Non testé sur casque.
 - **Reste à faire** :
   - Étendre le prototype AR WebXR aux zones 2, 3 et 4 (actuellement seule la zone 1 a une page AR avec ancrage réel — les indices 2/3/4 n'ont qu'un pendant VR)
   - Porter l'écran d'accusation (AccusationUI, existant en C#) en JS pour le client VR WebXR
-  - Mettre en place l'hébergement HTTPS (ngrok ou équivalent) pour tester entre les deux appareils physiques
+  - Mettre en place l'hébergement HTTPS pour tester entre les deux appareils physiques : Worker Cloudflare écrit et validé syntaxiquement, **reste à déployer réellement** (`wrangler deploy`) et à héberger les deux pages HTML sur Cloudflare Pages, puis brancher `RELAY_URL`
   - Contenu 3D réel (le code actuel utilise des primitives comme placeholders)
   - Tests sur matériel réel (Quest 3 + téléphone Android) — étape la plus importante, à faire par l'utilisateur, impossible depuis cet environnement
 
 ---
-*Dernière mise à jour : 6 améliorations livrées (loupe AR, difficulté, indicateur, son, animations, skybox) — validées par node --check avant livraison — reste : accusation en JS, zones 2/3/4 côté AR, hébergement HTTPS, tests matériel*
+*Dernière mise à jour : audit complet du flux de synchro effectué (2 bugs trouvés et corrigés : clue_detail_ar jamais écouté, URL de relais localhost oubliée) — cohérence confirmée sur le papier, reste le test réel*

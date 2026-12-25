@@ -464,7 +464,7 @@ function species(id,rnd,bag){const R=(a,b)=>a+(b-a)*rnd();
   if(DETAIL[id])DETAIL[id]({bag,R,PHI,TAU,rnd,leafAt,petalAt,stem,curveOf,axis,sheet,palmate,put,lathe,rgb,mix3,noise3,clamp,at,berry,dome,petiole,tuft,pinnate,pOv,pOvate,pCord,pLanc,pLin,pPet,pKid});
 }
 
-export async function createHerbs(night,sssNode,own,tick){
+export async function createHerbs(night,sssNode,own,tick,{skip=new Set()}={}){   // skip : identifiants construits ailleurs (treegen-bridge.js)
   const nf=night.mul(.85).add(.15),wind=()=>{const hy=positionLocal.y.clamp(0,2);return positionLocal.add(vec3(sin(time.mul(1.3).add(positionLocal.x.mul(4)).add(positionLocal.z.mul(3))),0,cos(time.mul(1.1).add(positionLocal.z.mul(4)))).mul(hy.mul(hy).mul(.012)))};
   const sss=(thick,scale,em)=>{const m=new THREE.MeshSSSNodeMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.5});m.thicknessColorNode=vertexColor().mul(thick);m.thicknessAttenuationNode=sssNode.mul(.7);m.thicknessDistortionNode=float(.28);m.thicknessPowerNode=float(3);m.thicknessScaleNode=float(scale);m.thicknessAmbientNode=float(.06);m.emissiveNode=em;m.positionNode=wind();m.specularIntensity=.25;return m};
   const leafM=sss(1.6,1.2,vertexColor().mul(positionLocal.y.mul(.5).clamp(0,1).mul(.22).add(.05)).mul(nf)),petalM=sss(1.7,1.6,vertexColor().mul(.7).mul(nf)),stemM=new THREE.MeshStandardNodeMaterial({vertexColors:true,roughness:.7});stemM.positionNode=wind();
@@ -472,5 +472,5 @@ export async function createHerbs(night,sssNode,own,tick){
   const make=(id,seed)=>{const bag={leaf:[],stem:[],petal:[]};species(id,mulberry32(seed),bag);const g=new THREE.Group();
     for(const [k,m] of [['leaf',leafM],['stem',stemM],['petal',petalM]])if(bag[k].length)g.add(new THREE.Mesh(mergeGeometries(bag[k]),m));return g};
   const ids=['achillee','napel','lycoctonum','actee','thym','romarin','florence','dalmatie','pelargonium','viperine','rhubarbe','scille','aloes','marrube','rhodiole','sanguinaire','hydraste','piment','crotalaire','astragale','gelsemium','kalmia','noisetier','manioc','mimosa','hordeum','arabette','paturin','mercuriale','heliotrope','tribule','lycopode','lichen','schisandra','vanille','digitale','lavande','coquelicot','bleuet','tournesol','angelique','fenouil','prele','fougere','bourrache','echinacee','molene','pissenlit','chardon','roseau','saule','nenuphar','massette','camomille','menthe','sauge','ortie','plantain','millepertuis','souci','belladone','consoude','valeriane',...PJ_IDS],out={};
-  for(let i=0;i<ids.length;i++){const id=ids[i];out[id]=PJM[id]&&!DETAIL[id]?[make(id,100+id.length*13)]:[make(id,100+id.length*13),make(id,900+id.length*29)];if(tick)await tick(id,i+1,ids.length)}
+  for(let i=0;i<ids.length;i++){const id=ids[i];if(!skip.has(id))out[id]=PJM[id]&&!DETAIL[id]?[make(id,100+id.length*13)]:[make(id,100+id.length*13),make(id,900+id.length*29)];if(tick)await tick(id,i+1,ids.length)}
   return out}

@@ -82,6 +82,10 @@ RULES = [
  (r'^artemisia dracunculus', 'compo', dict(s='tassel', h=.9, lt='li', ls=.08, lc=('#2f6a30', '#58a048'), fc=('#c8c070', '#e0dca0'))),
  (r'^petasites', 'compo', dict(s='petasites', h=.8, fc=('#d8a0b0', '#f0d0d8'))),
  (r'^chrysanthemum', 'compo', dict(s='daisy', h=.7, lt='pin', fc=('#e8a0c0', '#fff0f4'))),
+ (r'^fagus', 'arbre', dict(h=3.2, lt='ov', ls=.075, lc=('#2a5a2e', '#4a8040'), fs='none')),
+ (r'^acer saccharum', 'arbre', dict(h=3.2, lt='lobe', ls=.11, lc=('#3f7a3a', '#6aa050'), fs='none')),
+ (r'^cinnamomum', 'arbre', dict(h=3.0, lt='ov', ls=.1, lc=('#1f5a30', '#3f8a44'), fs='none')),
+ (r'^sapindus', 'arbre', dict(h=3.0, lt='pin', ls=.2, lc=('#3f7a3a', '#6aa050'), fs='none')),
  (r'^ilex', 'arbuste', dict(h=2.0, leaf='holly', fc=('#f0f0e8', '#ffffff'), berry='#c01820', fs='cluster')),
  (r'^rhododendron groenlandicum', 'arbuste', dict(h=.9, lt='la', ls=.05, fs='umbel', fc=('#f0f0e8', '#ffffff'))),
  (r'^rhododendron', 'arbuste', dict(h=2.0, lt='la', ls=.14, fs='umbel', fc=('#a868b8', '#d8a8e0'), lc=('#2a5a2e', '#4a8040'))),
@@ -164,8 +168,8 @@ def leaf_colors(p):
 
 DEF = dict(lami=dict(h=.6, ls=.06, lt='ov'), tapis=dict(h=.1), allium=dict(h=.5), bulbe=dict(h=.4), ombelle=dict(h=1.0, ls=.15, size=.08, lt='pin'),
            compo=dict(h=.7, ls=.13, lt='la'), arbuste=dict(h=1.5, ls=.07, lt='ov', fs='cluster'), vivace=dict(h=.6, ls=.1, lt='ov', s='spike'),
-           herbe=dict(h=.5), liane=dict(h=2.5, ls=.08, lt='co', s='none'))
-HLIM = dict(lami=(.2, 1.8), tapis=(.04, .3), allium=(.2, 1.3), bulbe=(.1, 1.6), ombelle=(.5, 2.6), compo=(.3, 1.4), arbuste=(.3, 2.8), vivace=(.2, 1.6), herbe=(.3, .9), liane=(1.5, 3.2))
+           herbe=dict(h=.5), liane=dict(h=2.5, ls=.08, lt='co', s='none'), arbre=dict(h=3.0))
+HLIM = dict(lami=(.2, 1.8), tapis=(.04, .3), allium=(.2, 1.3), bulbe=(.1, 1.6), ombelle=(.5, 2.6), compo=(.3, 1.4), arbuste=(.3, 2.8), vivace=(.2, 1.6), herbe=(.3, .9), liane=(1.5, 3.2), arbre=(1.6, 3.4))
 
 LOT_OF = dict(lami=2, ombelle=2, compo=2, herbe=2, bulbe=2, allium=2, vivace=3, fougere=3, coussin=3, tapis=3, arbuste=4, liane=5, arbre=6)
 LOT_NAMES = {1: 'plantes marquées garden_source', 2: 'herbes : lamiacées, ombellifères, composées, graminées, bulbes', 3: 'autres vivaces, fougères, mousses', 4: 'arbustes', 5: 'lianes', 6: 'arbres'}
@@ -230,8 +234,9 @@ def subtheme(r):
     if a == 'arbuste': return 'Arbustes à baies' if r.get('berry') else {'umbel': 'Arbustes à ombelles', 'cluster': 'Arbustes à grappes', 'bell': 'Arbustes à cloches', 'cup': 'Arbustes à grandes fleurs', 'star': 'Arbustes à petites fleurs'}.get(st, 'Arbustes divers')
     if a == 'vivace': return {'cup': 'Vivaces à fleurs en coupe', 'bells': 'Vivaces à cloches', 'raceme': 'Vivaces à grappes', 'spike': 'Vivaces à épis', 'panicle': 'Vivaces à panicules', 'bract': 'Euphorbes', 'cone': 'Gingembres & apparentées'}.get(st, 'Vivaces diverses')
     return {'compo': 'Composées', 'lami': 'Lamiacées', 'ombelle': 'Ombellifères', 'herbe': 'Graminées & joncs', 'bulbe': 'Bulbes', 'allium': 'Aulx'}.get(a, 'Divers')
-CAP = {'Thyms & couvre-sol': 14, 'Toxiques majeures': 8, 'Arbustes & baies': 12}
-CAP_ARCH = dict(arbuste=10, arbre=8, liane=10)
+CAP = {'Thyms & couvre-sol': 14, 'Toxiques majeures': 8, 'Arbustes & baies': 8}   # moins de plantes par carré : jardin plus aéré
+CAP_ARCH = dict(arbuste=8, arbre=7, liane=9)
+BIG = ('arbre', 'arbuste', 'liane')   # carrés d'arbres, d'arbustes et de lianes : plus larges
 MERGE_LABEL = {2: 'Herbes diverses', 3: 'Vivaces diverses', 4: 'Arbustes divers', 5: 'Lianes', 6: 'Arbres divers'}
 beds = []
 for lot in sorted(LOTS_WANTED):
@@ -253,18 +258,19 @@ for lot in sorted(LOTS_WANTED):
     for k in order + [k for k in groups if k not in order]:
         lst = groups.get(k, [])
         if not lst: continue
-        cap = CAP.get(k, CAP_ARCH.get(lst[0]['a'], 14) if lot > 1 else 13)
+        cap = CAP.get(k, CAP_ARCH.get(lst[0]['a'], 12) if lot > 1 else 12)
         n = -(-len(lst) // cap)
         for i in range(n):
             part = sorted(lst[i::n], key=lambda r: -r['h'])
-            beds.append(dict(label=k + (f' ({i+1}/{n})' if n > 1 else ''), items=[r['id'] for r in part], lot=lot))
-INNER, OUTER = [-21.75, -7.25, 7.25, 21.75], [-50.75, -36.25, 36.25, 50.75]
+            beds.append(dict(label=k + (f' ({i+1}/{n})' if n > 1 else ''), items=[r['id'] for r in part], lot=lot, big=sum(r['a'] in BIG for r in part) * 2 >= len(part)))
+# grille aérée : colonnes tous les 21 m (carrés de 15 ou 19 m), rangées tous les 12 m (carrés de 8 m), blocs de 3 rangées
+INNER, OUTER = [-31.5, -10.5, 10.5, 31.5], [-73.5, -52.5, 52.5, 73.5]
 def slot(i):
-    blk, j = divmod(i, 12); return (INNER if blk % 2 == 0 else OUTER)[j % 4], 30 + 27 * (blk // 2) + 9 * (j // 4)
+    blk, j = divmod(i, 12); return (INNER if blk % 2 == 0 else OUTER)[j % 4], 33 + 40 * (blk // 2) + 12 * (j // 4)
 lines = []
 for i, b in enumerate(beds):
     cx, cz = slot(i); b['cx'], b['cz'] = cx, cz
-    lines.append("  {cx:%s,cz:%d,label:%s,items:[%s]}," % (cx, cz, json.dumps(b['label'], ensure_ascii=False), ','.join("['%s',1]" % x for x in b['items'])))
+    lines.append("  {cx:%s,cz:%d,w:%d,d:8,label:%s,items:[%s]}," % (cx, cz, 19 if b['big'] else 15, json.dumps(b['label'], ensure_ascii=False), ','.join("['%s',1]" % x for x in b['items'])))
 lp = os.path.join(ROOT, 'layout.js'); L = open(lp, encoding='utf-8').read()
 block = "  // >>> carrés de Plantes.json (généré par scripts/build_plantes_json.py)\n" + "\n".join(lines) + "\n  // <<<\n"
 if '// >>> carrés de Plantes.json' in L:

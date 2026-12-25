@@ -89,6 +89,12 @@ export const TIPS = [
         when: (city)=>(city.tick ?? 0) >= 50
     },
     {
+        id: 'secteurs',
+        title: 'Garder de la place pour les chevaliers',
+        text: 'Le donjon, la salle de la Table, la taverne et plusieurs autres bâtiments ne se posent que dans le secteur de leur chevalier (calque « Secteurs » du bouton en bas à droite). Réservez-leur de la place avant de remplir la cité de chaumières ; sinon, démolissez une maison pour libérer le terrain.',
+        when: (city, story)=>story.era >= 2 && (city.tick ?? 0) >= 90
+    },
+    {
         id: 'chapitres',
         title: 'Les chapitres',
         text: 'Chaque chapitre a ses objectifs, affichés en haut à gauche, et un temps de maturation : bâtir vite ne fait pas avancer l’histoire plus vite. Profitez-en pour fortifier et embellir la cité.',

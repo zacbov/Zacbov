@@ -59,7 +59,7 @@ function placeLeafClearOfStems(leaf){
 export async function createForest(materials) {
   await mossLODReady;
   const group=new THREE.Group();group.name='Forest floor';
-  const geo=new THREE.PlaneGeometry(GROUND.w,GROUND.d,Math.round(GROUND.w*4),Math.round(GROUND.d*4));geo.rotateX(-Math.PI/2);geo.translate(GROUND.cx,0,GROUND.cz);   // le sol englobe tous les carrés (layout.js)
+  const geo=new THREE.PlaneGeometry(GROUND.w,GROUND.d,Math.round(GROUND.w*3),Math.round(GROUND.d*3));geo.rotateX(-Math.PI/2);geo.translate(GROUND.cx,0,GROUND.cz);   // le sol englobe tous les carrés (layout.js)
   const p=geo.attributes.position;
   for(let i=0;i<p.count;i++)p.setY(i,groundHeight(p.getX(i),p.getZ(i)));
   geo.computeVertexNormals();const floor=new THREE.Mesh(geo,materials.ground);group.add(floor);

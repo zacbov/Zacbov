@@ -14,8 +14,10 @@ const GAUGES = [
 ];
 const clamp = (value, min, max)=>Math.max(min, Math.min(max, value));
 export const ENDINGS = [
+    'sarras',
     'avalon',
     'apaise',
+    'usurpation',
     'salesbieres'
 ];
 export const CHAPTERS = [
@@ -127,10 +129,22 @@ export function advanceChapter(story, city) {
     } : story;
 }
 export function endingFor(story) {
-    if (story.flags.includes('graal-trouve') && story.flags.includes('verite-dite') && story.gauges.piete >= 60) return 'avalon';
+    const found = story.flags.includes('graal-trouve'), truth = story.flags.includes('verite-dite');
+    if (found && truth && story.gauges.piete >= 80 && story.gauges.concorde >= 55) return 'sarras';
+    if (found && truth && story.gauges.piete >= 60) return 'avalon';
     if (story.gauges.concorde >= 65 && !story.flags.includes('rumeur-etouffee')) return 'apaise';
+    if (story.gauges.honneur < 35 && story.gauges.concorde < 35) return 'usurpation';
     return 'salesbieres';
 }
+export const LEGACY_KEY = 'camelot.legacy.v1';
+export const LEGACY_ORDER = [
+    'graal',
+    'excalibur',
+    'fourreau',
+    'lance',
+    'harpe'
+];
+export const legacyRelic = (relics)=>LEGACY_ORDER.find((id)=>relics.includes(id)) ?? null;
 export const initialStory = ()=>({
         era: 1,
         gauges: {

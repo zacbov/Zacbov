@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#060f0c">
+<title>PHARMA-FOOT · Manette</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* ===================================================================
+   MANETTE — réglages d'ergonomie en haut, tout est ajustable ici.
+   =================================================================== */
+:root{
+  --nuit:#060f0c; --nuit-2:#0c1a14;
+  --vert:#49e08a; --ambre:#ffc24a; --rouge:#ff5a5a; --craie:#eefcf3;
+  --titre:'Instrument Serif', Georgia, serif;
+  --mono:'JetBrains Mono', ui-monospace, Menlo, monospace;
+
+  /* Ergonomie tactile : agrandir si les doigts dépassent, réduire sur petit écran */
+  --stick:150px;         /* diamètre de la base du stick (120 à 180) */
+  --knob:70px;           /* diamètre du pouce (55 à 85) */
+  --tir:136px;           /* diamètre du bouton TIR (110 à 160) */
+  --secondaire:90px;     /* diamètre de PASSE et TACLE (75 à 105) */
+  --marge:26px;          /* distance aux bords, hors encoches */
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--nuit);color:var(--craie);
+  font-family:var(--mono);user-select:none;touch-action:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+.screen{position:fixed;inset:0;display:none;flex-direction:column;padding:18px;overflow-y:auto}
+.screen.on{display:flex}
+h1{font-family:var(--titre);font-size:34px;font-weight:400;letter-spacing:1px;text-align:center;
+  background:linear-gradient(180deg,var(--craie),var(--vert));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;opacity:.4;font-size:9px;letter-spacing:4px;margin-bottom:16px}
+.lbl{font-size:9px;letter-spacing:3px;opacity:.45;margin:14px 0 7px}
+input{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.05);color:var(--craie);font-size:16px;font-family:var(--mono)}
+#code{text-align:center;letter-spacing:11px;font-size:27px;font-weight:700;text-transform:uppercase}
+#code.bad{border-color:var(--rouge);animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.row{display:flex;gap:7px;flex-wrap:wrap}
+.sw{width:38px;height:38px;border-radius:11px;border:2px solid transparent}
+.sw.sel{border-color:var(--vert);transform:scale(1.08)}
+.opt{padding:9px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.04);font-size:12px}
+.opt.sel{background:var(--vert);color:#04180d;font-weight:700;border-color:var(--vert)}
+.btn{width:100%;padding:15px;border:0;border-radius:13px;background:linear-gradient(180deg,var(--vert),#17a35f);
+  color:#03170c;font-family:var(--titre);font-size:19px;letter-spacing:2px;margin-top:16px}
+.btn.ghost{background:rgba(255,255,255,.07);color:var(--craie);font-family:var(--mono);font-size:13px;letter-spacing:1px}
+.flex{display:flex;gap:16px;align-items:center;justify-content:center}
+#shirt{border-radius:14px;background:rgba(255,255,255,.04)}
+#cam,#shot{width:118px;height:118px;border-radius:50%;object-fit:cover;background:#000}
+#cam{transform:scaleX(-1)}
+#shot{display:none}
+.small{font-size:10px;opacity:.4;line-height:1.6;margin-top:10px;text-align:center}
+#teamBadge{margin:14px auto 0;padding:11px 20px;border-radius:12px;font-weight:700;
+  letter-spacing:4px;font-size:14px;text-align:center;background:#2f6bff}
+#swapTeam{display:none}
+
+/* ------------------------------------------------- manette */
+#pad{position:fixed;inset:0;display:none}
+#pad.on{display:block}
+#stickZone{position:absolute;left:0;top:0;width:52%;height:100%}
+#stickBase,#stickKnob{position:absolute;left:0;top:0;pointer-events:none;border-radius:50%}
+#stickBase{width:var(--stick);height:var(--stick);border:2px solid rgba(255,255,255,.14);
+  background:radial-gradient(circle at 50% 45%, rgba(73,224,138,.08), rgba(255,255,255,.02))}
+#stickKnob{width:var(--knob);height:var(--knob);
+  background:radial-gradient(circle at 40% 35%, #7bf0ad, #27a86a);
+  box-shadow:0 6px 22px rgba(0,0,0,.5)}
+.abtn{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-weight:700;letter-spacing:1px;color:#0a1810;box-shadow:0 8px 24px rgba(0,0,0,.5);
+  transition:transform .07s, filter .07s}
+#bShoot{width:var(--tir);height:var(--tir);right:var(--marge);bottom:42px;font-size:18px;
+  background:radial-gradient(circle at 38% 32%, #ffe08a, #f0932b)}
+#bPass{width:var(--secondaire);height:var(--secondaire);right:calc(var(--marge) + var(--tir) + 14px);bottom:124px;
+  font-size:13px;background:radial-gradient(circle at 38% 32%, #9fe9ff, #2f9bd6)}
+#bTackle{width:var(--secondaire);height:var(--secondaire);right:calc(var(--marge) + var(--tir) + 14px);bottom:24px;
+  font-size:13px;background:radial-gradient(circle at 38% 32%, #ffa8a8, #d63447)}
+.abtn.down{transform:scale(.93);filter:brightness(1.2)}
+#chargeBar{position:absolute;right:var(--marge);bottom:calc(42px + var(--tir) + 12px);
+  width:var(--tir);height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
+#chargeFill{height:100%;width:100%;transform:scaleX(0);transform-origin:left;
+  background:linear-gradient(90deg,var(--vert),var(--ambre),var(--rouge))}
+#topBar{position:absolute;top:0;left:0;right:0;padding:10px 18px;display:flex;
+  justify-content:space-between;font-size:11px;opacity:.6;letter-spacing:1px}
+#padTeam{display:inline-block;width:10px;height:10px;border-radius:3px;background:#2f6bff;margin-right:6px}
+#rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:var(--nuit);
+  z-index:50;font-size:15px;letter-spacing:3px;text-align:center;padding:30px}
+@media (orientation:portrait){#pad.on ~ #rotate{display:flex}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="screen on" id="s1">
+  <h1>PHARMA-FOOT</h1><div class="sub">MANETTE</div>
+  <div class="lbl">CODE AFFICHÉ SUR L'ÉCRAN</div>
+  <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD">
+  <div class="lbl">PSEUDO</div>
+  <input id="pseudo" maxlength="12" placeholder="Joueur">
+  <div class="lbl">NUMÉRO</div>
+  <input id="num" type="number" min="1" max="99" value="9">
+  <button class="btn" id="next1">SUIVANT</button>
+  <div class="small">Scanne le QR code affiché : le code se remplit tout seul.</div>
+</div>
+
+<div class="screen" id="s2">
+  <h1>TON JOUEUR</h1><div class="sub">PERSONNALISATION</div>
+  <div class="flex">
+    <canvas id="shirt" width="120" height="150"></canvas>
+    <div style="text-align:center">
+      <video id="cam" autoplay playsinline muted></video>
+      <img id="shot" alt="">
+      <div style="display:flex;gap:6px;margin-top:8px">
+        <button class="btn ghost" id="snap" style="margin:0;padding:9px 12px">PHOTO</button>
+        <button class="btn ghost" id="retake" style="margin:0;padding:9px 12px;display:none">REPRENDRE</button>
+      </div>
+      <input type="file" id="filePick" accept="image/*" capture="user" style="display:none">
+    </div>
+  </div>
+  <div class="lbl">MOTIF</div><div class="row" id="patRow"></div>
+  <div class="lbl">COULEUR SECONDAIRE</div><div class="row" id="accRow"></div>
+  <div class="lbl">SHORT</div><div class="row" id="shoRow"></div>
+  <div class="lbl">PEAU</div><div class="row" id="skinRow"></div>
+  <div class="lbl">CHEVEUX</div><div class="row" id="hairRow"></div>
+  <div class="lbl">CHAUSSURES</div><div class="row" id="shoeRow"></div>
+  <button class="btn" id="ready">PRÊT</button>
+  <button class="btn ghost" id="back2">RETOUR</button>
+  <div class="small" id="st2">…</div>
+</div>
+
+<div class="screen" id="s3">
+  <h1 id="waitTitle">EN ATTENTE</h1>
+  <div class="sub" id="waitSub">LE COUP D'ENVOI VA ÊTRE DONNÉ</div>
+  <div id="teamBadge">ÉQUIPE A</div>
+  <button class="btn ghost" id="swapTeam">CHANGER D'ÉQUIPE</button>
+  <button class="btn" id="startBtn">LANCER LE MATCH</button>
+  <button class="btn ghost" id="edit3">MODIFIER MON JOUEUR</button>
+  <div class="small" id="st3">…</div>
+</div>
+
+<div id="pad">
+  <div id="topBar"><span><span id="padTeam"></span><span id="padName">—</span></span><span id="padStat">connecté</span></div>
+  <div id="stickZone"></div>
+  <div id="stickBase"></div>
+  <div id="stickKnob"></div>
+  <div id="chargeBar"><div id="chargeFill"></div></div>
+  <div class="abtn" id="bShoot">TIR</div>
+  <div class="abtn" id="bPass">PASSE</div>
+  <div class="abtn" id="bTackle">TACLE</div>
+</div>
+<div id="rotate">Tourne ton téléphone<br>en mode paysage</div>
+
+<script>/*BUNDLE*/</script>
+</body>
+</html>

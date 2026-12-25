@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#14100e">
+<title>L’Herbe rouge</title>
+<!-- Options d'adresse : ?q=low|medium|high|ultra · ?ao=0 · ?bloom=0 · ?brume=0 · ?fxaa=0 · ?msaa=0 · ?dyn=0 (résolution fixe) · ?perf=1 (mesures) · ?graine=1234 -->
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Champ de bataille"></canvas>
+<div id="ath" class="cache">
+  <div id="machines"></div>
+  <div id="conquete"><div class="t"><span>L’herbe rouge couvre</span><b id="pct">0 %</b><span id="but">objectif 48 %</span></div><div class="barre g" id="j-couv"><i></i></div><div id="paliers"></div></div>
+  <div id="coin"><button id="b-son" aria-label="Couper ou remettre le son"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="ondes" d="M16 9c1.5 1.700 1.500 4.300 0 6M18.500 6.500c3 3 3 8 0 11"/></svg></button><button id="b-pause" aria-label="Pause et réglages"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div id="consigne"></div><div id="messages" aria-live="polite"></div>
+  <div class="repere" id="r-cyl" hidden><div><svg viewBox="0 0 24 24"><path d="M12 3l8 16-8-4-8 4z"/></svg><span>cylindre</span></div></div>
+  <div id="etat"><div class="l grand"><span>Coque</span><div class="barre" id="j-coque"><i></i></div><span id="v-coque"></span></div><div class="l"><span>Pattes</span><div id="pattes"><i></i><i></i><i></i></div><span></span></div><div class="l"><span>Sang</span><div class="barre" id="j-sang" style="--c:#b3241c"><i></i></div><span id="v-sang"></span></div><div class="l"><span>Chaleur</span><div class="barre" id="j-chaleur" style="--c:var(--ambre)"><i></i></div><span></span></div><div class="l"><span>Bactéries</span><div class="barre" id="j-mal" style="--c:#a9d34a"><i></i></div><span id="v-mal"></span></div><div class="l"><span>Soute</span><div id="soute"></div><span></span></div></div>
+  <div id="pouvoirs"></div>
+  <div id="carte-c"><p><span id="lieu">bocage</span><span id="menace"></span></p><canvas id="carte" width="260" height="260"></canvas></div>
+  <div id="joystick"><div id="pouce"></div></div><button id="b-rayon">Rayon</button><div id="perf" hidden></div>
+</div>
+<div id="bandes"><p></p></div>
+<div id="accueil" class="voile" hidden><div class="centre"><h1>L’herbe <span>rouge</span></h1>
+  <p>Surrey, été 1898. Le cylindre s’est ouvert dans la lande. Vous marchez sur trois pattes, plus haut que les clochers. Cueillez les vivants, nourrissez l’herbe, noyez la vallée, avant que les canons ou les bactéries n’aient raison de vous.</p>
+  <div class="choix" id="diff"></div><p class="note" id="diff-note"></p><button class="gros" id="b-commencer">Se dresser</button><button class="lien" id="b-commandes">Commandes et réglages</button></div></div>
+<div id="mutation" class="voile" hidden><div class="centre"><h2>L’organisme mute</h2><p style="font-size:18px;margin:0">Un palier est franchi. Choisissez ce que la machine devient.</p><div id="cartes"></div></div></div>
+<div id="pause" class="voile" hidden><div class="centre"><h2 id="p-titre">La vallée retient son souffle</h2><div class="reg">
+  <label for="r-q">Image</label><select id="r-q"><option value="auto">Automatique</option><option value="low">Bas</option><option value="medium">Moyen</option><option value="high">Élevé</option><option value="ultra">Ultra</option></select>
+  <label for="r-e">Effets sonores</label><input id="r-e" type="range" min="0" max="1" step=".05"><label for="r-m">Musique</label><input id="r-m" type="range" min="0" max="1" step=".05"><label for="r-t">Secousses de caméra</label><input id="r-t" type="range" min="0" max="1" step=".05"></div>
+  <ul class="touches"><li><b>clic</b>marcher jusqu’au point</li><li><b>ZQSD</b>piloter</li><li><b>clic droit</b><b>espace</b>rayon ardent</li><li><b>E</b>cracher des spores</li><li><b>F</b>fumée noire</li><li><b>C</b>cuve de traitement</li><li><b>G</b>envoyer une araignée</li><li><b>N</b>dresser une machine</li><li><b>Tab</b>changer de machine</li><li><b>H</b>ordre des autres machines</li><li><b>← →</b><b>molette</b>tourner, s’approcher</li><li><b>K</b>qualité, <b>P</b>pause</li><li>manette : stick, gâchette droite, A B X Y</li></ul>
+  <button class="gros" id="b-reprendre">Reprendre</button><button class="lien" id="b-abandon">Nouvelle partie</button></div></div>
+<div id="fin" class="voile" hidden><div class="centre"><h2></h2><p></p><dl></dl><button class="gros" id="b-rejouer">Un autre cylindre</button></div></div>
+<div id="charge" class="voile"><div class="centre"><h1>L’herbe <span>rouge</span></h1><p id="c-txt">La vallée se met en place</p><div class="barre"><i id="c-barre"></i></div></div></div>
+<div id="erreur" hidden></div>
+<script>/*CODE*/</script>
+</body>
+</html>

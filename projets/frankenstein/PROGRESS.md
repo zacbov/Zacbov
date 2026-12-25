@@ -1648,3 +1648,28 @@ le relais, ordre des événements tactiles (le body a `touch-action:none`,
 le panneau le surcharge pour ses boutons).
 ### Déploiement
 Redéployer `index.html` ET `controller.html` ensemble (nouveaux messages).
+
+## ÉTAPE 46 — Refonte du rendu, du son et de la manette (25/12/2026)
+Première étape vérifiée dans un vrai navigateur (Chrome + Playwright), avec captures relues.
+### Découpage
+`index.html` = page + réglages commentés. Code dans `public/js/` : `rendu.js` (image), `modeles.js` (postes,
+personnages), `monde.js` (sols, murs, eau, glace, atmosphères), `jeu.js` (règles), `musique.js`, `qr.js`.
+Three.js r128 (CDN) → r180 embarqué. Polices embarquées. Plus aucune dépendance en ligne, sauf le relais.
+### Rendu
+HDR + MSAA, occlusion ambiante (trame 4×4 + flou guidé, comme Pharma-Cook), bloom, brume au sol, ACES,
+étalonnage par chapitre, reflets d'ambiance, résolution adaptative (60 à 100 %). Décor fixe fusionné :
+labo à 4 joueurs 686 → ~205 appels de dessin ; lumières dynamiques 11 → 4 ou 5.
+### Bugs corrigés (tous reproduits avant correction)
+- Banquise : `abri` à z = 12,5 sur une carte de 10 → le joueur noyé restait bloqué hors carte.
+- Banquise : 3 radeaux de 2,5 tous les 2,33 → chenal toujours sûr. Désormais 2 radeaux, franchissable ~60 % du temps.
+- Genève : `Mode.barricades` n'était jamais incrémenté. On cloue des planches aux deux fenêtres (A, mains vides).
+- Village : une pierre sur la table de découpe n'avait aucun effet et ne se réparait jamais.
+- `retirerJoueur` visait le mauvais groupe : le personnage restait dans le décor.
+- Respiration et regard au repos : `torse` / `tete` n'étaient jamais renseignés.
+- Appui bref sur A perdu s'il tenait entre deux images de l'écran.
+- Écran rechargé : même salon, et les manettes se représentent (`padjoin` → `qui` → `join`).
+### Histoire
+Aucun texte du roman modifié. Deux retours au livre : la créature perd ses boulons (film de 1931) ; l'exemple
+de prénom « Igor » (cinéma) devient « Henry ».
+### Non vérifié
+Fluidité sur une vraie carte graphique, vrais téléphones, équilibrage à 3-4 humains.

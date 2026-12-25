@@ -10,7 +10,9 @@ message pad→host. Pour host→pad, `to: <id>` cible une manette, l'absence de 
 | t        | champs                          | usage |
 |----------|----------------------------------|-------|
 | `join`   | `nom, photo, jeton`               | connexion / reconnexion d'un joueur |
-| `in`     | `x, z, a, b`                      | état stick + boutons, ~25 Hz |
+| `in`     | `x, z, a, b`                      | état stick + boutons, envoyé quand il change (25 Hz au plus) + battement de cœur |
+| `perso`  | `role?, acc?, col?`               | apparence, au lobby |
+| `cmd`    | `c` ('pret', 'rejouer', 'suivant', 'menu') | lobby et fin de nuit |
 
 ## Host → Pad (existant, inchangé)
 
@@ -18,7 +20,9 @@ message pad→host. Pour host→pad, `to: <id>` cible une manette, l'absence de 
 |-----------|-------------------|-------|
 | `assigne` | `place, couleur`  | attribution du numéro de joueur + couleur thème |
 | `hud`     | `porte`           | libellé de ce que le joueur porte en main |
-| `action`  | `txt`             | libellé contextuel du bouton A selon la station proche |
+| `action`  | `txt, b`          | libellés contextuels des boutons A et B (`b` vide = rien à maintenir) |
+| `qui`     | —                 | l'écran a (re)démarré : la manette renvoie son `join` |
+| `perso_etat`, `perso_fin`, `fin_partie` | voir jeu.js | apparence et tableau des scores |
 | `buzz`    | `fort` (bool)      | vibration (retour haptique) |
 
 Rien à changer ici : `porte` et `txt` sont déjà des chaînes libres décidées par l'host,

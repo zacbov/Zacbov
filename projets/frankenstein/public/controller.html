@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#120d16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23120d16'/%3E%3Cpath d='M18 3 7 18h7l-2 11 13-16h-8z' fill='%23c8ff3f'/%3E%3C/svg%3E">
+<title>Frankenstein's Lab — Manette</title>
+<link rel="stylesheet" href="polices/polices.css">
+<style>
+  :root{
+    /* Couleurs de la manette. --moi est remplacée par la couleur du joueur. */
+    --nuit:#120d16; --creme:#f6eedd; --papier:#f1e4c3; --encre:#2b1b14; --violet:#b48cff; --sang:#e4503c; --gris:#b3a8b0; --moi:#c8ff3f; --surmoi:#120d16;
+    --serif:"IM Fell English",Georgia,serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
+  body{background:radial-gradient(ellipse at 50% 110%,#2f1f3a,var(--nuit) 70%);color:var(--creme);font-family:var(--mono);font-weight:500;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column}
+  [hidden]{display:none!important}
+
+  #connexion,#perso,#finPartie{position:absolute;inset:0;overflow:auto;touch-action:pan-y;background:radial-gradient(ellipse at 50% -10%,#3b2648,var(--nuit) 65%);
+    display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 22px) calc(env(safe-area-inset-right) + 24px) calc(env(safe-area-inset-bottom) + 22px) calc(env(safe-area-inset-left) + 24px)}
+  #connexion{z-index:20;gap:17px;justify-content:center}
+  #connexion h1{font:400 46px/.95 var(--serif)}
+  #connexion h1 small{display:block;font:italic 400 18px/1.2 var(--serif);color:var(--moi);margin-top:7px}
+  #connexion p{font:400 18px/1.4 var(--serif);color:var(--gris)}
+  .champ{display:flex;flex-direction:column;gap:6px}
+  .champ label{font-size:13px;color:var(--gris)}
+  input{background:var(--papier);border:0;border-bottom:4px solid var(--moi);color:var(--encre);font:700 26px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;padding:14px 16px;border-radius:4px;width:100%;user-select:text;-webkit-user-select:text}
+  input#nom{font:400 24px/1.1 var(--serif);letter-spacing:0;text-transform:none}
+  input:focus-visible,button:focus-visible{outline:3px solid var(--violet);outline-offset:2px}
+  button{font-family:var(--serif);cursor:pointer;touch-action:manipulation}
+  .principal{background:var(--moi);color:var(--nuit);border:0;border-radius:99px;font-size:24px;padding:16px;width:100%}
+  #finPartie .principal{color:var(--surmoi)}
+  .secondaire{background:transparent;border:1px solid var(--gris);color:var(--creme);font-size:18px;padding:13px 18px;border-radius:99px}
+  #lignephoto{display:flex;align-items:center;gap:14px} #lignephoto button{flex:1}
+  #apercu{width:64px;height:64px;border-radius:50%;flex:none;background:#2a1d34 center/cover;border:3px solid var(--moi);color:var(--gris);display:flex;align-items:center;justify-content:center;font:400 28px/1 var(--serif)}
+  #apercu.rempli{color:transparent}
+  #etat{font-size:13px;color:var(--violet);min-height:18px}
+
+  #bandeau{flex:none;display:flex;align-items:center;gap:10px;position:relative;padding:calc(env(safe-area-inset-top) + 9px) calc(env(safe-area-inset-right) + 14px) 9px calc(env(safe-area-inset-left) + 14px);background:rgba(10,6,14,.55);border-bottom:3px solid var(--moi)}
+  #pastille{width:34px;height:34px;border-radius:50%;background:var(--moi) center/cover;flex:none;border:2px solid var(--moi)}
+  #monNom{font:400 20px/1.1 var(--serif);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #btApparence,#btPlein{flex:none;background:transparent;border:1px solid var(--gris);color:var(--creme);font-size:15px;padding:7px 12px;border-radius:99px}
+  #porte{font:400 17px/1.1 var(--serif);color:var(--encre);background:var(--papier);padding:8px 13px;border-radius:4px;max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #porte.vide{background:transparent;color:var(--gris);font-style:italic}
+  #alerte{position:absolute;left:0;right:0;top:0;z-index:15;text-align:center;padding:calc(env(safe-area-inset-top) + 13px) 14px 13px;font:400 19px/1.2 var(--serif);background:var(--sang);color:#fff;transform:translateY(-110%);transition:transform .25s}
+  #alerte.visible{transform:none}
+
+  #zone{flex:1;position:relative}
+  #zone.monstre-eveille{animation:rode 1.1s ease-in-out infinite}
+  @keyframes rode{0%,100%{box-shadow:inset 0 0 40px 6px rgba(228,80,60,.35)}50%{box-shadow:inset 0 0 90px 22px rgba(228,80,60,.75)}}
+  /* Tout se mesure sur la plus petite dimension : même confort debout ou couché */
+  #stick{position:absolute;left:calc(env(safe-area-inset-left) + 5vw);bottom:9%;width:min(46vw,56vh,250px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.09) 0 34%,rgba(255,255,255,.03) 35% 100%);border:2px solid rgba(246,238,221,.22)}
+  #pouce{position:absolute;left:50%;top:50%;width:42%;height:42%;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff8,transparent 45%),var(--moi);transform:translate(-50%,-50%);box-shadow:0 6px 0 rgba(0,0,0,.35)}
+  .bouton{position:absolute;border-radius:50%;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;box-shadow:inset 0 -9px 0 rgba(0,0,0,.24),0 6px 18px rgba(0,0,0,.4);transition:transform .06s,opacity .15s}
+  .bouton .lettre{font:400 38px/.9 var(--serif)}
+  .bouton .role{font:400 16px/1.05 var(--serif);max-width:86%;text-align:center;overflow-wrap:anywhere}
+  #btA{right:calc(env(safe-area-inset-right) + 5vw);bottom:calc(7% + min(27vw,34vh,134px) + 14px);width:min(36vw,46vh,176px);background:var(--moi);color:var(--surmoi)}
+  #btB{right:calc(env(safe-area-inset-right) + 7vw);bottom:7%;width:min(27vw,34vh,134px);background:var(--papier);color:var(--encre)}
+  .bouton.actif{transform:translateY(5px) scale(.96);box-shadow:inset 0 -3px 0 rgba(0,0,0,.24)}
+  .bouton.inerte{opacity:.42}
+  #btB.travail{animation:appel .7s ease-in-out infinite}
+  @keyframes appel{50%{box-shadow:inset 0 -9px 0 rgba(0,0,0,.24),0 0 0 9px rgba(241,228,195,.35)}}
+  #deco{position:absolute;left:0;right:0;top:8px;text-align:center;font-size:11px;color:rgba(246,238,221,.45)}
+  #deco.alerte{color:#fff;background:var(--sang);padding:7px;top:0;font-size:13px}
+
+  #perso{z-index:18;align-items:center;gap:13px;padding-bottom:0}
+  #perso h2,#finPartie h2{font:400 32px/1 var(--serif)}
+  #persoImg{width:128px;height:162px;object-fit:contain;flex:none}
+  #perso .titre{font:400 18px/1 var(--serif);color:var(--gris);align-self:flex-start;margin-top:4px}
+  #persoRoles,#persoAcc{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px;width:100%}
+  .choix{background:rgba(246,238,221,.07);border:1px solid rgba(246,238,221,.18);color:var(--creme);font-size:17px;padding:12px 8px;border-radius:6px}
+  .choix.sel{background:var(--moi);border-color:var(--moi);color:var(--surmoi)}
+  #persoCol{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;width:100%}
+  .pastille{width:42px;height:42px;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 1px rgba(255,255,255,.28)}
+  .pastille.sel{border-color:#fff;transform:scale(1.14)} .pastille.pris{opacity:.18}
+  #barrePret{position:sticky;bottom:0;width:100%;display:flex;flex-direction:column;align-items:center;gap:7px;margin-top:auto;padding:26px 0 calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,var(--nuit) 24px)}
+  #persoPret{width:100%;font-size:24px;padding:15px;background:var(--moi);color:var(--surmoi);border:0}
+  #persoPret.actif{background:transparent;color:var(--moi);border:2px solid var(--moi)}
+  #persoPrets{font-size:12px;color:var(--gris)}
+  #persoOk{padding:8px 18px;font-size:15px}
+
+  #finPartie{z-index:19;align-items:center;justify-content:center;gap:12px;text-align:center}
+  #finScore{font:400 104px/.85 var(--serif);color:#f2b84b}
+  #finRecord{font-size:13px;color:var(--gris)} #finRecord.neuf{color:var(--moi)}
+  #finPs{font:italic 400 18px/1.4 var(--serif);color:#dcc796;max-width:420px}
+  #finMonde{font:400 20px/1.1 var(--serif);color:var(--violet)}
+  #finPartie button{width:100%;max-width:380px}
+  @media (orientation:landscape){
+    #btB{right:calc(env(safe-area-inset-right) + 5vw + min(38vw,48vh,184px));bottom:8%} #btA{bottom:24%}
+    #connexion{display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:12px 30px}
+    #connexion h1,#connexion p,#connexion .principal,#etat{grid-column:1/-1} #connexion h1{font-size:32px}
+    #persoImg{width:90px;height:114px} #finScore{font-size:64px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+
+<div id="connexion">
+  <h1>Frankenstein's Lab<small>ou le Prométhée moderne</small></h1>
+  <p>Entre le code affiché sur l'écran du laboratoire pour rejoindre l'équipe.</p>
+  <div class="champ">
+    <label for="salon">Code du laboratoire</label>
+    <input id="salon" maxlength="6" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD">
+  </div>
+  <div class="champ">
+    <label for="nom">Ton prénom d'assistant</label>
+    <input id="nom" maxlength="10" autocomplete="off" placeholder="Henry">
+  </div>
+  <div class="champ">
+    <label>Ta photo (facultatif)</label>
+    <div id="lignephoto">
+      <div id="apercu">?</div>
+      <button id="btPhoto" class="secondaire">Prendre une photo</button>
+    </div>
+    <input id="fichier" type="file" accept="image/*" capture="user" hidden>
+  </div>
+  <button class="principal" id="rejoindre">Entrer au labo</button>
+  <div id="etat"></div>
+</div>
+
+<div id="bandeau">
+  <div id="alerte"></div>
+  <div id="pastille"></div>
+  <div id="monNom">—</div>
+  <button id="btApparence" hidden>Apparence</button>
+  <button id="btPlein" hidden aria-label="Plein écran">Plein écran</button>
+  <div id="porte" class="vide">Mains vides</div>
+</div>
+
+<div id="zone">
+  <div id="stick"><div id="pouce"></div></div>
+  <div class="bouton" id="btA"><span class="lettre">A</span><span class="role">Ramasser</span></div>
+  <div class="bouton" id="btB"><span class="lettre">B</span><span class="role">Utiliser</span></div>
+  <div id="deco"></div>
+</div>
+
+<div id="finPartie" hidden>
+  <h2>Nuit terminée</h2>
+  <div id="finScore">0</div>
+  <div id="finRecord"></div>
+  <div id="finPs"></div>
+  <div id="finMonde"></div>
+  <button class="principal" id="finRejouer">Rejouer ce monde</button>
+  <button class="secondaire" id="finSuivant">Monde suivant ▸</button>
+  <button class="secondaire" id="finMenu">Retour à la sélection</button>
+</div>
+
+<div id="perso" hidden>
+  <h2>Mon apparence</h2>
+  <img id="persoImg" alt="">
+  <div class="titre">Costume du roman</div>
+  <div id="persoRoles"></div>
+  <div class="titre">Accessoire</div>
+  <div id="persoAcc"></div>
+  <div class="titre">Coloris · <span id="persoNomCol"></span></div>
+  <div id="persoCol"></div>
+  <div id="barrePret">
+    <button class="secondaire" id="persoPret">Je suis prêt</button>
+    <div id="persoPrets"></div>
+    <button class="secondaire" id="persoOk">Fermer</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ---------------- RÉGLAGES (modifiables) ----------------
+   RELAY_PAR_DEFAUT : adresse du Worker (la même que dans index.html).
+   ZONE_MORTE       : part du stick ignorée au centre. 0.08 = nerveux, 0.2 = tolérant.
+   VIBRATIONS       : true / false. */
+const RELAY_PAR_DEFAUT = 'wss://frankenstein-lab.zacharybov.workers.dev';
+const ZONE_MORTE = 0.12;
+const VIBRATIONS = true;
+const vibrer = (m) => { if (VIBRATIONS && navigator.vibrate) navigator.vibrate(m); };
+const params = new URLSearchParams(location.search);
+const RELAY = params.get('relay') || RELAY_PAR_DEFAUT;
+
+const el = (id) => document.getElementById(id);
+const $connexion = el('connexion'), $etat = el('etat'), $deco = el('deco');
+const $porte = el('porte'), $monNom = el('monNom'), $pastille = el('pastille');
+const $stick = el('stick'), $pouce = el('pouce'), $btA = el('btA'), $btB = el('btB');
+const $roleA = $btA.querySelector('.role'), $roleB = $btB.querySelector('.role');
+const $zone = el('zone'), $alerte = el('alerte');
+
+/* Jeton de session : c'est lui qui permet de récupérer son personnage
+   après une coupure réseau, au lieu de revenir comme un nouvel assistant. */
+let jeton = null;
+try {
+  jeton = localStorage.getItem('fl_jeton');
+  if (!jeton) {
+    jeton = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+    localStorage.setItem('fl_jeton', jeton);
+  }
+} catch (e) {
+  jeton = 'j' + Math.random().toString(36).slice(2, 12);
+}
+
+let ws = null, salon = '', pseudo = '', photo = null;
+let ax = 0, az = 0, boutonA = false, boutonB = false;
+let dernierEnvoi = 0;
+let minuteurAlerte = null, minuteurRelance = null, essais = 0, dernierEtat = '';
+
+/* ---------------- Photo de profil ---------------- */
+const $apercu = el('apercu'), $fichier = el('fichier');
+el('btPhoto').addEventListener('click', () => $fichier.click());
+
+$fichier.addEventListener('change', () => {
+  const f = $fichier.files && $fichier.files[0];
+  if (!f) return;
+  const lecteur = new FileReader();
+  lecteur.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      // Recadrage carré centré puis réduction : on n'envoie que ~5 ko
+      const T = 128;
+      const cv = document.createElement('canvas');
+      cv.width = T; cv.height = T;
+      const g = cv.getContext('2d');
+      const c = Math.min(img.width, img.height);
+      g.drawImage(img, (img.width - c) / 2, (img.height - c) / 2, c, c, 0, 0, T, T);
+      photo = cv.toDataURL('image/jpeg', 0.62);
+      $apercu.style.backgroundImage = 'url(' + photo + ')';
+      $apercu.classList.add('rempli');
+      try { localStorage.setItem('fl_photo', photo); } catch (e) {}
+    };
+    img.src = lecteur.result;
+  };
+  lecteur.readAsDataURL(f);
+});
+
+/* On réutilise la photo de la dernière session */
+try {
+  const p = localStorage.getItem('fl_photo');
+  if (p) {
+    photo = p;
+    $apercu.style.backgroundImage = 'url(' + p + ')';
+    $apercu.classList.add('rempli');
+  }
+} catch (e) {}
+
+/* Préremplissage depuis l'URL (?room=ABCD) ou la dernière session. */
+el('salon').value = (params.get('room') || localStorage.getItem('fl_salon') || '').toUpperCase();
+el('nom').value = localStorage.getItem('fl_nom') || '';
+
+el('rejoindre').addEventListener('click', () => {
+  salon = el('salon').value.trim().toUpperCase();
+  pseudo = el('nom').value.trim() || 'Assistant';
+  if (!/^[A-Z0-9]{4,6}$/.test(salon)) { $etat.textContent = 'Code invalide (4 à 6 caractères).'; return; }
+  localStorage.setItem('fl_salon', salon);
+  localStorage.setItem('fl_nom', pseudo);
+  connecter();
+});
+
+/* L'écran du téléphone ne doit pas s'éteindre en pleine partie */
+let verrou = null;
+async function garderEveille() {
+  try { if (navigator.wakeLock && !verrou) { verrou = await navigator.wakeLock.request('screen'); verrou.addEventListener('release', () => { verrou = null; }); } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') { lacherStick(); boutonA = boutonB = false; return; }
+  if (ws) garderEveille();
+  if (ws && ws.readyState > 1) { clearTimeout(minuteurRelance); essais = 0; connecter(); }   // retour sur la page : on se reconnecte tout de suite
+});
+const $plein = el('btPlein');
+if (document.documentElement.requestFullscreen) {
+  $plein.hidden = false;
+  $plein.addEventListener('click', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); });
+}
+
+function connecter() {
+  if (ws && ws.readyState < 2) return;
+  $etat.textContent = 'Connexion au laboratoire…';
+  ws = new WebSocket(RELAY + '/ws?room=' + salon + '&role=pad');
+
+  const sePresenter = () => ws.send(JSON.stringify({ t: 'join', nom: pseudo, photo: photo, jeton: jeton }));
+  ws.onopen = () => {
+    essais = 0; dernierEtat = '';
+    sePresenter(); garderEveille();
+    $connexion.style.display = 'none';
+    $monNom.textContent = pseudo;
+    if (photo) $pastille.style.backgroundImage = 'url(' + photo + ')';
+    $deco.textContent = 'Connecté · labo ' + salon;
+    $deco.classList.remove('alerte');
+    vibrer(25);
+  };
+
+  ws.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.t === 'qui') { sePresenter(); return; }       // l'écran vient de (re)démarrer
+    if (m.t === 'assigne') {
+      document.documentElement.style.setProperty('--moi', m.couleur);
+      const n = parseInt(m.couleur.slice(1), 16), lum = (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11;
+      document.documentElement.style.setProperty('--surmoi', lum < 135 ? '#fff' : '#120d16');   // texte lisible sur toutes les couleurs
+      $pastille.style.borderColor = m.couleur;
+      if (!photo) $pastille.style.background = m.couleur;
+      $monNom.textContent = pseudo + ' · A' + m.place;
+    } else if (m.t === 'hud') {
+      // Ce que le personnage tient en main, renvoyé par l'écran.
+      $porte.textContent = m.porte || 'Mains vides';
+      $porte.classList.toggle('vide', !m.porte);
+    } else if (m.t === 'action') {
+      // Libellé contextuel : sans lui, entre deux postes voisins,
+      // on ne sait pas ce que le bouton va déclencher.
+      const txt = m.txt || 'Ramasser';
+      $roleA.textContent = txt;
+      $btA.classList.toggle('inerte', !m.txt);
+      if (m.b !== undefined) {              // B s'éclaire quand il y a du travail à maintenir
+        $roleB.textContent = m.b || 'Maintenir';
+        $btB.classList.toggle('inerte', !m.b); $btB.classList.toggle('travail', !!m.b);
+      }
+    } else if (m.t === 'buzz') {
+      vibrer(m.fort ? [40, 50, 40] : 18);
+    } else if (m.t === 'alerte') {
+      // Événement ponctuel : torche, coupure de courant, etc.
+      $alerte.textContent = m.texte || 'Alerte !';
+      $alerte.classList.add('visible');
+      vibrer([30, 40, 30, 40, 60]);
+      clearTimeout(minuteurAlerte);
+      minuteurAlerte = setTimeout(() => $alerte.classList.remove('visible'), 3200);
+    } else if (m.t === 'monstre_etat') {
+      // Ambiance manette selon l'état du monstre (calme / réveillé / apaisé)
+      $zone.classList.toggle('monstre-eveille', m.phase === 'eveille');
+      if (m.phase === 'eveille') vibrer([15, 30, 15]);
+    } else if (m.t === 'fin_partie') {
+      // Tableau des scores : on peut relancer depuis la manette
+      el('finScore').textContent = m.score;
+      const $r = el('finRecord');
+      $r.textContent = m.neuf ? 'Nouveau record !' : (m.record ? 'Record : ' + m.record : '');
+      $r.classList.toggle('neuf', !!m.neuf);
+      el('finMonde').textContent = m.monde || '';
+      el('finPs').textContent = m.ps || '';
+      $perso.hidden = true;
+      $fin.hidden = false;
+      vibrer([30, 40, 30]);
+    } else if (m.t === 'perso_etat') {
+      $fin.hidden = true;
+      // Au lobby : l'écran envoie l'apparence actuelle et ce qui est choisissable
+      persoEtat = m;
+      if (m.apercu) el('persoImg').src = m.apercu;
+      $btApp.hidden = false;
+      dessinerPerso();
+      // Première arrivée au lobby : on ouvre le panneau pour que l'on voie « Prêt »
+      if (!persoOuvertAuto) { persoOuvertAuto = true; $perso.hidden = false; }
+    } else if (m.t === 'perso_fin') {
+      // La partie commence : plus de changement possible
+      persoEtat = null;
+      $btApp.hidden = true;
+      $perso.hidden = true;
+      $fin.hidden = true;
+      persoOuvertAuto = false;
+    }
+  };
+
+  ws.onclose = () => {
+    $deco.textContent = 'Déconnecté — reconnexion…';
+    $deco.classList.add('alerte');
+    clearTimeout(minuteurRelance);
+    minuteurRelance = setTimeout(connecter, Math.min(6000, 700 * Math.pow(1.6, essais++)));
+  };
+  ws.onerror = () => { $etat.textContent = 'Laboratoire injoignable. Vérifie le code et le réseau.'; };
+}
+
+/* ---------------- Stick directionnel ---------------- */
+let stickTouche = null, centreX = 0, centreY = 0, rayon = 1;
+
+function majCentre() {
+  const r = $stick.getBoundingClientRect();
+  centreX = r.left + r.width / 2;
+  centreY = r.top + r.height / 2;
+  rayon = r.width * 0.42;
+}
+window.addEventListener('resize', majCentre);
+setTimeout(majCentre, 60);
+
+function bougerStick(x, y) {
+  let dx = x - centreX, dy = y - centreY;
+  const d = Math.hypot(dx, dy);
+  if (d > rayon) { dx = dx / d * rayon; dy = dy / d * rayon; }
+  $pouce.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+  // Zone morte de 12 % pour éviter la dérive du pouce.
+  const nx = dx / rayon, ny = dy / rayon, n = Math.hypot(nx, ny);
+  if (n < ZONE_MORTE) { ax = 0; az = 0; }
+  else { ax = nx; az = ny; }
+}
+function lacherStick() {
+  stickTouche = null; ax = 0; az = 0;
+  $pouce.style.transform = 'translate(-50%,-50%)';
+}
+
+$stick.addEventListener('touchstart', (e) => {
+  majCentre();
+  const t = e.changedTouches[0];
+  stickTouche = t.identifier;
+  bougerStick(t.clientX, t.clientY);
+  e.preventDefault();
+}, { passive: false });
+
+document.addEventListener('touchmove', (e) => {
+  if (stickTouche === null) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === stickTouche) { bougerStick(t.clientX, t.clientY); e.preventDefault(); }
+  }
+}, { passive: false });
+
+const finTouche = (e) => {
+  for (const t of e.changedTouches) if (t.identifier === stickTouche) lacherStick();
+};
+document.addEventListener('touchend', finTouche);
+document.addEventListener('touchcancel', finTouche);
+
+/* ---------------- Boutons A / B ---------------- */
+function brancherBouton($b, appui) {
+  const bas = (e) => {
+    $b.classList.add('actif'); appui(true);
+    vibrer(12);
+    e.preventDefault();
+  };
+  const haut = (e) => { $b.classList.remove('actif'); appui(false); e.preventDefault(); };
+  $b.addEventListener('touchstart', bas, { passive: false });
+  $b.addEventListener('touchend', haut, { passive: false });
+  $b.addEventListener('touchcancel', haut, { passive: false });
+  $b.addEventListener('mousedown', bas);
+  $b.addEventListener('mouseup', haut);
+  $b.addEventListener('mouseleave', (e) => { if ($b.classList.contains('actif')) haut(e); });
+}
+brancherBouton($btA, (v) => { boutonA = v; });
+brancherBouton($btB, (v) => { boutonB = v; });
+
+/* ---------------- Apparence (accessoire + coloris) ---------------- */
+const $btApp = el('btApparence'), $perso = el('perso');
+let persoEtat = null, persoOuvertAuto = false;
+function envoyerPerso(champs) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(Object.assign({ t: 'perso' }, champs)));
+}
+function dessinerPerso() {
+  const e = persoEtat;
+  if (!e) return;
+  const zoneRoles = el('persoRoles');
+  zoneRoles.innerHTML = '';
+  (e.roles || []).forEach((r) => {
+    const b = document.createElement('button');
+    b.className = 'choix' + (r.id === e.role ? ' sel' : '');
+    b.textContent = r.nom;
+    b.addEventListener('click', () => envoyerPerso({ role: r.id }));
+    zoneRoles.appendChild(b);
+  });
+  const zoneAcc = el('persoAcc');
+  zoneAcc.innerHTML = '';
+  e.accessoires.forEach((a) => {
+    const b = document.createElement('button');
+    b.className = 'choix' + (a.id === e.acc ? ' sel' : '');
+    b.textContent = a.nom;
+    b.addEventListener('click', () => envoyerPerso({ acc: a.id }));
+    zoneAcc.appendChild(b);
+  });
+  const zoneCol = el('persoCol');
+  zoneCol.innerHTML = '';
+  e.coloris.forEach((c) => {
+    const pris = e.pris.indexOf(c.id) >= 0;
+    const b = document.createElement('button');
+    b.className = 'pastille' + (c.id === e.col ? ' sel' : '') + (pris ? ' pris' : '');
+    b.style.background = c.hex;
+    b.setAttribute('aria-label', c.nom + (pris ? ' (déjà pris)' : ''));
+    if (!pris) b.addEventListener('click', () => envoyerPerso({ col: c.id }));
+    zoneCol.appendChild(b);
+  });
+  const actuel = e.coloris.find((c) => c.id === e.col);
+  el('persoNomCol').textContent = actuel ? actuel.nom : '';
+  const bp = el('persoPret');
+  bp.textContent = e.pret ? 'Prêt ✓ (annuler)' : 'Je suis prêt';
+  bp.className = 'secondaire' + (e.pret ? ' actif' : '');
+  el('persoPrets').textContent = e.total ? (e.prets + ' / ' + e.total + ' prêts') : '';
+}
+const $fin = el('finPartie');
+function commande(c) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'cmd', c: c })); }
+el('finRejouer').addEventListener('click', () => commande('rejouer'));
+el('finSuivant').addEventListener('click', () => commande('suivant'));
+el('finMenu').addEventListener('click', () => commande('menu'));
+el('persoPret').addEventListener('click', () => commande('pret'));
+$btApp.addEventListener('click', () => { $perso.hidden = false; });
+el('persoOk').addEventListener('click', () => { $perso.hidden = true; });
+
+/* Empêche le zoom / défilement parasite pendant le jeu. */
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());
+
+/* ---------------- Envoi des entrées à 25 Hz ---------------- */
+setInterval(() => {
+  if (!ws || ws.readyState !== 1) return;
+  /* On n'envoie que ce qui change (plus un battement de cœur) : beaucoup
+     moins de messages pour le relais, sans latence ajoutée. */
+  const now = performance.now();
+  const x = Math.round(ax * 50) / 50, z = Math.round(az * 50) / 50, a = boutonA ? 1 : 0, b = boutonB ? 1 : 0;
+  const etat = x + '|' + z + '|' + a + '|' + b;
+  if (etat === dernierEtat && now - dernierEnvoi < (x || z || a || b ? 250 : 1000)) return;
+  dernierEtat = etat; dernierEnvoi = now;
+  ws.send(JSON.stringify({ t: 'in', x: x, z: z, a: a, b: b }));
+}, 40);
+</script>
+</body>
+</html>

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#120d16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23120d16'/%3E%3Cpath d='M18 3 7 18h7l-2 11 13-16h-8z' fill='%23c8ff3f'/%3E%3C/svg%3E">
+<title>Frankenstein's Lab — Écran</title>
+<link rel="stylesheet" href="polices/polices.css">
+<style>
+  :root{
+    /* ---- COULEURS DE L'INTERFACE (modifiables) ----
+       --papier / --encre : parchemin des contrats et des lettres
+       --acide            : couleur « prêt / réussi »
+       --or               : score, titres secondaires
+       --sang             : urgence                                        */
+    --papier:#f1e4c3; --papier2:#dcc796; --encre:#2b1b14;
+    --acide:#c8ff3f; --or:#f2b84b; --sang:#e4503c; --violet:#b48cff;
+    --nuit:#120d16; --creme:#f6eedd; --gris:#b3a8b0; --trait:rgba(246,238,221,.16);
+    --serif:"IM Fell English",Georgia,serif; --petites:"IM Fell English SC",Georgia,serif;
+    --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:var(--nuit)}
+  body{font-family:var(--mono);font-weight:500;color:var(--creme)}
+  canvas{display:block}
+  .hud{position:fixed;pointer-events:none;z-index:5}
+  body:not(.enjeu) #barre,body:not(.enjeu) #bas,body:not(.enjeu) #combo{display:none}
+  .etiq{font-size:10px;letter-spacing:.14em;color:var(--gris);display:block;margin-bottom:2px}
+
+  /* ---------------- Bandeau haut : temps | contrats | équipe ---------------- */
+  #barre{top:0;left:0;right:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:26px;padding:14px 22px 34px;
+    background:linear-gradient(rgba(14,9,18,.86),rgba(14,9,18,.5) 62%,transparent)}
+  #mesures{display:flex;gap:22px;align-items:flex-start}
+  #chrono{font:400 50px/1 var(--serif);font-variant-numeric:lining-nums tabular-nums;color:var(--creme);display:block;min-width:104px}
+  #chrono.urgent{color:var(--sang);animation:pouls 1s ease-in-out infinite}
+  @keyframes pouls{50%{transform:scale(1.07)}}
+  #score{font-size:30px;font-weight:700;color:var(--or);font-variant-numeric:tabular-nums;line-height:1;display:inline-block;transform-origin:left center}
+  #score.saut{animation:saut .42s cubic-bezier(.2,1.6,.4,1)}
+  #score.perte{animation:perte .4s}
+  @keyframes saut{30%{transform:scale(1.4);color:var(--acide)}}
+  @keyframes perte{25%{transform:translateX(-7px);color:var(--sang)}60%{transform:translateX(5px);color:var(--sang)}}
+  #objectif{margin-top:9px;width:176px}
+  #objectif .etiq{letter-spacing:.02em;font-size:11px}
+  #objectif b{color:var(--creme);font-weight:700}
+  #barreObj{height:7px;background:rgba(246,238,221,.14);border-radius:4px;overflow:hidden;position:relative}
+  #barreObj i{display:block;height:100%;background:var(--or);transition:width .4s}
+  .cran{position:absolute;top:0;bottom:0;width:2px;background:var(--nuit)}
+  #combo{position:fixed;top:92px;left:22px;font:italic 400 28px/1 var(--serif);color:var(--acide);opacity:0;transform:translateX(-10px);transition:.25s}
+  #combo.on{opacity:1;transform:none}
+
+  #equipe{display:flex;gap:14px}
+  .jeton{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;width:58px;text-align:center;white-space:nowrap}
+  .jeton.absent{opacity:.35}
+  .avatar{width:42px;height:42px;border-radius:50%;object-fit:cover;border:3px solid;display:flex;align-items:center;justify-content:center;font:400 23px/1 var(--serif)}
+
+  /* ---------------- Contrats : des parchemins cachetés ---------------- */
+  #commandes{display:flex;gap:14px;justify-content:center;min-width:0}
+  .cmd{--c:#8b6b4a;flex:0 1 214px;min-width:0;color:var(--encre);padding:9px 13px 19px;position:relative;
+    background:radial-gradient(ellipse at 20% 0%,#fbf3dc,transparent 60%),linear-gradient(var(--papier),var(--papier2));
+    border-top:5px solid var(--c);
+    clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),94% 100%,87% calc(100% - 6px),79% 100%,71% calc(100% - 5px),62% 100%,54% calc(100% - 7px),45% 100%,37% calc(100% - 5px),28% 100%,20% calc(100% - 6px),11% 100%,5% calc(100% - 5px),0 100%)}
+  .cmd .nom{font:400 20px/1.1 var(--serif);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cmd .ligne{display:flex;align-items:center;gap:4px;margin-bottom:7px;min-height:28px}
+  .cmd .pl{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 17px/1 var(--serif);color:#1b1210;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 0 0 1.5px var(--encre)}
+  .cmd .plus{opacity:.6;font-size:13px}
+  .cmd .etapes{display:flex;align-items:center;gap:2px;margin-left:auto;opacity:.72}
+  .cmd .etapes svg{width:18px;height:18px;display:block}
+  .cmd .fl{font-size:11px;opacity:.6}
+  .cmd .ticket{display:flex;align-items:center;gap:8px;font-size:11.5px;line-height:1.25;min-height:28px;margin-bottom:7px}
+  .cmd .ticket svg{width:24px;height:24px;flex:none;color:#a3273f}
+  .cmd.nouveau{animation:arrive .7s cubic-bezier(.2,1.3,.4,1)}
+  @keyframes arrive{0%{transform:translateY(-120%) rotate(-7deg)}}
+  .cmd.chaud{animation:tremble .28s linear infinite}
+  @keyframes tremble{25%{transform:rotate(.7deg)}75%{transform:rotate(-.7deg)}}
+  .jauge{height:8px;background:rgba(43,27,20,.22);border-radius:4px;overflow:hidden}
+  .jauge i{display:block;height:100%;background:#4f8a3a;transition:width .12s linear}
+  .jauge.chaud i{background:#c23a28}
+
+  /* ---------------- Annonces, carton de chapitre, bas d'écran ---------------- */
+  #annonce{top:152px;left:50%;transform:translate(-50%,-14px);font:400 34px/1.1 var(--serif);opacity:0;transition:opacity .25s,transform .25s;text-align:center;
+    text-shadow:0 2px 0 rgba(0,0,0,.6),0 4px 26px rgba(0,0,0,.95)}
+  #annonce.visible{opacity:1;transform:translate(-50%,0)}
+  #carton{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;opacity:0;transition:opacity .5s;z-index:8;
+    background:linear-gradient(transparent 14%,rgba(12,7,15,.86) 38%,rgba(12,7,15,.86) 62%,transparent 86%)}
+  #carton.visible{opacity:1}
+  #carton .chap{font:400 24px/1 var(--petites);color:var(--acc,var(--acide))}
+  #carton .tit{font:400 clamp(44px,6.4vw,104px)/1 var(--serif);color:var(--creme)}
+  #carton .res{font:italic 400 clamp(18px,1.7vw,27px)/1.35 var(--serif);color:var(--papier2)}
+  #carton hr{width:0;border:0;height:2px;background:var(--acc,var(--acide));transition:width 1.3s cubic-bezier(.2,.8,.2,1) .15s}
+  #carton.visible hr{width:min(420px,40vw)}
+  #bas{left:0;right:0;bottom:12px;display:flex;flex-direction:column;align-items:center;gap:8px}
+  #legende{display:flex;gap:7px;align-items:center;background:rgba(14,9,18,.84);border:1px solid var(--trait);border-radius:99px;padding:8px 18px;font-size:12px;color:var(--gris);transition:opacity .6s}
+  #legende b{color:var(--creme);font-weight:700}
+  #legende.cache{opacity:0}
+  #bandeauMode{display:none;align-items:center;gap:12px;background:rgba(14,9,18,.88);border:1px solid var(--trait);border-radius:99px;padding:8px 18px;font:400 17px/1 var(--serif)}
+  .glace #bandeauMode{margin-right:46vw}          /* les deux portails de la Banquise sont à droite */
+  #bandeauMode .barre{width:190px;height:8px;background:rgba(246,238,221,.14);border-radius:4px;overflow:hidden}
+  #bandeauMode .remplissage{display:block;height:100%;width:0;border-radius:4px;transition:width .2s}
+  #reseau{position:fixed;bottom:12px;right:16px;font-size:10px;color:rgba(246,238,221,.42);z-index:6}
+  #reseau.ko{color:var(--sang)}
+  #panneErreur{position:fixed;left:16px;bottom:16px;z-index:99;max-width:520px;background:#3a0f14;border:1px solid var(--sang);border-radius:8px;padding:12px 16px;font-size:12px;line-height:1.5;display:none}
+
+  /* ---------------- Accueil ---------------- */
+  #voile{position:fixed;inset:0;z-index:10;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;text-align:center;padding:30px;
+    background:radial-gradient(ellipse at 50% 46%,rgba(18,11,24,.66),rgba(10,6,14,.93) 78%)}
+  #voile:not(.accueil){background:radial-gradient(ellipse at 50% 46%,rgba(18,11,24,.86),rgba(10,6,14,.96) 78%)}
+  #voile > *{flex-shrink:0}
+  #voile h1{font:400 clamp(40px,5vw,84px)/.95 var(--serif);color:var(--creme)}
+  #voile h1 small{display:block;font:italic 400 clamp(15px,1.35vw,21px)/1.3 var(--serif);color:var(--acide);margin-top:9px}
+  #rejoindre{display:flex;align-items:center;gap:28px}
+  #cadreQR{background:var(--papier);padding:13px;border-radius:4px;line-height:0;box-shadow:0 14px 44px rgba(0,0,0,.5)}
+  #qr{width:220px;height:220px;image-rendering:pixelated}
+  #colDroite{text-align:left}
+  #colDroite .etiq{font-size:12px;letter-spacing:0}
+  #code{font:700 58px/1 var(--mono);letter-spacing:.12em;margin-bottom:10px;color:var(--acide)}
+  #lien{font-size:12px;color:var(--gris);word-break:break-all;max-width:300px;line-height:1.55}
+  #lien b{color:var(--creme);font-weight:500}
+  #liste{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;min-height:34px}
+  #liste:empty::before{content:"Personne au labo pour l'instant. Scannez le code avec votre téléphone, ou appuyez sur T pour jouer au clavier.";font:italic 400 24px/1.4 var(--serif);color:var(--papier2);max-width:440px;align-self:center}
+  .carteJ{position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;text-align:center;width:176px;padding:0 10px 13px;border-radius:6px;font:400 24px/1.1 var(--serif);
+    background:linear-gradient(rgba(58,40,66,.86),rgba(26,17,32,.92));border:1px solid var(--trait);border-bottom:4px solid var(--cj,var(--or));transition:transform .18s}
+  .carteJ:hover{transform:translateY(-4px)}
+  .carteJ .avatar{position:absolute;left:9px;top:9px;width:32px;height:32px;font-size:18px;border-width:2px}
+  .carteJ .apercu{display:block;width:100%;max-width:156px;aspect-ratio:208/264;object-fit:contain}
+  .carteJ .perso{font:500 11px/1.35 var(--mono);color:var(--gris);margin-top:3px}
+  .pretok{margin-top:6px;font:700 12px/1 var(--mono);color:var(--nuit);background:var(--acide);border-radius:99px;padding:5px 12px}
+  .coloris{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;margin-top:9px;max-width:128px}
+  .pastille{width:19px;height:19px;border-radius:50%;border:2px solid transparent;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+  .pastille.sel{border-color:#fff;transform:scale(1.18)}
+  .pastille.pris{opacity:.2;cursor:not-allowed}
+  .roleBtn{margin-top:10px;background:transparent;border:1px solid var(--papier2);color:var(--papier);font:400 15px/1 var(--serif);padding:7px 11px;border-radius:99px;cursor:pointer}
+  .roleBtn:hover,.roleBtn:focus-visible{background:var(--papier);color:var(--encre)}
+  #lettre{color:var(--encre);text-align:left;max-width:640px;padding:20px 24px 16px;font:400 17px/1.5 var(--serif);box-shadow:0 14px 44px rgba(0,0,0,.5);
+    background:radial-gradient(ellipse at 90% 100%,rgba(150,100,40,.34),transparent 55%),radial-gradient(ellipse at 10% 0%,#fdf6e2,transparent 60%),linear-gradient(var(--papier),#e4d2a6)}
+  #lettre:empty{display:none}
+  #lettre .lt-ent{font:italic 400 15px/1.35 var(--serif);color:#7a4a2a;margin-bottom:8px}
+  #lettre .lt-sig{margin-top:8px;text-align:right;font-style:italic;font-size:19px;color:#7a2a34}
+  #niveaux{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .nivCarte{width:190px;text-align:left;cursor:pointer;padding:14px 16px;border-radius:6px;background:rgba(30,20,38,.88);border:1px solid var(--trait);border-top:4px solid var(--acc);transition:transform .16s,background .16s}
+  .nivCarte:hover{transform:translateY(-4px)}
+  .nivCarte.actif{background:var(--acc);color:#140c14}
+  .nivCarte .num{font:400 15px/1.1 var(--petites);color:var(--acc)}
+  .nivCarte .tt{font:400 22px/1.08 var(--serif);margin:4px 0 6px}
+  .nivCarte .ds{font-size:11.5px;line-height:1.4;color:var(--gris)}
+  .nivCarte.actif .num,.nivCarte.actif .ds{color:#2a1a2a}
+  #consigne{font:400 21px/1.2 var(--serif);color:var(--gris)}
+  #consigne.pret{color:var(--or)}
+
+  /* ---------------- Fin de nuit ---------------- */
+  #bilan{font:400 clamp(80px,10vw,150px)/.85 var(--serif);color:var(--or)}
+  #medaille{font:400 34px/1 var(--petites)}
+  #record{font-size:13px;color:var(--gris)} #record.neuf{color:var(--acide);font-weight:700}
+  #mention{font-size:13px;color:var(--gris)}
+  #podium{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+  .fiche{background:rgba(38,26,46,.9);border:1px solid var(--trait);border-top:4px solid;border-radius:6px;padding:14px 18px;min-width:210px;text-align:left}
+  .fiche .tete{display:flex;align-items:center;gap:11px;margin-bottom:10px;font:400 23px/1 var(--serif)}
+  .fiche .stat{font-size:12px;color:var(--gris);line-height:1.9;display:flex;justify-content:space-between;gap:16px}
+  .fiche .stat b{color:var(--creme)}
+  #ps{max-width:640px;font:italic 400 20px/1.4 var(--serif);color:var(--papier2)}
+  #voile:not(.accueil) #lettre{display:none}
+  #actionsFin{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  #actionsFin button{font:400 20px/1 var(--serif);padding:12px 24px;border-radius:99px;border:1px solid var(--or);background:transparent;color:var(--or);cursor:pointer}
+  #actionsFin button:first-child,#actionsFin button:hover,#actionsFin button:focus-visible{background:var(--or);color:var(--nuit)}
+
+  @media (min-width:1000px) and (min-aspect-ratio:4/3){
+    #voile.accueil{display:grid;text-align:left;justify-content:stretch;align-items:center;gap:14px 40px;padding:24px 46px 18px;
+      grid-template-columns:minmax(220px,300px) minmax(0,1fr) minmax(260px,390px);grid-template-rows:auto minmax(0,1fr) auto auto;
+      grid-template-areas:"titre titre titre" "qr joueurs lettre" "mondes mondes mondes" "consigne consigne consigne"}
+    #voile.accueil h1{grid-area:titre}
+    #voile.accueil #rejoindre{grid-area:qr;flex-direction:column;align-items:flex-start;gap:16px}
+    #voile.accueil #qr{width:min(220px,23vh);height:min(220px,23vh)}
+    #voile.accueil #liste{grid-area:joueurs;max-height:100%;padding:4px}
+    #voile.accueil .carteJ{flex:1 1 140px;width:auto;max-width:210px;min-width:0}
+    #voile.accueil .carteJ .apercu{max-height:24vh}
+    #voile.accueil #lettre{grid-area:lettre;transform:rotate(1.1deg)}
+    #voile.accueil #niveaux{grid-area:mondes;flex-wrap:nowrap}
+    #voile.accueil .nivCarte{flex:1 1 0;width:auto;min-width:0}
+    #voile.accueil #consigne{grid-area:consigne;text-align:center}
+  }
+  @media (max-width:1280px){
+    #equipe{gap:6px}.jeton{width:46px}.avatar{width:34px;height:34px;font-size:19px}#barre{gap:14px;padding:10px 14px 28px}
+    .cmd{padding:7px 9px 17px}.cmd .nom{font-size:17px}.cmd .etapes{display:none}#chrono{font-size:40px;min-width:84px}#objectif{width:140px}
+    #voile.accueil #lettre{font-size:14.5px;padding:14px 18px}
+  }
+  @media (prefers-reduced-motion:reduce){*,*::before{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<div id="barre" class="hud">
+  <div id="mesures">
+    <div><span class="etiq">Avant l'aube</span><span id="chrono">4:00</span></div>
+    <div><span class="etiq">Score</span><span id="score">0</span>
+      <div id="objectif"><span class="etiq">Vers <b id="prochainObj">Apprenti 420</b></span><div id="barreObj"><i style="width:0%"></i></div></div>
+    </div>
+  </div>
+  <div id="commandes"></div>
+  <div id="equipe"></div>
+</div>
+<div id="combo" class="hud">série x1</div>
+<div id="annonce" class="hud"></div>
+<div id="carton" class="hud"><div class="chap"></div><div class="tit"></div><hr><div class="res"></div></div>
+<div id="bas" class="hud">
+  <div id="bandeauMode"><span class="libelle"></span><span class="barre"><i class="remplissage"></i></span></div>
+  <div id="legende" class="cache"><b>A</b> prendre, poser <b>B</b> maintenir pour travailler — <b>Déterrer</b> → <b>Découper</b> → <b>Formol</b> → <b>Tesla</b> → <b>Trappe</b> → <b>Livrer</b></div>
+</div>
+
+<div id="voile" class="accueil">
+  <h1>Frankenstein's Lab<small>ou le Prométhée moderne, à quatre paires de mains</small></h1>
+  <div id="rejoindre">
+    <div id="cadreQR"><canvas id="qr"></canvas></div>
+    <div id="colDroite"><span class="etiq">Code du salon</span><div id="code">····</div><div id="lien"></div></div>
+  </div>
+  <div id="liste"></div>
+  <div id="niveaux"></div>
+  <div id="lettre"></div>
+  <div id="consigne">En attente des manettes</div>
+</div>
+<div id="reseau">relais…</div>
+<div id="panneErreur"></div>
+
+<script>
+/* =====================================================================
+   RÉGLAGES FACILES — change une valeur, recharge la page, c'est tout.
+   ===================================================================== */
+
+/* Adresse du relais (le dossier worker/). À changer SEULEMENT si tu renommes
+   ou déplaces le Worker ; fais alors la même chose dans controller.html. */
+var RELAY_PAR_DEFAUT = 'wss://frankenstein-lab.zacharybov.workers.dev';
+
+var REGLAGES_JEU = {
+  duree: 240,             // durée d'une nuit en secondes. 180 = nerveux, 240 = normal, 300 = tranquille
+  vitesse: 4.3,           // vitesse des joueurs (cases/s). 3.5 à 5.5 ; au-delà, on rate les portes
+  fenetrePrete: 5,        // secondes pour vider la tour Tesla avant la surcharge. Plus grand = plus facile
+  patienceMin: 46,        // patience minimale d'un commanditaire (s). Plus grand = plus facile
+  patienceMax: 64,        // patience maximale (s)
+  premierEvenement: 45,   // délai avant le premier incident (s)
+  ecartEvenement: 34,     // délai moyen entre deux incidents (s). 20 = chaos, 60 = calme
+  secousses: 1            // secousses de la caméra. 0 = aucune, 1 = normal, 2 = fort
+};
+
+var REGLAGES_RENDU = {
+  exposition: 1,          // luminosité générale. 0.8 = plus sombre, 1.3 = plus clair (TV en plein jour)
+  bloom: 0.5              // éclat autour des lumières. 0 = aucun, 0.5 = normal, 1 = très lumineux
+};
+
+var REGLAGES_SON = {
+  musique: 0.5,           // volume de la musique. 0 = coupée, 1 = forte (touche N en jeu)
+  ambiance: 0.5           // volume du vent, de la pluie, de la mer. 0 à 1
+};
+
+/* Une erreur doit se voir à l'écran : sur une TV, il n'y a pas de console. */
+addEventListener('error', (e) => {
+  const p = document.getElementById('panneErreur');
+  if (p && e.message) { p.style.display = 'block'; p.textContent = 'Erreur : ' + e.message + ' (' + (e.filename || '').split('/').pop() + ':' + e.lineno + ')'; }
+});
+</script>
+<script src="js/three-r180.min.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/rendu.js"></script>
+<script src="js/modeles.js"></script>
+<script src="js/monde.js"></script>
+<script src="js/jeu.js"></script>
+<script src="js/musique.js"></script>
+</body>
+</html>

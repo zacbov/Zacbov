@@ -1,0 +1,156 @@
+# donnees.py : va chercher météo, agenda, tâches et garde-manger.
+# Chaque source est indépendante : si l'une échoue, ses dernières valeurs connues restent affichées.
+import gc
+import json
+from . import heure, ics, reseau
+
+CACHE = "donnees.json"
+JOURS = 7                # jours d'agenda et de météo gardés
+SEUIL_PLUIE = 50         # % de probabilité à partir duquel la pluie est annoncée
+
+# code météo -> (icône, libellé)
+_METEO = ((0, "s", "Ciel dégagé"), (1, "s", "Beau temps"), (2, "l", "Éclaircies"), (3, "n", "Couvert"),
+          (48, "b", "Brouillard"), (57, "p", "Bruine"), (67, "p", "Pluie"), (77, "g", "Neige"),
+          (82, "p", "Averses"), (86, "g", "Neige"), (99, "o", "Orage"))
+
+
+def temps(code):
+    for c, ico, nom in _METEO:
+        if code <= c:
+            return ico, nom
+    return "n", "?"
+
+
+def charger():
+    try:
+        with open(CACHE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"t": 0, "err": {}}
+
+
+def meteo(r):
+    d = reseau.lire_json(
+        "https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&timezone=auto&forecast_days=%d"
+        "&current=temperature_2m,weather_code"
+        "&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,sunrise,sunset"
+        "&hourly=precipitation_probability" % (r["WEATHER_LAT"], r["WEATHER_LON"], JOURS))
+    q = d["daily"]
+    jours = []
+    for i in range(len(q["time"])):
+        jours.append([heure.lire_iso(q["time"][i])[0], q["weather_code"][i] or 0,
+                      _arrondi(q["temperature_2m_min"][i]), _arrondi(q["temperature_2m_max"][i]),
+                      q["precipitation_probability_max"][i] or 0,
+                      heure.lire_iso(q["sunrise"][i])[1], heure.lire_iso(q["sunset"][i])[1]])
+    return {"temp": _arrondi(d["current"]["temperature_2m"]), "code": d["current"]["weather_code"] or 0,
+            "jours": jours, "pluie": [p or 0 for p in d["hourly"]["precipitation_probability"][:24]]}
+
+
+def _arrondi(v):
+    return int(v + (0.5 if v >= 0 else -0.5)) if v is not None else 0
+
+
+def _cerveau(r, action):
+    d = reseau.lire_json(r["CERVEAU_URL"] + "?action=" + action + "&token=" + reseau.url_enc(r["CERVEAU_JETON"]))
+    if not d.get("ok"):
+        raise ValueError(d.get("error", "réponse inattendue du Cerveau"))
+    return d
+
+
+def agenda(r, premier):
+    if not r["CERVEAU_URL"]:
+        f = reseau.ouvrir(r["GCAL_ICS_URL"])
+        try:
+            l = f.ligne()
+            if l is None or not l.startswith(b"BEGIN:VCALENDAR"):
+                raise ValueError("ce lien n'est pas un agenda iCal")
+            return ics.lire(f.ligne, premier, JOURS)
+        finally:
+            f.fermer()
+    out = []
+    for e in _cerveau(r, "cal_list&days=%d" % JOURS)["events"]:
+        j1, m1 = heure.lire_iso(e["start"])
+        j2, m2 = heure.lire_iso(e["end"])
+        fin = j2 * 1440 + m2
+        for j in range(max(j1, premier), min(j2, premier + JOURS - 1) + 1):
+            if j > j1 and fin <= j * 1440:
+                break
+            tout = e.get("allDay") or (j > j1 and fin >= (j + 1) * 1440)
+            out.append([j, -1 if tout else (m1 if j == j1 else 0), min(1440, fin - j * 1440),
+                        (e.get("title") or "(sans titre)")[:80], (e.get("location") or "")[:60]])
+    out.sort()
+    return out
+
+
+def _jour_echeance(v):
+    """Accepte 2026-12-31, 31/12/2026 ou une date ISO ; None sinon."""
+    v = str(v or "").strip()
+    try:
+        if len(v) >= 10 and v[2] == "/" and v[5] == "/":
+            return heure.jour(int(v[6:10]), int(v[3:5]), int(v[0:2]))
+        return heure.lire_iso(v)[0] if len(v) >= 10 else None
+    except ValueError:
+        return None
+
+
+def taches(r):
+    out = []
+    for t in _cerveau(r, "todo_list")["rows"]:
+        if t.get("Statut") != "Fait" and t.get("Tâche"):
+            e = _jour_echeance(t.get("Échéance"))
+            p = {"Haute": 0, "Basse": 2}.get(t.get("Priorité"), 1)
+            out.append([p, 99999 if e is None else e, str(t["Tâche"])[:80]])
+    out.sort()
+    return out[:20]
+
+
+def garde_manger(r):
+    d = reseau.lire_json(r["GARDE_MANGER_URL"] + "?periode=semaine")
+    return [str(x)[:80] for x in d["items"]][:20]
+
+
+def synchroniser(r):
+    """Met tout à jour. Retourne (données, succès)."""
+    d = charger()
+    err = reseau.wifi(r["WIFI_SSID"], r["WIFI_PASSWORD"])
+    if err:
+        d["err"] = {"Wi-Fi": err}
+        _garder(d)
+        return d, False
+    a_l_heure = heure.synchroniser() or heure.valide()
+    if not a_l_heure:
+        d["err"] = {"Heure": "serveur de temps injoignable"}
+        _garder(d)
+        return d, False
+    premier = heure.local() // 86400
+    erreurs = {}
+    sources = [("Météo", "meteo", lambda: meteo(r))]
+    if r["CERVEAU_URL"] or r["GCAL_ICS_URL"]:
+        sources.append(("Agenda", "ev", lambda: agenda(r, premier)))
+    else:
+        d.pop("ev", None)
+    if r["CERVEAU_URL"]:
+        sources.append(("Tâches", "todo", lambda: taches(r)))
+    else:
+        d.pop("todo", None)
+    if r["GARDE_MANGER_URL"]:
+        sources.append(("Garde-manger", "gm", lambda: garde_manger(r)))
+    else:
+        d.pop("gm", None)
+    for nom, cle, f in sources:
+        gc.collect()
+        try:
+            d[cle] = f()
+        except Exception as e:
+            erreurs[nom] = (str(e) or type(e).__name__)[:90]
+            print("[donnees]", nom, repr(e))
+    d["err"] = erreurs
+    if len(erreurs) < len(sources):
+        d["t"] = heure.utc()
+    _garder(d)
+    return d, not erreurs
+
+
+def _garder(d):
+    with open(CACHE, "w") as f:
+        json.dump(d, f)

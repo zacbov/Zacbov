@@ -1,0 +1,54 @@
+name: Atelier autonome
+
+on:
+  schedule:
+    - cron: '13,43 * * * *'      # secours : le vrai « ping » vient du Worker Cloudflare
+  workflow_dispatch:
+
+concurrency:
+  group: atelier                  # jamais deux agents en même temps
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  atelier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Y a-t-il du travail ?
+        id: travail
+        run: |
+          if [ -z "$(find chantiers -name demande.md -print -quit)" ]; then echo "oui=non" >> "$GITHUB_OUTPUT"; echo "Aucun chantier."; else echo "oui=oui" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.travail.outputs.oui == 'oui'
+        with:
+          node-version: '22'
+
+      - name: Installer le navigateur de test
+        if: steps.travail.outputs.oui == 'oui'
+        run: |
+          npm install playwright@1 --no-save --no-fund --no-audit
+          npx playwright install chromium --with-deps
+
+      - name: Faire travailler l'agent
+        if: steps.travail.outputs.oui == 'oui'
+        env:
+          WORKER_URL: ${{ secrets.WORKER_URL }}
+          APP_SECRET: ${{ secrets.APP_SECRET }}
+        run: node agent/atelier.mjs
+
+      - name: Enregistrer le travail
+        if: always() && steps.travail.outputs.oui == 'oui'
+        run: |
+          git config user.name "atelier-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add chantiers projets
+          git diff --cached --quiet && { echo "Rien de nouveau."; exit 0; }
+          git commit -m "atelier: $(date -u '+%Y-%m-%d %H:%M') UTC"
+          for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 5; done
+          exit 1

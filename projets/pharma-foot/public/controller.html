@@ -4,125 +4,155 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#06110b">
+<meta name="theme-color" content="#060f0c">
 <title>PHARMA-FOOT · Manette</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
-  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  html,body{width:100%;height:100%;overflow:hidden;background:#06110b;color:#fff;
-    font-family:'Trebuchet MS',system-ui,-apple-system,sans-serif;user-select:none;touch-action:none}
-  .screen{position:fixed;inset:0;display:none;flex-direction:column;padding:16px;overflow-y:auto}
-  .screen.on{display:flex}
-  h1{font-size:30px;letter-spacing:3px;text-align:center;margin:6px 0 2px;
-    background:linear-gradient(180deg,#eafff2,#5ce39a);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sub{text-align:center;opacity:.45;font-size:11px;letter-spacing:3px;margin-bottom:14px}
-  .lbl{font-size:10px;letter-spacing:2px;opacity:.5;margin:14px 0 6px}
-  input{width:100%;padding:13px;border-radius:11px;border:1px solid rgba(255,255,255,.18);
-    background:rgba(255,255,255,.06);color:#fff;font-size:17px;font-family:inherit}
-  #code{text-align:center;letter-spacing:10px;font-size:28px;font-weight:bold;text-transform:uppercase}
-  .row{display:flex;gap:8px;flex-wrap:wrap}
-  .sw{width:38px;height:38px;border-radius:10px;border:2px solid transparent;cursor:pointer}
-  .sw.sel{border-color:#3ce68b;transform:scale(1.08)}
-  .opt{padding:9px 13px;border-radius:9px;border:1px solid rgba(255,255,255,.16);
-    background:rgba(255,255,255,.05);font-size:13px}
-  .opt.sel{background:#2ecb7a;color:#04180d;font-weight:bold;border-color:#2ecb7a}
-  .btn{width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(180deg,#3ce68b,#18a95e);
-    color:#03170c;font-size:17px;font-weight:bold;letter-spacing:2px;margin-top:16px;font-family:inherit}
-  .btn.ghost{background:rgba(255,255,255,.08);color:#fff}
-  .flex{display:flex;gap:10px;align-items:center}
-  #shirt{border-radius:12px;background:rgba(255,255,255,.05)}
-  #cam{width:120px;height:120px;border-radius:50%;object-fit:cover;background:#000;transform:scaleX(-1)}
-  #shot{width:120px;height:120px;border-radius:50%;object-fit:cover;background:#111;display:none}
-  .small{font-size:11px;opacity:.45;line-height:1.5;margin-top:8px}
+/* ===================================================================
+   MANETTE — réglages d'ergonomie en haut, tout est ajustable ici.
+   =================================================================== */
+:root{
+  --nuit:#060f0c; --nuit-2:#0c1a14;
+  --vert:#49e08a; --ambre:#ffc24a; --rouge:#ff5a5a; --craie:#eefcf3;
+  --titre:'Instrument Serif', Georgia, serif;
+  --mono:'JetBrains Mono', ui-monospace, Menlo, monospace;
 
-  /* ---------- MANETTE ---------- */
-  #pad{position:fixed;inset:0;display:none}
-  #pad.on{display:block}
-  #stickZone{position:absolute;left:0;top:0;width:52%;height:100%}
-  #stickBase{position:absolute;width:150px;height:150px;border-radius:50%;
-    border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);
-    left:70px;bottom:60px;transform:translate(-50%,50%);pointer-events:none}
-  #stickKnob{position:absolute;width:70px;height:70px;border-radius:50%;
-    background:rgba(60,230,139,.75);box-shadow:0 4px 18px rgba(0,0,0,.4);
-    left:70px;bottom:60px;transform:translate(-50%,50%);pointer-events:none}
-  .abtn{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
-    font-weight:bold;letter-spacing:1px;color:#04180d;box-shadow:0 6px 20px rgba(0,0,0,.45)}
-  #bShoot{width:132px;height:132px;right:26px;bottom:40px;background:linear-gradient(180deg,#ffd166,#f0932b);font-size:19px}
-  #bPass{width:88px;height:88px;right:168px;bottom:118px;background:linear-gradient(180deg,#7ee6ff,#2f9bd6);font-size:15px}
-  #bTackle{width:88px;height:88px;right:168px;bottom:20px;background:linear-gradient(180deg,#ff8a8a,#d63447);font-size:15px}
-  .abtn.down{filter:brightness(1.25);transform:scale(.94)}
-  #chargeBar{position:absolute;right:26px;bottom:184px;width:132px;height:9px;border-radius:5px;
-    background:rgba(255,255,255,.12);overflow:hidden}
-  #chargeFill{height:100%;width:0%;background:linear-gradient(90deg,#ffe066,#ff6b35)}
-  #topBar{position:absolute;top:0;left:0;right:0;padding:8px 14px;display:flex;justify-content:space-between;
-    font-size:12px;opacity:.6;letter-spacing:1px}
-  #rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
-    background:#06110b;z-index:50;font-size:16px;letter-spacing:2px;text-align:center;padding:30px}
-  @media (orientation:portrait){ #pad.on ~ #rotate{display:flex} }
+  /* Ergonomie tactile : agrandir si les doigts dépassent, réduire sur petit écran */
+  --stick:150px;         /* diamètre de la base du stick (120 à 180) */
+  --knob:70px;           /* diamètre du pouce (55 à 85) */
+  --tir:136px;           /* diamètre du bouton TIR (110 à 160) */
+  --secondaire:90px;     /* diamètre de PASSE et TACLE (75 à 105) */
+  --marge:26px;          /* distance aux bords, hors encoches */
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--nuit);color:var(--craie);
+  font-family:var(--mono);user-select:none;touch-action:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+.screen{position:fixed;inset:0;display:none;flex-direction:column;padding:18px;overflow-y:auto}
+.screen.on{display:flex}
+h1{font-family:var(--titre);font-size:34px;font-weight:400;letter-spacing:1px;text-align:center;
+  background:linear-gradient(180deg,var(--craie),var(--vert));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;opacity:.4;font-size:9px;letter-spacing:4px;margin-bottom:16px}
+.lbl{font-size:9px;letter-spacing:3px;opacity:.45;margin:14px 0 7px}
+input{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.05);color:var(--craie);font-size:16px;font-family:var(--mono)}
+#code{text-align:center;letter-spacing:11px;font-size:27px;font-weight:700;text-transform:uppercase}
+#code.bad{border-color:var(--rouge);animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.row{display:flex;gap:7px;flex-wrap:wrap}
+.sw{width:38px;height:38px;border-radius:11px;border:2px solid transparent}
+.sw.sel{border-color:var(--vert);transform:scale(1.08)}
+.opt{padding:9px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.04);font-size:12px}
+.opt.sel{background:var(--vert);color:#04180d;font-weight:700;border-color:var(--vert)}
+.btn{width:100%;padding:15px;border:0;border-radius:13px;background:linear-gradient(180deg,var(--vert),#17a35f);
+  color:#03170c;font-family:var(--titre);font-size:19px;letter-spacing:2px;margin-top:16px}
+.btn.ghost{background:rgba(255,255,255,.07);color:var(--craie);font-family:var(--mono);font-size:13px;letter-spacing:1px}
+.flex{display:flex;gap:16px;align-items:center;justify-content:center}
+#shirt{border-radius:14px;background:rgba(255,255,255,.04)}
+#cam,#shot{width:148px;height:148px;object-fit:cover;background:#000}
+/* Gabarit du visage : mêmes proportions que OVAL dans src/render/face.js */
+#faceBox{position:relative;width:148px;height:148px;margin:0 auto;border-radius:16px;overflow:hidden}
+#faceBox::after{content:'';position:absolute;left:17%;right:17%;top:6%;bottom:6%;border-radius:50%;
+  border:2px solid var(--vert);box-shadow:0 0 0 200px rgba(6,15,12,.62);pointer-events:none}
+#cam{transform:scaleX(-1)}
+#shot{display:none}
+.small{font-size:10px;opacity:.4;line-height:1.6;margin-top:10px;text-align:center}
+#teamBadge{margin:14px auto 0;padding:11px 20px;border-radius:12px;font-weight:700;
+  letter-spacing:4px;font-size:14px;text-align:center;background:#2f6bff}
+#swapTeam{display:none}
+
+/* ------------------------------------------------- manette */
+#pad{position:fixed;inset:0;display:none}
+#pad.on{display:block}
+#stickZone{position:absolute;left:0;top:0;width:52%;height:100%}
+#stickBase,#stickKnob{position:absolute;left:0;top:0;pointer-events:none;border-radius:50%}
+#stickBase{width:var(--stick);height:var(--stick);border:2px solid rgba(255,255,255,.14);
+  background:radial-gradient(circle at 50% 45%, rgba(73,224,138,.08), rgba(255,255,255,.02))}
+#stickKnob{width:var(--knob);height:var(--knob);
+  background:radial-gradient(circle at 40% 35%, #7bf0ad, #27a86a);
+  box-shadow:0 6px 22px rgba(0,0,0,.5)}
+.abtn{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-weight:700;letter-spacing:1px;color:#0a1810;box-shadow:0 8px 24px rgba(0,0,0,.5);
+  transition:transform .07s, filter .07s}
+#bShoot{width:var(--tir);height:var(--tir);right:var(--marge);bottom:42px;font-size:18px;
+  background:radial-gradient(circle at 38% 32%, #ffe08a, #f0932b)}
+#bPass{width:var(--secondaire);height:var(--secondaire);right:calc(var(--marge) + var(--tir) + 14px);bottom:124px;
+  font-size:13px;background:radial-gradient(circle at 38% 32%, #9fe9ff, #2f9bd6)}
+/* Anneau de charge de PASSE : --c va de 0 (court) à 1 (loin) */
+#bPass::before{content:'';position:absolute;inset:-7px;border-radius:50%;
+  background:conic-gradient(var(--ambre) calc(var(--c,0)*360deg),transparent 0);
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 0);mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 0)}
+#bTackle{width:var(--secondaire);height:var(--secondaire);right:calc(var(--marge) + var(--tir) + 14px);bottom:24px;
+  font-size:13px;background:radial-gradient(circle at 38% 32%, #ffa8a8, #d63447)}
+.abtn.down{transform:scale(.93);filter:brightness(1.2)}
+#chargeBar{position:absolute;right:var(--marge);bottom:calc(42px + var(--tir) + 12px);
+  width:var(--tir);height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
+#chargeFill{height:100%;width:100%;transform:scaleX(0);transform-origin:left;
+  background:linear-gradient(90deg,var(--vert),var(--ambre),var(--rouge))}
+#topBar{position:absolute;top:0;left:0;right:0;padding:10px 18px;display:flex;
+  justify-content:space-between;font-size:11px;opacity:.6;letter-spacing:1px}
+#padTeam{display:inline-block;width:10px;height:10px;border-radius:3px;background:#2f6bff;margin-right:6px}
+#rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:var(--nuit);
+  z-index:50;font-size:15px;letter-spacing:3px;text-align:center;padding:30px}
+@media (orientation:portrait){#pad.on ~ #rotate{display:flex}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
-<!-- ============ 1. CONNEXION ============ -->
 <div class="screen on" id="s1">
-  <h1>PHARMA-FOOT</h1>
-  <div class="sub">MANETTE</div>
+  <h1>PHARMA-FOOT</h1><div class="sub">MANETTE</div>
   <div class="lbl">CODE AFFICHÉ SUR L'ÉCRAN</div>
   <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD">
-  <div class="lbl">TON PSEUDO</div>
+  <div class="lbl">PSEUDO</div>
   <input id="pseudo" maxlength="12" placeholder="Joueur">
   <div class="lbl">NUMÉRO</div>
   <input id="num" type="number" min="1" max="99" value="9">
   <button class="btn" id="next1">SUIVANT</button>
-  <div class="small">Astuce : ouvre l'adresse affichée sur l'écran, le code se remplit tout seul.</div>
+  <div class="small">Scanne le QR code affiché : le code se remplit tout seul.</div>
 </div>
 
-<!-- ============ 2. PERSONNALISATION ============ -->
 <div class="screen" id="s2">
-  <h1>TON JOUEUR</h1>
-  <div class="sub">PERSONNALISATION</div>
-  <div class="flex" style="justify-content:center;gap:18px">
-    <canvas id="shirt" width="120" height="140"></canvas>
+  <h1>TON JOUEUR</h1><div class="sub">PERSONNALISATION</div>
+  <div class="flex">
+    <canvas id="shirt" width="120" height="150"></canvas>
     <div style="text-align:center">
-      <video id="cam" autoplay playsinline muted></video>
-      <img id="shot" alt="">
+      <div id="faceBox"><video id="cam" autoplay playsinline muted></video><img id="shot" alt=""></div>
+      <div class="small" style="margin-top:6px">Visage dans l'ovale,<br>du menton au front</div>
       <div style="display:flex;gap:6px;margin-top:8px">
-        <button class="btn ghost" id="snap" style="margin:0;padding:9px 10px;font-size:12px">PHOTO</button>
-        <button class="btn ghost" id="retake" style="margin:0;padding:9px 10px;font-size:12px;display:none">REPRENDRE</button>
+        <button class="btn ghost" id="snap" style="margin:0;padding:9px 12px">PHOTO</button>
+        <button class="btn ghost" id="retake" style="margin:0;padding:9px 12px;display:none">REPRENDRE</button>
       </div>
       <input type="file" id="filePick" accept="image/*" capture="user" style="display:none">
     </div>
   </div>
-
-  <div class="lbl">MOTIF DU MAILLOT</div>
-  <div class="row" id="patRow"></div>
-  <div class="lbl">COULEUR SECONDAIRE</div>
-  <div class="row" id="accRow"></div>
-  <div class="lbl">SHORT</div>
-  <div class="row" id="shoRow"></div>
-  <div class="lbl">PEAU</div>
-  <div class="row" id="skinRow"></div>
-  <div class="lbl">CHEVEUX</div>
-  <div class="row" id="hairRow"></div>
-  <div class="lbl">CHAUSSURES</div>
-  <div class="row" id="shoeRow"></div>
-
-  <button class="btn" id="ready">PRÊT !</button>
-  <button class="btn ghost" id="back2" style="margin-top:8px">RETOUR</button>
+  <div class="lbl">MOTIF</div><div class="row" id="patRow"></div>
+  <div class="lbl">COULEUR SECONDAIRE</div><div class="row" id="accRow"></div>
+  <div class="lbl">SHORT</div><div class="row" id="shoRow"></div>
+  <div class="lbl">PEAU</div><div class="row" id="skinRow"></div>
+  <div class="lbl">CHEVEUX</div><div class="row" id="hairRow"></div>
+  <div class="lbl">CHAUSSURES</div><div class="row" id="shoeRow"></div>
+  <button class="btn" id="ready">PRÊT</button>
+  <button class="btn ghost" id="back2">RETOUR</button>
   <div class="small" id="st2">…</div>
 </div>
 
-<!-- ============ 3. ATTENTE ============ -->
 <div class="screen" id="s3">
   <h1 id="waitTitle">EN ATTENTE</h1>
   <div class="sub" id="waitSub">LE COUP D'ENVOI VA ÊTRE DONNÉ</div>
+  <div id="teamBadge">ÉQUIPE A</div>
+  <button class="btn ghost" id="swapTeam">CHANGER D'ÉQUIPE</button>
   <button class="btn" id="startBtn">LANCER LE MATCH</button>
   <button class="btn ghost" id="edit3">MODIFIER MON JOUEUR</button>
   <div class="small" id="st3">…</div>
 </div>
 
-<!-- ============ 4. MANETTE ============ -->
 <div id="pad">
-  <div id="topBar"><span id="padName">—</span><span id="padStat">connecté</span></div>
+  <div id="topBar"><span><span id="padTeam"></span><span id="padName">—</span></span><span id="padStat">connecté</span></div>
   <div id="stickZone"></div>
   <div id="stickBase"></div>
   <div id="stickKnob"></div>
@@ -131,333 +161,9 @@
   <div class="abtn" id="bPass">PASSE</div>
   <div class="abtn" id="bTackle">TACLE</div>
 </div>
-<div id="rotate">Tourne ton téléphone<br>en mode paysage 📱↻</div>
+<div id="rotate">Tourne ton téléphone<br>en mode paysage</div>
 
-<script>
-'use strict';
-const RELAY = 'wss://pharmafoot.zacharybov.workers.dev/ws';
-
-/* ---------- identité persistante ---------- */
-let MYID = localStorage.getItem('pf_pid');
-if (!MYID) {
-  MYID = 'p' + Math.random().toString(36).slice(2, 10);
-  localStorage.setItem('pf_pid', MYID);
-}
-
-const S = {
-  room: '', name: localStorage.getItem('pf_name') || '', num: +(localStorage.getItem('pf_num') || 9),
-  custom: JSON.parse(localStorage.getItem('pf_custom') || 'null') || {
-    skin: '#e0b48a', hair: '#2b1d16', accent: '#ffffff', shorts: '#ffffff', shoes: '#111111', pattern: 'plain'
-  },
-  photo: localStorage.getItem('pf_photo') || null,
-  teamColor: '#2f6bff', joined: false
-};
-
-const $ = id => document.getElementById(id);
-function show(id) { for (const s of ['s1', 's2', 's3']) $(s).classList.toggle('on', s === id); $('pad').classList.remove('on'); }
-function showPad() { for (const s of ['s1', 's2', 's3']) $(s).classList.remove('on'); $('pad').classList.add('on'); }
-
-/* ---------- réseau ---------- */
-let ws = null, wsOpen = false, tries = 0;
-function connect() {
-  const url = RELAY + '?room=' + encodeURIComponent(S.room) + '&role=ctrl&id=' + encodeURIComponent(MYID);
-  try { ws = new WebSocket(url); } catch (e) { retry(); return; }
-  ws.onopen = () => {
-    wsOpen = true; tries = 0; stat('connecté');
-    sendJoin();
-  };
-  ws.onclose = () => { wsOpen = false; stat('reconnexion…'); retry(); };
-  ws.onerror = () => stat('erreur réseau');
-  ws.onmessage = e => {
-    let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-    onMsg(m);
-  };
-}
-function retry() { tries++; setTimeout(connect, Math.min(5000, 600 * tries)); }
-function send(o) { if (wsOpen) { try { ws.send(JSON.stringify(o)); } catch (e) {} } }
-function stat(s) { $('st2').textContent = s; $('st3').textContent = s; $('padStat').textContent = s; }
-
-function sendJoin() {
-  send({ t: 'join', name: S.name || 'Joueur', num: S.num, custom: S.custom });
-  if (S.photo) setTimeout(() => send({ t: 'photo', d: S.photo }), 250);
-}
-
-function onMsg(m) {
-  if (m.t === 'hello') { stat(m.screen ? 'écran détecté' : 'écran absent…'); return; }
-  if (m.t === 'ok') {
-    S.joined = true;
-    S.teamColor = m.color || S.teamColor;
-    drawShirt();
-    $('padName').textContent = (S.name || 'Joueur') + ' #' + S.num;
-    if (m.phase === 'play') showPad(); else show('s3');
-    return;
-  }
-  if (m.t === 'phase') {
-    if (m.p === 'play') showPad();
-    else if (m.p === 'lobby') show('s3');
-    else if (m.p === 'end') {
-      show('s3');
-      $('waitTitle').textContent = 'FIN DU MATCH';
-      $('waitSub').textContent = (m.a + ' - ' + m.b);
-    }
-    return;
-  }
-  if (m.t === 'buzz') { if (navigator.vibrate) navigator.vibrate(m.ms || 40); return; }
-  if (m.t === 'goal') {
-    if (navigator.vibrate) navigator.vibrate(m.me ? [60, 50, 60, 50, 160] : [30, 40, 30]);
-    return;
-  }
-}
-
-/* ---------- écran 1 ---------- */
-(function initS1() {
-  const h = (location.hash || '').replace('#', '').toUpperCase().slice(0, 4);
-  if (h) $('code').value = h;
-  $('pseudo').value = S.name;
-  $('num').value = S.num;
-  $('code').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
-  $('next1').onclick = () => {
-    const c = $('code').value.trim().toUpperCase();
-    if (c.length !== 4) { alert('Code à 4 lettres'); return; }
-    S.room = c;
-    S.name = ($('pseudo').value || 'Joueur').slice(0, 12);
-    S.num = Math.max(1, Math.min(99, parseInt($('num').value) || 9));
-    localStorage.setItem('pf_name', S.name);
-    localStorage.setItem('pf_num', S.num);
-    show('s2');
-    buildCustom();
-    startCam();
-  };
-})();
-
-/* ---------- écran 2 : personnalisation ---------- */
-const SKINS = ['#f7ddc2', '#e0b48a', '#c98d5f', '#9c6238', '#6b422a', '#4a2c1a'];
-const HAIRS = ['#1a1210', '#4a2c17', '#8a5a2b', '#c9a227', '#d94f2b', '#e8e8e8', '#2f6bff'];
-const COLORS = ['#ffffff', '#111111', '#e0353f', '#2f6bff', '#f2c94c', '#2ecb7a', '#f76707', '#9b59b6'];
-const PATS = [['plain', 'Uni'], ['stripes', 'Rayures'], ['hoops', 'Cercles'], ['sash', 'Écharpe'], ['half', 'Bicolore']];
-
-function swatchRow(rowId, colors, key) {
-  const row = $(rowId); row.innerHTML = '';
-  colors.forEach(c => {
-    const d = document.createElement('div');
-    d.className = 'sw' + (S.custom[key] === c ? ' sel' : '');
-    d.style.background = c;
-    d.onclick = () => { S.custom[key] = c; buildCustom(); saveCustom(); };
-    row.appendChild(d);
-  });
-}
-function buildCustom() {
-  swatchRow('accRow', COLORS, 'accent');
-  swatchRow('shoRow', COLORS, 'shorts');
-  swatchRow('skinRow', SKINS, 'skin');
-  swatchRow('hairRow', HAIRS, 'hair');
-  swatchRow('shoeRow', COLORS, 'shoes');
-  const row = $('patRow'); row.innerHTML = '';
-  PATS.forEach(p => {
-    const d = document.createElement('div');
-    d.className = 'opt' + (S.custom.pattern === p[0] ? ' sel' : '');
-    d.textContent = p[1];
-    d.onclick = () => { S.custom.pattern = p[0]; buildCustom(); saveCustom(); };
-    row.appendChild(d);
-  });
-  drawShirt();
-}
-function saveCustom() {
-  localStorage.setItem('pf_custom', JSON.stringify(S.custom));
-  if (S.joined) send({ t: 'join', name: S.name, num: S.num, custom: S.custom });
-}
-function drawShirt() {
-  const c = $('shirt'), x = c.getContext('2d');
-  x.clearRect(0, 0, 120, 140);
-  const base = S.teamColor, acc = S.custom.accent;
-  x.save();
-  x.beginPath();
-  x.moveTo(30, 24); x.lineTo(48, 16); x.lineTo(72, 16); x.lineTo(90, 24);
-  x.lineTo(106, 44); x.lineTo(92, 56); x.lineTo(92, 112); x.lineTo(28, 112);
-  x.lineTo(28, 56); x.lineTo(14, 44); x.closePath();
-  x.clip();
-  x.fillStyle = base; x.fillRect(0, 0, 120, 140);
-  x.fillStyle = acc;
-  const p = S.custom.pattern;
-  if (p === 'stripes') { for (let i = 8; i < 120; i += 26) x.fillRect(i, 0, 12, 140); }
-  else if (p === 'hoops') { for (let i = 20; i < 140; i += 26) x.fillRect(0, i, 120, 12); }
-  else if (p === 'sash') { x.save(); x.translate(60, 65); x.rotate(-0.7); x.fillRect(-100, -11, 200, 22); x.restore(); }
-  else if (p === 'half') { x.fillRect(60, 0, 60, 140); }
-  else { x.fillRect(0, 100, 120, 8); }
-  x.restore();
-  x.strokeStyle = 'rgba(0,0,0,.5)'; x.lineWidth = 2;
-  x.beginPath();
-  x.moveTo(30, 24); x.lineTo(48, 16); x.lineTo(72, 16); x.lineTo(90, 24);
-  x.lineTo(106, 44); x.lineTo(92, 56); x.lineTo(92, 112); x.lineTo(28, 112);
-  x.lineTo(28, 56); x.lineTo(14, 44); x.closePath(); x.stroke();
-  // short
-  x.fillStyle = S.custom.shorts; x.fillRect(34, 114, 52, 20);
-  x.strokeRect(34, 114, 52, 20);
-  x.fillStyle = 'rgba(255,255,255,.85)';
-  x.font = 'bold 26px Arial'; x.textAlign = 'center';
-  x.fillText(String(S.num), 60, 90);
-}
-
-/* ---------- photo ---------- */
-let stream = null;
-async function startCam() {
-  if (S.photo) { $('shot').src = S.photo; $('shot').style.display = 'block'; $('cam').style.display = 'none'; $('retake').style.display = 'block'; $('snap').style.display = 'none'; return; }
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 480, height: 480 }, audio: false });
-    $('cam').srcObject = stream;
-  } catch (e) {
-    $('cam').style.display = 'none';
-    $('snap').textContent = 'CHOISIR UNE PHOTO';
-    $('snap').onclick = () => $('filePick').click();
-  }
-}
-function stopCam() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
-function setPhoto(dataUrl) {
-  S.photo = dataUrl;
-  try { localStorage.setItem('pf_photo', dataUrl); } catch (e) {}
-  $('shot').src = dataUrl; $('shot').style.display = 'block';
-  $('cam').style.display = 'none'; $('snap').style.display = 'none'; $('retake').style.display = 'block';
-  if (S.joined) send({ t: 'photo', d: dataUrl });
-}
-function shrink(src, cb) {
-  const img = new Image();
-  img.onload = () => {
-    const c = document.createElement('canvas'); c.width = c.height = 160;
-    const x = c.getContext('2d');
-    const side = Math.min(img.width, img.height);
-    x.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 160, 160);
-    cb(c.toDataURL('image/jpeg', 0.62));
-  };
-  img.src = src;
-}
-$('snap').onclick = () => {
-  const v = $('cam');
-  if (!v.videoWidth) { $('filePick').click(); return; }
-  const c = document.createElement('canvas'); c.width = c.height = 160;
-  const x = c.getContext('2d');
-  const side = Math.min(v.videoWidth, v.videoHeight);
-  x.translate(160, 0); x.scale(-1, 1); // miroir
-  x.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, 160, 160);
-  setPhoto(c.toDataURL('image/jpeg', 0.62));
-  stopCam();
-};
-$('retake').onclick = () => {
-  S.photo = null; localStorage.removeItem('pf_photo');
-  $('shot').style.display = 'none'; $('cam').style.display = 'block';
-  $('snap').style.display = 'block'; $('retake').style.display = 'none';
-  startCam();
-};
-$('filePick').onchange = e => {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  const r = new FileReader();
-  r.onload = () => shrink(r.result, setPhoto);
-  r.readAsDataURL(f);
-};
-
-$('back2').onclick = () => { stopCam(); show('s1'); };
-$('ready').onclick = () => {
-  stopCam();
-  saveCustom();
-  show('s3');
-  if (!ws) connect(); else sendJoin();
-};
-$('edit3').onclick = () => { show('s2'); buildCustom(); startCam(); };
-$('startBtn').onclick = () => send({ t: 'start' });
-
-/* =====================================================================
-   MANETTE
-   ===================================================================== */
-const IN = { x: 0, y: 0, s: 0, k: 0, p: 0 };
-let stickId = null, baseX = 0, baseY = 0;
-const RAD = 62;
-
-function setKnob(dx, dy) {
-  const k = $('stickKnob');
-  k.style.left = (baseX + dx) + 'px';
-  k.style.top = (baseY + dy) + 'px';
-  k.style.bottom = 'auto';
-  k.style.transform = 'translate(-50%,-50%)';
-}
-function placeBase(x, y) {
-  baseX = x; baseY = y;
-  const b = $('stickBase');
-  b.style.left = x + 'px'; b.style.top = y + 'px';
-  b.style.bottom = 'auto'; b.style.transform = 'translate(-50%,-50%)';
-  setKnob(0, 0);
-}
-function resetStick() {
-  const h = window.innerHeight;
-  placeBase(110, h - 110);
-  IN.x = 0; IN.y = 0;
-}
-addEventListener('resize', resetStick);
-
-const zone = $('stickZone');
-zone.addEventListener('touchstart', e => {
-  const t = e.changedTouches[0];
-  stickId = t.identifier;
-  placeBase(t.clientX, t.clientY);
-  e.preventDefault();
-}, { passive: false });
-zone.addEventListener('touchmove', e => {
-  for (const t of e.changedTouches) {
-    if (t.identifier !== stickId) continue;
-    let dx = t.clientX - baseX, dy = t.clientY - baseY;
-    const d = Math.hypot(dx, dy);
-    if (d > RAD) { dx = dx / d * RAD; dy = dy / d * RAD; }
-    setKnob(dx, dy);
-    IN.x = dx / RAD; IN.y = dy / RAD;
-  }
-  e.preventDefault();
-}, { passive: false });
-function endStick(e) {
-  for (const t of e.changedTouches) {
-    if (t.identifier === stickId) { stickId = null; resetStick(); }
-  }
-}
-zone.addEventListener('touchend', endStick);
-zone.addEventListener('touchcancel', endStick);
-
-function bindBtn(el, onDown, onUp) {
-  el.addEventListener('touchstart', e => { el.classList.add('down'); onDown(); e.preventDefault(); }, { passive: false });
-  const up = e => { el.classList.remove('down'); onUp && onUp(); };
-  el.addEventListener('touchend', up);
-  el.addEventListener('touchcancel', up);
-}
-let chargeStart = 0;
-bindBtn($('bShoot'), () => { IN.s = 1; chargeStart = performance.now(); if (navigator.vibrate) navigator.vibrate(12); },
-  () => { IN.s = 0; chargeStart = 0; $('chargeFill').style.width = '0%'; });
-bindBtn($('bPass'), () => { IN.p = 1; if (navigator.vibrate) navigator.vibrate(15); });
-bindBtn($('bTackle'), () => { IN.k = 1; if (navigator.vibrate) navigator.vibrate(30); });
-
-/* envoi des inputs */
-let lastSent = 0, lastKey = '';
-function loop() {
-  requestAnimationFrame(loop);
-  if (chargeStart) {
-    const c = Math.min(1, (performance.now() - chargeStart) / 950);
-    $('chargeFill').style.width = (c * 100) + '%';
-  }
-  const t = performance.now();
-  const key = IN.x.toFixed(2) + ',' + IN.y.toFixed(2) + ',' + IN.s;
-  if (t - lastSent > 33 && (key !== lastKey || IN.k || IN.p || t - lastSent > 250)) {
-    lastSent = t; lastKey = key;
-    send({ t: 'in', x: IN.x, y: IN.y, s: IN.s, k: IN.k, p: IN.p });
-    IN.k = 0; IN.p = 0;
-  }
-}
-resetStick();
-loop();
-
-/* auto-reprise si code déjà connu */
-(function auto() {
-  const h = (location.hash || '').replace('#', '').toUpperCase().slice(0, 4);
-  if (h.length === 4 && S.name) {
-    S.room = h;
-    show('s2'); buildCustom(); startCam();
-  }
-})();
+<script>(()=>{var Z="wss://pharmafoot.zacharybov.workers.dev/ws",o=e=>document.getElementById(e),b=null;try{b=localStorage.getItem("pf_pid")}catch{}if(!b){b="p"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pf_pid",b)}catch{}}var f={get(e,t){try{let n=localStorage.getItem(e);return n??t}catch{return t}},set(e,t){try{localStorage.setItem(e,t)}catch{}},del(e){try{localStorage.removeItem(e)}catch{}}},s={room:"",name:f.get("pf_name",""),num:parseInt(f.get("pf_num","9"))||9,custom:(()=>{try{return JSON.parse(f.get("pf_custom","null"))||null}catch{return null}})()||{skin:"#e0b48a",hair:"#2b1d16",accent:"#ffffff",shorts:"#ffffff",shoes:"#111111",pattern:"plain"},photo:f.get("pf_photo",null),teamColor:"#2f6bff",team:0,mode:"coop",joined:!1};function d(e){for(let t of["s1","s2","s3"])o(t).classList.toggle("on",t===e);o("pad").classList.remove("on")}function _(){for(let e of["s1","s2","s3"])o(e).classList.remove("on");o("pad").classList.add("on")}var p=null,E=!1,M=0;function B(){let e=Z+"?room="+encodeURIComponent(s.room)+"&role=ctrl&id="+encodeURIComponent(b);try{p=new WebSocket(e)}catch{H();return}p.onopen=()=>{E=!0,M=0,w("connect\xE9"),J()},p.onclose=()=>{E=!1,w("reconnexion\u2026"),H()},p.onerror=()=>w("erreur r\xE9seau"),p.onmessage=t=>{let n;try{n=JSON.parse(t.data)}catch{return}q(n)}}function H(){M++,setTimeout(B,Math.min(5e3,600*M))}function m(e){if(E)try{p.send(JSON.stringify(e))}catch{}}function w(e){for(let t of["st2","st3","padStat"]){let n=o(t);n&&(n.textContent=e)}}function J(){m({t:"join",name:s.name||"Joueur",num:s.num,custom:s.custom}),s.photo&&setTimeout(()=>m({t:"photo",d:s.photo}),220)}function q(e){if(e.t==="hello"){w(e.screen?"\xE9cran d\xE9tect\xE9":"\xE9cran absent\u2026");return}if(e.t==="ok"){s.joined=!0,s.teamColor=e.color||s.teamColor,e.team!=null&&(s.team=e.team),e.mode&&(s.mode=e.mode);let t=o("teamBadge");t.textContent="\xC9QUIPE "+(s.team===1?"B":"A"),t.style.background=s.teamColor,t.style.color=z(s.teamColor)?"#10140f":"#fff",o("padTeam").style.background=s.teamColor,o("padName").textContent=(s.name||"Joueur")+" #"+s.num,o("swapTeam").style.display="block",F(),e.phase==="play"?_():d("s3");return}if(e.t==="phase"){e.p==="play"?_():e.p==="lobby"?(d("s3"),o("waitTitle").textContent="EN ATTENTE",o("waitSub").textContent="LE COUP D'ENVOI VA \xCATRE DONN\xC9"):e.p==="end"&&(d("s3"),o("waitTitle").textContent="FIN DU MATCH",o("waitSub").textContent=e.a+" \u2013 "+e.b);return}if(e.t==="buzz"){r(e.ms||40);return}if(e.t==="goal"){r(e.me?[60,50,60,50,180]:[30,40,30]);return}}function r(e){try{navigator.vibrate&&navigator.vibrate(e)}catch{}}function z(e){let t=parseInt(e.slice(1),16);return(t>>16&255)*.299+(t>>8&255)*.587+(t&255)*.114>150}(function(){let t=(location.hash||"").replace("#","").toUpperCase().slice(0,4);t&&(o("code").value=t),o("pseudo").value=s.name,o("num").value=s.num,o("code").addEventListener("input",n=>{n.target.value=n.target.value.toUpperCase().replace(/[^A-Z]/g,"")}),o("next1").onclick=()=>{let n=o("code").value.trim().toUpperCase();if(n.length!==4){o("code").classList.add("bad"),setTimeout(()=>o("code").classList.remove("bad"),600);return}s.room=n,s.name=(o("pseudo").value||"Joueur").slice(0,12),s.num=Math.max(1,Math.min(99,parseInt(o("num").value)||9)),f.set("pf_name",s.name),f.set("pf_num",s.num),d("s2"),v(),x()}})();var Q=["#f7ddc2","#e0b48a","#c98d5f","#9c6238","#6b422a","#4a2c1a"],$=["#15100e","#4a2c17","#8a5a2b","#c9a227","#d94f2b","#e8e8e8"],L=["#ffffff","#101010","#e0353f","#2f6bff","#f2c94c","#2ecb7a","#f76707","#9b59b6"],G=[["plain","Uni"],["stripes","Rayures"],["hoops","Cercles"],["sash","\xC9charpe"],["half","Bicolore"]];function y(e,t,n){let a=o(e);a.innerHTML="";for(let i of t){let l=document.createElement("div");l.className="sw"+(s.custom[n]===i?" sel":""),l.style.background=i,l.onclick=()=>{s.custom[n]=i,v(),N(),r(8)},a.appendChild(l)}}function v(){y("accRow",L,"accent"),y("shoRow",L,"shorts"),y("skinRow",Q,"skin"),y("hairRow",$,"hair"),y("shoeRow",L,"shoes");let e=o("patRow");e.innerHTML="";for(let t of G){let n=document.createElement("div");n.className="opt"+(s.custom.pattern===t[0]?" sel":""),n.textContent=t[1],n.onclick=()=>{s.custom.pattern=t[0],v(),N(),r(8)},e.appendChild(n)}F()}function N(){f.set("pf_custom",JSON.stringify(s.custom)),s.joined&&m({t:"join",name:s.name,num:s.num,custom:s.custom})}function F(){let e=o("shirt");if(!e)return;let t=e.getContext("2d");t.clearRect(0,0,120,150);let n=s.teamColor,a=s.custom.accent,i=()=>{t.beginPath(),t.moveTo(30,24),t.lineTo(48,16),t.lineTo(72,16),t.lineTo(90,24),t.lineTo(106,44),t.lineTo(92,56),t.lineTo(92,112),t.lineTo(28,112),t.lineTo(28,56),t.lineTo(14,44),t.closePath()};t.save(),i(),t.clip(),t.fillStyle=n,t.fillRect(0,0,120,150),t.fillStyle=a;let l=s.custom.pattern;if(l==="stripes")for(let u=8;u<120;u+=26)t.fillRect(u,0,12,150);else if(l==="hoops")for(let u=20;u<150;u+=26)t.fillRect(0,u,120,12);else l==="sash"?(t.save(),t.translate(60,65),t.rotate(-.7),t.fillRect(-100,-11,200,22),t.restore()):l==="half"?t.fillRect(60,0,60,150):t.fillRect(0,100,120,8);t.restore(),t.strokeStyle="rgba(0,0,0,.55)",t.lineWidth=2,i(),t.stroke(),t.fillStyle=s.custom.shorts,t.fillRect(34,114,52,22),t.strokeRect(34,114,52,22),t.fillStyle=z(n)?"rgba(20,20,20,.9)":"rgba(255,255,255,.92)",t.font="bold 26px ui-monospace, monospace",t.textAlign="center",t.fillText(String(s.num),60,92)}var k=null;async function x(){if(s.photo){o("shot").src=s.photo,o("shot").style.display="block",o("cam").style.display="none",o("retake").style.display="block",o("snap").style.display="none";return}try{k=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:480,height:480},audio:!1}),o("cam").srcObject=k}catch{o("cam").style.display="none",o("snap").textContent="CHOISIR UNE PHOTO",o("snap").onclick=()=>o("filePick").click()}}function P(){k&&(k.getTracks().forEach(e=>e.stop()),k=null)}function W(e){s.photo=e,f.set("pf_photo",e),o("shot").src=e,o("shot").style.display="block",o("cam").style.display="none",o("snap").style.display="none",o("retake").style.display="block",s.joined&&m({t:"photo",d:e})}function tt(e,t){let n=new Image;n.onload=()=>{let a=document.createElement("canvas");a.width=a.height=224;let i=a.getContext("2d"),l=Math.min(n.width,n.height);i.drawImage(n,(n.width-l)/2,(n.height-l)/2,l,l,0,0,224,224),t(a.toDataURL("image/jpeg",.72))},n.src=e}o("snap").onclick=()=>{let e=o("cam");if(!e.videoWidth){o("filePick").click();return}let t=document.createElement("canvas");t.width=t.height=224;let n=t.getContext("2d"),a=Math.min(e.videoWidth,e.videoHeight);n.translate(224,0),n.scale(-1,1),n.drawImage(e,(e.videoWidth-a)/2,(e.videoHeight-a)/2,a,a,0,0,224,224),W(t.toDataURL("image/jpeg",.72)),P(),r(20)};o("retake").onclick=()=>{s.photo=null,f.del("pf_photo"),o("shot").style.display="none",o("cam").style.display="block",o("snap").style.display="block",o("retake").style.display="none",x()};o("filePick").onchange=e=>{let t=e.target.files&&e.target.files[0];if(!t)return;let n=new FileReader;n.onload=()=>tt(n.result,W),n.readAsDataURL(t)};o("back2").onclick=()=>{P(),d("s1")};o("ready").onclick=()=>{P(),N(),d("s3"),p?J():B()};o("edit3").onclick=()=>{d("s2"),v(),x()};o("startBtn").onclick=()=>{m({t:"start"}),r(30)};o("swapTeam").onclick=()=>{m({t:"team"}),r(20)};var c={x:0,y:0,s:0,k:0,p:0},h={s:0,p:0},C=null,O=0,A=0,g=64;function X(e,t){O=e,A=t;let n=o("stickBase");n.style.transform="translate("+(e-75)+"px,"+(t-75)+"px)",Y(0,0)}function Y(e,t){o("stickKnob").style.transform="translate("+(O+e-35)+"px,"+(A+t-35)+"px)"}function D(){X(112,window.innerHeight-112),c.x=0,c.y=0}addEventListener("resize",D);var R=o("stickZone");R.addEventListener("touchstart",e=>{let t=e.changedTouches[0];C=t.identifier,X(t.clientX,t.clientY),e.preventDefault()},{passive:!1});R.addEventListener("touchmove",e=>{for(let t of e.changedTouches){if(t.identifier!==C)continue;let n=t.clientX-O,a=t.clientY-A,i=Math.hypot(n,a);i>g&&(n=n/i*g,a=a/i*g),Y(n,a),c.x=n/g,c.y=a/g}e.preventDefault()},{passive:!1});function K(e){for(let t of e.changedTouches)t.identifier===C&&(C=null,D())}R.addEventListener("touchend",K);R.addEventListener("touchcancel",K);function U(e,t,n){e.addEventListener("touchstart",i=>{e.classList.add("down"),t(),i.preventDefault()},{passive:!1});let a=()=>{e.classList.remove("down"),n&&n()};e.addEventListener("touchend",a),e.addEventListener("touchcancel",a)}var S=0;U(o("bShoot"),()=>{c.s=1,h.s=1,S=performance.now(),r(10)},()=>{c.s=0,S=0,o("chargeFill").style.transform="scaleX(0)"});var T=0;U(o("bPass"),()=>{c.p=1,h.p=1,T=performance.now(),r(14)},()=>{c.p=0,T=0,o("bPass").style.setProperty("--c",0)});U(o("bTackle"),()=>{c.k=1,r(28)});var I=0,j="";function V(){if(requestAnimationFrame(V),S){let i=Math.min(1,(performance.now()-S)/950);o("chargeFill").style.transform="scaleX("+i+")"}T&&o("bPass").style.setProperty("--c",Math.min(1,(performance.now()-T)/700));let e=performance.now(),t=c.s||h.s,n=c.p||h.p,a=c.x.toFixed(2)+","+c.y.toFixed(2)+","+t+","+n;e-I>33&&(a!==j||c.k||e-I>250)&&(I=e,j=a,m({t:"in",x:c.x,y:c.y,s:t,k:c.k,p:n}),c.k=0,h.s=0,h.p=0)}D();V();(function(){let t=(location.hash||"").replace("#","").toUpperCase().slice(0,4);t.length===4&&s.name&&(s.room=t,d("s2"),v(),x())})();})();
 </script>
 </body>
 </html>

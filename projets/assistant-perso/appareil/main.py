@@ -16,6 +16,11 @@ except Exception as e:
             sys.print_exception(e, f)
     except OSError:
         pass
+    try:
+        from assistant import maj
+        maj.secours()
+    except Exception as x:
+        print("[maj]", repr(x))
     print("Nouvel essai dans 10 min (30 s pour intervenir avec Ctrl-C)")
     time.sleep(30)
     try:

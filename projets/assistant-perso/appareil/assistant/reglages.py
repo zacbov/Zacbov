@@ -18,6 +18,11 @@ DEFAUTS = {
     "HORLOGE": False,          # True : heure à la minute, mais batterie bien plus courte
     "NUIT_DEBUT": 23,          # pas de Wi-Fi entre ces deux heures ; égales = pas de nuit
     "NUIT_FIN": 6,
+    "PLANTES": True,           # pages « Plante » et « Affiche »
+    "AFFICHE_NUIT": True,      # l'affiche s'installe seule pendant la nuit
+    "ATELIERS": "zacbov/workplace,zacbov/Anecdotes",   # dépôts publics suivis ; vide = pas de page
+    "MAJ_AUTO": True,          # installe seul les nouvelles versions publiées sur SITE
+    "SITE": "https://zacbov.github.io/Zacbov/projets/assistant-perso/",
     "RETOURNER": False,        # True : image tournée de 180 degrés
     "INVERSER": False,         # True : échange le noir et le blanc
 }

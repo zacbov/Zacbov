@@ -13,6 +13,11 @@
 | [ESP-IDF : sommeil](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/sleep_modes.html), [MicroPython](https://docs.micropython.org/en/latest/library/esp32.html) | Documentation | Sans objet | Réveil par bouton |
 | [Open-Meteo](https://open-meteo.com/) | API | Données CC BY 4.0, usage non commercial (de mémoire, à revérifier) | Météo et recherche de ville |
 | [Lora](https://fonts.google.com/specimen/Lora), [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | Polices | SIL OFL 1.1 | Converties en bitmap |
+| [zacbov/Anecdotes](https://github.com/zacbov/Anecdotes) `plants.json` et `progress.json` | Dépôt GitHub (à toi) | À toi | 805 histoires de plantes, avancement |
+| [pharma-annecdote](https://zacbov.github.io/Zacbov/projets/pharma-annecdote/index.html) | Ton site | À toi | 10 affiches converties en noir et blanc |
+| [API GitHub Actions](https://docs.github.com/en/rest/actions/workflow-runs) | API | Sans clé, dépôts publics | État des ateliers |
+| [MicroPython 1.29.0, Octal-SPIRAM](https://micropython.org/download/ESP32_GENERIC_S3/) | Firmware | MIT (de mémoire, à revérifier) | Mémoire étendue |
+| [esptool](https://github.com/espressif/esptool) | Outil PC | GPL-2.0 ou ultérieure (de mémoire, à revérifier) ; utilisé, non copié | Écriture du firmware |
 | Apps Script Cerveau et Garde-Manger | Tes projets | À toi | Agenda, tâches, péremptions |
 
 Dépendances : aucune sur la carte (MicroPython seul). `pyserial` pour l'envoi USB. Numpy, Pillow, OpenCV, python-dateutil et Playwright pour les tests.

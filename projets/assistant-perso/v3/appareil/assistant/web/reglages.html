@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mon assistant</title>
+<style>
+/* ===== COULEURS À AJUSTER =====
+   --encre  : textes et bandeau      --papier : fond de la page
+   --accent : boutons et titres      --or     : surbrillance (boutons physiques, liens actifs)
+   Mets n'importe quelle couleur CSS (#rrggbb). */
+:root{--encre:#1d1a2f;--papier:#f8f1e4;--accent:#c8432b;--or:#e9b13b;--vert:#2f7a5d;--trait:#d9cdb6;
+/* Taille du texte : 16 à 20px */ --taille:17px;
+/* Polices : le téléphone utilise la première disponible (pas d'Internet requis) */
+--serif:Lora,"Playfair Display",Georgia,serif;--mono:"JetBrains Mono","Roboto Mono",Menlo,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--papier);color:var(--encre);font:var(--taille)/1.5 var(--serif)}
+header{background:var(--encre);color:var(--papier);padding:28px 20px 24px}header h1{margin:0;font-size:2em;line-height:1.1}
+header p{margin:8px 0 0;font:13px var(--mono);color:var(--or)}
+main{max-width:620px;margin:auto;padding:8px 20px 120px}
+h2{font-size:1.35em;margin:36px 0 4px;color:var(--accent)}.aide{margin:0 0 10px;font-size:.92em;color:#5b5568}
+label{display:block;margin:14px 0 4px;font-weight:600}
+input,select{width:100%;padding:12px;font:15px var(--mono);border:2px solid var(--trait);border-radius:4px;background:#fff;color:var(--encre)}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--or);outline-offset:1px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}.case{display:flex;gap:12px;align-items:center;font-weight:400}.case input{width:22px;height:22px;flex:none}
+button{font:600 16px var(--serif);padding:12px 18px;border:0;border-radius:4px;background:var(--encre);color:var(--papier);cursor:pointer}
+.ligne{display:flex;gap:10px}.ligne button{flex:none}
+#touches{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#touches div{border:2px solid var(--trait);border-radius:4px;text-align:center;padding:12px 4px;font:13px var(--mono)}
+#touches b{display:block;font:700 30px var(--serif)}#touches .on{background:var(--or);border-color:var(--or)}
+#barre{position:fixed;bottom:0;left:0;right:0;background:var(--papier);border-top:2px solid var(--encre);padding:12px 20px;display:flex;gap:12px;align-items:center;justify-content:center}
+#barre button{background:var(--accent)}#info{font-size:.92em;max-width:330px}.ok{color:var(--vert)}.non{color:var(--accent)}
+ul{padding-left:20px}
+</style></head><body>
+<header><h1>Mon assistant</h1><p id="etat">Connexion…</p></header>
+<main>
+<section id="pcode" hidden><h2>Code</h2><p class="aide">Les 6 chiffres affichés en haut de l'écran.</p>
+<div class="ligne"><input id="code" inputmode="numeric" maxlength="6" aria-label="Code"><button onclick="CODE=code.value;charger()">Entrer</button></div></section>
+<form id="f" hidden onsubmit="return false">
+<div id="erreurs"></div>
+<h2>Boutons</h2><p class="aide">Appuie sur les boutons de la carte : les compteurs doivent monter.</p>
+<div id="touches"><div><b>0</b>KEY1</div><div><b>0</b>KEY2</div><div><b>0</b>KEY3</div></div>
+<h2>Wi-Fi</h2><p class="aide">Réseau 2,4 GHz uniquement.</p>
+<label for="WIFI_SSID">Nom du réseau</label><input id="WIFI_SSID" autocapitalize="off">
+<label for="WIFI_PASSWORD">Mot de passe</label><input id="WIFI_PASSWORD" type="password" autocomplete="off">
+<h2>Agenda et tâches</h2><p class="aide">Les mêmes adresse et jeton que dans ton Cerveau (Config).</p>
+<label for="CERVEAU_URL">Adresse Apps Script du Cerveau</label><input id="CERVEAU_URL" type="url" autocapitalize="off">
+<label for="CERVEAU_JETON">Jeton du Cerveau</label><input id="CERVEAU_JETON" type="password" autocomplete="off">
+<label for="GCAL_ICS_URL">Sinon : adresse secrète iCal de Google Agenda</label><input id="GCAL_ICS_URL" type="url" autocapitalize="off"><p class="aide">Google Agenda sur ordinateur, Paramètres, ton agenda, « Adresse secrète au format iCal ». Elle contient « private », pas « public ».</p>
+<h2>Garde-manger</h2><p class="aide">Affiche ce qui périme dans les 7 jours.</p>
+<label for="GARDE_MANGER_URL">Adresse Apps Script du Garde-Manger</label><input id="GARDE_MANGER_URL" type="url" autocapitalize="off">
+<h2>Météo</h2>
+<label for="ville">Ville</label><div class="ligne"><input id="ville"><button type="button" onclick="chercher()">Chercher</button></div>
+<select id="choix" hidden aria-label="Résultats"></select><p class="aide" id="coord"></p>
+<h2>Affichage</h2>
+<label for="REFRESH_MINUTES">Mise à jour des données</label>
+<select id="REFRESH_MINUTES"><option value="15">Toutes les 15 min</option><option value="30">Toutes les 30 min (conseillé)</option><option value="60">Toutes les heures</option><option value="120">Toutes les 2 heures</option></select>
+<div class="duo"><div><label for="NUIT_DEBUT">Pause la nuit dès</label><input id="NUIT_DEBUT" type="number" min="0" max="23"></div><div><label for="NUIT_FIN">jusqu'à</label><input id="NUIT_FIN" type="number" min="0" max="23"></div></div>
+<label class="case"><input type="checkbox" id="HORLOGE">Afficher l'heure, à la minute (la batterie dure nettement moins longtemps)</label>
+<label class="case"><input type="checkbox" id="RETOURNER">Retourner l'image (écran posé à l'envers)</label>
+<label class="case"><input type="checkbox" id="INVERSER">Inverser noir et blanc</label>
+<h2>Mise à jour du programme</h2><p class="aide">Choisis le fichier main.py reçu, puis « Enregistrer et redémarrer ».</p>
+<input type="file" id="fic" accept=".py" aria-label="Fichier de mise à jour"><p id="envoi" class="aide"></p>
+</form></main>
+<div id="barre" hidden><span id="info"></span><button onclick="enregistrer()">Enregistrer et redémarrer</button></div>
+<script>
+// ===== RÉGLAGE À AJUSTER =====
+const RYTHME_MS = 1500;   // fréquence du test des boutons, en ms (1000 = plus vif, 5000 = plus calme)
+const $=i=>document.getElementById(i);
+const SECRETS=["WIFI_PASSWORD","CERVEAU_JETON","CERVEAU_URL","GCAL_ICS_URL","GARDE_MANGER_URL"];
+let CODE=new URLSearchParams(location.search).get("c")||"",lieu=null,R={},minuteur;
+const api=async(p,o)=>{const r=await fetch("/api/"+p+(p.includes("?")?"&":"?")+"c="+encodeURIComponent(CODE),o);const j=await r.json();if(!r.ok)throw Error(j.erreur);return j};
+const dire=(t,c)=>{$("info").textContent=t;$("info").className=c||""};
+async function charger(){
+  try{const e=await api("etat");R=e.reglages;$("pcode").hidden=true;$("f").hidden=$("barre").hidden=false;
+    for(const k in R){const x=$(k);if(!x)continue;
+      if(SECRETS.includes(k)){x.value="";x.placeholder=R[k]?"Déjà enregistré (« - » pour l'effacer)":"Non renseigné"}
+      else if(x.type=="checkbox")x.checked=R[k];
+      else{if(x.tagName=="SELECT"&&![...x.options].some(o=>o.value==R[k]))x.add(new Option("Toutes les "+R[k]+" min",R[k]));x.value=R[k]}}
+    $("ville").value=R.WEATHER_CITY;$("coord").textContent=R.WEATHER_LAT+", "+R.WEATHER_LON;
+    const b=e.batterie;$("etat").textContent="Version "+e.version+(b[1]!=null?" · batterie "+b[1]+" %":"");
+    const l=Object.entries(e.erreurs);if(l.length){const u=document.createElement("ul");for(const[a,t]of l){const i=document.createElement("li");i.textContent=a+" : "+t;u.append(i)}
+      const h=document.createElement("h2");h.textContent="À corriger";$("erreurs").replaceChildren(h,u)}
+    compter(e.boutons);clearInterval(minuteur);minuteur=setInterval(()=>document.hidden||api("etat").then(e=>compter(e.boutons)).catch(()=>{}),RYTHME_MS);
+  }catch(x){$("pcode").hidden=false;$("etat").textContent=CODE?x.message:"Entre le code pour commencer"}}
+function compter(b){[...$("touches").children].forEach((d,i)=>{d.className=b[i]>0?"on":"";d.firstChild.textContent=b[i]})}
+async function chercher(){
+  try{const r=await(await fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&name="+encodeURIComponent($("ville").value))).json();
+    if(!r.results){$("coord").textContent="Ville introuvable";return}
+    const s=$("choix");s.replaceChildren(...r.results.map((v,i)=>new Option([v.name,v.admin1,v.country].filter(Boolean).join(", "),i)));s.hidden=false;
+    (s.onchange=()=>{lieu=r.results[s.value];$("coord").textContent=lieu.latitude+", "+lieu.longitude})();
+  }catch(x){$("coord").textContent="Recherche impossible sans Internet : réessaie une fois l'écran sur ton Wi-Fi."}}
+$("fic").onchange=async()=>{const f=$("fic").files[0];if(!f)return;
+  if(f.name!="main.py"){$("envoi").textContent="Il faut le fichier nommé main.py.";return}
+  $("envoi").textContent="Envoi…";clearInterval(minuteur);
+  try{const r=await api("fichier?nom=main.py",{method:"POST",body:f});$("envoi").textContent=r.octets==f.size?"Reçu. Enregistre pour l'installer.":"Envoi incomplet, recommence."}
+  catch(x){$("envoi").textContent="Échec : "+x.message}};
+async function enregistrer(){
+  const o={};for(const k in R){const x=$(k);if(x)o[k]=x.type=="checkbox"?x.checked:x.value}
+  if(lieu)Object.assign(o,{WEATHER_LAT:lieu.latitude,WEATHER_LON:lieu.longitude,WEATHER_CITY:lieu.name});
+  clearInterval(minuteur);dire("Enregistrement…");
+  try{await api("reglages",{method:"POST",body:JSON.stringify(o)});await api("fin",{method:"POST"});dire("Enregistré. L'écran redémarre.","ok")}catch(x){dire("Échec : "+x.message,"non")}}
+charger();
+</script></body></html>

@@ -13,8 +13,8 @@ EVEIL_BOUTON_S = 12      # après un appui : temps d'attente d'un autre appui
 RAPIDES_MAX = 8          # après tant d'affichages rapides, un complet efface les traces
 BATTERIE_VIDE_V = 3.35
 
-# page, affichages rapides, dernière synchro ; m et g : reprises après manque de mémoire
-etat = {"p": 0, "n": 0, "s": 0, "m": 0, "g": 0}
+# page, affichages rapides, dernière synchro, jour de la dernière recherche de version ; m et g : reprises après manque de mémoire
+etat = {"p": 0, "n": 0, "s": 0, "m": 0, "g": 0, "v": -1}
 
 
 def _lire_etat():
@@ -42,6 +42,8 @@ def sommeil_s(r, d, utc, local):
     if est_nuit(r, mn):
         choix.append((r["NUIT_FIN"] * 3600 - s) % 86400 or 86400)
     else:
+        if r["NUIT_DEBUT"] != r["NUIT_FIN"]:                  # début de nuit : l'affiche s'installe
+            choix.append((r["NUIT_DEBUT"] * 3600 - s) % 86400 + 5)
         choix.append(max(5, etat["s"] + r["REFRESH_MINUTES"] * 60 - utc))
         for v in d.get("ev") or ():                           # début ou fin d'un événement
             if v[0] == jour and v[1] >= 0:
@@ -69,13 +71,17 @@ def _repartir(cle):
     return True
 
 
-def afficher(r, d, bat, mode):
+def afficher(r, d, bat, mode, nuit=False):
     from . import pages
     if mode == "rapide" and etat["n"] >= RAPIDES_MAX:
         mode = "complet"
     try:
         gc.collect()
-        pages.dessiner(contexte(r, d, bat), etat["p"])
+        c = contexte(r, d, bat)
+        if nuit and "af" in d:
+            pages.affiche_seule(c)
+        else:
+            pages.dessiner(c, etat["p"])
         gc.collect()
         fait = ecran.afficher(mode, garder=r["HORLOGE"])
     except MemoryError:
@@ -101,15 +107,29 @@ def _oublier(*noms):
     gc.collect()
 
 
-def mettre_a_jour(r, bat):
+def mettre_a_jour(r, bat, forcer=False):
     from . import donnees, reseau
-    _oublier("pages")
-    d, ok = donnees.synchroniser(r)
+    _oublier("pages", "pages_plus")
+    d, ok = donnees.synchroniser(r, forcer)
+    jour = heure.local() // 86400
+    if "Wi-Fi" not in d["err"] and (forcer or (r["MAJ_AUTO"] and etat["v"] != jour and not (bat[1] is not None and bat[1] < 20))):
+        etat["v"] = jour
+        nouvelle_version(r)
     reseau.eteindre()
     etat["s"] = heure.utc()
     del donnees, reseau
-    _oublier("donnees", "ics", "reseau")
+    _oublier("donnees", "extras", "maj", "ics", "reseau")
     return d
+
+
+def nouvelle_version(r):
+    from . import maj
+    gc.collect()
+    try:
+        if maj.verifier(r):
+            machine.reset()              # main.py est l'installateur : il fait le reste
+    except Exception as e:
+        print("[maj]", repr(e))
 
 
 def charger_donnees():
@@ -140,7 +160,7 @@ def traiter(appui, r, d, bat):
     if b == carte.ACTION and long:
         ouvrir_reglages(r, bat)
     elif b == carte.ACTION:
-        d = mettre_a_jour(r, bat)
+        d = mettre_a_jour(r, bat, True)
         afficher(r, d, bat, "complet")
     else:
         from . import pages
@@ -206,5 +226,6 @@ def demarrer():
             d = mettre_a_jour(r, bat)
             afficher(r, d, bat, "rapide")
         else:
-            afficher(r, d, bat, "partiel" if r["HORLOGE"] else "rapide")
+            nuit = r["AFFICHE_NUIT"] and est_nuit(r, l % 86400 // 60)
+            afficher(r, d, bat, "partiel" if r["HORLOGE"] and not nuit else "complet" if nuit else "rapide", nuit)
     dormir(sommeil_s(r, d, heure.utc(), heure.local()))

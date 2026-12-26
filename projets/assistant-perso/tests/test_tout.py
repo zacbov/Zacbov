@@ -9,7 +9,7 @@ time.ticks_ms = lambda: int(time.monotonic() * 1000); time.ticks_diff = lambda a
 time.sleep_ms = lambda m: None if m < 400 else time.sleep(m / 1000)
 import machine, network, esp32, framebuf, gc; gc.mem_free = lambda: 0
 from assistant import heure, ics, qr, reseau, reglages, donnees, ecran, pages, page_reglages, boutons, principal, serveur, carte, batterie
-MODS = dict(sys.modules)
+from assistant import extras, maj, pages_plus
 principal._oublier = lambda *n: None   # les tests gardent les modules pour les observer
 SORTIE = os.environ.get("APERCUS", D); n_ok = 0
 def ok(c, m):
@@ -93,6 +93,16 @@ for t in ("http://192.168.1.42/?c=482913", "WIFI:T:WPA;S:Assistant-eink;P:839201
 iso = lambda j, h, m=0: "2026-12-%02dT%02d:%02d:00.000Z" % (j, h, m)
 EV = [("TP Chimie analytique", iso(28, 8), iso(28, 11), False, "Labo 33, Paris"), ("Déjeuner avec Élodie", iso(28, 11, 30), iso(28, 12, 30), False, ""), ("Réunion de labo : préparation du rapport annuel", iso(28, 13, 30), iso(28, 14, 30), False, "Salle Houël"),
  ("Course à pied", iso(28, 17, 30), iso(28, 18, 30), False, "Luxembourg"), ("Vaccin Shiva", iso(29, 9), iso(29, 9, 30), False, "Clinique du Parc"), ("Congés", iso(29, 23), "2027-01-01T23:00:00.000Z", True, ""), ("Réveillon", iso(31, 19), "2027-01-01T01:00:00.000Z", False, "")]
+VER = {"version": "3.0", "taille": 0, "crc": 0}; NEUF = b"# nouvelle version" * 500
+def brut(ch):
+    """Fichiers du site, avec prise en charge de Range."""
+    if "version.json" in ch: return json.dumps(VER).encode()
+    if "installation/main.py" in ch: return NEUF
+    if "progress.json" in ch: return b'{\n "total": 805,\n "fait": 503,\n "reste": 302,\n "done": [' + b'{"slug":"x"},' * 500
+    if "/actions/runs" in ch:
+        mal = "Anecdotes" in ch
+        return json.dumps({"total_count": 9, "workflow_runs": [{"id": i, "name": "N", "path": "p", "run_number": i, "event": "schedule", "display_title": ["Planificateur autonome", 'Dit "bonjour", oui', "Génération des storyboards", "D", "E"][i], "status": "completed" if i else "in_progress", "conclusion": None if not i else "failure" if mal and i == 2 else "success", "workflow_id": 1, "pull_requests": [], "created_at": "2026-12-%02dT0%d:12:00Z" % (28 - i // 2, 8 - i), "actor": {"login": "z" * 3000}} for i in range(5)]}, separators=(",", ":"), ensure_ascii=False).encode()
+    if "/contenu/" in ch: return open(R + "/contenu/" + ch.split("/contenu/")[1], "rb").read()
 def rep(ch):
     if "cal_list" in ch: return {"ok": "token=je%26ton" in ch, "error": "Jeton invalide", "events": [dict(id="x", title=a, start=b, end=c, allDay=d, location=l, description="é" * 300) for a, b, c, d, l in EV]}
     if "todo_list" in ch: return {"ok": True, "rows": [{"ID": "1", "Tâche": "Rendre le rapport de stage", "Statut": "À faire", "Échéance": "2026-12-28", "Priorité": "Haute"}, {"Tâche": "Appeler la banque", "Statut": "À faire", "Échéance": "", "Priorité": "Normale"}, {"Tâche": "Fini", "Statut": "Fait"}, {"Tâche": "Imprimer un support pour l'écran", "Statut": "À faire", "Échéance": "2027-01-03", "Priorité": "Basse"}, {"Tâche": "Acheter du café", "Statut": "À faire", "Échéance": "2026-12-20", "Priorité": "Normale"}]}
@@ -102,7 +112,16 @@ def rep(ch):
 def faux(s):
     while True:
         c, _ = s.accept(); f = c.makefile("rwb"); ch = f.readline().decode().split()[1]
-        while f.readline().strip(): pass
+        pl = None
+        while True:
+            l = f.readline().strip()
+            if not l: break
+            if l.lower().startswith(b"range: bytes="): pl = [int(v) for v in l[13:].split(b"-")]
+        b = brut(ch)
+        if b is not None:
+            code = 206 if pl else 200
+            if pl: b = b[pl[0]:pl[1] + 1]
+            f.write(b"HTTP/1.1 %d OK\r\nContent-Length: %d\r\n\r\n" % (code, len(b)) + b); f.flush(); f.close(); c.close(); continue
         if ch.startswith("/exec"): f.write(b"HTTP/1.1 302 Found\r\nLocation: /suite" + ch[5:].encode() + b"\r\n\r\n")
         else:
             b = json.dumps(rep(ch), ensure_ascii=False).encode(); f.write(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")
@@ -111,7 +130,10 @@ def faux(s):
         f.flush(); f.close(); c.close()
 s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen(9); PORT = s.getsockname()[1]; threading.Thread(target=faux, args=(s,), daemon=True).start()
 B = "http://127.0.0.1:%d" % PORT; ouvrir = reseau.ouvrir
-reseau.ouvrir = lambda u: ouvrir(u.replace("https://api.open-meteo.com", B))
+def _ouvre(u, plage=None):
+    for h in ("https://api.open-meteo.com", "https://api.github.com", "https://raw.githubusercontent.com", "https://zacbov.github.io"): u = u.replace(h, B)
+    return ouvrir(u, plage)
+reseau.ouvrir = _ouvre
 open("config.py", "w").write('WIFI_SSID="Maison"\nWIFI_PASSWORD="secret"\nTZ_OFFSET_H=2\nPIN_BTN_UP=1\nREFRESH_MINUTES=15\n')
 reglages.enregistrer({"CERVEAU_URL": B + "/exec", "CERVEAU_JETON": "je&ton", "GARDE_MANGER_URL": B + "/exec", "REFRESH_MINUTES": "30"})
 r = reglages.valeurs; ok(r["WIFI_SSID"] == "Maison" and r["REFRESH_MINUTES"] == 30, r)
@@ -123,7 +145,7 @@ def photo(nom):
 principal.EVEIL_DEMARRAGE_S = principal.EVEIL_BOUTON_S = 0
 def vie(cause=machine.DEEPSLEEP_RESET, reveil=()):
     """Un réveil complet, jusqu'au sommeil ; retourne (secondes de sommeil, commandes envoyées à l'écran)."""
-    machine.cause, machine.reveil = cause, reveil; machine.journal.clear(); boutons._pins.clear(); principal.etat.update(p=0, n=0, s=0, m=0, g=0)
+    machine.cause, machine.reveil = cause, reveil; machine.journal.clear(); boutons._pins.clear(); principal.etat.update(p=0, n=0, s=0, m=0, g=0, v=-1)
     try: principal.demarrer()
     except machine.Dodo as e: return e.args[0] / 1000, [c[0] for c in machine.journal]
     except machine.Reset: return "reset", None
@@ -131,10 +153,10 @@ dodo, cmds = vie(machine.PWRON_RESET); photo("1-aujourdhui")
 d = donnees.charger(); ok(d["err"] == {}, d["err"]); ok(len(d["ev"]) == 7 + 2 + 1, [x[:4] for x in d["ev"]])
 ok(cmds.count(0x12) == 1 and cmds[-1] == 7 and [len(c[1]) for c in machine.journal if c[0] in (0x10, 0x13)] == [48000] * 2, cmds)
 a, b = [c[1] for c in machine.journal if c[0] in (0x10, 0x13)]; ok(bytes(a) == bytes(x ^ 255 for x in b), "polarité")
-ok(esp32.arme == [5, 3, 2], esp32.arme); ok(dodo == 1800, dodo)
+ok(esp32.arme == [2, 3, 5], esp32.arme); ok(dodo == 1800, dodo)
 principal.est_nuit(r, 0)
-for br, nom, p in ((3, "2-semaine", 1), (3, "3-listes", 2), (3, "4-appareil", 3), (3, None, 0), (2, None, 3)):
-    x, cmds = vie(reveil=(br,)); ok(json.loads(machine.mem)["p"] == p, (nom, machine.mem)); ok(0xE5 in cmds, "rapide")
+for br, nom, p in ((3, "2-semaine", 1), (3, "3-listes", 2), (3, "10-plante", 3), (3, "11-suite", 4), (3, "12-affiche", 5), (3, "13-ateliers", 6), (3, "4-appareil", 7), (3, None, 0), (5, None, 7)):
+    x, cmds = vie(reveil=(br,)); ok(json.loads(machine.mem)["p"] == p, (nom, machine.mem)); ok(0x12 in cmds, "affiché")
     if nom: photo(nom)
 vie(reveil=(3,)); ok(json.loads(machine.mem)["p"] == 0, "retour")
 # réveil sans synchro à la fin d'un événement
@@ -155,7 +177,7 @@ except MemoryError: ok(True, "")
 pages.dessiner = vrai_d; vie(machine.PWRON_RESET)
 # KEY1 long : redémarre à vide puis ouvre les réglages
 lance = []; vrai_l = serveur.lancer; serveur.lancer = lambda r, b: lance.append(1); vrai_long = boutons._long; boutons._long = lambda i: True
-x, _ = vie(reveil=(5,)); ok(x == 0.1 and json.loads(machine.mem)["g"] == 1 and not lance, x); boutons._long = vrai_long
+x, _ = vie(reveil=(2,)); ok(x == 0.1 and json.loads(machine.mem)["g"] == 1 and not lance, x); boutons._long = vrai_long
 x, _ = vie(); ok(x == "reset" and lance == [1], x); serveur.lancer = vrai_l; vie(machine.PWRON_RESET)
 # polices : seul l'index reste en mémoire, et chaque dessin tient dans le petit tampon
 ids = [ecran.Police(f[:-3]) for f in os.listdir("assistant/polices")]; ok(sum(len(p.index) for p in ids) < 8000, "index")
@@ -167,7 +189,7 @@ ok(principal.sommeil_s(r, {}, 0, m0 + 23 * 3600 + 1800) == 1805 and principal.so
 network.marche = False; mono = time.ticks_ms; h = [0]
 def rapide(): h[0] += 500; return h[0]
 time.ticks_ms = rapide; vie(machine.PWRON_RESET); photo("6-hors-ligne"); d = donnees.charger(); ok("introuvable" in d["err"]["Wi-Fi"] and d["ev"], d["err"])
-network.marche = True; machine.niveaux[5] = 0; vie(); ok(esp32.arme == [3, 2], esp32.arme); machine.niveaux[5] = 1
+network.marche = True; machine.niveaux[5] = 0; vie(); ok(esp32.arme == [2, 3], esp32.arme); machine.niveaux[5] = 1
 machine.tension = 1.6; x, _ = vie(); ok(x == 21600, x); machine.tension = 1.95; time.ticks_ms = mono
 # écran muet : erreur claire, pas de blocage
 machine.niveaux[4] = 0; time.ticks_ms = rapide
@@ -181,6 +203,40 @@ c = {"d": {"t": 0, "err": {}}, "r": r, "jour": J, "mn": 600, "ok": True, "bat": 
 pages.dessiner(c, 0); photo("7-premier-jour")
 c["d"] = {"t": heure.utc(), "ev": [[J, 600, 700, "🎉 " + "Très long titre d'événement œuvre " * 3, "Bâtiment extrêmement éloigné"]] * 12, "todo": [[1, J, "x" * 80]] * 20, "gm": ["Truc"] * 20, "err": {"Agenda": "e" * 90}}
 for p in range(4): pages.dessiner(c, p)
+# les 805 plantes tiennent dans leurs deux pages
+b = open(R + "/contenu/plantes.bin", "rb").read(); nb, tl = map(int, b[:32].split()); court = 0
+ok(nb == 805 and len(b) == 32 + nb * tl, "plantes")
+vraies = ecran.texte; ecran.texte = lambda *a, **k: 0; perdu = []
+vraic = pages_plus._colonnes
+def espion(l, *a):
+    q = vraic(l, *a); espion.reste = q; return q
+pages_plus._colonnes = espion; larg = {}
+_l = ecran.largeur
+def rapide_l(s, n):
+    k = (s, n)
+    if k not in larg: larg[k] = _l(s, n)
+    return larg[k]
+ecran.largeur = rapide_l
+for i in range(nb):
+    p = json.loads(b[32 + i * tl:32 + (i + 1) * tl]); cc = dict(c, d={"pl": p})
+    if pages_plus.a_une_suite(p):
+        pages_plus.suite(cc)
+        if espion.reste: perdu.append((p["n"], len(espion.reste)))
+    else:
+        court += 1; pages_plus.plante(cc)
+        if espion.reste: perdu.append((p["n"], "p1"))
+ecran.texte = vraies; ecran.largeur = _l; pages_plus._colonnes = vraic
+print("plantes sur une page :", court); ok(not perdu, perdu[:9])
+# affiche de nuit
+reglages.enregistrer({"HORLOGE": False}); t_ = T0[0]; T0[0] = dt.datetime(2026, 12, 28, 22, 30, tzinfo=dt.timezone.utc).timestamp(); vie()
+ok(bytes(ecran.tampon) == open("planche.bin", "rb").read(), "nuit"); T0[0] = t_
+# mises à jour : rien si même version, installation si plus récente, refus si abîmée
+os.chdir(D); garde = open("main.py", "rb").read(); ok(maj.verifier(r) is False, "même version")
+VER.update(version="3.10", taille=len(NEUF), crc=1)
+try: maj.verifier(r); ok(False, "crc")
+except ValueError: ok(open("main.py", "rb").read() == garde and not os.path.exists("envoi.tmp"), "crc")
+VER["crc"] = zlib.crc32(NEUF); x, _ = vie(reveil=(2,)); ok(x == "reset" and open("main.py", "rb").read() == NEUF, x); open("main.py", "wb").write(garde)
+VER["version"] = "2.9"; ok(maj.verifier(r) is False, "ancienne"); ok(maj.verifier(r, True) is True, "secours"); open("main.py", "wb").write(garde); VER["version"] = "3.0"
 page_reglages.dessiner("http://192.168.4.1/", "482913", ("Assistant-eink", "83920174"), "Wi-Fi « SFR » introuvable (2,4 GHz requis)"); photo("8-reglages-wifi-perso")
 page_reglages.dessiner("http://192.168.1.42/", "482913", wifi="Maison"); photo("9-reglages")
 g = cv2.imread(os.path.join(SORTIE, "9-reglages.png"), 0); ok(cv2.QRCodeDetector().detectAndDecode(g)[0] == "http://192.168.1.42/?c=482913", "QR sur l'écran")
@@ -240,6 +296,10 @@ class Port:
         return len(d)
 t = vrai(); time.time = vrai; envoyer_usb.envoyer(envoyer_usb.Carte(Port()), src, lambda *a, **k: None); ok(open("main.py", "rb").read() == src, "USB")
 open("reglages.json", "w").write('{"NUIT_FIN": 7}'); rq = iter(["Maison é'1", "", "", "-", "https://x/private-1/basic.ics", ""]); envoyer_usb.regler(envoyer_usb.Carte(Port()), envoyer_usb.questionner(lambda q: next(rq)))
+import memoire
+open("config.py", "wb").write(b"A=1\n" * 400); g = memoire.sauvegarder(envoyer_usb.Carte(Port())); ok(g["config.py"] == b"A=1\n" * 400 and "reglages.json" in g, "sauvegarde")
+c_ = envoyer_usb.Carte(Port()); c_.entrer(); memoire.ecrire(c_, "copie.py", g["config.py"]); ok(open("copie.py", "rb").read() == g["config.py"], "restauration")
+ok(memoire.memoire_ok("Chip is ESP32-S3\nFeatures: WiFi, BLE, Embedded PSRAM 8MB (AP_3v3)") and not memoire.memoire_ok("ESP32-S3 Embedded PSRAM 2MB") and not memoire.memoire_ok("ESP32-S3"), "puce")
 ok(json.load(open("reglages.json")) == {"NUIT_FIN": 7, "WIFI_SSID": "Maison é'1", "CERVEAU_JETON": "", "GCAL_ICS_URL": "https://x/private-1/basic.ics"}, "réglages USB")
 os.chdir(D)
 import subprocess

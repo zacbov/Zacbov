@@ -14,3 +14,7 @@ out += b"#FIN\n"
 os.makedirs(os.path.join(R, "installation"), exist_ok=True)
 open(os.path.join(R, "installation", "main.py"), "wb").write(out)
 print(len(fs), "fichiers,", len(out), "octets")
+import json, re
+v = re.search('"(.+)"', open(os.path.join(A, "assistant", "__init__.py")).read()).group(1)
+json.dump({"version": v, "taille": len(out), "crc": zlib.crc32(out)}, open(os.path.join(R, "installation", "version.json"), "w"))
+print("version", v)

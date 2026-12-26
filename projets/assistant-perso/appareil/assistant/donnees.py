@@ -139,7 +139,7 @@ def garde_manger(r):
     return [str(x)[:80] for x in d["items"]][:20]
 
 
-def synchroniser(r):
+def synchroniser(r, forcer=False):
     """Met tout à jour. Retourne (données, succès)."""
     d = charger()
     err = reseau.wifi(r["WIFI_SSID"], r["WIFI_PASSWORD"])
@@ -147,6 +147,8 @@ def synchroniser(r):
         d["err"] = {"Wi-Fi": err}
         _garder(d)
         return d, False
+    if forcer:
+        d.pop("at", None)
     a_l_heure = heure.synchroniser() or heure.valide()
     if not a_l_heure:
         d["err"] = {"Heure": "serveur de temps injoignable"}
@@ -168,17 +170,31 @@ def synchroniser(r):
     else:
         d.pop("gm", None)
     for nom, cle, f in sources:
-        gc.collect()
-        try:
-            d[cle] = f()
-        except Exception as e:
-            erreurs[nom] = (str(e) or type(e).__name__)[:90]
-            print("[donnees]", nom, repr(e))
+        _essayer(d, erreurs, nom, cle, f)
+    from . import extras
+    for cle, nom, f in (("pl", "Plante", lambda: extras.plante(r, premier)), ("af", "Affiche", lambda: extras.affiche(r, premier))):
+        if not r["PLANTES"]:
+            d.pop(cle, None)
+        elif d.get(cle, {}).get("jour") != premier:       # une seule fois par jour
+            _essayer(d, erreurs, nom, cle, f)
+    if not r["ATELIERS"]:
+        d.pop("at", None)
+    elif not 0 <= heure.utc() - d.get("at", {}).get("t", 0) < extras.RYTHME_ATELIERS_S:
+        _essayer(d, erreurs, "Ateliers", "at", lambda: extras.ateliers(r))
     d["err"] = erreurs
-    if len(erreurs) < len(sources):
+    if not all(n in erreurs for n, _, _ in sources):
         d["t"] = heure.utc()
     _garder(d)
     return d, not erreurs
+
+
+def _essayer(d, erreurs, nom, cle, f):
+    gc.collect()
+    try:
+        d[cle] = f()
+    except Exception as e:
+        erreurs[nom] = (str(e) or type(e).__name__)[:90]
+        print("[donnees]", nom, repr(e))
 
 
 def _garder(d):

@@ -1,30 +1,51 @@
-# Assistant e-ink, version 2.1
+# Assistant e-ink, version 3.0
 
 Pour le kit **Seeed TRMNL 7.5" (OG) DIY** : XIAO ESP32-S3 Plus, écran 800x480 noir et blanc, 3 boutons, batterie 2000 mAh. Rien à câbler.
 
-## Installer (Windows, par le câble)
+## Passer à la version 3 (Windows)
 
-1. Dézippe tout, ferme Thonny, branche la carte.
-2. Dans `installation`, double-clique sur `1-INSTALLER.bat`, puis appuie sur **RESET**. Attends « Terminé ».
-3. Double-clique sur `2-REGLAGES.bat`, réponds aux questions, puis appuie sur **RESET**. Pas besoin de la page web.
+1. **Publier** : envoie ce dossier dans ton dépôt `Zacbov`, à la place de `projets/assistant-perso`. La carte y lit les plantes, les affiches et les mises à jour.
+2. **Mémoire et installation** : ferme Thonny, branche la carte, double-clique sur `installation/0-MEMOIRE.bat` et suis les consignes. Il sauvegarde tes réglages, installe le MicroPython à mémoire étendue, puis la version 3, et remet tes réglages.
 
-Sans les .bat : `pip install pyserial`, `python envoyer_usb.py`, puis `python envoyer_usb.py reglages`.
-Par le Wi-Fi : envoie seulement `installation/main.py`, puis RESET. Ton `config.py` est conservé.
+Sans toucher à la mémoire : `1-INSTALLER.bat` suffit, ou la page de réglages (« Mise à jour du programme », fichier `installation/main.py`).
+Si l'étape 2 est interrompue : `3-SUITE-MEMOIRE.bat`. La carte ne peut pas être « cassée » : le mode BOOT est dans la puce.
+
+La sauvegarde est dans `assistant-eink-sauvegarde`, dans ton dossier utilisateur. Elle contient ton mot de passe Wi-Fi : ne la mets pas sur GitHub.
+
+## Mises à jour sans câble
+
+La carte compare chaque jour, et à chaque appui sur KEY1, `installation/version.json` avec sa version. Si celle du site est plus récente, elle télécharge `main.py`, vérifie sa taille et son empreinte, puis s'installe. Après un plantage, elle cherche aussi une version corrigée.
+Pour publier : `python outils/construire.py`, puis envoyer le dossier sur GitHub.
+Limite : le certificat HTTPS n'est pas vérifié. Quelqu'un qui contrôlerait ton réseau pourrait envoyer un faux programme. Désactivable dans les réglages.
+
+## Pages
+
+| Page | Contenu | Rythme |
+|---|---|---|
+| JOUR, SEMAINE | Agenda, météo, frigo | 30 min |
+| FRIGO | Ce qui périme sous 7 jours | 30 min |
+| PLANTE, + | Une des 805 histoires, sur deux pages | chaque jour |
+| AFFICHE | Tes planches en noir et blanc, plein écran. Aussi la nuit | chaque jour |
+| ATELIERS | Dernières exécutions de Workplace et Anecdotes, avancement | 3 h |
+| ÉTAT | Batterie, mémoire, erreurs, boutons | |
+
+Ajouter une affiche : mets l'image dans `pharma-annecdote/images/<plante>/`, puis relance
+`python outils/faire_planches.py <dossier images> <plants.json>`. Les fiches : `python outils/faire_plantes.py <plants.json>`.
 
 ## Boutons
 
 | Bouton | Appui court | Appui long (2 secondes) |
 |---|---|---|
-| KEY1 (GPIO5) | actualiser maintenant | réglages sur le téléphone (QR code) |
+| KEY1 (GPIO2) | actualiser maintenant | réglages sur le téléphone (QR code) |
 | KEY2 (GPIO3) | page suivante | dans les réglages : passer par le Wi-Fi de la carte |
-| KEY3 (GPIO2) | page précédente | |
+| KEY3 (GPIO5) | page précédente | |
 
 La carte dort presque tout le temps. Un appui la réveille, l'image suit après quelques secondes.
 Secours : garde KEY1 appuyé et fais RESET pour ouvrir les réglages.
 
 ## Mémoire
 
-La carte n'offre qu'environ 120 Ko à MicroPython. Les polices restent donc sur la flash, les réponses sont lues par morceaux, et les modules sont déchargés après usage. Si la mémoire manque quand même, la carte redémarre à vide et reprend l'action une fois.
+Sans mémoire étendue, la carte n'offre qu'environ 120 Ko à MicroPython (8 Mo avec `0-MEMOIRE.bat`). Les polices restent donc sur la flash, les réponses sont lues par morceaux, et les modules sont déchargés après usage. Si la mémoire manque quand même, la carte redémarre à vide et reprend l'action une fois.
 
 ## Fonctionnement
 
@@ -38,6 +59,10 @@ flowchart LR
   W --> M[Open-Meteo]
   W --> C[Apps Script du Cerveau : agenda, tâches]
   W --> G[Apps Script du Garde-Manger]
+  W --> Z[Ton site GitHub : plante, affiche, mises à jour]
+  W --> H[GitHub : état des ateliers]
+  Z --> E
+  H --> E
   M --> E
   C --> E
   G --> E
@@ -68,7 +93,9 @@ flowchart LR
 ## Dossiers
 
 ```
-installation/main.py          le seul fichier à envoyer
+installation/main.py          le programme complet, en un fichier
+installation/version.json     annonce la version aux cartes
+contenu/                      plantes et affiches lues par la carte
 installation/envoyer_usb.py   envoi et réglages par câble (lancé par les .bat)
 appareil/                     le code installé sur la carte
   assistant/carte.py            broches          assistant/pages.py      mise en page
@@ -86,4 +113,4 @@ tests/                        tests sur PC, sans la carte
 
 ## Capteurs
 
-Retirés : l'ancien bus I²C utilisait GPIO4 et GPIO5, qui sont ici le signal « occupé » de l'écran et KEY1. Pour en rajouter un jour, il faudra d'autres broches.
+Retirés : l'ancien bus I²C utilisait GPIO4 et GPIO5, qui sont ici le signal « occupé » de l'écran et KEY3. Pour en rajouter un jour, il faudra d'autres broches.

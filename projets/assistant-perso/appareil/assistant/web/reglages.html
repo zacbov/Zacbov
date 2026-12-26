@@ -52,9 +52,15 @@ ul{padding-left:20px}
 <select id="REFRESH_MINUTES"><option value="15">Toutes les 15 min</option><option value="30">Toutes les 30 min (conseillé)</option><option value="60">Toutes les heures</option><option value="120">Toutes les 2 heures</option></select>
 <div class="duo"><div><label for="NUIT_DEBUT">Pause la nuit dès</label><input id="NUIT_DEBUT" type="number" min="0" max="23"></div><div><label for="NUIT_FIN">jusqu'à</label><input id="NUIT_FIN" type="number" min="0" max="23"></div></div>
 <label class="case"><input type="checkbox" id="HORLOGE">Afficher l'heure, à la minute (la batterie dure nettement moins longtemps)</label>
+<label class="case"><input type="checkbox" id="PLANTES">Plante du jour et affiche du jour</label>
+<label class="case"><input type="checkbox" id="AFFICHE_NUIT">Laisser l'affiche en plein écran pendant la nuit</label>
+<label for="ATELIERS">Ateliers GitHub à suivre (séparés par une virgule, vide pour masquer)</label><input id="ATELIERS" autocapitalize="off">
 <label class="case"><input type="checkbox" id="RETOURNER">Retourner l'image (écran posé à l'envers)</label>
 <label class="case"><input type="checkbox" id="INVERSER">Inverser noir et blanc</label>
-<h2>Mise à jour du programme</h2><p class="aide">Choisis le fichier main.py reçu, puis « Enregistrer et redémarrer ».</p>
+<h2>Mise à jour du programme</h2>
+<label class="case"><input type="checkbox" id="MAJ_AUTO">Installer seul les nouvelles versions publiées sur mon site</label>
+<label for="SITE">Dossier du projet sur mon site</label><input id="SITE" type="url" autocapitalize="off">
+<p class="aide">Sinon, choisis le fichier main.py reçu, puis « Enregistrer et redémarrer ».</p>
 <input type="file" id="fic" accept=".py" aria-label="Fichier de mise à jour"><p id="envoi" class="aide"></p>
 </form></main>
 <div id="barre" hidden><span id="info"></span><button onclick="enregistrer()">Enregistrer et redémarrer</button></div>

@@ -156,7 +156,8 @@ class Reponse:
             pass
 
 
-def ouvrir(url):
+def ouvrir(url, plage=None):
+    """plage=(début, fin) : ne demande que ces octets du fichier."""
     for _ in range(5):
         proto, _, reste = url.partition("://")
         hote, _, chemin = reste.partition("/")
@@ -166,7 +167,7 @@ def ouvrir(url):
         try:
             f = flux_de(s)
             ecrire(f, ("GET /" + chemin + " HTTP/1.0\r\nHost: " + hote +
-                       "\r\nUser-Agent: assistant-eink\r\nConnection: close\r\n\r\n").encode())
+                       ("\r\nRange: bytes=%d-%d" % plage if plage else "") + "\r\nUser-Agent: assistant-eink\r\nConnection: close\r\n\r\n").encode())
             r = Reponse(s, f)
         except Exception:
             s.close()
@@ -175,7 +176,7 @@ def ouvrir(url):
             r.fermer()
             url = r.lieu if "://" in r.lieu else proto + "://" + hote + r.lieu
             continue
-        if r.code != 200:
+        if r.code != (206 if plage else 200):
             r.fermer()
             raise OSError("réponse HTTP %d" % r.code)
         return r
@@ -191,6 +192,25 @@ def lire_json(url):
     if t[:1] not in b"{[":
         raise ValueError("ce n'est pas du JSON (le script est-il accessible à « Tout le monde » ?)")
     return json.loads(t)
+
+
+def telecharger(url, fichier):
+    """Enregistre sans charger en mémoire. Retourne (taille, crc32)."""
+    import binascii
+    r = ouvrir(url)
+    taille = crc = 0
+    try:
+        with open(fichier, "wb") as f:
+            while True:
+                d = r._bloc()
+                if not d:
+                    break
+                f.write(d)
+                taille += len(d)
+                crc = binascii.crc32(d, crc)
+    finally:
+        r.fermer()
+    return taille, crc & 0xFFFFFFFF
 
 
 def url_enc(s):

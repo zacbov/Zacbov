@@ -1,6 +1,7 @@
 # pages.py : mise en page des écrans. Chaque page reçoit c, le contexte :
 #   c["d"] données, c["r"] réglages, c["jour"], c["mn"] (minutes depuis minuit),
 #   c["bat"] (volts, %), c["ok"] horloge réglée
+import gc
 from . import ecran as e, heure
 
 PANNEAU = 262            # largeur du bandeau noir de gauche
@@ -22,11 +23,34 @@ def temps(code):
 
 def liste(c):
     """Pages disponibles : « Listes » n'apparaît que s'il y a quelque chose à y mettre."""
-    p = [("AUJOURD'HUI", aujourdhui), ("SEMAINE", semaine)]
-    if "todo" in c["d"] or "gm" in c["d"]:
-        p.append(("LISTES", listes))
-    p.append(("APPAREIL", appareil))
+    d = c["d"]
+    p = [("JOUR", aujourdhui), ("SEMAINE", semaine)]
+    if "todo" in d or "gm" in d:
+        p.append(("LISTES" if "todo" in d else "FRIGO", listes))
+    if "pl" in d:
+        p.append(("PLANTE", _plus("plante")))
+        from . import pages_plus
+        if pages_plus.a_une_suite(d["pl"]):
+            p.append(("+", _plus("suite")))
+    if "af" in d:
+        p.append(("AFFICHE", _plus("affiche")))
+    if "at" in d:
+        p.append(("ATELIERS", _plus("ateliers")))
+    p.append(("ÉTAT", appareil))
     return p
+
+
+def _plus(nom):
+    """Page rangée dans pages_plus.py, chargée seulement si on l'affiche."""
+    def f(c):
+        from . import pages_plus
+        getattr(pages_plus, nom)(c)
+    return f
+
+
+def affiche_seule(c):
+    """L'affiche en plein écran, pour la nuit."""
+    _plus("affiche")(c)
 
 
 def dessiner(c, n):
@@ -34,7 +58,8 @@ def dessiner(c, n):
     n %= len(p)
     e.fb.fill(e.BLANC)
     p[n][1](c)
-    _pied(c, [x[0] for x in p], n)
+    if p[n][0] != "AFFICHE":
+        _pied(c, [x[0] for x in p], n)
 
 
 def _pied(c, noms, n):
@@ -46,27 +71,29 @@ def _pied(c, noms, n):
         if i == n:
             e.fb.fill_rect(x - 8, PIED, l + 16, 480 - PIED, e.NOIR)
         e.texte(x, PIED + 8, nom, "mono", e.BLANC if i == n else e.NOIR)
-        x += l + 24
-    x = 786
+        x += l + 20
+    fin, x = x, 786
     pct = c["bat"][1]
     if pct is not None:
         x = _pile(x, PIED + 11, pct) - 8
         s = "%d %%" % pct
         e.texte(x, PIED + 8, s, "mono", aligne="d")
         x -= e.largeur(s, "mono") + 18
-    e.texte(x, PIED + 8, _maj(c), "mono", aligne="d")
+    s = _maj(c)
+    if x - e.largeur(s, "mono") > fin:          # la place manque : la pile suffit
+        e.texte(x, PIED + 8, s, "mono", aligne="d")
 
 
 def _maj(c):
     t = c["d"].get("t")
     if not t or not c["ok"]:
-        return "PAS ENCORE À JOUR"
+        return "PAS À JOUR"
     t = heure.local(t)
     h = heure.hhmm(t % 86400 // 60)
     if t // 86400 != c["jour"]:
         _, m, j = heure.date(t // 86400)
         h = "%02d/%02d %s" % (j, m, h)
-    return ("HORS LIGNE DEPUIS " if "Wi-Fi" in c["d"].get("err", {}) else "À JOUR À ") + h
+    return ("HORS LIGNE " if "Wi-Fi" in c["d"].get("err", {}) else "À JOUR ") + h
 
 
 def _pile(x, y, pct):
@@ -279,6 +306,7 @@ def listes(c):
 # ---------------- Appareil ----------------
 def appareil(c):
     from . import VERSION
+    gc.collect()
     e.texte(20, 12, "Appareil", "titre")
     y = _rubrique(20, 386, 62, "ÉTAT")
     v, pct = c["bat"]
@@ -286,7 +314,7 @@ def appareil(c):
               ("Mise à jour", "toutes les %d min" % c["r"]["REFRESH_MINUTES"]),
               ("Wi-Fi", c["r"]["WIFI_SSID"] or "non réglé"),
               ("Ville", c["r"]["WEATHER_CITY"]),
-              ("Version", VERSION)]
+              ("Version", VERSION + " · %d Ko libres" % (gc.mem_free() // 1024))]
     for a, b in lignes:
         e.texte(20, y, a, "corps")
         e.texte(386, y, b, "corps", aligne="d", maxi=230)

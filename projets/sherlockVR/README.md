@@ -1,80 +1,29 @@
-# Sherlock VR/AR — Déploiement Cloudflare (Worker + Pages)
+# L'Enquête Miroir
 
-Cette approche remplace `Server/relay-server.js` (Node.js, à héberger toi-même)
-par un **Worker Cloudflare** avec **Durable Objects** : HTTPS/WSS automatique,
-pas de serveur à maintenir, quota gratuit largement suffisant pour un prototype.
+Jeu d'enquête au 221B Baker Street. Seul sur ordinateur, téléphone ou casque ; à deux avec Watson sur son téléphone.
 
-## Pourquoi ça marche bien ici
+## Jouer
+- `public/index-vr.html` : **Holmes**. Souris ou doigt (glisser pour regarder, toucher pour marcher ou examiner), ZQSD ou flèches, manette, casque Quest. Le mode solo marche sans réseau.
+- `public/index-ar.html` : **Watson**. Affiche le code de salle et garde les dossiers ; réalité augmentée si l'appareil la permet.
+- `public/accueil.html` : choix du rôle.
 
-- Un Durable Object = une instance isolée avec sa propre mémoire, adressée par
-  un nom (ici le code de session). C'est exactement le modèle "une session =
-  deux joueurs (ar + vr) qui partagent un état" qu'on avait avec `sessions`
-  (une `Map`) dans le serveur Node — sauf que Cloudflare gère la distribution,
-  la persistance du process et le HTTPS à ta place.
-- Les Workers supportent nativement les connexions WebSocket entrantes, donc
-  le protocole (mêmes types d'événements : `start_game`, `session_seed`,
-  `clue_revealed_vr`, etc.) reste identique à celui déjà utilisé par les deux
-  clients — aucun changement côté logique de jeu.
+Paramètres d'adresse : `?q=basse|moyenne|haute`, `?dyn=0` (finesse fixe), `?graine=42` (affaire fixe, en solo), `?code=1234`.
 
-## 1. Déployer le Worker
+## Règle
+Quatre indices donnent chacun un fait. Un seul suspect réunit les quatre. À deux, Holmes voit les faits et Watson les dossiers : il faut se parler.
 
-Prérequis : un compte Cloudflare (gratuit) et Node.js installé en local.
+## Modifier
+`npm install`, éditer `client/`, puis `npm run build` et `npm test`.
 
-```bash
-cd cf-worker
-npm install -g wrangler   # CLI officielle Cloudflare (une seule fois)
-wrangler login             # ouvre une fenêtre de connexion Cloudflare
-wrangler deploy
-```
+| Fichier | Rôle |
+|---|---|
+| `client/enquete.js` | Suspects, traits, difficultés (règles pures, testées) |
+| `client/piece.js` | Salon, lumières, météo (`RENDU`) |
+| `client/examen.js` | Les quatre examens à l'écran |
+| `client/casque.js` | Palais mental aux manettes (tolérances en tête) |
+| `client/watson.js` | Page de Watson |
+| `client/son.js` | Sons synthétisés (`VOLUMES`) |
+| `src/session.js` | Relais Cloudflare |
 
-À la fin du déploiement, Wrangler affiche une URL du type :
-
-```
-https://sherlock-vr-relay.zacharybov.workers.dev
-```
-
-Note-la : c'est ton adresse de relais. Pour les WebSocket, remplace `https://`
-par `wss://`.
-
-## 2. Brancher les deux clients sur le Worker
-
-Dans **les deux fichiers HTML** (`sherlock-ar-prototype-zone1.html` et
-`sherlock-vr-client.html`), remplace la constante `RELAY_URL` par l'URL
-obtenue à l'étape 1, en `wss://` :
-
-```js
-const RELAY_URL = "wss://sherlock-vr-relay.zacharybov.workers.dev";
-```
-
-## 3. Héberger les deux pages HTML (Cloudflare Pages)
-
-Pas besoin de CLI pour cette partie :
-
-1. Va sur [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages** → **Créer une application** → **Pages** → **Upload assets**
-2. Glisse-dépose un dossier contenant les deux fichiers HTML (renomme
-   éventuellement `sherlock-ar-prototype-zone1.html` en `index.html` si tu
-   veux une URL racine propre, ou garde les deux noms et partage les deux
-   liens séparément — un pour le téléphone, un pour le casque)
-3. Cloudflare te donne une URL `https://xxxxx.pages.dev` — utilisable
-   immédiatement sur téléphone (Chrome Android) et sur Quest 3 (son navigateur intégré)
-
-## 4. Tester
-
-1. Ouvre le lien `.pages.dev` du fichier AR sur ton téléphone
-2. Ouvre le lien `.pages.dev` du fichier VR dans le navigateur du Quest 3
-3. Choisis une difficulté côté téléphone — les deux appareils doivent se
-   synchroniser via le Worker (vérifiable dans les logs Cloudflare : Workers
-   & Pages → ton Worker → onglet **Logs**)
-
-## Limites à connaître
-
-- **Quota gratuit** : largement suffisant pour tester (100 000 requêtes/jour,
-  Durable Objects inclus dans le plan gratuit avec quelques limites de temps
-  de calcul) — pas un souci pour un prototype ou une partie entre amis
-- **Une session = un couple ar/vr fixe** : si un troisième client se connecte
-  avec le même code de session et le même rôle (ex: deux "vr"), le nouveau
-  remplace l'ancien dans le Durable Object (pas de gestion de file d'attente)
-- Je n'ai **pas pu déployer ni tester ce Worker moi-même** (pas d'accès à un
-  compte Cloudflare depuis cet environnement) — la logique reproduit fidèlement
-  celle du serveur Node déjà utilisé, et la syntaxe est validée, mais un test
-  réel après déploiement reste à faire de ton côté
+## Déployer
+`npm run deploy` publie le relais et les pages ensemble. Holmes et Watson doivent venir de la **même version** : l'ancienne page de l'un ne comprend pas la nouvelle de l'autre.

@@ -191,3 +191,14 @@ Récapitulatif des 4 mécaniques VR distinctes couvertes :
 
 ---
 *Dernière mise à jour : audit complet du flux de synchro effectué (2 bugs trouvés et corrigés : clue_detail_ar jamais écouté, URL de relais localhost oubliée) — cohérence confirmée sur le papier, reste le test réel*
+
+
+## 26/12/2026 — Refonte
+
+- 🐛 **Bloquant corrigé** : la page VR livrée plantait au chargement (`RENDU` utilisé avant sa déclaration).
+- 🐛 **Conception corrigée** : le coupable était tiré au sort sans lien avec les indices ; l'accusation était un pari. Chaque indice écarte maintenant des suspects (vérifié sur 15 000 affaires).
+- 🐛 Relais : deux appareils au même rôle se reconnectaient en boucle, un joueur reconnecté perdait les indices, et Holmes pouvait lancer la partie en « normal » avant le choix de Watson.
+- ✅ Jeu à l'écran (souris, tactile, manette), mode solo, salon bâti avec la Fabrique, quatre examens, carnet, classement, son.
+- ✅ Watson jouable sans réalité augmentée.
+- ✅ Casque : quatre bottes à comparer, comme prévu au départ ; dossiers affichés dans la pièce.
+- Vérifié : parcours complet dans Chromium, sur casque Quest 3 **émulé** (IWER) et à deux via un relais local. **Non vérifié** : vrai Quest, vraie RA sur téléphone, Worker déployé.

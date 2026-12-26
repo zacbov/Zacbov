@@ -1,0 +1,62 @@
+// Son synthétisé (aucun fichier). Pluie, feu et horloge en continu, violon par phrases, bruitages.
+/* RÉGLAGES (0 = muet ; conseillé entre 0,05 et 0,5) */
+export const VOLUMES = { general: .8, pluie: .10, feu: .16, horloge: .05, violon: .07, bruitages: .5 }
+let c = null, bus = null, reverb = null, muet = false, parti = false
+try { muet = localStorage.getItem('sherlock.muet') === '1' } catch { /* stockage indisponible */ }
+export const estMuet = () => muet
+export function basculerSon() { muet = !muet; try { localStorage.setItem('sherlock.muet', muet ? '1' : '0') } catch { /* rien */ } if (bus) bus.gain.setTargetAtTime(muet ? 0 : VOLUMES.general, c.currentTime, .05); return muet }
+export function reveiller() {
+  try {
+    if (!c) {
+      c = new (window.AudioContext || window.webkitAudioContext)(); bus = c.createGain(); bus.gain.value = muet ? 0 : VOLUMES.general
+      const comp = c.createDynamicsCompressor(); bus.connect(comp); comp.connect(c.destination)
+      const n = c.sampleRate * 1.8 | 0, ir = c.createBuffer(2, n, c.sampleRate)
+      for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3) }
+      reverb = c.createConvolver(); reverb.buffer = ir; const g = c.createGain(); g.gain.value = .3; reverb.connect(g); g.connect(bus)
+    }
+    if (c.state === 'suspended') c.resume()
+  } catch { c = null }
+  return c
+}
+function bruit(duree, f) { const b = c.createBuffer(1, c.sampleRate * duree | 0, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = f(i / c.sampleRate, i); return b }
+function boucle(tampon, type, freq, vol) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = tampon; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = vol; s.connect(f).connect(g).connect(bus); s.start(); return g }
+export function ambiance() {
+  if (parti || !reveiller()) return
+  parti = true
+  let p = 0; boucle(bruit(5, () => (p = p * .6 + (Math.random() * 2 - 1) * .4)), 'highpass', 900, VOLUMES.pluie)
+  let k = 0; boucle(bruit(6, () => { if (Math.random() < .00016) k = 1; k *= .9965; return (Math.random() * 2 - 1) * (.1 + k * .9) }), 'lowpass', 2400, VOLUMES.feu)
+  boucle(bruit(2, t => { const u = t % 1; return u < .012 ? (Math.random() * 2 - 1) * (1 - u / .012) : 0 }), 'bandpass', t2(), VOLUMES.horloge * 6)
+  setTimeout(violon, 4000)
+}
+const t2 = () => 2100
+export function note(freq, duree, type = 'sine', retard = 0, vol = .25, glisse = 1) {
+  if (!c) return
+  const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + retard
+  o.type = type; o.frequency.setValueAtTime(freq, t); if (glisse !== 1) o.frequency.exponentialRampToValueAtTime(freq * glisse, t + duree)
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * VOLUMES.bruitages, t + .015); g.gain.exponentialRampToValueAtTime(.0008, t + duree)
+  o.connect(g); g.connect(bus); g.connect(reverb); o.start(t); o.stop(t + duree + .05)
+}
+export function souffle(duree, freq, vol = .3, q = 1) { if (!c) return; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = bruit(duree, t => (Math.random() * 2 - 1) * Math.pow(1 - t / duree, 2)); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol * VOLUMES.bruitages; s.connect(f).connect(g).connect(bus); s.start() }
+const PHRASES = [[[69, 2], [72, 1], [71, 1], [69, 3]], [[64, 1.5], [69, 1.5], [68, 1], [64, 3]], [[76, 2], [74, 1], [72, 1], [71, 1], [69, 3]], [[65, 2], [64, 1], [62, 1], [64, 4]]]
+let ph = 0
+function violon() {
+  if (!muet && !document.hidden && c) {
+    let t = c.currentTime + .1
+    for (const [m, d] of PHRASES[ph++ % PHRASES.length]) {
+      const o = c.createOscillator(), v = c.createOscillator(), vg = c.createGain(), f = c.createBiquadFilter(), g = c.createGain(), L = d * .8, hz = 440 * Math.pow(2, (m - 69) / 12)
+      o.type = 'sawtooth'; o.frequency.value = hz; v.frequency.value = 5.4; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(hz * .007, t + L * .5); v.connect(vg).connect(o.frequency)
+      f.type = 'lowpass'; f.frequency.value = 1500; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(VOLUMES.violon, t + L * .35); g.gain.linearRampToValueAtTime(0, t + L * 1.08)
+      o.connect(f).connect(g); g.connect(bus); g.connect(reverb); o.start(t); v.start(t); o.stop(t + L * 1.1); v.stop(t + L * 1.1); t += L
+    }
+  }
+  setTimeout(violon, 15000 + Math.random() * 9000)
+}
+export const sons = {
+  survol: () => note(1250, .05, 'sine', 0, .06), prendre: () => { souffle(.12, 900, .5); note(220, .1, 'triangle', 0, .15) },
+  bois: () => { souffle(.35, 260, .8, 2); note(95, .2, 'triangle', 0, .3) }, page: () => { souffle(.28, 3200, .45, .8); setTimeout(() => souffle(.2, 2600, .3), 130) },
+  declic: () => { souffle(.04, 3000, .6, 3); note(1800, .05, 'square', .02, .08) }, chaud: k => note(180 + k * 620, .07, 'triangle', 0, .08 + k * .2),
+  indice: () => [[587, 0], [740, .12], [880, .24], [1175, .4]].forEach(([f, r]) => note(f, .9, 'triangle', r, .2)),
+  erreur: () => { note(196, .5, 'sawtooth', 0, .12, .7); note(147, .7, 'sawtooth', .12, .12, .7) },
+  victoire: () => [[440, 0], [554, .16], [659, .32], [880, .5], [1109, .7]].forEach(([f, r]) => note(f, 1.4, 'triangle', r, .22)),
+  tonnerre: () => { souffle(2.2, 90, 1.6, .6) },
+}

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>L’Enquête Miroir — Watson</title><style>/*STYLE*/
+#code-salle{font:400 clamp(64px,20vw,120px)/1 var(--mono);color:var(--or);letter-spacing:.06em}#liaison{font:14px var(--mono);margin:0}#zones{position:absolute;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 124px);transform:translateX(-50%);display:flex;gap:8px}#zones button{width:52px;height:52px;background:rgba(12,10,16,.7);font:22px var(--fellsc);box-shadow:inset 0 0 0 1px rgba(216,168,78,.45)}#zones button[aria-current=true]{background:var(--or);color:#1d1206}#zones button.vu:not([aria-current=true]){background:var(--page);color:var(--sang)}body.ar canvas#jeu{opacity:0}body.ar #accueil{display:none}#soustitre{pointer-events:none}</style></head>
+<body><div id="fondu">Watson enfile son manteau…</div>
+<main id="accueil" class="couche" hidden><h1 style="margin-top:4vh">Watson</h1><p class="date">Dictez ce code à Holmes, puis choisissez la difficulté.</p><div id="code-salle"></div><p id="liaison" role="status">Connexion au relais…</p><div class="choix-diff" id="diff"></div></main>
+<section id="hud" class="couche" hidden><div id="pieces"><i>i</i><i>ii</i><i>iii</i><i>iv</i></div><div id="outils"><button id="b-ar" hidden>Dans ma pièce</button><button id="b-son">Son</button><button id="b-dossiers">Dossiers</button></div><div id="zones"></div><div id="soustitre" class="on" aria-live="polite"></div></section>
+<section id="carnet" hidden><div class="page"><div class="tete"><h2>Dossiers des suspects</h2><button class="btn creux" id="c-fermer">Refermer</button></div><p id="rappel" style="font-size:18px;margin:0 0 14px"></p><div id="suspects"></div></div></section>
+<section id="fin" hidden><div class="feuille"></div></section>
+<script type="module">/*SCRIPT*/</script></body></html>

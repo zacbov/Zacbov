@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>L’Enquête Miroir — Holmes</title><style>/*STYLE*/</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="tremble"><feTurbulence baseFrequency=".07" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>
+<div id="fondu">Les lampes s’allument…</div>
+<main id="accueil" class="couche" hidden>
+  <h1>L’Enquête <em>Miroir</em></h1>
+  <p class="date">221B Baker Street, 14 novembre 1895, 23 h 40.<br>On a forcé la fenêtre pendant votre absence. Le carnet noir de Sherlock Holmes a disparu. Quatre indices, un seul coupable.</p>
+  <div class="choix-diff" id="diff" role="group" aria-label="Difficulté"></div>
+  <div class="rangee"><button class="btn" id="solo">Enquêter seul</button><button class="btn creux" id="solo-vr" hidden>Seul, dans le casque</button></div>
+  <div class="rangee"><label for="code">À deux : code affiché chez Watson</label><input id="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"><button class="btn creux" id="duo">Rejoindre</button></div>
+</main>
+<section id="hud" class="couche" hidden>
+  <div id="pieces" aria-label="Indices trouvés"><i>i</i><i>ii</i><i>iii</i><i>iv</i></div>
+  <div id="outils"><button id="b-vr" hidden>Casque</button><button id="b-qual" title="Qualité de l’image">Image</button><button id="b-son" title="Couper ou rétablir le son">Son</button><button id="b-carnet">Carnet</button></div>
+  <div id="soustitre" aria-live="polite"></div>
+</section>
+<section id="examen" class="couche" hidden><button id="fermer" class="btn creux">Reposer</button><div id="chaleur"><i></i></div><div id="choix"></div><div id="consigne"></div></section>
+<div id="nom"></div>
+<section id="preuve" hidden><div class="feuille prend"></div></section>
+<section id="carnet" hidden><div class="page"><div class="tete"><h2>Carnet d’enquête</h2><button class="btn creux" id="c-fermer">Refermer</button></div><div id="constats"></div><div id="suspects"></div></div></section>
+<section id="fin" hidden><div class="feuille"></div></section>
+<script type="module">/*SCRIPT*/</script>
+</body></html>

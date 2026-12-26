@@ -1,19 +1,12 @@
-// Point d'entrée du Worker Cloudflare — route chaque connexion WebSocket
-// vers le Durable Object correspondant à son code de session, pour que
-// les deux joueurs (AR et VR) d'une même session parlent au même objet.
-
-export { SessionRelay } from "./session.js";
+// Worker Cloudflare : relie les WebSocket à la salle demandée ; toute autre visite de "/" mène à l'accueil.
+export { SessionRelay } from './session.js'
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    const sessionCode = url.searchParams.get("session") || "DEFAULT";
-
-    // Un Durable Object unique par code de session : c'est lui qui tient
-    // l'état de la partie (seed, difficulté, connexions ar/vr).
-    const id = env.SESSION_RELAY.idFromName(sessionCode);
-    const stub = env.SESSION_RELAY.get(id);
-
-    return stub.fetch(request);
+    const url = new URL(request.url)
+    if (request.headers.get('Upgrade') !== 'websocket') return Response.redirect(`${url.origin}/accueil.html`, 302)
+    const code = url.searchParams.get('session') || ''
+    if (!/^[A-Z0-9_]{4,20}$/i.test(code)) return new Response('code de salle invalide', { status: 400 })
+    return env.SESSION_RELAY.get(env.SESSION_RELAY.idFromName(code)).fetch(request)
   },
-};
+}

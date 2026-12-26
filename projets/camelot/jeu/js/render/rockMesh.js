@@ -3,6 +3,7 @@ import { CAMELOT_ROCKS, rockProportions } from '../game/camelot-rocks.js';
 import { mulberry, noise3, rockColor, rockPlanes, rockRadius, strataTerrace } from '../game/camelot-rock.js';
 let sharedMaterial = null;
 export const rockMaterial = ()=>sharedMaterial ??= new THREE.MeshStandardMaterial({
+        color: '#a8a39a',
         vertexColors: true,
         roughness: 0.96,
         metalness: 0,

@@ -45,8 +45,10 @@ button:focus-visible { outline: 2px solid #b58c47; outline-offset: 3px; }
 #game { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 #game.is-panning { cursor: grabbing; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
-.game-shell { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .45s ease; }
-.game-shell.is-ready { opacity: 1; }
+/* L'écran d'entrée est dans .game-shell : seuls ses voisins restent cachés avant l'ouverture, sinon le bouton « Entrer » est invisible. */
+.game-shell { position: absolute; inset: 0; pointer-events: none; }
+.game-shell > :not(.loading-screen) { transition: opacity .45s ease; }
+.game-shell:not(.is-ready) > :not(.loading-screen) { opacity: 0; visibility: hidden; }
 .parchment-panel {
   color: var(--ink);
   background: linear-gradient(135deg, rgba(252, 248, 235, .97), rgba(235, 225, 202, .96));
@@ -346,3 +348,28 @@ button:focus-visible { outline: 2px solid #b58c47; outline-offset: 3px; }
 .chronicle dt{color:#7b7761}
 .chronicle dd{margin:0;color:#2f3b2f;font-weight:600}
 .advice{margin:0;padding-left:18px;font-size:13px;line-height:1.45}
+
+/* ===== Réserves : pictogrammes ===== */
+.resource-mark svg,.people-mark svg{width:78%;height:78%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cost-chip .resource-mark{width:18px;height:18px;color:#4a3a22;background:rgba(152,105,57,.2)}
+.cost-chip .resource-mark svg{width:88%;height:88%}
+.cost-chip .resource-mark.stone{color:#4d5148}.cost-chip .resource-mark.food{color:#6b5a14}
+/* ===== Conseil : à gauche, sous les objectifs, jamais sur la cité ===== */
+@media (min-width:761px){.tip-card{left:calc(14px + var(--safe-left, 0px));top:auto;bottom:calc(150px + var(--safe-bottom));transform:none;width:min(290px,30vw)}}
+/* ===== Écran d'entrée : le royaume derrière, le titre devant ===== */
+.loading-screen{place-items:end start;background:linear-gradient(90deg,rgba(16,24,18,.86),rgba(16,24,18,.45) 46%,transparent 76%),linear-gradient(0deg,rgba(16,24,18,.6),transparent 45%);backdrop-filter:none;transition:opacity .9s ease,visibility .9s}
+.loading-card{width:min(560px,100vw);padding:clamp(24px,7vh,80px) clamp(22px,6vw,96px);text-align:left;color:#f4ecd6}
+.loading-card h1{margin:.1em 0 0;font:700 clamp(58px,10vw,132px)/.86 ManusCC0,Georgia,serif;letter-spacing:-.035em;text-shadow:0 6px 44px rgba(0,0,0,.55)}
+.loading-sub{margin:.35em 0 1.5em;font:400 clamp(20px,2.4vw,30px)/1.1 ManusCC0,Georgia,serif;color:#e6c98a}
+.loading-seal{margin:0}.loading-seal svg{margin:0}
+.loading-progress{height:4px;background:rgba(244,236,214,.24)}
+.loading-copy{color:#d9d3bb;font-size:14px;margin-top:12px}.loading-tip{color:#efe6cb;font:italic 17px/1.45 Georgia,serif;max-width:40ch;min-height:4.4em}
+.loading-start{width:auto;padding:15px 30px;font:700 20px ManusCC0,Georgia,serif}
+.loading-progress.is-done{visibility:hidden}
+@media (max-height:480px){.loading-card{padding:16px 28px}.loading-card h1{font-size:54px}.loading-sub{margin-bottom:.6em;font-size:18px}.loading-tip{min-height:0;font-size:14px;margin:8px 0 0}.loading-seal svg{width:34px;height:auto}.loading-start{padding:10px 22px;font-size:17px;margin-top:8px}}
+/* Écrans moyens : le nom s'efface pour que le bouton Royaume reste dans la barre, au lieu de tomber sur les objectifs. */
+@media (min-width:761px) and (max-width:1240px){.brand-name{display:none}.topbar{flex-wrap:nowrap}}
+@media (min-width:761px) and (max-width:1060px){.topbar .brand-lockup{display:none}.topbar{gap:5px}.mood-pill,.season-pill{font-size:.66rem;padding:.3rem .45rem}.speed-bar .speed-button{min-width:1.7rem;padding:.34rem .3rem}}
+@media (min-width:761px) and (max-width:940px){.season-pill{display:none}}
+/* Téléphone couché : la caméra passe sur deux colonnes pour ne plus glisser sous la barre de construction. */
+@media (max-height:480px){.camera-rail{display:grid;grid-template-columns:repeat(2,auto);top:calc(56px + var(--safe-top));bottom:auto;transform:none}}

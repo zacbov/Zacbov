@@ -325,3 +325,16 @@ Les robots préparent l'hiver (réserves de vivres et de bois, entrepôts), épa
 ## Chronique du règne
 - Les cartes de fin et de chute montrent la chronique du règne (`src/game/camelot-chronicle.ts`, logique pure et testée) : durée, chapitre atteint, habitants, crises, épisodes et fêtes vécus, chevaliers à la Table, reliques, alliés et ennemis, honneur, piété et concorde.
 - En cas de chute, deux ou trois conseils suivent la cause (remparts, famine, froid, caisse vide) pour le règne suivant.
+
+## Version 0.4 : premiers essais dans un vrai navigateur (26/12/2026)
+Le jeu n'avait été vérifié qu'avec un faux Three.js. Vu à l'écran, il révélait plusieurs défauts, corrigés ici.
+- **Écran d'entrée invisible** (bloquant) : il était placé dans `.game-shell`, dont l'opacité restait à 0 jusqu'à l'ouverture. Le bouton « Entrer dans Camelot » ne se voyait pas.
+- **Installation impossible** : `esbuild` 0.25 entrait en conflit avec `vitest` 5. Passé à 0.28.
+- **Remparts blancs** : `Material.clone()` ne copie ni le shader ni ses définitions, et la teinte était remplacée par du blanc. La fusion garde aussi l'attribut `aFab` et se fait en mètres (`src/render/mergeObject.ts`).
+- **Sol** (`src/render/plateau.ts`) : les parcelles carrées sont toujours la règle du jeu, mais le sol est continu : rives d'étang creusées, sous-bois, éboulis, terre battue, pavés. Le quadrillage apparaît avec un calque.
+- **Saisons au sol et dans les arbres** : neige et roux gagnent en quelques secondes ; la Terre gaste assèche l'herbe.
+- **Horizon** : campagne prolongée et couronne de montagnes ; le bord du monde n'est plus visible.
+- **Table Ronde** (`src/render/roundTable.ts`) : plateau peint à douze noms, estrade, douze sièges.
+- **Nuit** : lune plus claire, feu de la Table.
+
+Réglages : couleurs du sol dans `groundMaterial`, profondeur des étangs `LAKE_DEPTH`, montagnes `buildHorizon(seed, rayon intérieur, rayon extérieur)`, noms des sièges `SEATS`.

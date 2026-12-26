@@ -5,7 +5,7 @@ import type { Placement } from '../game/camelot-models'
 
 /** Matériau commun des roches : couleurs de sommets (matrice, inclusions, lichen), facettes franches. */
 let sharedMaterial: THREE.MeshStandardMaterial | null = null
-export const rockMaterial = (): THREE.MeshStandardMaterial => sharedMaterial ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, flatShading: true })
+export const rockMaterial = (): THREE.MeshStandardMaterial => sharedMaterial ??= new THREE.MeshStandardMaterial({ color: '#a8a39a', vertexColors: true, roughness: 0.96, metalness: 0, flatShading: true })
 
 /** Géométrie d'une roche (icosaèdre déformé) : plus grand côté = `rock.size`, pied posé à y = 0, couleurs de sommets calculées. */
 export function buildRockGeometry(rock: CamelotRock, seed: number): THREE.BufferGeometry {

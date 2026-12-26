@@ -76,3 +76,7 @@
 - [x] Piège du secteur plein : conseil et alerte « Plus de place pour … » en place — à valider en jeu ; à envisager encore : réserve visible du secteur
 - [ ] Simulateur : faire jouer aux robots la diplomatie, les tournois, les fêtes et les sorts pour mesurer l'équilibre des lots A à F
 - [x] Chronique du règne et conseils sur les cartes de fin et de chute — à valider sur navigateur : lisibilité de la carte (longue) sur téléphone
+
+- [x] Version 0.4 : captures dans Chromium (jour, nuit, quatre saisons, téléphone), écran d'entrée réparé, remparts, sol, Table Ronde, horizon
+- [ ] À mesurer sur une vraie carte graphique : images par seconde en « high », avec et sans arbres détaillés (Chromium de test : rendu logiciel, non représentatif)
+- [ ] Arbres détaillés (ProcThreeTree) : ils se génèrent et s'affichent, mais ne suivent pas encore les saisons

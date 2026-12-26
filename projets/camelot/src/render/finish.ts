@@ -46,6 +46,7 @@ void main() {
   col = max( col * exposure, 0.0 );
   vec3 ldr = toSrgb( mix( aces( col ), neutral( col ), 0.25 ) );
   float luma = dot( ldr, vec3( 0.2126, 0.7152, 0.0722 ) );
+  ldr = max( mix( vec3( luma ), ldr, 1.1 ), 0.0 );
   ldr = mix( ldr, ldr * ldr * ( 3.0 - 2.0 * ldr ), 0.3 );
   ldr += vec3( -0.012, 0.0, 0.018 ) * ( 1.0 - luma );
   ldr += vec3( 0.02, 0.012, -0.012 ) * smoothstep( 0.55, 1.0, luma );

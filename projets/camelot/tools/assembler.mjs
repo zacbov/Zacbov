@@ -31,7 +31,7 @@ if (fs.existsSync(manifestPath)) {
 const html = assembleHtml({
   css: inlineFonts(fs.readFileSync('src/styles/camelot.css', 'utf8'), root),
   js,
-  data: { evenements: read('evenements.json'), batiments: read('batiments.json'), lois: read('lois.json'), ...(models ? { models } : {}) },
+  data: { evenements: read('evenements.json'), batiments: read('batiments.json'), lois: read('lois.json'), models: models ?? null },
   favicon: fs.readFileSync(path.join(root, 'favicon.svg'), 'utf8'),
 })
 if (/(src|href)=["']https?:/i.test(html)) throw new Error('Le fichier final référence une ressource externe.')

@@ -1368,7 +1368,7 @@ FAB.creer = function (THREE, opts) {
 };
 FAB._objets = [];
 FAB.lin = lin; FAB.alea = alea;
-root.FAB = FAB; if (typeof module !== 'undefined' && module.exports) module.exports = FAB;
+root.FAB = FAB; try { if (typeof module !== 'undefined' && module.exports) module.exports = FAB; } catch (e) { /* module en lecture seule (tests) */ }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 /* ==========================================================================================
    FABRIQUE — matières des univers anciens et du vivant : pierre, corps, écorce, feuillage, eau

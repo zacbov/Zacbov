@@ -17,7 +17,15 @@ import { exportFileName, parseEnvelope, playTimeText, slotName, isSlotId, type S
 import { BUILD_CATEGORIES, GOVERN_ACTIONS, OVERLAY_LABELS, TOOL_BUTTONS, categoryOf, nextCategory, nextOverlay, visibleAlerts, type BuildCategory } from './camelot-menu'
 
 const RESOURCE_LABELS = { wood: 'Bois', stone: 'Pierre', food: 'Vivres', gold: 'Deniers' } as const
-const RESOURCE_MARKS = { wood: 'B', stone: 'P', food: 'V', gold: 'D' } as const
+/** Pictogrammes des réserves (tracés simples, 24 × 24) : lisibles sans connaître les initiales. */
+const mark = (paths: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`
+const RESOURCE_MARKS = {
+  wood: mark('<path d="M4 15.500 15 9l5 3-11 6.500Z"/><path d="M4 15.500v3L9 21.500v-3M20 12v3L9 21.500"/><path d="M6 9.500 15 4l4 2.300"/>'),
+  stone: mark('<path d="M3 18 6 9l6-4 7 3 2 10Z"/><path d="m6 9 6 3 7-4M12 12l-1 6"/>'),
+  food: mark('<path d="M12 21V8M12 8c-2-1-2-4 0-6 2 2 2 5 0 6ZM12 13c-3 0-4-2-4-4 2 0 4 1 4 4ZM12 13c3 0 4-2 4-4-2 0-4 1-4 4ZM12 18c-3 0-4-2-4-4 2 0 4 1 4 4ZM12 18c3 0 4-2 4-4-2 0-4 1-4 4Z"/>'),
+  gold: mark('<ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.700 3 3 7 3s7-1.300 7-3V7M5 12v5c0 1.700 3 3 7 3s7-1.300 7-3v-5"/>'),
+} as const
+const PEOPLE_MARK = mark('<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6.500 6.500-6.500s6.500 2.500 6.500 6.500M16 5a3.500 3.500 0 0 1 0 6.500M18 14c2.300.8 3.500 3 3.500 6"/>')
 
 const SECTOR_HEX = ['#d9a441', '#c1504a', '#e6e2d3', '#4f86b8', '#6fa860', '#8c6bb1']
 /** Précise, pour une structure de chevalier, où elle se bâtit et quel bonus elle donne. */
@@ -103,6 +111,7 @@ export class CamelotUI {
     if (copy) copy.textContent = 'Tout est prêt : les chemins, les forêts, les remparts et le ciel.'
     loader.querySelector<HTMLElement>('.loading-progress')?.classList.add('is-done')
     button.hidden = false
+    if (this.city.buildingCount > 1) button.textContent = 'Reprendre le règne'
     button.focus()
     return new Promise(resolve => {
       const go = (): void => { window.removeEventListener('keydown', onKey); button.removeEventListener('click', go); this.audio.unlock(); resolve() }
@@ -632,7 +641,7 @@ export class CamelotUI {
           </div>
           <div class="resource-ribbon" role="status" aria-label="Réserves de la cité">
             ${(['wood', 'stone', 'food', 'gold'] as const).map(resource => `<div class="resource-pill ${resource}" data-resource="${resource}" title="${RESOURCE_LABELS[resource]}"><i class="resource-mark ${resource}">${RESOURCE_MARKS[resource]}</i><b class="resource-amount">0</b><small class="trend" data-trend></small></div>`).join('')}
-            <div class="resource-pill people" title="Habitants"><i class="people-mark">✣</i><b class="resource-amount" data-population>0</b></div>
+            <div class="resource-pill people" title="Habitants"><i class="people-mark">${PEOPLE_MARK}</i><b class="resource-amount" data-population>0</b></div>
           </div>
           <div class="mood-pill" title="Espoir et colère du peuple : si l’un des deux atteint sa limite, Camelot succombe.">Espoir <b data-mood="hope">60</b><span class="mood-sep">·</span>Colère <b data-mood="discontent">10</b></div>
           <div class="season-pill" title="Saison et chapitre en cours"><span data-season>Printemps</span><span class="mood-sep">·</span>Chap. <b data-chapter>1</b></div>
@@ -688,7 +697,7 @@ export class CamelotUI {
         </div>
 
         <div class="toast" aria-live="polite" role="status"></div>
-        <div class="loading-screen"><div class="loading-card parchment-panel"><div class="loading-seal">${shieldSvg(armsOf('arthur')!, 44)}</div><span class="panel-kicker">UN ROYAUME PREND FORME</span><h2>Les plans de Camelot</h2><div class="loading-progress"><i></i></div><p class="loading-copy">Le conseil prépare les plans…</p><p class="loading-tip">${LOADING_LINES[Math.floor(Math.random() * LOADING_LINES.length)]}</p><button class="loading-start primary-button" type="button" hidden>Entrer dans Camelot</button><button class="loading-retry" type="button" hidden onclick="location.reload()">Réessayer</button></div></div>
+        <div class="loading-screen"><div class="loading-card"><div class="loading-seal">${shieldSvg(armsOf('arthur')!, 64)}</div><h1>Camelot</h1><p class="loading-sub">La Première Pierre</p><div class="loading-progress"><i></i></div><p class="loading-copy">Le conseil prépare les plans…</p><p class="loading-tip">${LOADING_LINES[Math.floor(Math.random() * LOADING_LINES.length)]}</p><button class="loading-start primary-button" type="button" hidden>Entrer dans Camelot</button><button class="loading-retry" type="button" hidden onclick="location.reload()">Réessayer</button></div></div>
         <div class="ghost-tip" hidden></div>
         <div class="event-overlay"><div class="event-card parchment-panel"></div></div>
         <div class="help-popover" hidden><b>Un village devient royaume</b><p>Bâtissez une scierie et une carrière. Chaque atelier ajoute des ressources à la cloche. Avec assez de bois, de pierre et de vivres, le donjon se déverrouille.</p><p><b>Vue 3D</b> : clic droit glissé pour tourner et incliner, Maj + clic droit (ou clic molette) glissé pour déplacer, molette pour zoomer jusqu’au gros plan ; au tactile, deux doigts pour zoomer, tourner et déplacer ; boutons à droite de l’écran, ou <b>Q E</b> tourner, <b>R F</b> incliner, <b>+ −</b> zoomer, <b>V</b> vue d’origine. <b>Commandes</b> : clic gauche pour bâtir, <b>Espace</b> pause, <b>1 2 3</b> vitesses, <b>B</b> catégories, <b>M</b> menu Royaume, <b>Échap</b> annuler.</p></div>

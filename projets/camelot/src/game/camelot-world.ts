@@ -28,9 +28,11 @@ import { mergeByMaterial, type MergePart } from '../render/mergeObject'
 import { HISTORY_KEY, recordSample, sanitizeHistory, type Sample } from './camelot-stats'
 import { DEFAULT_VIEW, clampTarget, clampView, dragPan, pinch, rotateView, stickPan, cameraOffset, zoomView, type CameraView, type Touches } from './camelot-camera'
 import { autosave, deleteSlot, listSlots, makeEnvelope, readSlot, writeSlot, type KeyValueStore, type SaveEnvelope, type SlotId, type SlotInfo } from './camelot-saves'
-import { reliefHeight, reliefTint, sceneryTrees } from '../render/relief'
+import { reliefHeight, sceneryTrees } from '../render/relief'
 import { planBattle } from './camelot-battle'
 import { applySurface } from '../render/surface'
+import { cobbleMaterial, buildGrid, buildHorizon, buildPlateau, groundMaterial, simpleTree, waterBounds, type GroundUniforms } from '../render/plateau'
+import { buildRoundTable, SEATS } from '../render/roundTable'
 import { readData } from '../engine/data'
 import { proceduralModel } from '../render/procedural'
 import { createSmoke, smokeAlpha, smokeSize, stepSmoke, type SmokeSource } from './camelot-fx'
@@ -109,8 +111,11 @@ export class CamelotCity {
   private overlayGroup = new THREE.Group()
   private hemi: THREE.HemisphereLight | null = null
   private sun: THREE.DirectionalLight | null = null
-  private tiles: THREE.InstancedMesh | null = null
-  private tilesFull: THREE.InstancedMesh | null = null
+  private tiles: THREE.LineSegments | null = null
+  private ground: GroundUniforms | null = null
+  private readonly groundGoal = { snow: 0, autumn: 0 }
+  private sectorLines: THREE.Mesh[] = []
+  private hearth: THREE.PointLight | null = null
   private sectorLabels: THREE.Sprite[] = []
   private wallMaterial: THREE.MeshStandardMaterial | null = null
   /** Matériaux des remparts de la Fabrique (copies propres aux remparts), teintés quand le mur s'abîme. */
@@ -344,7 +349,7 @@ export class CamelotCity {
   private syncGrid(): void {
     const gridOn = this.overlay !== 'none' && this.tool !== 'view'
     if (this.tiles) this.tiles.visible = gridOn
-    if (this.tilesFull) this.tilesFull.visible = !gridOn
+    for (const line of this.sectorLines) line.visible = this.overlay === 'sectors' || (this.tool !== 'view' && this.overlay !== 'none')
   }
 
   private refreshOverlay(): void {
@@ -411,8 +416,8 @@ export class CamelotCity {
       this.sun.position.set(-20 * Math.cos(Math.PI * u), 6 + 16 * Math.sin(Math.PI * u), 13)
       this.sun.color.set('#ffb36b').lerp(NOON, Math.min(1, day * 2))
     } else {
-      this.sun.position.set(0, 14, 10)
-      this.sun.color.set('#7f95d6')
+      this.sun.position.set(-9, 15, 9)
+      this.sun.color.set('#9db4ff')
     }
     const season = this.seasonIndex()
     const sky = this.sky
@@ -424,14 +429,14 @@ export class CamelotCity {
       this.scene.fog?.color.set(tint).multiplyScalar(0.18 + 0.82 * light)
       return
     }
-    this.sun.intensity = (0.15 + 2.7 * light) * (1 - 0.45 * this.weatherIntensity)
-    this.hemi.intensity = 0.25 + 0.45 * light
+    this.sun.intensity = (u <= 1 ? 0.35 + 3.3 * light : 2.6) * (1 - 0.45 * this.weatherIntensity)
+    this.hemi.intensity = 1.05 - 0.45 * light
     const palette = skyColors(u <= 1 ? Math.sin(Math.PI * u) * 0.95 - 0.04 : -0.35, season)
     const direction = this.scratch.copy(this.sun.position).normalize()
     if (u > 1) direction.set(0, -0.4, 0.3).normalize()
     sky.update(direction, palette, this.clock)
     this.scene.fog?.color.setRGB(...palette.horizon)
-    this.scene.environmentIntensity = (0.2 + 0.7 * light) * (1 - 0.25 * this.weatherIntensity)
+    this.scene.environmentIntensity = (2.2 - 1.65 * light) * (1 - 0.25 * this.weatherIntensity)
     this.environmentClock += dt
     if (this.environmentClock > 1.5 && Math.abs(light - this.bakedLight) > 0.06) {
       this.environmentClock = 0
@@ -678,10 +683,7 @@ export class CamelotCity {
   }
 
   // ----- Sauvegardes : emplacements, autosauvegarde, chargement -----
-  private groundMaterial: THREE.MeshStandardMaterial | null = null
-  private readonly greenGround = new THREE.Color('#718d60')
-  private readonly dryGround = new THREE.Color('#b09a5c')
-  private autosaveClock = 0
+    private autosaveClock = 0
   private soundClock = 0
   private clashClock = 0
 
@@ -760,7 +762,7 @@ export class CamelotCity {
 
   private setupScene(): void {
     this.scene.background = new THREE.Color('#b9c7a4')
-    this.scene.fog = new THREE.Fog('#b9c7a4', 62, 118)
+    this.scene.fog = new THREE.Fog('#b9c7a4', 58, 178)
     if (flags.light) {
       this.sky = new SkyRig(this.renderer.gl)
       this.scene.add(this.sky.mesh)
@@ -791,51 +793,24 @@ export class CamelotCity {
 
     const boardWidth = GRID_WIDTH * CELL
     const boardHeight = GRID_HEIGHT * CELL
-    const groundGeometry = new THREE.PlaneGeometry(boardWidth + 24, boardHeight + 24, 80, 80)
+    const soil = groundMaterial(terrainAt, CELL, GRID_WIDTH, 10.3 * CELL)
+    this.ground = soil.uniforms
+    this.scene.add(buildPlateau(terrainAt, soil.material, CELL, GRID_WIDTH, 10.7 * CELL))
+    // Campagne : le même sol, creusé sous le plateau pour laisser voir le fond des étangs, et prolongé jusqu'aux montagnes.
+    const groundGeometry = new THREE.PlaneGeometry(132, 132, 150, 150)
     guard('relief', () => this.shapeRelief(groundGeometry))
-    const ground = new THREE.Mesh(
-      groundGeometry,
-      (this.groundMaterial = applySurface(new THREE.MeshStandardMaterial({ color: '#718d60', roughness: 1, vertexColors: true }), 'ground')),
-    )
+    const ground = new THREE.Mesh(groundGeometry, soil.material)
     ground.rotation.x = -Math.PI / 2
-    ground.position.y = -0.08
+    ground.position.y = -0.03
     ground.receiveShadow = true
     this.scene.add(ground)
+    guard('horizon', () => this.scene.add(buildHorizon(this.seed)))
     guard('campagne', () => this.plantScenery(boardWidth / 2 + 12, boardHeight / 2 + 12))
 
-    const tileGeometry = new THREE.BoxGeometry(CELL - 0.035, 0.075, CELL - 0.035)
-    const tiles = new THREE.InstancedMesh(tileGeometry, applySurface(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), 'ground'), GRID_WIDTH * GRID_HEIGHT)
-    const full = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL, 0.075, CELL), applySurface(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), 'ground'), GRID_WIDTH * GRID_HEIGHT)
-    const matrix = new THREE.Matrix4(), color = new THREE.Color()
-    const base: Record<string, string> = { plain: '#8da477', forest: '#557a4a', rock: '#8d8b84', water: '#5d8fa8' }
-    let instance = 0
-    for (let z = 0; z < GRID_HEIGHT; z += 1) {
-      for (let x = 0; x < GRID_WIDTH; x += 1) {
-        const ring = ringOf(x, z)
-        if (ring < 0 || (ring === 4 && Math.hypot(x - CENTER, z - CENTER) > 10.45)) continue
-        const terrain = terrainAt(x, z)
-        matrix.makeTranslation((x + 0.5 - GRID_WIDTH / 2) * CELL, terrain === 'water' ? -0.09 : -0.035, (z + 0.5 - GRID_HEIGHT / 2) * CELL)
-        tiles.setMatrixAt(instance, matrix)
-        full.setMatrixAt(instance, matrix)
-        color.set(ring === 0 ? '#cdbf9a' : ring === 4 ? '#6f8159' : base[terrain]).offsetHSL((sectorOf(x, z) - 2.5) * 0.004, 0, 0)
-        full.setColorAt(instance, color)
-        color.offsetHSL(0, 0, (x + z) % 2 ? 0.012 : -0.012)
-        tiles.setColorAt(instance, color)
-        instance += 1
-      }
-    }
-    tiles.count = instance
-    tiles.instanceMatrix.needsUpdate = true
-    if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true
-    tiles.receiveShadow = true
-    full.count = instance
-    full.instanceMatrix.needsUpdate = true
-    if (full.instanceColor) full.instanceColor.needsUpdate = true
-    full.receiveShadow = true
+    const tiles = buildGrid((x, z) => ringOf(x, z) > 0 && Math.hypot(x - CENTER, z - CENTER) <= 9.6, CELL, GRID_WIDTH)
     tiles.visible = false
     this.tiles = tiles
-    this.tilesFull = full
-    this.scene.add(tiles, full)
+    this.scene.add(tiles)
     this.buildCircle()
     this.plantBorderTrees()
     this.buildAtmosphere()
@@ -927,31 +902,11 @@ export class CamelotCity {
       this.smokeSprites.push(sprite)
     }
     this.waterMaterial = new THREE.MeshBasicMaterial({ color: '#6aa3bd', transparent: true, opacity: 0.72 })
-    const surface = new THREE.BoxGeometry(CELL, 0.02, CELL)
-    for (let z = 0; z < GRID_HEIGHT; z += 1) {
-      for (let x = 0; x < GRID_WIDTH; x += 1) {
-        if (ringOf(x, z) < 0 || terrainAt(x, z) !== 'water') continue
-        const px = (x + 0.5 - GRID_WIDTH / 2) * CELL, pz = (z + 0.5 - GRID_HEIGHT / 2) * CELL
-        const pond = fabEffect('eau', { largeur: CELL, profondeur: CELL })
-        if (pond) {
-          pond.position.set(px, -0.045, pz)
-          this.scene.add(pond)
-          continue
-        }
-        const water = new THREE.Mesh(surface, this.waterMaterial)
-        water.position.set(px, -0.045, pz)
-        this.scene.add(water)
-      }
-    }
-    const hillMaterial = applySurface(new THREE.MeshStandardMaterial({ color: '#71906a', roughness: 1, flatShading: true }), 'foliage')
-    for (let i = 0; i < 20; i += 1) {
-      const angle = (i / 20) * Math.PI * 2 + (i % 3) * 0.11, reach = (19.5 + (i % 4) * 2.2) * CELL, size = 1.5 + (i % 5) * 0.45
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), hillMaterial)
-      hill.scale.set(size * 1.7, size * 0.55, size * 1.4)
-      hill.position.set(Math.cos(angle) * reach, -size * 0.18, Math.sin(angle) * reach)
-      hill.rotation.y = i
-      hill.receiveShadow = true
-      this.scene.add(hill)
+    const lake = waterBounds(terrainAt, CELL, GRID_WIDTH)
+    if (lake) {
+      const pond = fabEffect('eau', { largeur: lake.width, profondeur: lake.depth, couleur: '#2f5f6b' }) ?? new THREE.Mesh(new THREE.BoxGeometry(lake.width, 0.01, lake.depth), this.waterMaterial)
+      pond.position.set(lake.x, -0.055, lake.z)
+      this.scene.add(pond)
     }
     const anchors: Array<[number, number]> = []
     for (const [cellKey, deposit] of this.depositMeshes) {
@@ -1073,21 +1028,28 @@ export class CamelotCity {
       const spots = scatterSpots('tree', flat, half, this.seed, PROC_TREE_COUNT)
       guard('arbres procéduraux', () => tag(this.procTrees!.scatter(planProcTrees(spots, this.seed)), 'tree'))
     }
-    const trees = sceneryTrees(10.4 * CELL + 1.5, { x: halfWidth, z: halfHeight }, this.seed, 420)
-    if (!trees.length) { this.applySceneStep(); return }
-    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.09, 0.5, 5), new THREE.MeshStandardMaterial({ color: '#5a4630', roughness: 1 }), trees.length)
-    const crowns = new THREE.InstancedMesh(new THREE.ConeGeometry(0.42, 1.15, 7), applySurface(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), 'foliage'), trees.length)
-    const matrix = new THREE.Matrix4(), color = new THREE.Color()
-    trees.forEach((tree, index) => {
-      const lean = tree.scale * (tree.pine ? 1.25 : 0.95)
-      matrix.makeScale(tree.scale, tree.scale, tree.scale).setPosition(tree.x, tree.y - 0.08 + 0.25 * tree.scale, tree.z)
-      trunks.setMatrixAt(index, matrix)
-      matrix.makeScale(tree.scale * (tree.pine ? 0.8 : 1.15), lean, tree.scale * (tree.pine ? 0.8 : 1.15)).setPosition(tree.x, tree.y - 0.08 + 0.5 * tree.scale + 0.55 * lean, tree.z)
-      crowns.setMatrixAt(index, matrix)
-      crowns.setColorAt(index, color.set(tree.pine ? '#3f6244' : '#5f8a49').offsetHSL((tree.tone - 0.5) * 0.04, 0, (tree.tone - 0.5) * 0.08))
-    })
-    for (const mesh of [trunks, crowns]) { mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false; mesh.userData.kind = 'cones'; mesh.userData.full = mesh.count; group.add(mesh) }
-    if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true
+    // Bosquets simples : tout autour de la cité quand les arbres détaillés manquent, et toujours au-delà, jusqu'au pied des montagnes.
+    const near = sceneryTrees(flat, half, this.seed, 420), far = sceneryTrees(flat, { x: 60, z: 60 }, this.seed + 1, 1500).filter(tree => Math.abs(tree.x) > half.x - 1 || Math.abs(tree.z) > half.z - 1)
+    const matrix = new THREE.Matrix4(), turn = new THREE.Matrix4(), color = new THREE.Color()
+    for (const [list, kind] of [[near, 'cones'], [far, 'far']] as const) for (const pine of [true, false]) {
+      const mine = list.filter(tree => tree.pine === pine)
+      if (!mine.length) continue
+      const mesh = new THREE.InstancedMesh(simpleTree(pine), applySurface(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, vertexColors: true, flatShading: true }), 'foliage'), mine.length)
+      mine.forEach((tree, index) => {
+        matrix.makeTranslation(tree.x, tree.y - 0.1, tree.z).multiply(turn.makeRotationY(tree.tone * 6.28)).multiply(new THREE.Matrix4().makeScale(tree.scale, tree.scale * (0.9 + tree.tone * 0.35), tree.scale))
+        mesh.setMatrixAt(index, matrix)
+        mesh.setColorAt(index, color.set(pine ? '#3b5c3c' : '#5b8040').offsetHSL((tree.tone - 0.5) * 0.05, 0, (tree.tone - 0.5) * 0.09))
+      })
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      mesh.frustumCulled = false
+      mesh.castShadow = kind === 'cones'
+      mesh.userData.kind = kind
+      mesh.userData.pine = pine
+      mesh.userData.full = mesh.count
+      group.add(mesh)
+    }
+    if (this.season >= 0) this.tintFoliage(this.season)
     this.applySceneStep()
   }
 
@@ -1095,20 +1057,24 @@ export class CamelotCity {
   private shapeRelief(geometry: THREE.PlaneGeometry): void {
     const position = geometry.attributes?.position
     if (!position?.setZ) return
-    const colors = new Float32Array(position.count * 3)
     for (let i = 0; i < position.count; i += 1) {
       const x = position.getX(i), z = -position.getY(i)
-      const height = reliefHeight(x, z, 10.4 * CELL + 1.5, this.seed)
-      position.setZ(i, height)
-      colors.set(reliefTint(height, x, z, this.seed), i * 3)
+      position.setZ(i, Math.hypot(x, z) < 9.6 * CELL ? -1 : reliefHeight(x, z, 10.4 * CELL + 1.5, this.seed))
     }
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     geometry.computeVertexNormals()
   }
 
   private updateAtmosphere(dt: number): void {
     this.clock += dt
     getFab()?.maj?.(this.clock)
+    if (this.ground) {
+      // La neige et les couleurs d'automne gagnent le sol en quelques secondes, la Terre gaste l'assèche.
+      const pace = 1 - Math.exp(-dt / 2.5), waste = ((this.state.wasteland ?? 0) / 100) * 0.9
+      this.ground.uSnow.value += (this.groundGoal.snow - this.ground.uSnow.value) * pace
+      this.ground.uAutumn.value += (this.groundGoal.autumn - this.ground.uAutumn.value) * pace
+      this.ground.uDry.value += (waste - this.ground.uDry.value) * pace
+    }
+    if (this.hearth) this.hearth.intensity = (1 - this.dayLight) * 5.5 * (0.9 + 0.1 * Math.sin(this.clock * 9.3) * Math.sin(this.clock * 5.1))
     const weather = this.weatherFx?.update(dt, this.seasonIndex())
     this.weatherIntensity = weather ? weather.intensity : 0
     this.ambient?.update(dt, this.clock, this.dayLight, this.weatherIntensity)
@@ -1119,7 +1085,6 @@ export class CamelotCity {
     if (this.battle?.active) { this.clashClock += dt; if (this.clashClock >= 0.7) { this.clashClock = 0; this.bus.emit('sfx', 'clash') } }
     if (this.soundClock >= 1) {
       this.soundClock = 0
-      this.groundMaterial?.color.copy(this.greenGround).lerp(this.dryGround, ((this.state.wasteland ?? 0) / 100) * 0.85)
       this.bus.emit('ambient', { day: this.dayLight, season: this.seasonIndex(), rain: weather?.kind === 'pluie' ? weather.intensity : 0, snow: weather?.kind === 'neige' ? weather.intensity : 0, battle: !!this.battle?.active })
     }
     if (this.selectionMarker?.visible) (this.selectionMarker.material as THREE.MeshBasicMaterial).opacity = 0.3 + 0.14 * Math.sin(this.clock * 3.2)
@@ -1175,8 +1140,8 @@ export class CamelotCity {
     try {
       const chord = 2 * reach * Math.sin(Math.PI / segments)
       const parts: MergePart[] = []
-      const scale = new THREE.Matrix4().makeScale(UNITS_PER_METER, UNITS_PER_METER, UNITS_PER_METER)
-      const place = (x: number, z: number, rotation: number): THREE.Matrix4 => new THREE.Matrix4().makeTranslation(x, 0, z).multiply(new THREE.Matrix4().makeRotationY(rotation)).multiply(scale)
+      // Les pièces sont fusionnées en mètres, puis le maillage est réduit : les assises de pierre, calculées en mètres, gardent leur taille.
+      const place = (x: number, z: number, rotation: number): THREE.Matrix4 => new THREE.Matrix4().makeTranslation(x / UNITS_PER_METER, 0, z / UNITS_PER_METER).multiply(new THREE.Matrix4().makeRotationY(rotation))
       for (let i = 0; i < segments; i += 1) {
         if (gateIndex !== null && i === gateIndex) continue
         const phi = (i / segments) * Math.PI * 2
@@ -1193,8 +1158,14 @@ export class CamelotCity {
       const meshes = mergeByMaterial(parts)
       if (!meshes.length) return null
       for (const mesh of meshes) {
-        const material = (mesh.material as THREE.MeshStandardMaterial).clone()
+        const source = mesh.material as THREE.MeshStandardMaterial, material = source.clone()
+        // `clone()` ne copie pas le shader procédural : sans ces lignes, la pierre redevient une surface unie et brûle en blanc.
+        ;(material as unknown as { defines: object }).defines = { ...(source as unknown as { defines?: object }).defines }
+        material.onBeforeCompile = source.onBeforeCompile
+        material.customProgramCacheKey = source.customProgramCacheKey
+        material.userData.tint = source.color.clone()
         mesh.material = material
+        mesh.scale.setScalar(UNITS_PER_METER)
         this.fabWallMaterials.push(material)
         this.scene.add(mesh)
       }
@@ -1204,17 +1175,16 @@ export class CamelotCity {
     }
   }
 
-  /** Douze tabourets de la Fabrique autour de la Table Ronde (un par chevalier de la légende), fusionnés par matériau. */
+  /** Douze sièges à haut dossier de la Fabrique, tournés vers la Table, fusionnés par matériau. */
   private seatTheTable(radius: number): void {
-    const scale = new THREE.Matrix4().makeScale(UNITS_PER_METER * 1.3, UNITS_PER_METER * 1.3, UNITS_PER_METER * 1.3)
-    const parts: MergePart[] = []
-    for (let i = 0; i < 12; i += 1) {
-      const stool = fabObject('tabouret', { graine: this.seed + i })
-      if (!stool) return
-      const phi = (i / 12) * Math.PI * 2 + Math.PI / 12, reach = radius + 0.3
-      parts.push({ object: stool, matrix: new THREE.Matrix4().makeTranslation(Math.cos(phi) * reach, 0, Math.sin(phi) * reach).multiply(new THREE.Matrix4().makeRotationY(-phi)).multiply(scale) })
+    const size = 1.6, parts: MergePart[] = []
+    for (let i = 0; i < SEATS.length; i += 1) {
+      const chair = fabObject('chaise', { graine: this.seed + i, couleur: i === 0 ? '#a32a2a' : '#3d6488' })
+      if (!chair) return
+      const phi = (i / SEATS.length) * Math.PI * 2, reach = (radius + 0.16) / UNITS_PER_METER
+      parts.push({ object: chair, matrix: new THREE.Matrix4().makeTranslation(Math.cos(phi) * reach, 0, Math.sin(phi) * reach).multiply(new THREE.Matrix4().makeRotationY(Math.atan2(-Math.cos(phi), -Math.sin(phi)))).multiply(new THREE.Matrix4().makeScale(size, size, size)) })
     }
-    for (const mesh of mergeByMaterial(parts)) { mesh.castShadow = true; this.scene.add(mesh) }
+    for (const mesh of mergeByMaterial(parts)) { mesh.scale.setScalar(UNITS_PER_METER); mesh.position.y = 0.078; this.scene.add(mesh) }
   }
 
   /** Remparts, six tours, frontières des sièges, Table Ronde et voiles des anneaux verrouillés. */
@@ -1249,6 +1219,8 @@ export class CamelotCity {
       const line = new THREE.Mesh(new THREE.BoxGeometry(8.2 * CELL, 0.012, 0.045), new THREE.MeshBasicMaterial({ color: '#f1e3b5', transparent: true, opacity: 0.4 }))
       line.position.set(Math.cos(edge) * 5.6 * CELL, 0.03, Math.sin(edge) * 5.6 * CELL)
       line.rotation.y = -edge
+      line.visible = false
+      this.sectorLines.push(line)
       this.scene.add(tower, cap, line)
       const label = makeLabel(`${KNIGHTS[i].name} · ${KNIGHTS[i].role}`, SECTOR_COLORS[i])
       label.position.set(Math.cos(phi) * 8.5 * CELL, 1.4, Math.sin(phi) * 8.5 * CELL)
@@ -1256,12 +1228,11 @@ export class CamelotCity {
       this.sectorLabels.push(label)
       this.scene.add(label)
     }
-    const table = new THREE.Mesh(new THREE.CylinderGeometry(1.4 * CELL, 1.4 * CELL, 0.12, 40), new THREE.MeshStandardMaterial({ color: '#7a5a3b', roughness: 0.9 }))
-    table.position.y = 0.06
-    table.castShadow = true
-    table.receiveShadow = true
-    this.scene.add(table)
-    guard('sièges de la Table', () => this.seatTheTable(1.4 * CELL))
+    guard('Table Ronde', () => this.scene.add(buildRoundTable(1.04)))
+    guard('sièges de la Table', () => this.seatTheTable(1.04))
+    this.hearth = new THREE.PointLight('#ffa552', 0, 9, 1.5)
+    this.hearth.position.set(0, 1.1, 0)
+    this.scene.add(this.hearth)
     this.addAmbience()
     this.lockRings = [[4.5, 7.5], [7.5, 9.5]].map(([inner, outer]) => {
       const veil = new THREE.Mesh(new THREE.RingGeometry(inner * CELL, outer * CELL, 72), new THREE.MeshBasicMaterial({ color: '#1d2a22', transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }))
@@ -1277,7 +1248,8 @@ export class CamelotCity {
     if (!flags.fab) return null
     this.treeVariants ??= Array.from({ length: 8 }, (_, index) => fabObject('arbre', { graine: this.seed + index, espece: index % 4 === 3 ? 'sapin' : 'feuillu' }))
       .filter((tree): tree is THREE.Group => tree !== null)
-      .map(tree => {
+      .map((tree, index) => {
+        this.rememberFoliage(tree, index % 4 === 3)
         tree.userData.unit = 1.6 / Math.max(new THREE.Box3().setFromObject(tree).getSize(new THREE.Vector3()).y, 0.01)
         tree.traverse(object => { const mesh = object as THREE.Mesh; if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true } })
         return tree
@@ -1324,7 +1296,7 @@ export class CamelotCity {
       const brazier = fabObject('brasero', { graine: 1 })
       if (!brazier) return
       brazier.scale.setScalar(UNITS_PER_METER * 1.8)
-      brazier.position.set(sx * 1.26, 0.12, sz * 1.26)
+      brazier.position.set(sx * 1.36, 0, sz * 1.36)
       brazier.traverse(object => { const mesh = object as THREE.Mesh; if (mesh.isMesh) mesh.castShadow = true })
       this.scene.add(brazier)
     }
@@ -1345,7 +1317,7 @@ export class CamelotCity {
     root.add(model)
     root.traverse(object => {
       const mesh = object as THREE.Mesh
-      if (mesh.isMesh) { mesh.castShadow = kind !== 'road'; mesh.receiveShadow = true }
+      if (mesh.isMesh) { mesh.castShadow = kind !== 'road'; mesh.receiveShadow = true; if (kind === 'road') mesh.material = cobbleMaterial() }
     })
     return root
   }
@@ -1550,9 +1522,35 @@ export class CamelotCity {
       .map(building => { const center = this.cellCenter(building.x, building.z, definition(building.kind).footprint); return { x: center.x + 0.18, y: 1, z: center.z + 0.1 } })
     this.syncVillagers()
     this.wallMaterial?.color.set(this.state.walls.hp > 60 ? '#a9a499' : this.state.walls.hp > 30 ? '#b39a86' : '#b8806a')
-    for (const material of this.fabWallMaterials) material.color.set(this.state.walls.hp > 60 ? '#ffffff' : this.state.walls.hp > 30 ? '#e8d3c4' : '#e2a98f')
+    for (const material of this.fabWallMaterials) material.color.set(this.state.walls.hp > 60 ? '#ffffff' : this.state.walls.hp > 30 ? '#e8d3c4' : '#e2a98f').multiply(material.userData.tint as THREE.Color)
     this.applySeason()
     this.refreshOverlay()
+  }
+
+  /** Feuillages de la Fabrique et bosquets simples : roux à l'automne, givrés l'hiver (les sapins ne font que blanchir un peu). */
+  private readonly foliage = new Map<THREE.MeshStandardMaterial, { base: THREE.Color; pine: boolean }>()
+  private rememberFoliage(object: THREE.Object3D, pine: boolean): void {
+    object.traverse(node => {
+      const material = (node as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined
+      if (!material?.color || Array.isArray(material) || this.foliage.has(material)) return
+      // Le feuillage est la matière la plus verte de l'arbre ; tronc et ombre de contact sont laissés tels quels.
+      if (material.color.g > material.color.r * 1.12 && material.color.g > material.color.b * 1.12) this.foliage.set(material, { base: material.color.clone(), pine })
+    })
+  }
+  private tintFoliage(season: number): void {
+    const autumn = new THREE.Color('#b5641f'), frost = new THREE.Color('#aab4b2')
+    for (const [material, { base, pine }] of this.foliage) {
+      material.color.copy(base)
+      if (season === 2 && !pine) material.color.lerp(autumn, 0.72)
+      if (season === 3) material.color.lerp(frost, pine ? 0.3 : 0.7)
+    }
+    this.scenery?.traverse(node => {
+      const mesh = node as THREE.InstancedMesh
+      if (mesh.userData.kind !== 'cones' && mesh.userData.kind !== 'far') return
+      const tint = (mesh.material as THREE.MeshStandardMaterial).color.set('#ffffff'), pine = !!mesh.userData.pine
+      if (season === 2 && !pine) tint.setRGB(2.5, 0.92, 0.4)
+      if (season === 3) pine ? tint.setRGB(2.6, 2, 3) : tint.setRGB(4.1, 2.45, 8.6)
+    })
   }
 
   private applySeason(): void {
@@ -1560,8 +1558,11 @@ export class CamelotCity {
     if (season === this.season || !this.tiles) return
     this.season = season
     const look = SEASON_LOOKS[season]
-    ;(this.tiles.material as THREE.MeshStandardMaterial).color.set(look.tint)
-    ;(this.tilesFull?.material as THREE.MeshStandardMaterial | undefined)?.color.set(look.tint)
+    this.groundGoal.snow = season === 3 ? 1 : 0
+    this.groundGoal.autumn = season === 2 ? 1 : 0
+    this.tintFoliage(season)
+    // Première image (chargement d'une partie, vues de capture) : pas de fondu.
+    if (this.clock < 0.5 && this.ground) { this.ground.uSnow.value = this.groundGoal.snow; this.ground.uAutumn.value = this.groundGoal.autumn }
     ;(this.scene.background as THREE.Color).set(look.sky)
     this.scene.fog?.color.set(look.sky)
   }

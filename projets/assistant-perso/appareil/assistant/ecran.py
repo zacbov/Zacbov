@@ -5,6 +5,7 @@
 #   "partiel" : moins d'une seconde, sans clignoter, pour l'horloge
 # Séquences reprises du pilote epd7in5_V2 de Waveshare (voir SOURCES.md).
 import framebuf
+import os
 import struct
 import time
 from machine import Pin, SPI
@@ -24,20 +25,32 @@ _ENCRE = framebuf.FrameBuffer(bytearray(b"\x80"), 2, 1, framebuf.MONO_HLSB)   # 
 
 
 # ---------------- Polices bitmap ----------------
+# La carte n'a qu'une centaine de Ko de mémoire : les polices restent sur la flash.
+# Seul leur index (8 octets par caractère) est chargé ; chaque dessin est lu à la demande.
+_glyphe = bytearray(2048)      # reçoit le caractère en cours
+_vue = memoryview(_glyphe)
+
+
 class Police:
     def __init__(self, nom):
-        with open("assistant/polices/" + nom + ".pf", "rb") as f:
-            _, self.h, n = struct.unpack("<3sBH", f.read(6))
-            self.g = {}
-            for _ in range(n):
-                cp, w, av, off = struct.unpack("<HBBI", f.read(8))
-                self.g[cp] = (w, av, off)
-            f.seek(0, 2)
-            taille = f.tell() - 6 - 8 * n
-            f.seek(6 + 8 * n)
-            self.d = bytearray(taille)
-            f.readinto(self.d)
-        self.mv = memoryview(self.d)
+        self.f = open("assistant/polices/" + nom + ".pf", "rb")
+        _, self.h, self.n = struct.unpack("<3sBH", self.f.read(6))
+        self.index = self.f.read(8 * self.n)
+        self.debut = 6 + 8 * self.n
+
+    def cherche(self, cp):
+        """(largeur du dessin, avance, position), ou None. Recherche dichotomique."""
+        a, b = 0, self.n - 1
+        while a <= b:
+            m = (a + b) // 2
+            c, w, av, off = struct.unpack_from("<HBBI", self.index, m * 8)
+            if c == cp:
+                return w, av, off
+            if c < cp:
+                a = m + 1
+            else:
+                b = m - 1
+        return None
 
 
 _polices = {}
@@ -50,10 +63,16 @@ def police(nom):
     return _polices[nom]
 
 
+def fermer_polices():
+    for p in _polices.values():
+        p.f.close()
+    _polices.clear()
+
+
 def _glyphes(s, p):
     for c in s:
         c = ord(c)
-        g = p.g.get(c) or p.g.get(_REMPLACE.get(c, 0))
+        g = p.cherche(_REMPLACE.get(c, c)) if c < 0x10000 else None
         if g:                        # emojis et caractères inconnus : ignorés
             yield g
 
@@ -86,8 +105,9 @@ def texte(x, y, s, nom, couleur=NOIR, maxi=None, aligne="g"):
     p = police(nom)
     for w, av, off in _glyphes(s, p):
         if w:
-            pas = (w + 7) // 8
-            g = framebuf.FrameBuffer(p.mv[off:off + pas * p.h], w, p.h, framebuf.MONO_HLSB)
+            p.f.seek(p.debut + off)
+            p.f.readinto(_vue[:(w + 7) // 8 * p.h])
+            g = framebuf.FrameBuffer(_glyphe, w, p.h, framebuf.MONO_HLSB)
             if couleur == NOIR:
                 fb.blit(g, x, y, 1, _ENCRE)
             else:
@@ -138,6 +158,17 @@ class _Bus:
             self.spi.write(ligne)
         self.cs.value(1)
 
+    def fichier(self, c, nom):
+        """Comme image(), depuis un fichier et sans le charger en mémoire."""
+        self.cmd(c)
+        self.cs.value(0)
+        self.dc.value(1)
+        ligne = bytearray(400)
+        with open(nom, "rb") as f:
+            while f.readinto(ligne):
+                self.spi.write(ligne)
+        self.cs.value(1)
+
     def attendre(self):
         t = time.ticks_ms()
         while self.busy.value() == 0:
@@ -181,15 +212,14 @@ def _orienter():
 
 def afficher(mode="complet", garder=False):
     """Envoie le dessin. garder=True mémorise l'image pour un futur « partiel »."""
+    fermer_polices()
     _orienter()
     b = _Bus()
-    ancienne = None
     if mode == "partiel":
         try:
-            ancienne = open(IMAGE, "rb").read()
+            if os.stat(IMAGE)[6] != len(tampon):
+                mode = "rapide"
         except OSError:
-            pass
-        if ancienne is None or len(ancienne) != len(tampon):
             mode = "rapide"
     b.reset()
     if mode == "complet":
@@ -214,7 +244,7 @@ def afficher(mode="complet", garder=False):
         b.cmd(0x50, 0xA9, 0x07)
         b.cmd(0x91)
         b.cmd(0x90, 0, 0, 0x03, 0x1F, 0, 0, 0x01, 0xDF, 0x01)
-        b.image(0x10, ancienne, False)
+        b.fichier(0x10, IMAGE)
         b.image(0x13, tampon, False)
     else:
         b.image(0x10, tampon, False)

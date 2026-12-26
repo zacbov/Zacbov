@@ -1,35 +1,38 @@
-# Assistant e-ink, version 2.0
+# Assistant e-ink, version 2.1
 
 Pour le kit **Seeed TRMNL 7.5" (OG) DIY** : XIAO ESP32-S3 Plus, écran 800x480 noir et blanc, 3 boutons, batterie 2000 mAh. Rien à câbler.
 
-## Installer (un seul fichier)
+## Installer (Windows, par le câble)
 
-1. Appuie sur **RESET** pour réveiller la carte.
-2. Envoie `installation/main.py` à la racine de la carte, par le Wi-Fi comme la dernière fois. Il remplace l'ancien `main.py`.
-3. Appuie sur **RESET**. Il s'installe et redémarre. Ton `config.py` est conservé et relu.
+1. Dézippe tout, ferme Thonny, branche la carte.
+2. Dans `installation`, double-clique sur `1-INSTALLER.bat`, puis appuie sur **RESET**. Attends « Terminé ».
+3. Double-clique sur `2-REGLAGES.bat`, réponds aux questions, puis appuie sur **RESET**. Pas besoin de la page web.
 
-Par le câble : `pip install pyserial`, puis `python installation/envoyer_usb.py`, puis RESET. Ferme Thonny avant.
-
-Les mises à jour suivantes passeront par la page de réglages, en bas : « Mise à jour du programme ».
+Sans les .bat : `pip install pyserial`, `python envoyer_usb.py`, puis `python envoyer_usb.py reglages`.
+Par le Wi-Fi : envoie seulement `installation/main.py`, puis RESET. Ton `config.py` est conservé.
 
 ## Boutons
 
-| Bouton | Appui court | Appui long (plus d'une seconde) |
+| Bouton | Appui court | Appui long (2 secondes) |
 |---|---|---|
-| 1er (GPIO2) | page précédente | |
-| 2e (GPIO3) | page suivante | |
-| 3e (GPIO5) | actualiser maintenant | réglages sur le téléphone (QR code) |
+| KEY1 (GPIO5) | actualiser maintenant | réglages sur le téléphone (QR code) |
+| KEY2 (GPIO3) | page suivante | dans les réglages : passer par le Wi-Fi de la carte |
+| KEY3 (GPIO2) | page précédente | |
 
 La carte dort presque tout le temps. Un appui la réveille, l'image suit après quelques secondes.
-Si les réglages ne s'ouvrent pas depuis la veille, garde le 3e bouton appuyé et fais RESET.
+Secours : garde KEY1 appuyé et fais RESET pour ouvrir les réglages.
+
+## Mémoire
+
+La carte n'offre qu'environ 120 Ko à MicroPython. Les polices restent donc sur la flash, les réponses sont lues par morceaux, et les modules sont déchargés après usage. Si la mémoire manque quand même, la carte redémarre à vide et reprend l'action une fois.
 
 ## Fonctionnement
 
 ```mermaid
 flowchart LR
   S[Sommeil profond] -->|minuterie| Q{Données à rafraîchir ?}
-  S -->|bouton 1 ou 2| P[Autre page]
-  S -->|bouton 3| W[Wi-Fi]
+  S -->|KEY2 ou KEY3| P[Autre page]
+  S -->|KEY1| W[Wi-Fi]
   Q -->|oui| W
   Q -->|non, un événement commence ou finit| E[Dessin]
   W --> M[Open-Meteo]
@@ -40,7 +43,7 @@ flowchart LR
   G --> E
   P --> E
   E --> S
-  S -->|bouton 3, appui long| R[Page de réglages]
+  S -->|KEY1, appui long| R[Page de réglages]
 ```
 
 - **Heure** : masquée par défaut, remplacée par « À jour à 10:20 ». Réglage « Afficher l'heure, à la minute » si tu la veux.
@@ -55,6 +58,8 @@ flowchart LR
 |---|---|
 | Image en négatif | Réglages > Inverser noir et blanc |
 | Image à l'envers | Réglages > Retourner l'image |
+| Agenda, erreur 404 | Lien iCal public refusé : prends l'« Adresse secrète au format iCal » (elle contient `private`) |
+| La page de réglages ne s'ouvre pas | Sur l'écran des réglages, KEY2 appuyé 2 secondes ; ou `2-REGLAGES.bat` |
 | Écran figé | Nappe bien enfoncée, cavalier sur 24 broches, puis RESET |
 | Le programme s'arrête | Lire `erreur.txt` sur la carte |
 | Boutons sans effet | Page de réglages : les compteurs disent si la carte les voit |
@@ -64,7 +69,7 @@ flowchart LR
 
 ```
 installation/main.py          le seul fichier à envoyer
-installation/envoyer_usb.py   envoi par câble
+installation/envoyer_usb.py   envoi et réglages par câble (lancé par les .bat)
 appareil/                     le code installé sur la carte
   assistant/carte.py            broches          assistant/pages.py      mise en page
   assistant/principal.py        cycle de vie     assistant/ecran.py      pilote de l'écran
@@ -81,4 +86,4 @@ tests/                        tests sur PC, sans la carte
 
 ## Capteurs
 
-Retirés : l'ancien bus I²C utilisait GPIO4 et GPIO5, qui sont ici le signal « occupé » de l'écran et le 3e bouton. Pour en rajouter un jour, il faudra d'autres broches.
+Retirés : l'ancien bus I²C utilisait GPIO4 et GPIO5, qui sont ici le signal « occupé » de l'écran et KEY1. Pour en rajouter un jour, il faudra d'autres broches.

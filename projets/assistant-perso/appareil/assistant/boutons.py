@@ -88,12 +88,16 @@ def au_reveil():
     return None
 
 
-def armer_reveil():
-    """Avant de dormir : chaque bouton relâché pourra réveiller l'appareil."""
-    import esp32
+def attendre_relachement():
     t = time.ticks_ms()
     while any(p.value() == 0 for p in _pins) and time.ticks_diff(time.ticks_ms(), t) < 5000:
         time.sleep_ms(20)
+
+
+def armer_reveil():
+    """Avant de dormir : chaque bouton relâché pourra réveiller l'appareil."""
+    import esp32
+    attendre_relachement()
     libres = [p for p in _pins if p.value() == 1]   # un bouton coincé empêcherait de dormir
     # Sur ESP32-S3, WAKEUP_ALL_LOW signifie « au moins un bouton appuyé »
     esp32.wake_on_ext1(libres if libres else None, esp32.WAKEUP_ALL_LOW)

@@ -39,6 +39,15 @@ def adresse_ip():
     return w.ifconfig()[0] if w.isconnected() else None
 
 
+def toujours_joignable():
+    """Coupe l'économie d'énergie du Wi-Fi : sinon la page répond mal, ou pas du tout."""
+    import network
+    try:
+        network.WLAN(network.STA_IF).config(pm=network.WLAN.PM_NONE)
+    except (ValueError, AttributeError, OSError):
+        pass
+
+
 def eteindre():
     import network
     try:

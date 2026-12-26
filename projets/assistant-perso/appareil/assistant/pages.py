@@ -1,10 +1,23 @@
 # pages.py : mise en page des écrans. Chaque page reçoit c, le contexte :
 #   c["d"] données, c["r"] réglages, c["jour"], c["mn"] (minutes depuis minuit),
 #   c["bat"] (volts, %), c["ok"] horloge réglée
-from . import donnees, ecran as e, heure
+from . import ecran as e, heure
 
 PANNEAU = 262            # largeur du bandeau noir de gauche
 PIED = 446               # hauteur où commence le pied de page
+SEUIL_PLUIE = 50         # % de probabilité à partir duquel la pluie est annoncée
+
+# code météo -> (icône, libellé)
+_METEO = ((0, "s", "Ciel dégagé"), (1, "s", "Beau temps"), (2, "l", "Éclaircies"), (3, "n", "Couvert"),
+          (48, "b", "Brouillard"), (57, "p", "Bruine"), (67, "p", "Pluie"), (77, "g", "Neige"),
+          (82, "p", "Averses"), (86, "g", "Neige"), (99, "o", "Orage"))
+
+
+def temps(code):
+    for c, ico, nom in _METEO:
+        if code <= c:
+            return ico, nom
+    return "n", "?"
 
 
 def liste(c):
@@ -81,7 +94,7 @@ def aujourdhui(c):
     ev = d.get("ev")
     if ev is None:
         e.texte(x0, y + 4, "Agenda à relier" if "Agenda" not in d.get("err", {}) else "Agenda indisponible", "titre")
-        for i, s in enumerate(("Garde le 3e bouton appuyé pour ouvrir", "les réglages depuis ton téléphone.")):
+        for i, s in enumerate(("Garde KEY1 appuyé 2 secondes pour ouvrir", "les réglages depuis ton téléphone.")):
             e.texte(x0, y + 50 + 28 * i, s, "ital")
     else:
         auj = [v for v in ev if v[0] == c["jour"] and (v[1] < 0 or v[2] > c["mn"] or v[1] >= c["mn"])]
@@ -194,7 +207,7 @@ def _bandeau(c):
         e.texte(m, 320, "météo indisponible", "ital", B, aligne="c")
         return
     y = 280 if c["r"]["HORLOGE"] else 244
-    ico, nom = donnees.temps(w["code"])
+    ico, nom = temps(w["code"])
     e.texte(30, y, ico, "ico_g", B)
     e.texte(130, y + 18, "%d°" % w["temp"], "grand", B)
     y += 90
@@ -207,7 +220,7 @@ def _bandeau(c):
 def _pluie(w, jm, mn):
     h = mn // 60
     for i in range(h, len(w["pluie"])):
-        if w["pluie"][i] >= donnees.SEUIL_PLUIE:
+        if w["pluie"][i] >= SEUIL_PLUIE:
             return "PLUIE PROBABLE" if i == h else "PLUIE VERS %d H" % i
     return "SOLEIL " + heure.hhmm(jm[5]) + "-" + heure.hhmm(jm[6])
 
@@ -236,7 +249,7 @@ def semaine(c):
         e.texte(62, y + 31, heure.MOIS_C[m - 1], "mono", B)
         w = _meteo_du(c, n)
         if w:
-            e.texte(114, y + 8, donnees.temps(w[1])[0], "ico_p", B)
+            e.texte(114, y + 8, temps(w[1])[0], "ico_p", B)
             e.texte(172, y + 8, "%d°/%d°" % (w[2], w[3]), "mono", B)
             e.texte(172, y + 31, "%d %%" % w[4], "mono", B)
         jour = [v for v in ev if v[0] == n]
@@ -265,7 +278,7 @@ def listes(c):
 
 # ---------------- Appareil ----------------
 def appareil(c):
-    from . import VERSION, reseau
+    from . import VERSION
     e.texte(20, 12, "Appareil", "titre")
     y = _rubrique(20, 386, 62, "ÉTAT")
     v, pct = c["bat"]
@@ -286,49 +299,8 @@ def appareil(c):
         e.texte(20, y, nom + " : " + s, "corps", maxi=760)
         y += 29
     y = _rubrique(414, 780, 62, "BOUTONS")
-    for a, b in (("1er", "page précédente"), ("2e", "page suivante"), ("3e", "actualiser maintenant"),
-                 ("3e, long", "réglages au téléphone")):
+    for a, b in (("KEY1", "actualiser maintenant"), ("KEY1, long", "réglages au téléphone"),
+                 ("KEY2", "page suivante"), ("KEY3", "page précédente")):
         e.texte(414, y, a, "corps")
         e.texte(780, y, b, "corps", aligne="d")
         y += 32
-
-
-# ---------------- Écrans particuliers ----------------
-def message(titre, lignes):
-    e.fb.fill(e.BLANC)
-    e.fb.fill_rect(0, 0, 24, e.H, e.NOIR)
-    e.texte(64, 120, titre, "titre")
-    for i, l in enumerate(lignes):
-        e.texte(64, 184 + 34 * i, l, "corps", maxi=710)
-
-
-def _qr(x, y, texte, taille=7):
-    from . import qr
-    for j, l in enumerate(qr.matrice(texte)):
-        for i, v in enumerate(l):
-            if v:
-                e.fb.fill_rect(x + i * taille, y + j * taille, taille, taille, e.NOIR)
-
-
-def reglages(url, code, point_acces=None, raison=""):
-    e.fb.fill(e.BLANC)
-    e.fb.fill_rect(0, 0, e.W, 70, e.NOIR)
-    e.texte(30, 14, "Réglages", "titre", e.BLANC)
-    e.texte(770, 26, "CODE " + code, "mono", e.BLANC, aligne="d")
-    if point_acces:
-        nom, mdp = point_acces
-        if raison:
-            e.texte(30, 84, raison, "ital", maxi=740)
-        for x, t, q in ((90, "1. Rejoins mon Wi-Fi", "WIFI:T:WPA;S:%s;P:%s;;" % (nom, mdp)),
-                        (490, "2. Ouvre la page", url + "?c=" + code)):
-            e.texte(x, 122, t, "corps")
-            _qr(x, 160, q)
-        e.texte(90, 376, nom + " / " + mdp, "mono")
-        e.texte(490, 376, url, "mono")
-    else:
-        _qr(60, 110, url + "?c=" + code, 9)
-        e.texte(370, 130, "Scanne avec ton téléphone", "titre", maxi=410)
-        e.texte(370, 186, "Il doit être sur le même Wi-Fi.", "corps")
-        e.texte(370, 236, "Ou tape cette adresse :", "corps")
-        e.texte(370, 270, url, "mono")
-    e.texte(30, 430, "Appui long sur le 3e bouton pour quitter (sinon, arrêt après 10 min).", "ital")

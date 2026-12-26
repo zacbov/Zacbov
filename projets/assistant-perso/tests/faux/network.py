@@ -1,6 +1,7 @@
 STA_IF, AP_IF, STAT_WRONG_PASSWORD, STAT_NO_AP_FOUND = 0, 1, 202, 201
 marche = True
 class WLAN:
+    PM_NONE = 0
     def __init__(s, i): s.i = i
     def active(s, v=None): pass
     def isconnected(s): return marche

@@ -2,16 +2,19 @@
 #   réveil (minuterie ou bouton) -> données si nécessaire -> dessin -> sommeil profond
 import gc
 import json
+import sys
 import time
 import machine
-from . import batterie, boutons, carte, donnees, ecran, heure, pages, reglages, reseau
+from . import ecran              # en premier : il réserve 48 Ko d'un seul tenant
+from . import batterie, boutons, carte, heure, reglages
 
 EVEIL_DEMARRAGE_S = 30   # après un RESET : temps laissé pour appuyer ou brancher le PC
 EVEIL_BOUTON_S = 12      # après un appui : temps d'attente d'un autre appui
 RAPIDES_MAX = 8          # après tant d'affichages rapides, un complet efface les traces
 BATTERIE_VIDE_V = 3.35
 
-etat = {"p": 0, "n": 0, "s": 0}     # page, affichages rapides, dernière synchro (gardés en sommeil)
+# page, affichages rapides, dernière synchro ; m et g : reprises après manque de mémoire
+etat = {"p": 0, "n": 0, "s": 0, "m": 0, "g": 0}
 
 
 def _lire_etat():
@@ -53,28 +56,79 @@ def contexte(r, d, bat):
     return {"r": r, "d": d, "bat": bat, "jour": l // 86400, "mn": l % 86400 // 60, "ok": heure.valide()}
 
 
+def _repartir(cle):
+    """Mémoire trop remplie : court sommeil pour repartir à vide, puis reprise de l'action « cle »."""
+    if etat.get(cle):                 # déjà essayé : on laisse l'erreur remonter
+        etat[cle] = 0
+        return False
+    etat[cle] = 1
+    machine.RTC().memory(json.dumps(etat).encode())
+    boutons.attendre_relachement()
+    print("[memoire] redémarrage pour", cle)
+    machine.deepsleep(100)
+    return True
+
+
 def afficher(r, d, bat, mode):
-    c = contexte(r, d, bat)
+    from . import pages
     if mode == "rapide" and etat["n"] >= RAPIDES_MAX:
         mode = "complet"
-    pages.dessiner(c, etat["p"])
-    fait = ecran.afficher(mode, garder=r["HORLOGE"])
+    try:
+        gc.collect()
+        pages.dessiner(contexte(r, d, bat), etat["p"])
+        gc.collect()
+        fait = ecran.afficher(mode, garder=r["HORLOGE"])
+    except MemoryError:
+        ecran.fermer_polices()
+        if not _repartir("m"):
+            raise
+        return
+    etat["m"] = 0
     etat["n"] = 0 if fait == "complet" else etat["n"] + (fait == "rapide")
-    print("[ecran]", fait, "page", etat["p"])
+    print("[ecran]", fait, "page", etat["p"], "| mémoire libre", gc.mem_free())
+
+
+def _oublier(*noms):
+    """Décharge des modules devenus inutiles pour libérer leur mémoire."""
+    import assistant
+    for n in noms:
+        if hasattr(assistant, n):
+            try:
+                exec("del m." + n, {"m": assistant})
+            except Exception:
+                continue
+        sys.modules.pop("assistant." + n, None)
+    gc.collect()
 
 
 def mettre_a_jour(r, bat):
+    from . import donnees, reseau
+    _oublier("pages")
     d, ok = donnees.synchroniser(r)
     reseau.eteindre()
     etat["s"] = heure.utc()
-    gc.collect()
+    del donnees, reseau
+    _oublier("donnees", "ics", "reseau")
     return d
 
 
-def ouvrir_reglages(r, bat):
+def charger_donnees():
+    try:
+        with open("donnees.json") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"t": 0, "err": {}}
+
+
+def ouvrir_reglages(r, bat, a_vide=False):
+    """a_vide : la mémoire est fraîche. Sinon on redort un instant pour la vider."""
+    if not a_vide:
+        etat["g"] = 0
+        _repartir("g")
+        return
+    etat["g"] = 0
     from . import serveur
     serveur.lancer(r, bat)
-    etat["s"] = 0
     machine.RTC().memory(b"")
     machine.reset()
 
@@ -89,6 +143,7 @@ def traiter(appui, r, d, bat):
         d = mettre_a_jour(r, bat)
         afficher(r, d, bat, "complet")
     else:
+        from . import pages
         n = len(pages.liste(contexte(r, d, bat)))
         etat["p"] = (etat["p"] + (1 if b == carte.SUIV else -1)) % n
         afficher(r, d, bat, "rapide")
@@ -119,20 +174,24 @@ def demarrer():
     ecran.retourner, ecran.inverser = r["RETOURNER"], r["INVERSER"]
     reveil = machine.reset_cause() == machine.DEEPSLEEP_RESET and _lire_etat()
     boutons.demarrer()
-    appui = boutons.au_reveil() if reveil else None
+    appui = boutons.au_reveil() if reveil and not (etat.get("m") or etat.get("g")) else None
     bat = batterie.lire()
     if bat[1] is not None and bat[0] < BATTERIE_VIDE_V:
-        pages.message("Batterie vide", ("Branche le câble USB-C pour me recharger,", "puis appuie sur RESET."))
+        from . import page_reglages
+        page_reglages.message("Batterie vide", ("Branche le câble USB-C pour me recharger,", "puis appuie sur RESET."))
         ecran.afficher("complet")
         dormir(6 * 3600)
         return
-    d = donnees.charger()
+    if reveil and etat.get("g"):
+        ouvrir_reglages(r, bat, True)
+        return
+    d = charger_donnees()
     if appui:
         d = traiter(appui, r, d, bat)
         d = rester_eveille(EVEIL_BOUTON_S, r, d, bat)
     elif not reveil:
         if boutons.enfonce(carte.ACTION) or not r["WIFI_SSID"]:
-            ouvrir_reglages(r, bat)
+            ouvrir_reglages(r, bat, True)
             return
         d = mettre_a_jour(r, bat)
         if not d["t"] and "Wi-Fi" in d["err"]:      # jamais réussi à se connecter

@@ -14,8 +14,8 @@ EPD_RST = 38
 EPD_BUSY = 4      # au niveau bas = écran occupé
 
 # --- Les 3 boutons de la carte (appuyé = niveau bas) ---
-BOUTONS = (2, 3, 5)
-PREC, SUIV, ACTION = 0, 1, 2     # rôle de chaque bouton, dans l'ordre ci-dessus
+BOUTONS = (5, 3, 2)              # KEY1, KEY2, KEY3 (KEY1 = GPIO5, vérifié sur la carte de Tice)
+ACTION, SUIV, PREC = 0, 1, 2     # rôle de chaque bouton, dans l'ordre ci-dessus
 
 # --- Mesure de la batterie ---
 BAT_ADC = 1

@@ -1,14 +1,16 @@
-# serveur.py : page de réglages, ouverte par un appui long sur le 3e bouton.
+# serveur.py : page de réglages, ouverte par un appui long sur KEY1.
 # Fonctionne sur le Wi-Fi de la maison, ou crée son propre Wi-Fi si la connexion échoue.
+import gc
 import json
 import os
 import socket
 import time
-from . import boutons, carte, ecran, pages, reglages, reseau
+from . import boutons, carte, ecran, page_reglages, reglages, reseau
 
 DUREE_S = 600            # arrêt après 10 minutes sans activité
 NOM_AP = "Assistant-eink"
 ESSAIS_MAX = 10          # codes faux avant fermeture
+ATTENTE_S = 3            # les navigateurs ouvrent parfois une connexion sans rien demander
 
 
 def _chiffres(n):
@@ -40,6 +42,28 @@ def _repondre(f, code, corps, genre="application/json"):
     reseau.ecrire(f, corps)
 
 
+def _page(f, nom):
+    """Envoie la page par petits morceaux : elle ne tiendrait pas toujours en mémoire."""
+    reseau.ecrire(f, ("HTTP/1.0 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: %d\r\n"
+                      "Cache-Control: no-store\r\nConnection: close\r\n\r\n" % os.stat(nom)[6]).encode())
+    b = bytearray(512)
+    v = memoryview(b)
+    with open(nom, "rb") as h:
+        while True:
+            n = h.readinto(b)
+            if not n:
+                return
+            reseau.ecrire(f, v[:n])
+
+
+def _erreurs():
+    try:
+        with open("donnees.json") as f:
+            return json.load(f).get("err", {})
+    except (OSError, ValueError):
+        return {}
+
+
 def _lire_corps(f, n, vers):
     while n > 0:
         d = f.read(min(n, 1024))
@@ -59,6 +83,8 @@ class Serveur:
         if len(l) < 2:
             return
         methode, cible = l[0], l[1]
+        if not cible.startswith("/api/etat"):
+            print("[reglages]", methode, cible.split("?")[0])
         n = 0
         while True:
             h = f.readline()
@@ -72,8 +98,7 @@ class Serveur:
             k, _, v = x.partition("=")
             p[k] = v.replace("%2F", "/")
         if methode == "GET" and chemin == "/":
-            with open("assistant/web/reglages.html", "rb") as h:
-                _repondre(f, 200, h.read(), "text/html")
+            _page(f, "assistant/web/reglages.html")
             return
         if not chemin.startswith("/api/"):
             _repondre(f, 404, {"erreur": "inconnu"})
@@ -84,9 +109,9 @@ class Serveur:
             _repondre(f, 403, {"erreur": "Code incorrect : regarde l'écran."})
             return
         if chemin == "/api/etat":
-            from . import VERSION, donnees
+            from . import VERSION
             _repondre(f, 200, {"reglages": reglages.publics(), "boutons": boutons.compteur,
-                               "batterie": self.bat, "erreurs": donnees.charger().get("err", {}),
+                               "batterie": self.bat, "erreurs": _erreurs(),
                                "version": VERSION})
         elif methode != "POST":
             _repondre(f, 405, {"erreur": "méthode"})
@@ -128,43 +153,66 @@ def _dossiers(nom):
             pass
 
 
-def lancer(r, bat):
-    """Affiche le QR code et sert la page jusqu'à « Terminer », un appui long ou 10 min."""
-    code = _chiffres(6)
-    raison = reseau.wifi(r["WIFI_SSID"], r["WIFI_PASSWORD"])
-    ap = None
-    if raison:
-        mdp = _chiffres(8)
-        ip = _point_acces(mdp)
-        ap = (NOM_AP, mdp)
-    else:
-        ip = reseau.adresse_ip()
+def _ecouter():
     s = socket.socket()
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     s.bind(("0.0.0.0", 80))
-    s.listen(3)
+    s.listen(4)
     s.settimeout(0.3)
-    url = "http://" + ip + "/"
-    print("[reglages]", url, "code", code)
-    pages.reglages(url, code, ap, raison or "")
-    ecran.afficher("rapide")
-    while boutons.lire():                       # oublie les appuis faits pendant l'affichage
-        pass
-    srv = Serveur(code, bat)
+    return s
+
+
+def _ouvrir_reseau(r, perso):
+    """Box de la maison, ou point d'accès créé par la carte. Retourne (ip, point_acces, raison)."""
+    raison = "Mon propre Wi-Fi, sans passer par la box" if perso else reseau.wifi(r["WIFI_SSID"], r["WIFI_PASSWORD"])
+    if raison:
+        reseau.eteindre()
+        mdp = _chiffres(8)
+        return _point_acces(mdp), (NOM_AP, mdp), raison
+    reseau.toujours_joignable()
+    return reseau.adresse_ip(), None, ""
+
+
+def lancer(r, bat):
+    """Affiche le QR code et sert la page jusqu'à « Enregistrer », KEY1 long ou 10 min."""
+    code, perso, srv = _chiffres(6), False, None
+    while True:
+        ip, ap, raison = _ouvrir_reseau(r, perso)
+        url = "http://" + ip + "/"
+        s = _ecouter()
+        gc.collect()
+        page_reglages.dessiner(url, code, ap, raison, r["WIFI_SSID"])
+        ecran.afficher("rapide")
+        gc.collect()
+        print("[reglages]", url, "code", code, "| mémoire libre", gc.mem_free())
+        while boutons.lire():                   # oublie les appuis faits pendant l'affichage
+            pass
+        srv = Serveur(code, bat)
+        suite = _servir(s, srv)
+        s.close()
+        if suite != "perso" or perso:
+            return
+        perso = True
+
+
+def _servir(s, srv):
     t = time.ticks_ms()
     while not srv.fini and time.ticks_diff(time.ticks_ms(), t) < DUREE_S * 1000:
         a = boutons.lire()
-        if a and a == (carte.ACTION, True):
-            break
+        if a == (carte.ACTION, True):
+            return "fin"
+        if a == (carte.SUIV, True):
+            return "perso"
         try:
-            c, _ = s.accept()
+            c, qui = s.accept()
         except OSError:                         # personne pour l'instant
             continue
         t = time.ticks_ms()
         try:
-            c.settimeout(8)
+            c.settimeout(ATTENTE_S)
             srv.traiter(reseau.flux_de(c))
         except Exception as x:
-            print("[reglages]", repr(x))
+            print("[reglages] erreur", qui[0], repr(x))
         c.close()
-    s.close()
+        gc.collect()
+    return "fin"

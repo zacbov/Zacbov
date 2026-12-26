@@ -2,6 +2,7 @@
      pip install pyserial
      python envoyer_usb.py          (trouve le port tout seul)
      python envoyer_usb.py COM4     (ou indique-le)
+     python envoyer_usb.py reglages (règle Wi-Fi, agenda, etc. au clavier, sans la page web)
 Lance-le, PUIS appuie sur RESET : il attrape la carte dès qu'elle se réveille.
 """
 import base64, os, sys, time, zlib
@@ -68,6 +69,35 @@ def envoyer(carte, data, dire=print):
     carte.executer("try:\n os.remove('main.py')\nexcept OSError:pass\nos.rename('envoi.tmp','main.py')")
 
 
+QUESTIONS = (
+    ("WIFI_SSID", "Nom du Wi-Fi (2,4 GHz)"),
+    ("WIFI_PASSWORD", "Mot de passe du Wi-Fi"),
+    ("CERVEAU_URL", "Adresse Apps Script du Cerveau (.../exec)"),
+    ("CERVEAU_JETON", "Jeton du Cerveau"),
+    ("GCAL_ICS_URL", "OU adresse secrète iCal de Google Agenda (contient « private »)"),
+    ("GARDE_MANGER_URL", "Adresse Apps Script du Garde-Manger (.../exec)"),
+)
+
+
+def questionner(demander=input):
+    print("Entrée = ne rien changer, - = effacer.\n")
+    j = {}
+    for cle, q in QUESTIONS:
+        v = demander(q + " : ").strip()
+        if v:
+            j[cle] = "" if v == "-" else v
+    return j
+
+
+def regler(carte, j):
+    """Fusionne j dans reglages.json, sur la carte."""
+    carte.entrer()
+    carte.executer("import json\ntry:\n f=open('reglages.json')\n r=json.load(f)\n f.close()\nexcept Exception:r={}")
+    for cle, v in j.items():
+        carte.executer("r[%r]=%s" % (cle, ascii(v)))
+    carte.executer("f=open('reglages.json','w')\njson.dump(r,f)\nf.close()")
+
+
 def ouvrir_port(nom=None, delai=90):
     import serial
     from serial.tools import list_ports
@@ -84,10 +114,20 @@ def ouvrir_port(nom=None, delai=90):
 
 
 if __name__ == "__main__":
+    args = sys.argv[1:]
+    choix = questionner() if "reglages" in args else None
+    args = [a for a in args if a != "reglages"]
+    if choix == {}:
+        sys.exit("Rien à changer.")
     data = open(FICHIER, "rb").read()
     for essai in range(3):
-        port = ouvrir_port(sys.argv[1] if len(sys.argv) > 1 else None)
+        port = ouvrir_port(args[0] if args else None)
         try:
+            if choix:
+                regler(Carte(port), choix)
+                port.write(b"import machine;machine.reset()\x04")
+                print("Réglages enregistrés, la carte redémarre.")
+                break
             print("Carte trouvée, envoi de %d Ko" % (len(data) // 1024))
             envoyer(Carte(port), data)
             port.write(b"import machine;machine.reset()\x04")

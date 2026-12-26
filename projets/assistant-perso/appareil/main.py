@@ -2,6 +2,8 @@
 import sys
 import time
 
+import gc
+gc.collect()
 try:
     from assistant import principal
     principal.demarrer()
@@ -16,5 +18,8 @@ except Exception as e:
         pass
     print("Nouvel essai dans 10 min (30 s pour intervenir avec Ctrl-C)")
     time.sleep(30)
-    import machine
-    machine.deepsleep(600000)
+    try:
+        principal.dormir(600)          # les boutons peuvent réveiller la carte
+    except Exception:
+        import machine
+        machine.deepsleep(600000)

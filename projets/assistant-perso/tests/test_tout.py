@@ -7,8 +7,10 @@ vrai = time.time; T0 = [dt.datetime(2026, 12, 28, 9, 20, tzinfo=dt.timezone.utc)
 time.time = lambda: T0[0]
 time.ticks_ms = lambda: int(time.monotonic() * 1000); time.ticks_diff = lambda a, b: a - b; time.ticks_add = lambda a, b: a + b
 time.sleep_ms = lambda m: None if m < 400 else time.sleep(m / 1000)
-import machine, network, esp32, framebuf
-from assistant import heure, ics, qr, reseau, reglages, donnees, ecran, pages, boutons, principal, serveur, carte, batterie
+import machine, network, esp32, framebuf, gc; gc.mem_free = lambda: 0
+from assistant import heure, ics, qr, reseau, reglages, donnees, ecran, pages, page_reglages, boutons, principal, serveur, carte, batterie
+MODS = dict(sys.modules)
+principal._oublier = lambda *n: None   # les tests gardent les modules pour les observer
 SORTIE = os.environ.get("APERCUS", D); n_ok = 0
 def ok(c, m):
     global n_ok
@@ -121,7 +123,7 @@ def photo(nom):
 principal.EVEIL_DEMARRAGE_S = principal.EVEIL_BOUTON_S = 0
 def vie(cause=machine.DEEPSLEEP_RESET, reveil=()):
     """Un réveil complet, jusqu'au sommeil ; retourne (secondes de sommeil, commandes envoyées à l'écran)."""
-    machine.cause, machine.reveil = cause, reveil; machine.journal.clear(); boutons._pins.clear(); principal.etat.update(p=0, n=0, s=0)
+    machine.cause, machine.reveil = cause, reveil; machine.journal.clear(); boutons._pins.clear(); principal.etat.update(p=0, n=0, s=0, m=0, g=0)
     try: principal.demarrer()
     except machine.Dodo as e: return e.args[0] / 1000, [c[0] for c in machine.journal]
     except machine.Reset: return "reset", None
@@ -129,7 +131,7 @@ dodo, cmds = vie(machine.PWRON_RESET); photo("1-aujourdhui")
 d = donnees.charger(); ok(d["err"] == {}, d["err"]); ok(len(d["ev"]) == 7 + 2 + 1, [x[:4] for x in d["ev"]])
 ok(cmds.count(0x12) == 1 and cmds[-1] == 7 and [len(c[1]) for c in machine.journal if c[0] in (0x10, 0x13)] == [48000] * 2, cmds)
 a, b = [c[1] for c in machine.journal if c[0] in (0x10, 0x13)]; ok(bytes(a) == bytes(x ^ 255 for x in b), "polarité")
-ok(esp32.arme == [2, 3, 5], esp32.arme); ok(dodo == 1800, dodo)
+ok(esp32.arme == [5, 3, 2], esp32.arme); ok(dodo == 1800, dodo)
 principal.est_nuit(r, 0)
 for br, nom, p in ((3, "2-semaine", 1), (3, "3-listes", 2), (3, "4-appareil", 3), (3, None, 0), (2, None, 3)):
     x, cmds = vie(reveil=(br,)); ok(json.loads(machine.mem)["p"] == p, (nom, machine.mem)); ok(0xE5 in cmds, "rapide")
@@ -142,13 +144,30 @@ T0[0] += 600; x, _ = vie(); ok(json.loads(machine.mem)["s"] == heure.utc(), "syn
 reglages.enregistrer({"HORLOGE": True}); vie(machine.PWRON_RESET); avant = bytes(ecran.tampon); T0[0] += 60; x, cmds = vie(); photo("5-horloge")
 im = [bytes(c[1]) for c in machine.journal if c[0] in (0x10, 0x13)]; ok(0x91 in cmds and im[0] == avant and im[1] == bytes(ecran.tampon) and im[0] != im[1], cmds); ok(x <= 60, x)
 reglages.enregistrer({"HORLOGE": False})
+# les 6 premiers essais de mémoire : reprise à vide, puis abandon si ça recommence
+vrai_d = pages.dessiner
+def plein(*a): raise MemoryError
+machine.mem = b""; principal.etat.update(p=0, n=0, s=0, m=0, g=0); pages.dessiner = plein; x, _ = vie(machine.PWRON_RESET); ok(x == 0.1 and json.loads(machine.mem)["m"] == 1, x)
+pages.dessiner = vrai_d; x, cmds = vie(); ok(x > 1 and 0x12 in cmds and json.loads(machine.mem)["m"] == 0, x)
+machine.mem = b""; pages.dessiner = plein; vie(machine.PWRON_RESET)
+try: vie(); ok(False, "boucle")
+except MemoryError: ok(True, "")
+pages.dessiner = vrai_d; vie(machine.PWRON_RESET)
+# KEY1 long : redémarre à vide puis ouvre les réglages
+lance = []; vrai_l = serveur.lancer; serveur.lancer = lambda r, b: lance.append(1); vrai_long = boutons._long; boutons._long = lambda i: True
+x, _ = vie(reveil=(5,)); ok(x == 0.1 and json.loads(machine.mem)["g"] == 1 and not lance, x); boutons._long = vrai_long
+x, _ = vie(); ok(x == "reset" and lance == [1], x); serveur.lancer = vrai_l; vie(machine.PWRON_RESET)
+# polices : seul l'index reste en mémoire, et chaque dessin tient dans le petit tampon
+ids = [ecran.Police(f[:-3]) for f in os.listdir("assistant/polices")]; ok(sum(len(p.index) for p in ids) < 8000, "index")
+import struct
+for p in ids: ok(max((struct.unpack_from("<HBBI", p.index, i * 8)[1] + 7) // 8 * p.h for i in range(p.n)) <= 2048, "glyphe")
 # nuit, passage de minuit, Wi-Fi coupé, bouton coincé, batterie vide
 L = heure.local(); m0 = L - L % 86400; principal.etat["s"] = heure.utc()
 ok(principal.sommeil_s(r, {}, 0, m0 + 23 * 3600 + 1800) == 1805 and principal.sommeil_s(r, {}, 0, m0 + 3600) == 5 * 3600, "nuit")
 network.marche = False; mono = time.ticks_ms; h = [0]
 def rapide(): h[0] += 500; return h[0]
 time.ticks_ms = rapide; vie(machine.PWRON_RESET); photo("6-hors-ligne"); d = donnees.charger(); ok("introuvable" in d["err"]["Wi-Fi"] and d["ev"], d["err"])
-network.marche = True; machine.niveaux[5] = 0; vie(); ok(esp32.arme == [2, 3], esp32.arme); machine.niveaux[5] = 1
+network.marche = True; machine.niveaux[5] = 0; vie(); ok(esp32.arme == [3, 2], esp32.arme); machine.niveaux[5] = 1
 machine.tension = 1.6; x, _ = vie(); ok(x == 21600, x); machine.tension = 1.95; time.ticks_ms = mono
 # écran muet : erreur claire, pas de blocage
 machine.niveaux[4] = 0; time.ticks_ms = rapide
@@ -162,8 +181,8 @@ c = {"d": {"t": 0, "err": {}}, "r": r, "jour": J, "mn": 600, "ok": True, "bat": 
 pages.dessiner(c, 0); photo("7-premier-jour")
 c["d"] = {"t": heure.utc(), "ev": [[J, 600, 700, "🎉 " + "Très long titre d'événement œuvre " * 3, "Bâtiment extrêmement éloigné"]] * 12, "todo": [[1, J, "x" * 80]] * 20, "gm": ["Truc"] * 20, "err": {"Agenda": "e" * 90}}
 for p in range(4): pages.dessiner(c, p)
-pages.reglages("http://192.168.4.1/", "482913", ("Assistant-eink", "83920174"), "Wi-Fi « SFR » introuvable (2,4 GHz requis)"); photo("8-reglages-wifi-perso")
-pages.reglages("http://192.168.1.42/", "482913"); photo("9-reglages")
+page_reglages.dessiner("http://192.168.4.1/", "482913", ("Assistant-eink", "83920174"), "Wi-Fi « SFR » introuvable (2,4 GHz requis)"); photo("8-reglages-wifi-perso")
+page_reglages.dessiner("http://192.168.1.42/", "482913", wifi="Maison"); photo("9-reglages")
 g = cv2.imread(os.path.join(SORTIE, "9-reglages.png"), 0); ok(cv2.QRCodeDetector().detectAndDecode(g)[0] == "http://192.168.1.42/?c=482913", "QR sur l'écran")
 ok(not framebuf.FrameBuffer.hors, framebuf.FrameBuffer.hors[:5])
 # --- serveur
@@ -220,4 +239,13 @@ class Port:
             else: s.buf += c
         return len(d)
 t = vrai(); time.time = vrai; envoyer_usb.envoyer(envoyer_usb.Carte(Port()), src, lambda *a, **k: None); ok(open("main.py", "rb").read() == src, "USB")
+open("reglages.json", "w").write('{"NUIT_FIN": 7}'); rq = iter(["Maison é'1", "", "", "-", "https://x/private-1/basic.ics", ""]); envoyer_usb.regler(envoyer_usb.Carte(Port()), envoyer_usb.questionner(lambda q: next(rq)))
+ok(json.load(open("reglages.json")) == {"NUIT_FIN": 7, "WIFI_SSID": "Maison é'1", "CERVEAU_JETON": "", "GCAL_ICS_URL": "https://x/private-1/basic.ics"}, "réglages USB")
+os.chdir(D)
+import subprocess
+o = subprocess.run([sys.executable, "-c", """import sys,time;sys.path[:0]=[%r,%r]
+import gc;gc.mem_free=lambda:0
+from assistant import principal as p, pages, donnees, reseau
+a=pages;p._oublier('pages','donnees','reseau');assert 'assistant.pages' not in sys.modules
+from assistant import pages;assert pages is not a and pages.dessiner;print('ok')""" % (ICI + "/faux", D)], capture_output=True, text=True); ok(o.stdout.strip() == "ok", o.stderr)
 print(n_ok, "vérifications réussies")

@@ -2,23 +2,10 @@
 # Chaque source est indépendante : si l'une échoue, ses dernières valeurs connues restent affichées.
 import gc
 import json
-from . import heure, ics, reseau
+from . import heure, reseau
 
 CACHE = "donnees.json"
 JOURS = 7                # jours d'agenda et de météo gardés
-SEUIL_PLUIE = 50         # % de probabilité à partir duquel la pluie est annoncée
-
-# code météo -> (icône, libellé)
-_METEO = ((0, "s", "Ciel dégagé"), (1, "s", "Beau temps"), (2, "l", "Éclaircies"), (3, "n", "Couvert"),
-          (48, "b", "Brouillard"), (57, "p", "Bruine"), (67, "p", "Pluie"), (77, "g", "Neige"),
-          (82, "p", "Averses"), (86, "g", "Neige"), (99, "o", "Orage"))
-
-
-def temps(code):
-    for c, ico, nom in _METEO:
-        if code <= c:
-            return ico, nom
-    return "n", "?"
 
 
 def charger():
@@ -51,15 +38,58 @@ def _arrondi(v):
 
 
 def _cerveau(r, action):
-    d = reseau.lire_json(r["CERVEAU_URL"] + "?action=" + action + "&token=" + reseau.url_enc(r["CERVEAU_JETON"]))
-    if not d.get("ok"):
-        raise ValueError(d.get("error", "réponse inattendue du Cerveau"))
-    return d
+    """Rend un par un les objets de la liste renvoyée, sans charger toute la réponse."""
+    f = reseau.ouvrir(r["CERVEAU_URL"] + "?action=" + action + "&token=" + reseau.url_enc(r["CERVEAU_JETON"]))
+    try:
+        prof, chaine, echap, vus = 0, False, False, 0
+        obj, tete = None, bytearray()
+        while True:
+            bloc = f._bloc()
+            if not bloc:
+                break
+            for c in bloc:
+                if obj is not None:
+                    obj.append(c)
+                elif len(tete) < 300:
+                    tete.append(c)
+                if chaine:
+                    if echap:
+                        echap = False
+                    elif c == 92:            # \\
+                        echap = True
+                    elif c == 34:            # "
+                        chaine = False
+                elif c == 34:
+                    chaine = True
+                elif c == 123:               # {
+                    prof += 1
+                    if prof == 2:
+                        obj = bytearray(b"{")
+                elif c == 125:               # }
+                    prof -= 1
+                    if prof == 1 and obj is not None:
+                        vus += 1
+                        yield json.loads(bytes(obj))
+                        obj = None
+        if not vus and b'"ok":true' not in bytes(tete).replace(b" ", b""):
+            try:
+                m = json.loads(bytes(tete)).get("error")
+            except (ValueError, AttributeError):
+                m = None
+            raise ValueError(m or "réponse inattendue du Cerveau (adresse ou accès du script)")
+    finally:
+        f.fermer()
 
 
 def agenda(r, premier):
     if not r["CERVEAU_URL"]:
-        f = reseau.ouvrir(r["GCAL_ICS_URL"])
+        from . import ics
+        try:
+            f = reseau.ouvrir(r["GCAL_ICS_URL"])
+        except OSError as e:
+            if "404" in str(e):
+                raise ValueError("lien iCal refusé : il faut l'adresse SECRÈTE de Google Agenda")
+            raise
         try:
             l = f.ligne()
             if l is None or not l.startswith(b"BEGIN:VCALENDAR"):
@@ -68,7 +98,7 @@ def agenda(r, premier):
         finally:
             f.fermer()
     out = []
-    for e in _cerveau(r, "cal_list&days=%d" % JOURS)["events"]:
+    for e in _cerveau(r, "cal_list&days=%d" % JOURS):
         j1, m1 = heure.lire_iso(e["start"])
         j2, m2 = heure.lire_iso(e["end"])
         fin = j2 * 1440 + m2
@@ -95,7 +125,7 @@ def _jour_echeance(v):
 
 def taches(r):
     out = []
-    for t in _cerveau(r, "todo_list")["rows"]:
+    for t in _cerveau(r, "todo_list"):
         if t.get("Statut") != "Fait" and t.get("Tâche"):
             e = _jour_echeance(t.get("Échéance"))
             p = {"Haute": 0, "Basse": 2}.get(t.get("Priorité"), 1)

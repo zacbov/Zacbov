@@ -2,6 +2,7 @@
 import sys, os, time, tempfile, shutil, socket, threading, json
 I = os.path.dirname(os.path.abspath(__file__)); D = tempfile.mkdtemp(); shutil.copytree(I + "/../appareil", D, dirs_exist_ok=True); os.chdir(D); sys.path[:0] = [I + "/faux", D]
 time.ticks_ms = lambda: int(time.monotonic() * 1000); time.ticks_diff = lambda a, b: a - b; time.ticks_add = lambda a, b: a + b; time.sleep_ms = lambda m: 0
+import gc; gc.mem_free = lambda: 0
 from assistant import serveur, reglages, boutons, reseau
 open("config.py", "w").write('WIFI_SSID="Maison"\nWIFI_PASSWORD="secret"\nREFRESH_MINUTES=20\n'); reglages.charger()
 open("donnees.json", "w").write('{"t":0,"err":{"Agenda":"<b>réponse HTTP 404</b>"}}')

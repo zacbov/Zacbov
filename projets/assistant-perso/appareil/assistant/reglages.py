@@ -1,5 +1,5 @@
 # reglages.py : réglages = valeurs ci-dessous, puis ton config.py, puis la page web.
-# La page web (appui long sur le 3e bouton) écrit reglages.json, qui l'emporte toujours.
+# La page web (appui long sur KEY1) écrit reglages.json, qui l'emporte toujours.
 import json
 
 FICHIER = "reglages.json"

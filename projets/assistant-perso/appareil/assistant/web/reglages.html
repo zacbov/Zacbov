@@ -34,14 +34,14 @@ ul{padding-left:20px}
 <form id="f" hidden onsubmit="return false">
 <div id="erreurs"></div>
 <h2>Boutons</h2><p class="aide">Appuie sur les boutons de la carte : les compteurs doivent monter.</p>
-<div id="touches"><div><b>0</b>1er</div><div><b>0</b>2e</div><div><b>0</b>3e</div></div>
+<div id="touches"><div><b>0</b>KEY1</div><div><b>0</b>KEY2</div><div><b>0</b>KEY3</div></div>
 <h2>Wi-Fi</h2><p class="aide">Réseau 2,4 GHz uniquement.</p>
 <label for="WIFI_SSID">Nom du réseau</label><input id="WIFI_SSID" autocapitalize="off">
 <label for="WIFI_PASSWORD">Mot de passe</label><input id="WIFI_PASSWORD" type="password" autocomplete="off">
 <h2>Agenda et tâches</h2><p class="aide">Les mêmes adresse et jeton que dans ton Cerveau (Config).</p>
 <label for="CERVEAU_URL">Adresse Apps Script du Cerveau</label><input id="CERVEAU_URL" type="url" autocapitalize="off">
 <label for="CERVEAU_JETON">Jeton du Cerveau</label><input id="CERVEAU_JETON" type="password" autocomplete="off">
-<label for="GCAL_ICS_URL">Sinon : adresse iCal secrète de Google Agenda</label><input id="GCAL_ICS_URL" type="url" autocapitalize="off">
+<label for="GCAL_ICS_URL">Sinon : adresse secrète iCal de Google Agenda</label><input id="GCAL_ICS_URL" type="url" autocapitalize="off"><p class="aide">Google Agenda sur ordinateur, Paramètres, ton agenda, « Adresse secrète au format iCal ». Elle contient « private », pas « public ».</p>
 <h2>Garde-manger</h2><p class="aide">Affiche ce qui périme dans les 7 jours.</p>
 <label for="GARDE_MANGER_URL">Adresse Apps Script du Garde-Manger</label><input id="GARDE_MANGER_URL" type="url" autocapitalize="off">
 <h2>Météo</h2>

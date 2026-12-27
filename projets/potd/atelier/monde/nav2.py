@@ -69,6 +69,18 @@ def remplit(R,dep,BL):
 def noeud(px_,py_,alt):
     q=COL[int(py_//PAS),int(px_//PAS)]; j=np.arange(deb[q],deb[q+1]); return j[np.argmin(abs(h[j]-alt))]
 vu=remplit(R,np.array([noeud(3700,1600,0)]),BL); print('atteint',vu.sum(),'cases',round(vu.sum()*(PAS*U)**2),'m²')
+import os
+ILE=[]
+if os.environ.get('ILES'):      # pièces que rien ne relie à pied : on les mesure quand même, pour qu'elles soient éclairées et visibles
+    for p in K['PO']:
+        if p['ext'] or p['cage'] or p['t']=='outdoor' or p['a']<2.5 or p['l'] not in ALT or 'mphi' in p['n']: continue
+        g=p['g'].buffer(-5)
+        if g.is_empty: continue
+        a=np.nonzero(contains_xy(g,(ci+.5)*PAS,(cj+.5)*PAS))[0]; S_=[j for q in a for j in range(deb[q],deb[q+1]) if abs(h[j]-ALT[p['l']])<.25 and not BL[j]]
+        if len(S_) and np.mean([vu[j] for j in S_])<.12:
+            for s_ in S_:
+                if not vu[s_]: vu=np.maximum(vu,remplit(R,np.array([s_]),BL)); ILE.append(s_)
+    print('îlots',len(ILE))
 NL=['ssol2','ssol1','rdc','e1','e2','e3','e4','e5']; AL=np.array([ALT[l] for l in NL]); lay=np.clip(np.searchsorted(AL-.6,h,side='right')-1,0,7)
 # étroitesse : on ne garde que ce qu'un corps de 25 cm de rayon peut atteindre
 np.savez('nav.npz',h=h,c=c,vu=vu,lay=lay,ci=ci,cj=cj,deb=deb,BL=BL,R=R)

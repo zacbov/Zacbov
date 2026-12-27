@@ -162,7 +162,7 @@ for t,x,y,z,rx,ry,rz,sx,sy,sz,l,i in MEUB: F.append((x,y,z,rx,ry,rz,sx)); G.appe
 H['meubles']=dict(types=TM,f=E.a(np.array(F,np.float32)),c=E.a(np.array(G,np.uint16)),a=E.a(np.array(A,np.uint8)),l=E.a(Lm))
 # ---- portes
 # locaux techniques et sensibles : le jeu affiche seulement « Local »
-SENS=re.compile(r"TGBT|TRANSFO|onduleur|[ée]lectrique|serv(er|eur)|compteur|\bgaz\b|solvant|produits chimi|r[ée]serve produits|animerie|à risques|livraison|machinerie|technique|déchets|batterie|financier|local informatique|service informatique|local projection|mise au frais|atelier|surveillance|s[ée]curit[ée]",re.I)
+SENS=re.compile(r"TGBT|TRANSFO|onduleur|[ée]lectrique|serv(er|eur)|compteur|\bgaz\b|solvant|produits chimi|r[ée]serve produits|animerie|animal|comportement|grenouille|biberon|cages|autoclave|azote|alcool|haute tension|sous-station|chaufferie|CTA|à risques|livraison|machinerie|technique|déchets|batterie|financier|local informatique|service informatique|local projection|mise au frais|atelier|surveillance|s[ée]curit[ée]",re.I)
 propre=lambda n: (lambda q: 'Local' if SENS.search(q) else q)(re.sub(r'\s*\((?!ancien).*?\)\s*$','',n).strip())
 F=[];A=[];G=[];T=[]; NOM=['']; a=ls[nM:nM+nVA].reshape(-1,2);b=ll[nM:nM+nVA].reshape(-1,2)
 def nomi(n): 
@@ -178,7 +178,7 @@ for v in K['VANT']:
     for s,(k,k2) in enumerate(((pb,pa),(pa,pb))):       # côté s : on lit le nom de la pièce d'en face
         nm=PD[k]['n'] if k in PD and PD[k]['t'] in('room','stair','stairwell') else v['nom'] if k not in PD else ''
         if k2 in PD and nm and nm!='Passage' and not(k in PD and PD[k]['n']==PD[k2]['n']): pl[s]=nomi(propre(nm))
-    F.append((x,y,z,u[0],u[1],n[0],n[1],v['L'],v['h'],v['ea'],v['eb'])); A.append((genre,int(v['dbl']),int(v['ouvrable']),1 if v['cote']>0 else 0,1 if v['sens']>0 else 0,r[0],r[1],NLV.index(v['l']))); G.append((morceau(pa,x,z),morceau(pb,x,z),pl[0],pl[1]))
+    F.append((x,y,z,u[0],u[1],n[0],n[1],v['L'],v['h'],v['ea'],v['eb'])); A.append((genre,int(v['dbl']),2 if v.get('cle') else int(v['ouvrable']),1 if v['cote']>0 else 0,1 if v['sens']>0 else 0,r[0],r[1],NLV.index(v['l']))); G.append((morceau(pa,x,z),morceau(pb,x,z),pl[0],pl[1]))
 H['portes']=dict(f=E.a(np.array(F,np.float32)),a=E.a(np.array(A,np.uint8)),c=E.a(np.array(G,np.uint16)),l=E.a(np.c_[cod(a[:,0],MS),cod(b[:,0],MH),cod(a[:,1],MS),cod(b[:,1],MH)]))
 # ---- fenêtres
 F=[];G=[];A=[]
@@ -187,14 +187,22 @@ i0=nM+nVA; H['fenetres']=dict(f=E.a(np.array(F,np.float32)),c=E.a(np.array(G,np.
 # ---- plafonniers
 F=[];G=[];A=[]
 AY=np.array([ALT[l] for l in NLV[:8]])
-for t in LAMP:
+import audlampes as _AU
+_sc=_AU.Sc(); _L2=[]
+for t in LAMP:          # applique sur un mur sans épaisseur : une de chaque côté, et 12 mm d'écart avec le mur
+    if t[8]!='applique': _L2.append(t); continue
+    m_=np.array(t[:3]); d_=np.array([math.sin(t[3]),0,math.cos(t[3])]); _L2.append((*[float(v) for v in m_+d_*.012],*t[3:]))
+    if _sc.r(m_-d_*.02,-d_)[0]>.5: _L2.append((*[float(v) for v in m_-d_*.012],t[3]+math.pi,*t[4:]))
+for t in _L2:
     if t[8]=='heros': continue
-    x,y,z,ax,lo_,la=t[:6]; lv=max(0,int(np.searchsorted(AY,y-1.2,side='right')-1)); c=65535
+    x,y,z,ax,lo_,la=t[:6]; x0_,z0_=x,z
+    if la<0: x,z=x+math.sin(ax)*.3,z+math.cos(ax)*.3      # applique : on cherche la pièce devant le mur
+    lv=max(0,int(np.searchsorted(AY,y-1.2,side='right')-1)); c=65535
     for l in(lv,max(0,lv-1)):
         for p in PO:
             if p['l']==NLV[l] and p['g'].contains(Point(x/U+OX,z/U+OZ)): c=morceau(p['i'],x,z); break
         if c<65535: break
-    F.append((x,y,z,ax,lo_,la)); G.append(c); A.append(t[7])
+    F.append((x0_,y,z0_,ax,lo_,la)); G.append(c); A.append(t[7])
 H['lampes']=dict(f=E.a(np.array(F,np.float32)),c=E.a(np.array(G,np.uint16)),z=E.a(np.array(A,np.uint8))); print('lampes sans morceau',G.count(65535),'/',len(G))
 # ---- sondes et visibilité
 i0+=nF; a=ls[i0:].reshape(-1,5);b=ll[i0:].reshape(-1,5); nS=len(a); lvS=SO['gl']; zS=lieux_v(lvS,SO['gx']/U+OX,SO['gz']/U+OZ)

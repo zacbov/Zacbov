@@ -1,0 +1,10 @@
+from pw import *
+import sys,json
+S='/tmp/claude-0/s/242061180331/scratchpad/'; port=int(sys.argv[1]); serveur(S+'v2/jeu',port); p,b,g=ouvre(f'http://127.0.0.1:{port}/dev.html?qualite=basse#test',960,540)
+g.set_default_timeout(280000); g.wait_for_function('window.PRET',timeout=280000)
+print(g.evaluate("""()=>{ const X=JEU,J=X.J,R=X.RES; X.partir(); X.S.inf.forEach(z=>z.act.retire()); X.S.inf.length=0; const T={}; let lib=0,tot=0; const parT={};
+ for(const [k,L] of X.MEUBLES_F) for(const m of L){ tot++; let ok=null; for(const [lx,lz] of [[0,m.d+.5],[0,-m.d-.5],[m.w+.5,0],[-m.w-.5,0]]){ const x=m.x+lx*m.c+lz*m.s,z=m.z-lx*m.s+lz*m.c,q=X.noeud(x,z,m.y,1); if(q>=0&&X._ATT.d[q]<65535&&Math.hypot(R.X[q]-m.x,R.Z[q]-m.z)<Math.max(m.w,m.d)+1.1&&Math.abs(R.Y[q]-m.y)<.4){ ok=q; break; } } const t=parT[m.t]=parT[m.t]||[0,0]; t[1]++; if(ok!==null){ lib++; t[0]++; (T[m.t]=T[m.t]||[]).push([m,ok]); } }
+ const res={}; for(const t in T){ let n=0,f=0; for(let e=0;e<8;e++){ const [m,q]=T[t][Math.floor(Math.random()*T[t].length)]; X.S.tDir=1e9; X.S.reste=900; X.S.inter.length=0; J.vie=100; Object.assign(J,{x:R.X[q],y:R.Y[q],z:R.Z[q],vx:0,vz:0,auSol:true,etat:'pret'}); const dx=m.x-J.x,dz=m.z-J.z; J.lacet=Math.atan2(-dx,-dz); J.tangage=Math.atan2(m.y+m.h*.6-J.y-1.66,Math.hypot(dx,dz)); const a=X.FOUILLES.size; X.K.KeyE=true; for(let i=0;i<60;i++){ X.tick(.05); if(X.FOUILLES.size>a) break; if(!X.K.KeyE) X.K.KeyE=true; } X.K.KeyE=false; n++; if(X.FOUILLES.size>a) f++; for(let i=0;i<8;i++) X.tick(.05); } res[t]=f+'/'+n; }
+ return JSON.stringify({tot,lib,parT,res,sac:J.sac.length,armes:J.armes,cles:J.cles}); }"""))
+print(g.evaluate("""()=>{ const X=JEU,J=X.J; X.partir(); const P=X.PORTES.filter(p=>p.cle&&!p.bloquee); let ok=0,n=0; for(const p of P){ if(n>=40) break; const s=[1,-1].find(s=>{ const q=X.noeud(p.x+p.nx*s*.9,p.z+p.nz*s*.9,p.y,1); return q>=0&&X._ATT.d[q]<65535; }); if(!s) continue; n++; J.cles=1; J.x=p.x+p.nx*s*.9;J.z=p.z+p.nz*s*.9;J.y=p.y; X.actionPorte(p); X.actionPorte(p); for(let i=0;i<20;i++){ X.S.inf.length=0; X.tick(.05); } if(!X.fermee(p)) ok++; } return [P.length,n,ok]; }"""))
+b.close(); p.stop()

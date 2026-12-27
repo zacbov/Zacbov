@@ -59,6 +59,7 @@ const SCENARIO={
   boss:"Mouvement au deuxième étage. C’est lui. C’est le Professeur.",
   bossMort:"Le Professeur est à terre. Prends la souche.",
   noir:"Pas de lumière par ici. Touche T : ta torche. Elle t’éclaire, mais elle te montre aussi.",
+  clefTrouvee:"Un passe ! Il n’ouvre qu’une serrure avant de casser. Choisis bien ta porte.",
   porte:"Ils cognent. Écarte-toi des vitres, ne fais pas de bruit, et ils se lasseront.",
   deuxMinutes:"Plus que deux minutes avant l’aube. Rejoins une sortie, maintenant.",
   aube:"Le jour se lève. Ils arrivent tous. SORS DE LÀ !",
@@ -68,7 +69,36 @@ const SCENARIO={
 };
 // Ce que l'on trouve dans les trousses, les sacs et les caisses. v : valeur en ECTS, p : fréquence
 const BUTIN=[
-  {id:"coton",nom:"Coton hydrophile",v:1,p:14},{id:"gelules",nom:"Gélules vides",v:2,p:12},{id:"sirop",nom:"Sirop pour la toux",v:2,p:11},{id:"digitale",nom:"Feuilles de digitale",v:4,p:8},{id:"belladone",nom:"Teinture de belladone",v:4,p:8},{id:"morphine",nom:"Ampoules de morphine",v:6,p:6},{id:"annales",nom:"Annales corrigées",v:7,p:5},{id:"mortier",nom:"Mortier en bronze",v:9,p:4},{id:"pot",nom:"Pot de faïence ancien",v:12,p:3},{id:"microscope",nom:"Microscope en laiton",v:16,p:2}];
+  {id:"coton",nom:"Coton hydrophile",v:1,p:14},{id:"gelules",nom:"Gélules vides",v:2,p:12},{id:"sirop",nom:"Sirop pour la toux",v:2,p:11},{id:"digitale",nom:"Feuilles de digitale",v:4,p:8},{id:"belladone",nom:"Teinture de belladone",v:4,p:8},{id:"morphine",nom:"Ampoules de morphine",v:6,p:6},{id:"annales",nom:"Annales corrigées",v:7,p:5},{id:"mortier",nom:"Mortier en bronze",v:9,p:4},{id:"pot",nom:"Pot de faïence ancien",v:12,p:3},{id:"microscope",nom:"Microscope en laiton",v:16,p:2},
+  {id:"doliprane",nom:"Boîte de paracétamol",v:2,p:12},{id:"badge",nom:"Badge d’étudiant",v:1,p:9},{id:"cafe",nom:"Café soluble de TP",v:3,p:9},{id:"boite_petri",nom:"Boîte de Petri scellée",v:4,p:8},{id:"quinine",nom:"Sulfate de quinine",v:6,p:6},{id:"herbier",nom:"Planche d’herbier",v:8,p:5},{id:"balance",nom:"Trébuchet d’apothicaire",v:10,p:4},{id:"insuline",nom:"Stylos d’insuline",v:9,p:4},{id:"serment",nom:"Serment de Galien encadré",v:13,p:2},{id:"these",nom:"Thèse de 1887 reliée",v:15,p:2},{id:"vaccin",nom:"Caisse de vaccins au frais",v:18,p:1.5}];
+// =====================================================================
+//  CONTENANTS — tout ce qui se fouille. C'est ici que se règle la générosité du jeu.
+//  duree : secondes à tenir E · vide : chances de ne rien trouver (0 à 1) · n : nombre de trouvailles
+//  Les autres nombres sont des poids : plus un poids est grand, plus l'objet sort souvent.
+//    mun munitions · pans pansement · ether · acetone (feu) · adre adrénaline · reveil (leurre) · plomb (tablier) · cle (passe) · butin · hache · arme
+//  taille : largeur, profondeur, hauteur du meuble en mètres (ne pas modifier)
+// =====================================================================
+const CONTENANTS={
+  trousse:{verbe:"Ouvrir la trousse",duree:1,vide:0,n:2,mun:32,pans:34,ether:6,adre:12,butin:16},
+  sac:{verbe:"Fouiller le sac",duree:1,vide:0,n:2,mun:36,pans:8,ether:8,acetone:5,adre:5,reveil:9,cle:9,butin:26},
+  caisse:{verbe:"Fouiller la caisse",duree:1.3,vide:0,n:3,mun:44,pans:7,ether:12,acetone:12,plomb:4,hache:3,butin:18},
+  munitions:{verbe:"Ouvrir la boîte de munitions",duree:1.1,vide:0,n:2,mun:100},
+  mallette:{verbe:"Ouvrir la mallette",duree:1.8,vide:0,n:4,mun:42,pans:10,adre:10,acetone:8,plomb:9,arme:12,butin:9},
+  coffre:{verbe:"Forcer le coffre de sécurité",duree:3.4,vide:0,n:5,arme1:1,mun:50,plomb:14,adre:12,acetone:10,butin:14},
+  armoire:{verbe:"Fouiller l’armoire",nom:"Armoire",duree:1.1,vide:.30,n:1.5,mun:24,pans:15,ether:9,acetone:6,adre:6,reveil:4,plomb:4,cle:5,hache:1.5,arme:.8,butin:27,taille:[1.0,.45,1.95]},
+  casiers:{verbe:"Forcer un casier",nom:"Casiers",duree:1.4,vide:.28,n:1.5,mun:26,pans:7,adre:6,reveil:7,cle:8,arme:1,butin:36,taille:[1.2,.46,1.9]},
+  frigo:{verbe:"Ouvrir le réfrigérateur",nom:"Réfrigérateur",duree:.8,vide:.35,n:1.4,mun:14,pans:12,adre:24,ether:8,butin:34,taille:[.7,.7,1.85]},
+  vitrine:{verbe:"Forcer la vitrine",nom:"Vitrine",duree:1.7,vide:.30,n:1.3,mun:8,ether:5,arme:1.2,butin:72,taille:[1.4,.5,1.8]},
+  bureau:{verbe:"Fouiller le bureau",nom:"Bureau",duree:.9,vide:.32,n:1.3,mun:22,pans:9,reveil:10,cle:16,arme:.7,butin:36,taille:[1.5,.75,.76]},
+  chariot:{verbe:"Fouiller le chariot",nom:"Chariot",duree:.8,vide:.25,n:1.5,mun:22,pans:28,ether:10,acetone:8,adre:12,butin:16,taille:[.95,.55,.95]},
+  cartons:{verbe:"Ouvrir les cartons",nom:"Cartons",duree:1,vide:.35,n:1.5,mun:36,pans:14,acetone:8,reveil:5,plomb:3,butin:26,taille:[.9,.7,.8]},
+  etagere:{verbe:"Fouiller l’étagère",nom:"Étagère",duree:1.1,vide:.28,n:1.6,mun:32,pans:14,ether:9,acetone:10,plomb:5,hache:2,arme:.8,butin:22,taille:[1.2,.45,2.0]},
+  palette:{verbe:"Fouiller la palette",nom:"Palette",duree:1.4,vide:.15,n:2,mun:46,acetone:12,plomb:6,hache:4,arme:2,butin:20,taille:[1.2,.85,.8]},
+  paillasse:{verbe:"Fouiller la paillasse",nom:"Paillasse",duree:1.1,vide:.42,n:1.3,mun:20,pans:10,ether:20,acetone:18,butin:26,taille:[3.0,1.5,.9]},
+  hotte:{verbe:"Fouiller sous la hotte",nom:"Hotte",duree:1,vide:.40,n:1.3,mun:14,ether:30,acetone:32,butin:20,taille:[1.5,.85,1.4]},
+  distributeur:{verbe:"Forcer le distributeur",nom:"Distributeur",duree:2,vide:.10,n:2,adre:46,pans:4,butin:44,taille:[.95,.85,1.85]},
+  poubelle:{verbe:"Fouiller la poubelle",nom:"Poubelle",duree:.6,vide:.62,n:1,mun:26,pans:9,reveil:6,cle:7,butin:44,taille:[.36,.36,.7]}
+};
 const AMELIORATIONS={
   sac:{nom:"Grande sacoche",texte:"6 places de plus dans le sac.",prix:25},
   blouse:{nom:"Blouse épaisse",texte:"Les coups font 25 % de dégâts en moins.",prix:35},

@@ -5,7 +5,7 @@ import scene as sc
 from scene import *
 from embreex.mesh_construction import TriangleMesh
 from embreex import rtcore_scene
-q=pickle.load(open('prep.pkl','rb')); LAMP=pickle.load(open('lampes.pkl','rb')); HA=q['HA']; NR=int(sys.argv[1]) if len(sys.argv)>1 else 48; PASS=int(sys.argv[2]) if len(sys.argv)>2 else 3
+q=pickle.load(open('prep.pkl','rb')); LAMP=[l for l in pickle.load(open('lampes.pkl','rb')) if l[8]!='applique']; HA=q['HA']; NR=int(sys.argv[1]) if len(sys.argv)>1 else 48; PASS=int(sys.argv[2]) if len(sys.argv)>2 else 3
 # ---- géométrie complète
 def normales(d):
     N=np.nan_to_num(d['nr'].astype(float)); L=np.linalg.norm(N,axis=1); m=L<.2

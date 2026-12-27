@@ -14,6 +14,26 @@ const REGLAGES={
   premieresSorties: [0.6,0.8],
   // Durée pendant laquelle il faut tenir à la sortie après l'appel, en secondes. 20 = court, 35 = conseillé, 60 = long
   dureeAppel: 35,
+  // ---------- Objets à trouver (le détail de chaque meuble est dans CONTENANTS, plus bas) ----------
+  // Multiplie toutes les munitions trouvées. 0.6 = pénurie, 1 = conseillé, 2 = abondance
+  munitionsTrouvees: 1.0,
+  // Multiplie les chances de tomber sur un meuble vide. 0 = jamais vide, 1 = conseillé, 1.8 = pillé avant toi
+  meublesVides: 1.0,
+  // Coffres rouges (une arme garantie dedans) répartis dans la faculté à chaque sortie. 0 à 15, 6 = conseillé
+  coffres: 6,
+  // Adrénaline : durée de l'effet, en secondes. 8 = bref, 14 = conseillé, 30 = très long
+  dureeAdrenaline: 14,
+  // Réveil lancé : durée de la sonnerie (secondes) et distance à laquelle il attire (mètres). 9 et 24 = conseillé
+  dureeReveil: 9,
+  porteeReveil: 24,
+  // Mallettes cachées dans les pièces fermées à clef. 0 à 60, 24 = conseillé
+  mallettes: 24,
+
+  // ---------- Visite avec la clef ----------
+  // Lumière du dehors pendant la visite. 1 = nuit de jeu, 3.2 = conseillé (on voit bien les murs), 6 = presque le jour
+  visiteClarte: 3.2,
+  // Vitesses de marche et de course en visite, en mètres par seconde. [3.6, 9] = conseillé
+  visiteVitesse: [3.6,9],
   // Les noms et textes des lieux sont dans LIEUX, ceux de l'histoire dans SCENARIO.
 
   // ---------- Commandes ----------

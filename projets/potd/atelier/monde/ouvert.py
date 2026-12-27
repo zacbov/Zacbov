@@ -47,8 +47,20 @@ def ouvre():
         for j,*_ in A.get(f.pop(),()):
             if j in vu and j not in ok: ok.add(j); f.append(j)
     return ok,aj
+# ---- pièces derrière une porte fermée à clé : tout ce que relie une porte, sauf logements, locaux techniques, réserves dangereuses, animalerie
+EXCLU=re.compile(r"Chambre(?! (de culture|noire))|Salon|Cuisine|Acad[ée]mie|Salle de bain|S[ée]jour|Salle [àa] manger|^Local|^Locaux|animal|comportement|grenouille|biberon|cages|autoclave|TGBT|transfo|haute tension|onduleur|lectrique|serv(er|eur)|compteur|gaz|azote|solvant|distillation|alcool|produits? chimi|animerie|risques|livraison|machinerie|technique|d[ée]chets|batterie|financier|informatique$|projection|mise au frais|atelier|surveillance|s[ée]curit[ée]|chaufferie|sous-station|CTA|Monte|Rampe|VTP aile|Combles|combles|mphi|gradins|ovo[iï]de|Terrasse|Kiosque|Jardin",re.I)
+def cle(vu):
+    NG=[('e3',4686,168),('rdc',3339,1909),('e2',3549,2373),('ssol1',3411,1443),('ssol1',3621,1647),('ssol1',3549,764),('ssol1',3081,1704),('ssol1',3357,1626),('e4',2748,99),('e4',3369,516),('e5',4353,603),('e4',4110,1473)]+FERME
+    ng=lambda p: any(p['l']==l and abs(p['g'].bounds[0]-x)<9 and abs(p['g'].bounds[1]-y)<9 for l,x,y in NG)
+    n=set(vu); f=list(vu)
+    while f:
+        for j,*_ in A.get(f.pop(),()):
+            p=P[j]
+            if j in n or p['t'] in('outdoor','stair','stairwell') or p['a']<2.2 or EXCLU.search(p['n']) or ng(p): continue
+            n.add(j); f.append(j)
+    return n
 if __name__=='__main__':
-    vu,aj=ouvre(); pickle.dump(vu,open('ouvert.pkl','wb')); s=0
+    vu,aj=ouvre(); pickle.dump(vu,open('ouvert_base.pkl','wb')); vu=cle(vu); pickle.dump(vu,open('ouvert.pkl','wb')); s=0; print('pièces',len(vu))
     for l in NIV:
         a=sum(P[i]['a'] for i in vu if P[i]['l']==l and P[i]['t']!='outdoor'); s+=a; print(l,round(a),end=' | ')
     print('total intérieur',round(s)); 

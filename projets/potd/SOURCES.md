@@ -1,6 +1,6 @@
 # Sources — Pharma of the Dead
 
-Mis à jour le 24 décembre 2026. « Vérifiée » : la licence a été lue pendant la fabrication de ce jeu ou de Pharma Kart, dont vient le décor. « À vérifier » : pas confirmée.
+Mis à jour le 27 décembre 2026. « Vérifiée » : la licence a été lue pendant la fabrication de ce jeu ou de Pharma Kart, dont vient le décor. « À vérifier » : pas confirmée.
 
 ## Fonctionnement
 
@@ -33,6 +33,15 @@ flowchart LR
   M --> J[construire.py]
   X[jeu/*.js, textes, réglages] --> J --> H[pharma_of_the_dead.html]
 ```
+
+```mermaid
+flowchart LR
+  V[Visiter avec la clef] --> D[Regarder un défaut] -->|N| Q[Texte + image + position]
+  Q -->|page en ligne| B[(Remarques enregistrées)] --> C[Claude les lit et corrige]
+  Q -->|fichier hors ligne| K[Copier] --> C
+```
+
+Version 5 : armes, coffres, mallettes, objets et appliques ajoutés sont modelés pour ce jeu, sans ressource extérieure.
 
 ## Le bâtiment
 

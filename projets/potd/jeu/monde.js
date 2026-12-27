@@ -20,7 +20,7 @@ function sol(x,z,y,marche=.5){ const i=Math.floor(cx_(x)),j=Math.floor(cy_(z)); 
 // =====================================================================
 //  PORTES
 // =====================================================================
-const PORTES=(()=>{ const m=FI.portes,f=TB(m.f),a=TB(m.a),c=TB(m.c),l=TB(m.l),L=[]; for(let i=0;i<m.f.n;i++){ const j=i*11,k=i*8,e=i*4; L.push({i,x:f[j],y:f[j+1],z:f[j+2],ux:f[j+3],uz:f[j+4],nx:f[j+5],nz:f[j+6],L:f[j+7],h:f[j+8],ea:f[j+9],eb:f[j+10],g:a[k],dbl:!!a[k+1],ouvrable:!!a[k+2],cote:a[k+3]?1:-1,sens:a[k+4]?1:-1,zo:[a[k+5],a[k+6]],niv:a[k+7],c:[c[e],c[e+1]],nom:[FI.noms[c[e+2]],FI.noms[c[e+3]]],l:l.slice(e,e+4),ang:0,but:0,pv:1,casse:false,bat:0,trem:0}); } for(const p of L) for(const s of [0,1]){ if(p.l[s*2]>24||p.l[s*2+1]>24) continue; const e=s?-1:1,k=sondeDe(p.x+p.nx*e*.9,p.y+.2,p.z+p.nz*e*.9); if(k>=0){ p.l[s*2]=Math.max(p.l[s*2],SD.l[k*2]*.86); p.l[s*2+1]=Math.max(p.l[s*2+1],SD.l[k*2+1]*.86); } } return L; })();
+const PORTES=(()=>{ const m=FI.portes,f=TB(m.f),a=TB(m.a),c=TB(m.c),l=TB(m.l),L=[]; for(let i=0;i<m.f.n;i++){ const j=i*11,k=i*8,e=i*4; L.push({i,x:f[j],y:f[j+1],z:f[j+2],ux:f[j+3],uz:f[j+4],nx:f[j+5],nz:f[j+6],L:f[j+7],h:f[j+8],ea:f[j+9],eb:f[j+10],g:a[k],dbl:!!a[k+1],ouvrable:!!a[k+2],cle:a[k+2]===2,modele:!!a[k+2],cote:a[k+3]?1:-1,sens:a[k+4]?1:-1,zo:[a[k+5],a[k+6]],niv:a[k+7],c:[c[e],c[e+1]],nom:[FI.noms[c[e+2]],FI.noms[c[e+3]]],l:l.slice(e,e+4),ang:0,but:0,pv:1,casse:false,bat:0,trem:0}); } for(const p of L) for(const s of [0,1]){ if(p.l[s*2]>24||p.l[s*2+1]>24) continue; const e=s?-1:1,k=sondeDe(p.x+p.nx*e*.9,p.y+.2,p.z+p.nz*e*.9); if(k>=0){ p.l[s*2]=Math.max(p.l[s*2],SD.l[k*2]*.86); p.l[s*2+1]=Math.max(p.l[s*2+1],SD.l[k*2+1]*.86); } } return L; })();
 const _PG=new Map(), _pk=(a,b,n)=>(a*4096+b)*16+n; for(const p of PORTES){ const a=Math.floor(p.x/3),b=Math.floor(p.z/3); for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){ const k=_pk(a+i+200,b+j+200,p.niv); if(!_PG.has(k)) _PG.set(k,[]); _PG.get(k).push(p); } }
 const NIVEAU=y=>y<-1.2&&y>-2.6?8:Math.max(0,Math.min(7,Math.floor((y+.6)/H0)+2)), nivDe=y=>Math.max(0,Math.min(7,Math.round((y-.9)/H0)+2));
 const portesPres=(x,z,y)=>_PG.get(_pk(Math.floor(x/3)+200,Math.floor(z/3)+200,nivDe(y+.6)))||[];
@@ -38,7 +38,8 @@ function remplirPortes(){ if(!_bouge&&_versP===VERS) return; _bouge=false; _vers
   for(const s of S5) s.fin(); C.fin(); }
 
 // déplacement avec glissement le long des murs ; e = {x,y,z,r}
-function bouge(e,dx,dz){ const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.10)); for(let k=0;k<n;k++){ const ax=e.x,az=e.z; e.x+=dx/n; e.z+=dz/n; let s=sol(e.x,e.z,e.y); if(s.k<0){ e.x=ax;e.z=az; return; } let h=s.h; for(let i=0;i<3;i++){ const d=dMur(e.x,e.z,h); if(d>=e.r) break; versLibre(e.x,e.z,h); if(!_gr[0]&&!_gr[1]) break; e.x+=_gr[0]*(e.r-d); e.z+=_gr[1]*(e.r-d); } contrePortes(e); s=sol(e.x,e.z,e.y); if(s.k<0||s.h<e.y-1.2&&!e.chuteOK||dMur(e.x,e.z,s.h)<.05){ e.x=ax;e.z=az; return; } } }
+function bouge(e,dx,dz){ let R=e.r; for(const p of portesPres(e.x,e.z,e.y)) if(p.L<.85&&Math.abs(p.y-e.y)<1&&(p.x-e.x)**2+(p.z-e.z)**2<1){ R=Math.min(R,.13); break; }      // on se met de profil dans une porte étroite
+  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.10)); for(let k=0;k<n;k++){ const ax=e.x,az=e.z; e.x+=dx/n; e.z+=dz/n; let s=sol(e.x,e.z,e.y); if(s.k<0){ e.x=ax;e.z=az; return; } let h=s.h; for(let i=0;i<3;i++){ const d=dMur(e.x,e.z,h); if(d>=R) break; versLibre(e.x,e.z,h); if(!_gr[0]&&!_gr[1]) break; e.x+=_gr[0]*(R-d); e.z+=_gr[1]*(R-d); } contrePortes(e); s=sol(e.x,e.z,e.y); if(s.k<0||s.h<e.y-1.2&&!e.chuteOK||dMur(e.x,e.z,s.h)<.05){ e.x=ax;e.z=az; return; } } }
 
 // =====================================================================
 //  RÉSEAU DE CHEMINS — un nœud par carré de 35 cm, tous étages, portes comprises
@@ -56,6 +57,8 @@ const RES=(()=>{ const P=4, W=Math.floor(SW/P),H=Math.floor(SH/P), deb=new Uint3
 { const {V,EP,X,Y,Z,deb,W,H}=RES, franchie=new Uint8Array(PORTES.length); for(let k=0;k<EP.length;k++) if(EP[k]>=0) franchie[EP[k]]=1;
   for(const p of PORTES){ if(!p.ouvrable) continue; if(!franchie[p.i]){ p.ouvrable=false; p.bloquee=true; continue; } const A=[],B=new Set(), i0=Math.floor(pxDe(p.x)/8),j0=Math.floor(pyDe(p.z)/8); for(let j=j0-7;j<=j0+7;j++)for(let i=i0-7;i<=i0+7;i++){ if(i<0||j<0||i>=W||j>=H) continue; for(let a=deb[j*W+i],f=deb[j*W+i+1];a<f;a++){ if(Math.abs(Y[a]-p.y)>.8) continue; const dx=X[a]-p.x,dz=Z[a]-p.z,u=Math.abs(dx*p.ux+dz*p.uz),n=dx*p.nx+dz*p.nz; if(u<p.L/2&&Math.abs(n)<1.3){ if(n>.2) A.push(a); else if(n<-.2) B.add(a); } } }
     const vu=new Set(A); let F=A,ok=false; for(let v=0;v<5&&!ok;v++){ const N=[]; for(const q of F) for(let s=0;s<8;s++){ const r=V[q*8+s]; if(r<0||vu.has(r)||EP[q*8+s]>=0) continue; vu.add(r); N.push(r); if(B.has(r)) ok=true; } F=N; } if(ok){ p.absente=p.casse=true; p.ouvrable=false; } } }
+// portes fermées à clef : elles ne s'ouvrent qu'avec un passe, ou en visite
+for(const p of PORTES){ if(p.absente) p.modele=false; if(p.cle) p.ouvrable=false; p.base=p.ouvrable; }
 function noeud(x,z,y,R=2){ const i=Math.floor(pxDe(x)/8),j=Math.floor(pyDe(z)/8); let b=-1,bd=1e9; for(let v=-R;v<=R;v++)for(let u=-R;u<=R;u++){ const a=i+u,c=j+v; if(a<0||c<0||a>=RES.W||c>=RES.H) continue; for(let q=RES.deb[c*RES.W+a],f=RES.deb[c*RES.W+a+1];q<f;q++){ const d=(RES.X[q]-x)**2+(RES.Z[q]-z)**2+((RES.Y[q]-y)*2.2)**2; if(d<bd){bd=d;b=q;} } } return bd<R*R*.75?b:-1; }
 // champ de distance à pied depuis un point (en pas de 35 cm) ; une porte fermée coûte cher sans être infranchissable
 const COUT_PORTE=46;

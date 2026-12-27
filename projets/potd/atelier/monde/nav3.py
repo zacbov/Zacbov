@@ -40,6 +40,18 @@ COL=np.full((1330,2430),-1,np.int32); COL[cj,ci]=np.arange(len(ci))
 def noeud(x,y,alt): q=COL[int(y//2),int(x//2)]; j=np.arange(deb[q],deb[q+1]); return j[np.argmin(abs(h[j]-alt))]
 if __name__=='__main__':
     vc=corps(R,G,D,noeud(3700,1600,0),.21/m); print('corps : ',round(vc.sum()*m*m),'m² sur',round((vu>0).sum()*m*m))
+    import os
+    if os.environ.get('ILES'):
+        K=pickle.load(open('bat3.pkl','rb')); ni=0
+        for p in K['PO']:
+            if p['ext'] or p['cage'] or p['t']=='outdoor' or p['a']<2.5 or p['l'] not in ALT or 'mphi' in p['n']: continue
+            g=p['g'].buffer(-5)
+            if g.is_empty: continue
+            a=np.nonzero(contains_xy(g,(ci+.5)*PAS,(cj+.5)*PAS))[0]; S_=np.array([j for q in a for j in range(deb[q],deb[q+1]) if abs(h[j]-ALT[p['l']])<.25 and vu[j]])
+            if len(S_) and vc[S_].mean()<.12:
+                b=S_[np.argmax(D[S_])]
+                if D[b]*m>=.12: vc=np.maximum(vc,corps(R,G,D,b,min(.21/m,D[b]*.8))); ni+=1
+        print('îlots mesurés',ni)
     K=pickle.load(open('bat3.pkl','rb')); P=K['PO']; man=[]
     for p in P:
         if p['a']<6 or p['t']=='outdoor': continue

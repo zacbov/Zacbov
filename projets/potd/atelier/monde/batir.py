@@ -5,7 +5,7 @@ from base import *
 from shapely.strtree import STRtree
 from shapely.geometry.polygon import orient
 from shapely import affinity,contains_xy
-P,PORTES,A,W=pickle.load(open('reseau.pkl','rb')); OUV=pickle.load(open('ouvert.pkl','rb'))
+P,PORTES,A,W=pickle.load(open('reseau.pkl','rb')); OUV=pickle.load(open('ouvert.pkl','rb')); BASE=pickle.load(open('ouvert_base.pkl','rb'))
 # passage ajouté : sur le plan, le bout de l'aile d'Assas (rdc) ne se rejoint que par un vide de 27 cm
 PORTES.append(dict(l='rdc',n=9999,ax=(744.,306.,0,1,34),c=[539,555],baie=True,sc=False,d=dict(name='Passage',x=741,y=289,w=6,h=34,slabs=[dict(x=741,y=289,w=6,h=34)])))
 for p in P:
@@ -70,6 +70,7 @@ def pose(d,x,y,ux,uy,w,ep,c,baie,dbl):
     l=d['l']; nx,ny=-uy,ux; a,b=c; oa,ob=a in OUV,b in OUV
     if not(oa or ob): return False
     t0,t1=-ep/2,ep/2
+    if oa and ob and w<20 and not(a in BASE and b in BASE) and etend(l,x,y,ux,uy,20,t1,1,a) is not None and etend(l,x,y,ux,uy,20,t0,-1,b) is not None: w=20      # portes à clef trop étroites pour passer
     if oa:
         t=etend(l,x,y,ux,uy,w,t1,1,a); 
         if t is None: oa=False

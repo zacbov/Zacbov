@@ -2,7 +2,7 @@
 from batir import *
 B2=(200,196,182)
 # ------------------------------------------------------------------ portes : tableaux, sous-face du linteau, seuil
-VANT=[]
+BASE=pickle.load(open('ouvert_base.pkl','rb')); VANT=[]
 for l in NIV:
     y=ALT[l]
     for d in DRL[l]:
@@ -11,7 +11,7 @@ for l in NIV:
         q=d['d']; hg=q.get('hinge'); sw=q.get('swing') or [nx,ny]; sens=1 if sw[0]*nx+sw[1]*ny>=0 else -1
         if not d['ouvrable']: sens=1 if oa else -1
         av=1 if (hg is None or (hg[0]-x)*ux+(hg[1]-yy)*uy<0) else -1
-        VANT.append(dict(l=l,m=[float(mx(x+nx*tc)),float(y),float(mz(yy+ny*tc))],u=[ux,uy],n=[nx,ny],L=L*U-.02,h=d['h'],dbl=d['dbl'],cote=av,sens=sens,ouvrable=bool(d['ouvrable']),p=[a if oa else -1,b if ob else -1],nom=q.get('name',''),ep=(t1-t0)*U,ea=(t1-tc)*U,eb=(tc-t0)*U,grille=bool(q.get('grille'))))
+        VANT.append(dict(cle=bool(d['ouvrable'] and not(a in BASE and b in BASE)),l=l,m=[float(mx(x+nx*tc)),float(y),float(mz(yy+ny*tc))],u=[ux,uy],n=[nx,ny],L=L*U-.02,h=d['h'],dbl=d['dbl'],cote=av,sens=sens,ouvrable=bool(d['ouvrable']),p=[a if oa else -1,b if ob else -1],nom=q.get('name',''),ep=(t1-t0)*U,ea=(t1-tc)*U,eb=(tc-t0)*U,grille=bool(q.get('grille'))))
 print('vantaux',len(VANT),'ouvrables',sum(v['ouvrable'] for v in VANT))
 # ------------------------------------------------------------------ escaliers
 def cr(c,u0,v0,u1,v1):

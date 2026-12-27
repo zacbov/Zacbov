@@ -29,7 +29,7 @@ class Piece:
     def __init__(s,p,gg=None):
         s.p=p; s.l=p['l']; s.y=ALT[s.l]; s.i=p['i']; g=p.get('neuf',p['g']) if gg is None else gg; s.g=max(polys(g),key=lambda q:q.area) if polys(g) else Polygon(); s.a=s.g.area*U*U
         ports=[q for q in PORT[s.l] if q.distance(s.g)<3]; s.fen=[f for f in FENL[s.l] if f.distance(s.g)<6]; s.lib=s.g.buffer(-1.5,join_style=2).difference(unary_union(ports)) if ports else s.g.buffer(-1.5,join_style=2); s.occ=[]
-        q=s.g.minimum_rotated_rectangle; c=list(q.exterior.coords) if q.geom_type=='Polygon' else [(0,0)]*5; e=[(c[1][0]-c[0][0],c[1][1]-c[0][1]),(c[2][0]-c[1][0],c[2][1]-c[1][1])]; L=[math.hypot(*k) for k in e]
+        q=s.g.minimum_rotated_rectangle; c=list(q.exterior.coords) if q.geom_type=='Polygon' and not q.is_empty else [(0,0)]*5; e=[(c[1][0]-c[0][0],c[1][1]-c[0][1]),(c[2][0]-c[1][0],c[2][1]-c[1][1])]; L=[math.hypot(*k) for k in e]
         k=0 if L[0]>=L[1] else 1; s.L,s.W=max(L),min(L); s.u=(e[k][0]/s.L,e[k][1]/s.L) if s.L else (1,0); s.c=(q.centroid.x,q.centroid.y)
         a=math.atan2(s.u[1],s.u[0]); 
         if abs(math.sin(2*a))<.12: a=round(a/(math.pi/2))*math.pi/2
@@ -151,16 +151,39 @@ def couloir(P):
     for _ in range(k(130)):
         x0,y0,x1,y1=P.g.bounds; x,y=rnd.uniform(x0,x1),rnd.uniform(y0,y1)
         if P.lib.buffer(-26).contains(Point(x,y)): P.occ.append(emprise('chaise',x,y,0,1.4)); pose('chaise',x,y,P.y+.23,rnd.uniform(0,6.28),P.l,P.i,rx=-math.pi/2)
+# ---- pièces derrière une porte fermée à clé : bureaux, laboratoires de recherche, réserves, sanitaires
+BASE=pickle.load(open('ouvert_base.pkl','rb'))
+def piece_cle(P,n):
+    a=P.a
+    if re.match(r'WC|Vestiaire|Salle de bain',n): P.contre('casiers',int(a>7)+int(a>14) if 'Vest' in n else 0,30,.8); P.contre('poubelle',1,20,.6); return
+    if re.search(r'Réserve|Cave|archives|Herbier|magasin|compactus|Laverie|Vaisselle|Cagibi|Buanderie|Reprographie|Entretien',n):
+        P.contre('etagere',max(1,int(a//7)),50,.9); P.contre('armoire',1+int(a//22),30,.9); P.contre('cartons',1+int(a//10),30,.7); P.contre('chariot',int(a>12),20,.8); return
+    if re.search(r'Labo|CITCOM|OPTEN|UTCBS|FPRM|MERIT|UMS|recherche|Préparation|Chimie|Toxico|Galénique|Physiologie|Pharmacol|Pharmacogn|culture|Spectro|balances|Photo|photo|CEPP',n) and a>=9:
+        if a>26 and P.W*U>4.4: labo(P); return
+        k=P.contre('paillasse',1+int(a//17),40,.8)
+        if not k: P.met('bureau',*P.c,ang(P.v))
+        P.contre('hotte',int(a>13),30,1.); P.contre('frigo',int(a>11),30,.9); P.contre('armoire',1,30,.9); P.contre('tabouret',2,20,.5); P.contre('poubelle',1,20,.6); return
+    if re.search(r'réunion|détente|repos|Anglais|Droit|Salle en projet|Autre salle|délibérations|Réfectoire',n) and a>12:
+        P.met('table',*P.c,ang(P.v)) and (chaises(P,*P.c,ang(P.v),2),chaises(P,*P.c,ang(P.v)+math.pi,2)); P.contre('armoire',1,30,.9); P.contre('affichage',1,10,0,1.05,ecart=0); P.contre('distributeur',int('repos' in n or 'détente' in n),20); return
+    # bureau : table de travail, ordinateur, chaise, rangements
+    for q in range(max(1,min(4,int(a//11)))):
+        for _ in range(14):
+            x0,y0,x1,y1=P.g.bounds; x,y=(P.c if q==0 and _==0 else (rnd.uniform(x0,x1),rnd.uniform(y0,y1))); r=ang(P.u)+rnd.choice((0,1,2,3))*math.pi/2
+            if P.met('bureau',x,y,r,marge=9):
+                pose('pc',x-math.cos(r)*8,y+math.sin(r)*8,P.y+.76,r,P.l,P.i); chaises(P,x,y,r,1,larg=0,ecart=.7,manque=.05); break
+    P.contre('armoire',1+int(a//18),30,.9); P.contre('etagere',int(a>9),30,.9); P.contre('poubelle',1,20,.6); P.contre('cartons',int(rnd.random()<.4),20,.7)
 for p in PO:
-    if p['ext'] or p['cage'] or p['a']<5: continue
+    if p['ext'] or p['cage'] or p['a']<(5 if p['i'] in BASE else 2.5): continue
     n=p['n']; hm=HM.get(p['l'])
     if p['t']=='corridor' and len(polys(p['neuf']))>1:
         for q in polys(p['neuf']):
             if q.area*U*U>7: couloir(Piece(p,q))
         continue
+    if p.get('neuf',p['g']).is_empty: continue
     P=Piece(p)
-    if P.g.is_empty or P.a<4: continue
+    if P.g.is_empty or P.a<(4 if p['i'] in BASE else 2.): continue
     if hm is not None and P.g.intersection(hm).area>.5*P.g.area: continue
+    if p['i'] not in BASE and p['t']=='room': piece_cle(P,n); continue
     if re.match(r'Labo|TP |Circulation interlabo|Laboratoire',n) and P.a>18 and 'Circulation' not in n: labo(P)
     elif n.startswith('Informatique') and P.a>20: salle_cours(P,True)
     elif 'CAR-T' in n: salle_cours(P); P.contre('frigo',3,30); P.contre('hotte',2,30)

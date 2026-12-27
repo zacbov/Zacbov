@@ -2,6 +2,10 @@
    d'appels de dessin. On le fond en UNE géométrie dont chaque sommet porte sa couleur,
    sa rugosité, son métal, son émission et son occlusion : un corps = un appel. */
 import * as THREE from 'three';
+import {MODE} from '../engine/config.js';
+/* même habillage de shader sur un matériau complet ou léger */
+export function matiere(o){ if(!MODE.simple) return new THREE.MeshStandardMaterial(o); const p={...o}; for(const k of ['roughness','metalness','envMapIntensity']) delete p[k]; return new THREE.MeshLambertMaterial(p); }
+export const cle=k=>k+(MODE.simple?'S':'');
 const v=new THREE.Vector3(), nm=new THREE.Matrix3(), M=new THREE.Matrix4();
 export class Fonte{
   constructor(){ this.p=[];this.n=[];this.c=[];this.m=[];this.si=[];this.sw=[];this.i=[]; this.skin=false; }
@@ -63,7 +67,7 @@ const VS_D=`attribute vec4 aMat; varying vec4 vMt; varying vec3 vOp;`, VS_M=`vMt
 const FS_D=`varying vec4 vMt; varying vec3 vOp; uniform sampler2D uNoise; uniform float uFlash,uDis,uEmi,uExpo; uniform vec3 uRim,uTint,uDisC; float gDet;`;
 export function corpsMat(o={}){
   const u={uFlash:{value:0},uDis:{value:0},uEmi:{value:1},uRim:{value:new THREE.Color(o.rim||'#000')},uTint:{value:new THREE.Color(o.tint||'#fff')},uDisC:{value:new THREE.Color(o.dis||'#ff7a2a')},uExpo:{value:o.expo||1}};
-  const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1,transparent:!!o.ghost,depthWrite:!o.ghost,envMapIntensity:1}); m.userData.u=u;
+  const m=matiere({vertexColors:true,roughness:1,metalness:1,transparent:!!o.ghost,depthWrite:!o.ghost,envMapIntensity:1}); m.userData.u=u;
   if(o.ghost) m.defines={...(m.defines||{}),GHOST:''};
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,u,{uNoise:SH.noise});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+VS_D).replace('#include <begin_vertex>','#include <begin_vertex>\n'+VS_M);
@@ -83,7 +87,7 @@ export function corpsMat(o={}){
         #endif
       }`)
      .replace('#include <aomap_fragment>','reflectedLight.directDiffuse*=uExpo; reflectedLight.directSpecular*=uExpo; reflectedLight.indirectDiffuse*=vMt.w; reflectedLight.indirectSpecular*=vMt.w;'); };
-  m.customProgramCacheKey=()=>'corps'+(o.ghost?'G':''); return m;
+  m.customProgramCacheKey=()=>cle('corps'+(o.ghost?'G':'')); return m;
 }
 export function instancier(R,mat){
   if(!R.skinned){ const me=new THREE.Mesh(R.geometry,mat); me.userData.os={}; return me; }

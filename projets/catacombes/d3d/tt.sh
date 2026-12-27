@@ -1,0 +1,1 @@
+cd /home/claude/win/e; env -i HOME=/root PATH=/usr/bin:/bin WINEPREFIX=/home/claude/win/p DISPLAY=:9 WINEDEBUG=-all WINEDLLOVERRIDES="d3dcompiler_47=n" timeout ${3:-250} /usr/lib/wine/wine64 t.exe "Z:\\home\\claude\\win\\$1" $2 2>&1

@@ -7,9 +7,9 @@ float h1(vec2 p){ p=mod(p,P*64.); p+=seed; return fract(sin(dot(p,vec2(127.1,311
 vec2 h2(vec2 p){ return vec2(h1(p),h1(p+17.3)); }
 float vn(vec2 p,float per){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   #define H(a) h1(mod(i+a,per))
-  return mix(mix(H(vec2(0,0)),H(vec2(1,0)),f.x),mix(H(vec2(0,1)),H(vec2(1,1)),f.x),f.y); }
+  return mix(mix(H(vec2(0.,0.)),H(vec2(1.,0.)),f.x),mix(H(vec2(0.,1.)),H(vec2(1.,1.)),f.x),f.y); }
 float fb(vec2 p,float per){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*vn(p,per); p*=2.; per*=2.; a*=.5; } return s; }
-float crack(vec2 p,float per){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec2 o=h2(mod(i+g,per)); float d=length(g+o-f); if(d<a){b=a;a=d;} else if(d<b) b=d; } return b-a; }
+float crack(vec2 p,float per){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=vec2(float(x),float(y)); vec2 o=h2(mod(i+g,per)); float d=length(g+o-f); if(d<a){b=a;a=d;} else if(d<b) b=d; } return b-a; }
 /* blocs : renvoie distance au joint, identifiant */
 vec3 bloc(vec2 u,float rows,float cols,float decal){ vec2 q=vec2(u.x*cols,u.y*rows); float r=floor(q.y); float k=h1(vec2(mod(r,rows),7.)); q.x+=decal*(mod(r,2.)*.5+k*.35);
   float c=floor(q.x), f=q.x-c; float l=.18*(h1(vec2(mod(c,cols),mod(r,rows)))-.5), n=.18*(h1(vec2(mod(c+1.,cols),mod(r,rows)))-.5);
@@ -37,18 +37,26 @@ void surf(vec2 u,out float H,out vec3 C,out float R){
     C=mix(cA,cB,clamp(big*1.3-.15+(fin-.5)*.6,0.,1.))*(.6+.55*smoothstep(0.,.25,c1)); R=.82+.15*fin; }
 }`;
 const FC=N+SURF+`void main(){ float H,R; vec3 C; surf(vUv,H,C,R); gl_FragColor=vec4(sqrt(clamp(C,0.,1.)),R); }`;
-const FN=N+SURF+`uniform float K; void main(){ float e=1./K,a,b,c,R; vec3 C; surf(vUv,a,C,R); surf(fract(vUv+vec2(e,0.)),b,C,R); surf(fract(vUv+vec2(0.,e)),c,C,R);
-  vec3 n=normalize(vec3((a-b)*K*.0105,(a-c)*K*.0105,1.)); gl_FragColor=vec4(n*.5+.5,clamp(a,0.,1.)); }`;
+/* Le relief est écrit une fois (16 bits sur deux canaux), puis la normale le relit trois fois.
+   L'évaluer trois fois par pixel dans un seul shader faisait décrocher certaines cartes graphiques. */
+const FH=N+SURF+`void main(){ float H,R; vec3 C; surf(vUv,H,C,R); float h=clamp((H+.6)/2.4,0.,1.)*255.; gl_FragColor=vec4(floor(h)/255.,fract(h),0.,1.); }`;
+const FN=`precision highp float; varying vec2 vUv; uniform sampler2D tH; uniform float K; float h(vec2 o){ vec2 t=texture2D(tH,vUv+o/K).rg; return (t.r+t.g/255.)*2.4-.6; }
+  void main(){ float a=h(vec2(0.)),b=h(vec2(1.,0.)),c=h(vec2(0.,1.)); vec3 n=normalize(vec3((a-b)*K*.0105,(a-c)*K*.0105,1.)); gl_FragColor=vec4(n*.5+.5,clamp(a,0.,1.)); }`;
 export function makeTextures(renderer,size){
   const cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1), sc=new THREE.Scene(), q=new THREE.Mesh(new THREE.PlaneGeometry(2,2)); sc.add(q);
   const VS='varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
   const lin=h=>new THREE.Color(h);
   return function bake(o){
-    const u={P:{value:1},S:{value:new THREE.Vector4(...o.s)},cA:{value:lin(o.a)},cB:{value:lin(o.b)},cM:{value:lin(o.m)},seed:{value:o.seed||0},K:{value:size}};
-    const out={}; for(const [k,f] of [['map',FC],['nrm',FN]]){
-      const rt=new THREE.WebGLRenderTarget(size,size,{wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping,minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true,depthBuffer:false,anisotropy:renderer.capabilities.getMaxAnisotropy()>=8?8:4});
-      const m=new THREE.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:f,depthTest:false}); q.material=m;
-      renderer.setRenderTarget(rt); renderer.render(sc,cam); renderer.setRenderTarget(null); m.dispose(); out[k]=rt.texture; out[k+'RT']=rt; }
+    const u={P:{value:1},S:{value:new THREE.Vector4(...o.s)},cA:{value:lin(o.a)},cB:{value:lin(o.b)},cM:{value:lin(o.m)},seed:{value:o.seed||0},K:{value:size},tH:{value:null}}; const gl=renderer.getContext(), px=new Uint8Array(4), pas=256;
+    const relief=new THREE.WebGLRenderTarget(size,size,{wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false});
+    const out={}; for(const [k,f] of [['h',FH],['map',FC],['nrm',FN]]){
+      const rt=k==='h'?relief:new THREE.WebGLRenderTarget(size,size,{wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping,minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true,depthBuffer:false,anisotropy:renderer.capabilities.getMaxAnisotropy()>=8?8:4});
+      const m=new THREE.ShaderMaterial({uniforms:u,vertexShader:VS,fragmentShader:f,depthTest:false,depthWrite:false,blending:THREE.NoBlending}); q.material=m;
+      /* par carreaux, en attendant la carte à chacun : jamais de long calcul d'un seul tenant */
+      const n=Math.ceil(size/pas), mip=rt.texture.generateMipmaps; rt.scissorTest=true;
+      for(let j=0;j<n;j++) for(let i=0;i<n;i++){ rt.scissor.set(i*pas,j*pas,pas,pas); rt.texture.generateMipmaps=mip&&i===n-1&&j===n-1; renderer.setRenderTarget(rt); renderer.render(sc,cam); renderer.setRenderTarget(rt); gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px); }
+      rt.scissorTest=false; rt.texture.generateMipmaps=mip; renderer.setRenderTarget(null); m.dispose(); if(k==='h'){ u.tH.value=rt.texture; continue; } out[k]=rt.texture; out[k+'RT']=rt; }
+    relief.dispose();
     out.dispose=()=>{ out.mapRT.dispose(); out.nrmRT.dispose(); }; return out; };
 }
 /* petit bruit partagé (RGBA 128², répétable) : détail des corps, flammes, eau, braises */

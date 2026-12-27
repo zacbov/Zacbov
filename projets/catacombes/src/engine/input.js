@@ -31,9 +31,12 @@ export function initInput(H){
   addEventListener('blur',()=>{ for(const k in KEY) KEY[k]=0; vec(); });
   INPUT._H=H;
 }
+/* Une page hôte (aperçu, iframe) peut interdire la manette : getGamepads lève alors une erreur à chaque appel. On renonce une fois pour toutes. */
+let padOk=typeof navigator.getGamepads==='function';
+function manette(){ if(!padOk) return null; try{ return Array.from(navigator.getGamepads()||[]).find(Boolean)||null; }catch(e){ padOk=false; return null; } }
 let prev=[], foc=-1;
 export function pollPad(){
-  const p=navigator.getGamepads&&[...navigator.getGamepads()].find(Boolean); if(!p) return;
+  const p=manette(); if(!p) return;
   const H=INPUT._H, b=p.buttons.map(x=>x.pressed), hit=i=>b[i]&&!prev[i];
   let x=p.axes[0]||0,y=p.axes[1]||0; const d=Math.hypot(x,y);
   if(d>.14){ const n=Math.min(1,(d-.14)/.8); set(x/d*n,y/d*n); INPUT.pad=true; } else if(INPUT.pad){ set(0,0); INPUT.pad=false; }

@@ -2,7 +2,7 @@
    brouillard de guerre reconstruit en espace monde, courbe de tons, étalonnage. */
 import * as THREE from 'three';
 import {MW} from '../game/logic.js';
-import {flag} from '../engine/config.js';
+import {flag,MODE} from '../engine/config.js';
 import {SH} from './bake.js';
 const VS='varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 const NL=8;
@@ -16,8 +16,8 @@ export class Post{
         for(int i=0;i<10;i++){ float f=(float(i)+.5)/10.; float an=ro+float(i)*2.399; vec3 s=vp(vUv+vec2(cos(an),sin(an))*sc*f)-p; float d=length(s); o+=max(0.,dot(n,s)/(d+.001)-.12)*smoothstep(R*1.6,R*.4,d); }
         gl_FragColor=vec4(clamp(1.-o*.21,0.,1.)); }`);
     this.mDown=mat({t:{value:null},px:{value:new THREE.Vector2()},K:{value:0}},`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float K; vec3 s(vec2 o){ vec3 c=min(texture2D(t,vUv+o*px).rgb,vec3(24.)); return c; } vec4 w(vec3 c){ float k=K>.5?1./(1.+max(c.r,max(c.g,c.b))):1.; return vec4(c*k,k); }
-      void main(){ vec4 a=w(s(vec2(-1,-1)))+w(s(vec2(1,-1)))+w(s(vec2(-1,1)))+w(s(vec2(1,1)))+w(s(vec2(0)))*2.+w(s(vec2(-2,0)))*.5+w(s(vec2(2,0)))*.5+w(s(vec2(0,2)))*.5+w(s(vec2(0,-2)))*.5; gl_FragColor=vec4(a.rgb/a.a,1.); }`);
-    this.mUp=mat({t:{value:null},h:{value:null},px:{value:new THREE.Vector2()},m:{value:.62}},`varying vec2 vUv; uniform sampler2D t,h; uniform vec2 px; uniform float m; void main(){ vec3 c=vec3(0.); c+=texture2D(t,vUv).rgb*4.; c+=(texture2D(t,vUv+vec2(px.x,0.)).rgb+texture2D(t,vUv-vec2(px.x,0.)).rgb+texture2D(t,vUv+vec2(0.,px.y)).rgb+texture2D(t,vUv-vec2(0.,px.y)).rgb)*2.; c+=texture2D(t,vUv+px).rgb+texture2D(t,vUv-px).rgb+texture2D(t,vUv+px*vec2(1,-1)).rgb+texture2D(t,vUv+px*vec2(-1,1)).rgb; gl_FragColor=vec4(mix(texture2D(h,vUv).rgb,c/16.,m),1.); }`);
+      void main(){ vec4 a=w(s(vec2(-1.,-1.)))+w(s(vec2(1.,-1.)))+w(s(vec2(-1.,1.)))+w(s(vec2(1.,1.)))+w(s(vec2(0.)))*2.+w(s(vec2(-2.,0.)))*.5+w(s(vec2(2.,0.)))*.5+w(s(vec2(0.,2.)))*.5+w(s(vec2(0.,-2.)))*.5; gl_FragColor=vec4(a.rgb/a.a,1.); }`);
+    this.mUp=mat({t:{value:null},h:{value:null},px:{value:new THREE.Vector2()},m:{value:.62}},`varying vec2 vUv; uniform sampler2D t,h; uniform vec2 px; uniform float m; void main(){ vec3 c=vec3(0.); c+=texture2D(t,vUv).rgb*4.; c+=(texture2D(t,vUv+vec2(px.x,0.)).rgb+texture2D(t,vUv-vec2(px.x,0.)).rgb+texture2D(t,vUv+vec2(0.,px.y)).rgb+texture2D(t,vUv-vec2(0.,px.y)).rgb)*2.; c+=texture2D(t,vUv+px).rgb+texture2D(t,vUv-px).rgb+texture2D(t,vUv+px*vec2(1.,-1.)).rgb+texture2D(t,vUv+px*vec2(-1.,1.)).rgb; gl_FragColor=vec4(mix(texture2D(h,vUv).rgb,c/16.,m),1.); }`);
     this.mFin=mat({tC:{value:null},tD:{value:null},tB:{value:null},tA:{value:null},tV:{value:null},uNoise:SH.noise,uTime:SH.time,uIVP:{value:new THREE.Matrix4()},uEye:{value:new THREE.Vector3()},uPxA:{value:new THREE.Vector2()},uRes:{value:new THREE.Vector2()},
       uL:{value:Array.from({length:NL},()=>new THREE.Vector4())},uLc:{value:Array.from({length:NL},()=>new THREE.Vector3())},uFog:{value:new THREE.Color()},uGrade:{value:new THREE.Vector3(1,1,1)},uExp:{value:1},uBloom:{value:flag('bloom',true)?.15:0},uAOk:{value:1},uSc:{value:flag('vol',true)?1:0},uHurt:{value:0},uFlash:{value:0},uVign:{value:1},uDes:{value:0},uFogOn:{value:flag('fog',true)?1:0}},`
       varying vec2 vUv; uniform sampler2D tC,tD,tB,tA,tV,uNoise; uniform mat4 uIVP; uniform vec3 uEye,uGrade,uFog; uniform vec2 uPxA,uRes; uniform vec4 uL[${NL}]; uniform vec3 uLc[${NL}]; uniform float uTime,uExp,uBloom,uAOk,uSc,uHurt,uFlash,uVign,uDes,uFogOn;
@@ -25,14 +25,16 @@ export class Post{
       void main(){ vec2 c=vUv-.5; float ca=.0011*dot(c,c)*4.+uHurt*.004; vec3 col=vec3(texture2D(tC,vUv+c*ca).r,texture2D(tC,vUv).g,texture2D(tC,vUv-c*ca).b); col=clamp(col,0.,60.);
         float z=texture2D(tD,vUv).r; vec4 w=uIVP*vec4(vec3(vUv,z)*2.-1.,1.); vec3 P=w.xyz/w.w;
         #ifdef AO
-          float o=0.,sw=0.; for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){ vec2 u=vUv+(vec2(x,y)-.5)*uPxA; float d=abs(texture2D(tD,u).r-z); float k=1./(1.+d*9000.); o+=texture2D(tA,u).r*k; sw+=k; } o/=sw; float lu=dot(col,vec3(.3,.6,.1)); col*=mix(1.,mix(o,1.,smoothstep(.5,3.,lu)),uAOk);
+          float o=0.,sw=0.; for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){ vec2 u=vUv+(vec2(float(x),float(y))-.5)*uPxA; float d=abs(texture2D(tD,u).r-z); float k=1./(1.+d*9000.); o+=texture2D(tA,u).r*k; sw+=k; } o/=sw; float lu=dot(col,vec3(.3,.6,.1)); col*=mix(1.,mix(o,1.,smoothstep(.5,3.,lu)),uAOk);
         #endif
         vec2 V=texture2D(tV,clamp(P.xz/${MW}.,0.,1.)).rg; float vis=mix(1.,V.r,uFogOn), seen=mix(1.,V.g,uFogOn); vec2 out2=step(vec2(0.),P.xz)*step(P.xz,vec2(${MW}.)); seen*=out2.x*out2.y; 
         float gl=dot(col,vec3(.25,.6,.15)); vec3 mem=vec3(gl)*vec3(.55,.72,1.15)*.85+uFog*.03; vec3 cl=mix(mem*seen,col,smoothstep(.0,1.,vis)); cl*=smoothstep(-2.2,-.25,P.y);
         /* lumière dans l'air : intégrale exacte d'une source ponctuelle le long du regard */
+        #ifdef AIR
         vec3 D=P-uEye; float L=length(D); D/=L; vec3 air=vec3(0.); float haze=.55+.9*texture2D(uNoise,P.xz*.05+uTime*vec2(.008,.005)).r;
         for(int i=0;i<${NL};i++){ if(uL[i].w<=0.) continue; vec3 q=uEye-uL[i].xyz; float b=dot(D,q), h=sqrt(max(0.,dot(q,q)-b*b)+(i==0?.9:.12)); air+=uLc[i]*(atan((L+b)/h)-atan(b/h))/h*smoothstep(uL[i].w,0.,h); }
         cl+=air*haze*uSc*mix(.12*seen,1.,vis);
+        #endif
         cl=mix(cl,texture2D(tB,vUv).rgb,uBloom);
         cl*=uExp; float r=length(c*vec2(min(1.25,uRes.x/uRes.y),1.)); cl*=mix(1.,smoothstep(.95,.28,r),.78*uVign);
         vec3 t=aces(cl*uGrade); float l=dot(t,vec3(.3,.59,.11)); t=mix(vec3(l),t,1.10-uDes); t+=(vec3(-.001,.0015,.006))*(1.-l)*(1.-l)*uVign; t=mix(t,t*t*(3.-2.*t),.18);
@@ -40,9 +42,9 @@ export class Post{
         float g=fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5453)-.5; t+=g*(.028*(1.-l)+.004); gl_FragColor=vec4(t,1.); }`,{});
     this.mBlit=mat({t:{value:null}},'varying vec2 vUv; uniform sampler2D t; void main(){ gl_FragColor=texture2D(t,vUv); }');
     this.vis=new Uint8Array(MW*MW*4); this.tV=new THREE.DataTexture(this.vis,MW,MW); this.tV.magFilter=this.tV.minFilter=THREE.LinearFilter; this.tV.needsUpdate=true; this.mFin.uniforms.tV.value=this.tV; this.fv=new Float32Array(MW*MW); this.fs=new Float32Array(MW*MW); }
-  tier(T){ this.T=T; const d=this.mFin.defines; if(T.ao&&flag('ao',true)) d.AO=''; else delete d.AO; this.mFin.needsUpdate=true; }
-  size(w,h){ for(const k of ['main','ao']) if(this[k]) this[k].dispose(); for(const l of this.levels){ l.a.dispose(); l.b.dispose(); } const o={type:THREE.HalfFloatType,depthBuffer:false};
-    const dt=new THREE.DepthTexture(w,h); dt.type=THREE.UnsignedIntType; this.main=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,samples:this.T.msaa,depthTexture:dt}); this.ao=new THREE.WebGLRenderTarget(Math.max(1,w>>1),Math.max(1,h>>1),{depthBuffer:false}); this.levels=[]; let a=w,b=h; for(let i=0;i<this.T.bloom;i++){ a=Math.max(2,a>>1); b=Math.max(2,b>>1); this.levels.push({a:new THREE.WebGLRenderTarget(a,b,o),b:new THREE.WebGLRenderTarget(a,b,o),w:a,h:b}); } this.w=w; this.h=h; }
+  tier(T){ this.T=T; const d=this.mFin.defines; if(T.ao&&flag('ao',true)) d.AO=''; else delete d.AO; if(MODE.simple) delete d.AIR; else d.AIR=''; this.mFin.needsUpdate=true; }
+  size(w,h){ for(const k of ['main','ao']) if(this[k]) this[k].dispose(); for(const l of this.levels){ l.a.dispose(); l.b.dispose(); } const g=this.r.getContext(), HDR=g.getExtension('EXT_color_buffer_float')||g.getExtension('EXT_color_buffer_half_float')?THREE.HalfFloatType:THREE.UnsignedByteType, o={type:HDR,depthBuffer:false};
+    const dt=new THREE.DepthTexture(w,h); dt.type=THREE.UnsignedIntType; this.main=new THREE.WebGLRenderTarget(w,h,{type:HDR,samples:this.T.msaa,depthTexture:dt}); this.ao=new THREE.WebGLRenderTarget(Math.max(1,w>>1),Math.max(1,h>>1),{depthBuffer:false}); this.levels=[]; let a=w,b=h; for(let i=0;i<this.T.bloom;i++){ a=Math.max(2,a>>1); b=Math.max(2,b>>1); this.levels.push({a:new THREE.WebGLRenderTarget(a,b,o),b:new THREE.WebGLRenderTarget(a,b,o),w:a,h:b}); } this.w=w; this.h=h; }
   fog(G,dt){ const k=1-Math.exp(-dt*9), n=MW*MW, d=this.vis; for(let i=0;i<n;i++){ this.fv[i]+=(G.vis[i]-this.fv[i])*k; this.fs[i]+=(G.seen[i]-this.fs[i])*k*.6; d[i*4]=this.fv[i]*255; d[i*4+1]=this.fs[i]*255; } this.tV.needsUpdate=true; }
   resetFog(){ this.fv.fill(0); this.fs.fill(0); }
   pass(m,rt){ this.q.material=m; this.r.setRenderTarget(rt); this.r.render(this.sc,this.cam); }

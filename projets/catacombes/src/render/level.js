@@ -1,7 +1,7 @@
 /* Le donjon : murs en maçonnerie coupés du côté caméra, dallage, flaques, niches, torches.
    Tout est fusionné par secteur : trois appels de dessin par secteur visible. */
 import * as THREE from 'three';
-import {Fonte,SH,corpsMat} from './bake.js';
+import {Fonte,SH,corpsMat,matiere,cle} from './bake.js';
 import {accessoire,modele} from './models.js';
 import {MW,MH,WALL,RUBBLE,WATER,SPORE,BONES,ALTAR,STAIR,SHELF,BRAZIER,PILIER,TOMBE} from '../game/logic.js';
 import {PITCH,YAW} from '../engine/config.js';
@@ -22,7 +22,7 @@ class Buf{ constructor(){this.p=[];this.n=[];this.i=[];}
   box(x0,y0,z0,x1,y1,z1){ this.quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1]); this.quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1]); this.quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0]); this.quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]); this.quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0]); }
   geo(){ if(!this.i.length) return null; const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3)); g.setIndex(this.i); g.computeBoundingSphere(); g.computeBoundingBox(); return g; } }
 function surfMat(kind,U){
-  const m=new THREE.MeshStandardMaterial({roughness:1,metalness:0,envMapIntensity:kind==='floor'?.9:.5});
+  const m=matiere({roughness:1,metalness:0,envMapIntensity:kind==='floor'?.9:.5});
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U,{uNoise:SH.noise,uTime:SH.time,tMap:U[kind+'Map'],tNrm:U[kind+'Nrm']});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP; varying vec3 vWN;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=position; vWN=normal;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
@@ -30,7 +30,7 @@ function surfMat(kind,U){
       float bayer(vec2 p){ vec2 q=floor(mod(p,4.)); float a=mod(q.x+q.y*2.,4.); return fract((a*4.+mod(q.x*3.+q.y,4.))/16.+.03); }`)
      .replace('#include <map_fragment>',`
       gW=normalize(vWN); vec2 uv; 
-      if(gW.y>.5){ uv=vWP.xz; gT=vec3(1,0,0); gB=vec3(0,0,1); } else if(abs(gW.x)>.5){ uv=vec2(-vWP.z*sign(gW.x),vWP.y); gT=vec3(0,0,-sign(gW.x)); gB=vec3(0,1,0); } else { uv=vec2(vWP.x*sign(gW.z),vWP.y); gT=vec3(sign(gW.z),0,0); gB=vec3(0,1,0); }
+      if(gW.y>.5){ uv=vWP.xz; gT=vec3(1.,0.,0.); gB=vec3(0.,0.,1.); } else if(abs(gW.x)>.5){ uv=vec2(-vWP.z*sign(gW.x),vWP.y); gT=vec3(0.,0.,-sign(gW.x)); gB=vec3(0.,1.,0.); } else { uv=vec2(vWP.x*sign(gW.z),vWP.y); gT=vec3(sign(gW.z),0.,0.); gB=vec3(0.,1.,0.); }
       gC=texture2D(tMap,uv/${TILE}.); gN=texture2D(tNrm,uv/${TILE}.); gC.rgb*=gC.rgb;
       float mac=texture2D(uNoise,uv*.043).r, mi=texture2D(uNoise,uv*.21).g; gC.rgb*=.62+.62*mac+.18*mi;
       gPud=0.; gAo=1.;
@@ -53,15 +53,15 @@ function surfMat(kind,U){
           { float k=(1.-smoothstep(.05,.34,gN.a))*smoothstep(.56,.78,texture2D(uNoise,uv*.06+.2).b)*(.7+.3*sin(uTime*1.4+uv.x*2.+uv.y)); totalEmissiveRadiance+=uGlow*k*2.4; }
         #endif`)
      .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=gAo; reflectedLight.directDiffuse*=mix(.55,1.,gAo); reflectedLight.indirectSpecular*=gAo;'); };
-  if(kind==='floor') m.defines={...m.defines,SOL:''}; m.customProgramCacheKey=()=>'surf'+kind; return m;
+  if(kind==='floor') m.defines={...m.defines,SOL:''}; m.customProgramCacheKey=()=>cle('surf'+kind); return m;
 }
-function eauMat(U){ const m=new THREE.MeshStandardMaterial({color:'#0a2024',roughness:.05,metalness:0,transparent:true,opacity:.8,envMapIntensity:1.6});
+function eauMat(U){ const m=matiere({color:'#0a2024',roughness:.05,metalness:0,transparent:true,opacity:.8,envMapIntensity:1.6});
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,{uNoise:SH.noise,uTime:SH.time,uHero:U.uHero});
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=position;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP; uniform sampler2D uNoise; uniform float uTime; uniform vec3 uHero;')
      .replace('#include <normal_fragment_maps>',`{ vec2 p=vWP.xz; vec2 a=vec2(texture2D(uNoise,p*.22+uTime*vec2(.021,.013)).g,texture2D(uNoise,p*.22-uTime*vec2(.017,.02)+.5).b)-.5; vec2 b=vec2(texture2D(uNoise,p*.6-uTime*.04).b,texture2D(uNoise,p*.6+uTime*.035).g)-.5;
        vec2 q=p-uHero.xz; float d=length(q); vec2 r=q/max(d,.01)*sin(d*16.-uTime*9.)*exp(-d*1.5)*.5; vec3 wn=normalize(vec3(a.x*.55+b.x*.3+r.x,1.,a.y*.55+b.y*.3+r.y)); normal=normalize((viewMatrix*vec4(wn,0.)).xyz); }`); };
-  m.customProgramCacheKey=()=>'eau'; return m; }
+  m.customProgramCacheKey=()=>cle('eau'); return m; }
 
 export class Level{
   constructor(scene,bake){ this.scene=scene; this.bake=bake; this.root=new THREE.Group(); scene.add(this.root); this.tex={}; this.cur=null;

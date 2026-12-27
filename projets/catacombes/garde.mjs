@@ -1,0 +1,3 @@
+/* Direct3D refuse vec3(1,0,0) : « ambiguous function call ». Linux et macOS l'acceptent, donc aucun test local ne le voit. */
+import fs from 'fs';
+export function garde(){ const E=[]; for(const f of fs.readdirSync('src/render')){ const s=fs.readFileSync('src/render/'+f,'utf8'); for(const m of s.matchAll(/(?<![iu\w.])(?:vec[234]|mat[34])\(/g)){ let d=1,j=m.index+m[0].length; while(d&&j<s.length){ d+=(s[j]==='(')-(s[j]===')'); j++; } const c=s.slice(m.index+m[0].length,j-1); if(/(?<![\w.\]\[$})])\d+(?![\w.\[\]}])/.test(c)) E.push(f+' : '+m[0]+c+')'); } } if(E.length){ console.error('Entiers dans un vecteur GLSL :\n'+E.join('\n')); process.exit(1); } }

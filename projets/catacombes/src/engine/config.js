@@ -10,6 +10,10 @@ export const TIERS={
  high:  {scale:1,   dpr:1.75, msaa:4, shadow:1024, lights:6, ao:1, scatter:1, bloom:6, tex:1024, parts:1400},
  ultra: {scale:1,   dpr:2,    msaa:4, shadow:2048, lights:8, ao:1, scatter:1, bloom:6, tex:1024, parts:1400},
 };
+/* mode simplifié : matériaux légers, ni ombres ni lumière dans l'air. Dernier recours si la carte refuse le reste. */
+export const MODE={simple:false};
+export const SIMPLE={scale:.8, dpr:1.25, msaa:0, shadow:0, lights:4, ao:0, scatter:0, bloom:3, tex:512, parts:400};
+export const tierDe=t=>MODE.simple?SIMPLE:TIERS[t];
 export const ORDER=['low','medium','high','ultra'];
 const KEY='catacombes.reglages.v1';
 export const SET={q:'auto',vol:.8,mus:.6,shake:1,num:true};

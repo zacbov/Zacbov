@@ -13,14 +13,14 @@
 </head>
 <body>
 <header class="bandeau">
-  <div class="marque"><span class="pastille pastille-bleu">203</span><div><h1>Instrumentarium</h1><p>203 instruments de laboratoire réels, articulés : ouvrez les portes, tirez les tiroirs, faites tourner les rotors, appuyez sur les boutons — et 29 dispositifs médicaux et objets d'officine</p></div></div>
+  <div class="marque"><span class="pastille pastille-bleu">203</span><div><h1>Instrumentarium</h1><p>203 instruments de laboratoire réels, articulés : ouvrez les portes, tirez les tiroirs, faites tourner les rotors, appuyez sur les boutons — et 26 dispositifs médicaux et objets d'officine</p></div></div>
   <a class="retour" href="index.html">← Laboratoire</a>
 </header>
 <main>
   <section class="scene" id="scene">
     <div class="chargement" id="chargement" hidden><div class="sablier"></div><p id="charge">Chargement du modèle…</p></div>
-    <div id="infobulle" hidden></div>
-    <div class="aide3d">Cliquez une pièce mobile pour l'actionner · glisser : tourner · molette : zoomer</div>
+    <div id="pins"></div><div id="infobulle" hidden></div><div id="legendeInst" hidden></div>
+    <div class="aide3d">Cliquez une pastille ou une pièce mobile pour l'actionner · glisser : tourner · molette : zoomer</div>
   </section>
   <aside class="panneau">
     <div class="volet actif">
@@ -34,7 +34,7 @@
       <div class="bloc-app" id="fiche" hidden>
         <h3 id="titre"></h3>
         <p class="petit" id="sous"></p>
-        <div class="boutons-app"><button id="ouvrirTout">Tout ouvrir</button><button id="fermerTout" class="second">Tout fermer</button><button id="tourner" class="second" hidden>⟳ Rotors</button><button id="recentrer" class="second">Recentrer</button></div>
+        <div class="boutons-app"><button id="jouer">▶ En fonctionnement</button><button id="fermerTout" class="second">Tout refermer</button><button id="pastilles" class="second actif">● Pastilles</button><button id="recentrer" class="second">Recentrer</button></div>
         <div id="articulations"></div>
         <p class="source" id="source">Modèle : ChemLab-Assets (Z. Song et al., MBZUAI), CC BY-NC 4.0 — usage non commercial, chargé depuis Hugging Face. Viseur d'articulations adapté de l'explorateur ChemLab-Assets (licence MIT).</p>
       </div>

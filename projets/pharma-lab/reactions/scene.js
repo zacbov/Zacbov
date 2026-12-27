@@ -8,13 +8,14 @@ function etiquetteTexture(lignes, o = {}) {        // lignes : [texte, taille px
   lignes.filter((l) => l[0]).forEach(([t, px, gras], i, a) => { let f = px; do { g.font = `${gras ? 'bold ' : ''}${f}px "IBM Plex Sans", Arial, sans-serif`; f -= 2; } while (g.measureText(t).width > cv.width - 24 && f > 12); g.fillText(t, cv.width / 2, cv.height / 2 + (i - (a.length - 1) / 2) * px * 1.15); });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+import { Cuve, FOND, vitrer, liquefier, verreReel, teinte, goutte as goutteCuve, filet, absDe } from '../commun/liquide.js';
 import { creerPaillasse } from '../magistrales/paillasse.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export async function creerReactions(R) {
   const P = await creerPaillasse(R); const { scene, camera } = P.vue; const H = P.H, O = P.objets;
   for (const k of ['mortier', 'pilon', 'pate', 'gelulier', 'pot', 'flacon', 'support', 'burette', 'becherB', 'tubeG', 'entonnoir']) if (O[k]) O[k].visible = false;
-  const verre = new THREE.MeshPhysicalMaterial({ color: 0xeaf4f8, roughness: 0.05, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 });
+  const verre = verreReel();
 
   /* ---------- bécher de l'agitateur : solution dont on règle le volume et la couleur ---------- */
   O.agit.updateMatrixWorld(true);
@@ -23,14 +24,26 @@ export async function creerReactions(R) {
   const sol = O.solution; let sol0 = null;
   if (sol) { const b = new THREE.Box3().setFromObject(sol); sol0 = { bas: b.min.y, h: b.max.y - b.min.y, sy: sol.scale.y, py: sol.position.y }; }
   const fondB = sol0 ? sol0.bas : bb.min.y + 0.004;
-  function liquide(mL, couleur = '#e8f2f6', opacite = 0.35) {
-    if (!sol) return; sol.visible = mL > 0.2; if (!sol.visible) return;
-    const h = Math.min(bb.max.y - fondB - 0.004, (mL * 1e-6) / (Math.PI * rB * rB)), k = Math.max(0.02, h / sol0.h);
-    sol.scale.y = sol0.sy * k; sol.position.y = sol0.py; sol.updateMatrixWorld(true);
-    const b = new THREE.Box3().setFromObject(sol); const ws = sol.parent.getWorldScale(V3(0, 0, 0)).y || 1; sol.position.y += (sol0.bas - b.min.y) / ws;
-    sol.material.color.setStyle(couleur); sol.material.opacity = opacite; sol.userData.haut = sol0.bas + h;
+  /* La solution est simulée : l'espèce 0 est la fraction de réactif versé (0 = solution de départ, 1 = réactif pur). La couleur de chaque point
+     vient du mélange local : c'est ce qui donne la tache rose qui se défait autour de la goutte avant l'équivalence. */
+  if (sol) sol.visible = false;
+  const hB = bb.max.y - fondB - 0.003, LUT = new Float32Array(257 * 3);
+  const cuve = new Cuve({ N: 32, hMax: hB, profil: [[0, rB * 0.9], [0.0015, rB * 0.97], [0.004, rB], [hB, rB]], poids: [0.35, 0, 0, 0], optique: (c, o) => { const x = Math.max(0, Math.min(1, c[0])) * 256, k = Math.min(255, x | 0), f = x - k; for (let i = 0; i < 3; i++) o[i] = LUT[k * 3 + i] * (1 - f) + LUT[k * 3 + 3 + i] * f; } });
+  cuve.position.set(BC.x, fondB, BC.z); scene.add(cuve); const cW = new THREE.Color(); let attente = [], enVol = 0, vPrevu = 0;
+  /* f(t) → [couleur, opacité] pour une fraction t de réactif */
+  function chimieBecher(f) { for (let k = 0; k <= 256; k++) { const [c, o, force = 1] = f(k / 256); cW.setStyle(c); const a = absDe(cW, o * 0.92, rB * 2).map((v) => v * force); LUT.set(a, k * 3); } cuve.f.version++; cuve.reveiller(); }
+  const remiseAZero = () => { attente = []; enVol = 0; vPrevu = 0; cuve.f.n = [0, 0, 0, 0]; cuve.f.fixer(0); cuve.maj(true); };
+  /* volume total voulu ; dv : ajouts en gouttes (réactif, t = 1) ou en filet ; reactif = false : solution de départ */
+  function liquide(mL, reactif = true) {
+    if (mL < 0.02) return remiseAZero(); const dv = mL - vPrevu; if (dv < -0.01) { remiseAZero(); return liquide(mL, reactif); } if (dv < 1e-4) return; vPrevu = mL;
+    if (!reactif || dv > 0.12) { attente.push({ dv, c: reactif ? 1 : 0, d: Math.max(4, dv / 1.6) }); return; }
+    enVol++; goutteCuve(R, scene, V3(BC.x, pointeY - 0.003, BC.z), cuve, [1, 0, 0, 0], { ml: dv, x: (Math.random() - 0.5) * 0.002 }).then(() => { enVol--; });
   }
-  const surfaceB = () => (sol && sol.visible ? sol.userData.haut || fondB : fondB);
+  const surfaceB = () => fondB + cuve.surfaceY;
+  /* pH au bulbe de l'électrode : suit le mélange réel */
+  const fractionElectrode = () => (cuve.f.ml > 1 ? cuve.f.lire(0, rB * 0.5, 0.012, rB * 0.25) : 0);
+  /* un nouveau réactif arrive : le mélange actuel devient la solution de départ */
+  const rebaser = () => { cuve.f.n[0] = 0; for (const q of cuve.f.act) cuve.f.C[0][q] = 0; cuve.f.version++; };
 
   /* ---------- burette de 50 mL sur son support, au-dessus du bécher ---------- */
   const burette = P.verreGLB((await charger('burette.glb')).scene.clone());
@@ -47,7 +60,7 @@ export async function creerReactions(R) {
   // colonne de soude dans la burette (graduation 0 en haut, 50 mL près du robinet)
   const B0 = 0.455, B50 = 0.17, rBur = 0.0052;
   const colonne = new THREE.Mesh(new THREE.CylinderGeometry(rBur, rBur, 1, 16), new THREE.MeshPhysicalMaterial({ color: 0xdfeef7, transparent: true, opacity: 0.55, roughness: 0.05, depthWrite: false }));
-  colonne.renderOrder = 1; burette.add(colonne);
+  liquefier(colonne, { opacite: 0.35 }); burette.add(colonne);
   const menisque = new THREE.Mesh(new THREE.TorusGeometry(rBur * 0.8, 0.0009, 6, 20), new THREE.MeshBasicMaterial({ color: 0x5a7a8c })); menisque.rotation.x = Math.PI / 2; burette.add(menisque);
   function buretteNiveau(vVerse, plein = true) {
     colonne.visible = menisque.visible = plein; if (!plein) return;
@@ -59,7 +72,7 @@ export async function creerReactions(R) {
   for (let i = 0; i < 8; i++) { const g = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 10, 8), gM); g.visible = false; g.scale.y = 1.25; scene.add(g); gouttes.push({ g, t: 0, de: null, a: null }); }
   function goutte(de, a, couleur) { const d = gouttes.find((x) => !x.g.visible); if (!d) return; d.g.visible = true; d.t = 0; d.de = de.clone(); d.a = a.clone(); if (couleur) d.g.material = new THREE.MeshPhysicalMaterial({ color: couleur, transparent: true, opacity: 0.85 }); else d.g.material = gM; d.g.position.copy(de); }
   const gouttePointe = () => goutte(V3(BC.x, pointeY - 0.004, BC.z), V3(BC.x, surfaceB(), BC.z));
-  // turbulence de surface quand on agite
+  const filetB = filet(); scene.add(filetB);
   let agitation = 0;
   // barreau aimanté : son origine n'est pas en son centre ; on le recentre dans le bécher et on le fait tourner autour d'un pivot vertical
   const barreau = O.barreau;   // pivot centré, créé par la paillasse
@@ -82,32 +95,27 @@ export async function creerReactions(R) {
 
   /* ---------- portoir de tubes à essai ---------- */
   const RX = -0.14, RZ = 0.12, NT = 3, DX = 0.045;
-  const portoir = new THREE.Group(); { const bois = new THREE.MeshStandardMaterial({ color: 0x2f6fd6, roughness: 0.5 });
+  const portoir = new THREE.Group(); { const bois = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.5 });
     for (const [y, h] of [[0.004, 0.008], [0.075, 0.006]]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(DX * NT + 0.03, h, 0.04), bois); pl.position.y = y; portoir.add(pl); }
     for (const x of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.075, 0.04), bois); m.position.set(x * (DX * NT + 0.024) / 2, 0.04, 0); portoir.add(m); } }
   portoir.position.set(RX, H, RZ); scene.add(portoir);
   const RT = 0.0078, AIRE = Math.PI * RT * RT;
+  /* fond blanc derrière les tubes, comme on le fait pour lire une couleur */
+  { const ec = new THREE.Mesh(new THREE.BoxGeometry(DX * NT + 0.05, 0.12, 0.002), new THREE.MeshStandardMaterial({ color: 0xfbfaf6, roughness: 0.9 })); ec.position.set(RX, H + 0.06, RZ - 0.045); ec.receiveShadow = true; scene.add(ec); }
+  const tubeVerre = vitrer((await charger('atlas/123_test_tube_18x150mm.glb')).scene);
   const tubes = [];
   for (let i = 0; i < NT; i++) {
-    const g = new THREE.Group(); const t = P.tubeModele ? P.tubeModele.clone() : new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.15, 20, 1, true), verre); if (!P.tubeModele) t.position.y = 0.075; g.add(t);
-    const liqM = new THREE.MeshPhysicalMaterial({ color: 0xeef5f8, transparent: true, opacity: 0.5, roughness: 0.08, depthWrite: false });
-    const liq = new THREE.Mesh(new THREE.CylinderGeometry(RT, RT, 1, 20), liqM); liq.renderOrder = 1; liq.visible = false; g.add(liq);
-    const pr = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.0011, 0), new THREE.MeshStandardMaterial({ roughness: 0.9 }), 160); pr.count = 0; g.add(pr);
+    const g = new THREE.Group(); const t = tubeVerre.clone(true); t.traverse((o) => { if (o.isMesh) FOND.verres.add(o); }); g.add(t);
+    const cu = new Cuve({ N: 24, hMax: 0.07, profil: [[0, 0.001], [0.0008, 0.0034], [0.0024, 0.0056], [0.0045, 0.007], [0.0078, RT], [0.07, RT]], optique: (c, o, C) => { if (C.modele) C.modele.optique(c, o, C); } }); cu.position.y = 0.0012; cu.recipient = g; g.add(cu); cu.T = 20;
     const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.016), new THREE.MeshBasicMaterial({ map: etiquetteTexture([[String.fromCharCode(65 + i), 120, true]], { w: 160, h: 120, y0: 92 }) }));
     lab.position.set(0, 0.075, 0.0205); portoir.add(lab); lab.position.x = (i - (NT - 1) / 2) * DX;
     const maison = V3(RX + (i - (NT - 1) / 2) * DX, H + 0.009, RZ); g.position.copy(maison); scene.add(g);
-    tubes.push({ g, liq, pr, maison, etat: { v: 0 } });
+    tubes.push({ g, cu, maison });
   }
-  const mtx = new THREE.Matrix4(), col = new THREE.Color();
-  function tube(i, { v, couleur, opacite = 0.55, precipite = 0, precCouleur = '#ffffff', trouble = 0 } = {}) {
-    const T = tubes[i]; if (!T) return; const h = Math.min(0.12, (v || 0) * 1e-6 / AIRE);
-    T.liq.visible = h > 0.001; T.liq.scale.y = Math.max(0.001, h); T.liq.position.y = 0.004 + h / 2;
-    if (couleur) T.liq.material.color.setStyle(couleur); T.liq.material.opacity = Math.min(0.95, opacite + trouble * 0.35);
-    T.pr.count = Math.round(160 * Math.max(0, Math.min(1, precipite))); T.pr.material.color.setStyle(precCouleur);
-    for (let k = 0; k < T.pr.count; k++) { const a = k * 2.4, r = Math.sqrt((k % 23) / 23) * RT * 0.85, y = 0.005 + (k % 7) * 0.0009 + trouble * ((k * 37) % 100) / 100 * h * 0.8;
-      mtx.makeRotationY(k).setPosition(Math.cos(a) * r, Math.min(y, 0.004 + h), Math.sin(a) * r); T.pr.setMatrixAt(k, mtx); }
-    T.pr.instanceMatrix.needsUpdate = true; T.h = h;
-  }
+  /* tubeInit : { v (mL), c [mol/L × 4], modele: { optique, reaction, chute, poids } } */
+  function tubeInit(i, { v = 0, c = [0, 0, 0, 0], modele = null } = {}) { const T = tubes[i], f = T.cu.f; T.cu.modele = modele; T.cu.T = 20; f.n = [0, 0, 0, 0]; f.fixer(0); f.poids = (modele && modele.poids) || [0, 0, 0, 0]; f.chute = (modele && modele.chute) || [0, 0, 0, 0]; f.reaction = modele && modele.reaction ? (x, dt) => modele.reaction(x, dt, T.cu) : null; if (v) { for (let s = 0; s < 4; s++) f.n[s] = c[s] * v; f.fixer(v); f.recaler(); } T.cu.maj(true); T.cu.reveiller(); }
+  const tubeT = (i, t) => { tubes[i].cu.T = t; tubes[i].cu.actif = t > 35 || !!(tubes[i].cu.modele && tubes[i].cu.modele.chute); tubes[i].cu.reveiller(); };
+  async function agiterTube(i, d = 1.5) { const T = tubes[i], p = T.g.position.clone(); T.cu.f.secousse = 0.45; await R.tween(d, () => { const a = T.cu.f.t * 13; T.g.position.set(p.x + Math.cos(a) * 0.003, p.y + 0.004, p.z + Math.sin(a) * 0.003); }); T.g.position.copy(p); T.cu.f.secousse = 0; T.cu.actif = true; }
   const hautTube = (i) => tubes[i].g.position.clone().add(V3(0, 0.155, 0));
 
   /* ---------- flacons compte-gouttes étiquetés ---------- */
@@ -115,7 +123,7 @@ export async function creerReactions(R) {
   function flaconCG(id, nom, couleur, brun = false) {
     const g = new THREE.Group(); const corps = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.055, 24), new THREE.MeshPhysicalMaterial({ color: brun ? 0x6b3410 : 0xeaf2f4, transparent: true, opacity: brun ? 0.9 : 0.4, roughness: 0.1, depthWrite: !(!brun) }));
     corps.position.y = 0.0275; g.add(corps);
-    const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0155, 0.035, 20), new THREE.MeshStandardMaterial({ color: couleur, transparent: true, opacity: 0.8 })); liq.position.y = 0.019; if (!brun) g.add(liq);
+    const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.0155, 0.0155, 0.035, 20), new THREE.MeshStandardMaterial({ color: couleur, transparent: true, opacity: 0.8 })); liq.position.y = 0.019; if (!brun) { liquefier(liq, { opacite: 0.6 }); g.add(liq); }
     const col_ = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.01, 20), corps.material); col_.position.y = 0.06; g.add(col_);
     const poire = new THREE.Mesh(new THREE.SphereGeometry(0.009, 16, 10), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.7 })); poire.scale.y = 1.4; poire.position.y = 0.078; g.add(poire);
     const et = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.026), new THREE.MeshBasicMaterial({ map: etiquetteTexture([[nom.split(' ').slice(0, 2).join(' '), 34, true], [nom.split(' ').slice(2).join(' '), 30]], { w: 256, h: 220, y0: 80, pas: 52 }) }));
@@ -126,13 +134,13 @@ export async function creerReactions(R) {
   const cg = new THREE.Group(); { const tg = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0015, 0.07, 12), verre); tg.position.y = 0.035; cg.add(tg);
     const p = new THREE.Mesh(new THREE.SphereGeometry(0.008, 14, 10), new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.7 })); p.scale.y = 1.5; p.position.y = 0.082; cg.add(p); }
   cg.visible = false; scene.add(cg);
-  async function verserGouttes(idFlacon, i, n = 5, couleur) {
+  async function verserGouttes(idFlacon, i, n = 5, couleur, c = [0, 0, 0, 0], ml = 0.25) {
     const F = flacons[idFlacon]; if (!F) return; F.userData.poire.visible = false;
     const p0 = F.position.clone().add(V3(0, 0.07, 0)), p1 = hautTube(i).add(V3(0, 0.01, 0)); cg.position.copy(p0); cg.visible = true;
     await R.tween(0.7, (e) => { cg.position.lerpVectors(p0, p1, e); cg.position.y += Math.sin(e * Math.PI) * 0.08; });
-    for (let k = 0; k < n; k++) { goutte(p1.clone(), V3(p1.x, tubes[i].g.position.y + 0.004 + (tubes[i].h || 0), p1.z), couleur); await R.attendre(0.18); }
+    const vols = []; for (let k = 0; k < n; k++) { vols.push(goutteCuve(R, scene, p1.clone(), tubes[i].cu, c, { ml: ml / n, couleur, x: (Math.random() - 0.5) * 0.004, z: (Math.random() - 0.5) * 0.004 })); await R.attendre(0.3); } await Promise.all(vols);
     await R.tween(0.6, (e) => { cg.position.lerpVectors(p1, p0, e); cg.position.y += Math.sin(e * Math.PI) * 0.08; });
-    cg.visible = false; F.userData.poire.visible = true;
+    cg.visible = false; F.userData.poire.visible = true; await agiterTube(i);
   }
 
   /* ---------- bain-marie : les tubes vont dans le portoir du bain ---------- */
@@ -157,6 +165,8 @@ export async function creerReactions(R) {
   const tick0 = P.vue.tick;
   P.vue.tick = (dt, t) => {
     tick0 && tick0(dt, t);
+    const at = attente[0]; if (at) { const d = Math.min(at.dv, at.d * dt); at.dv -= d; cuve.f.ajouter(d, [at.c, 0, 0, 0], at.c ? { vy: 0.2 } : { vy: 0.1, x: -rB * 0.6, z: rB * 0.3 }); cuve.reveiller(); filetB.userData.poser(at.c ? V3(BC.x, pointeY - 0.003, BC.z) : V3(BC.x - rB * 0.72, bb.max.y - 0.03, BC.z + rB * 0.33), surfaceB(), 0.0011, t); if (at.dv <= 1e-6) { attente.shift(); filetB.visible = false; } }
+    cuve.f.agit = agitation ? 6 + agitation / 22 : 0; cuve.tick(dt); for (const T of tubes) T.cu.tick(dt);
     for (const d of gouttes) { if (!d.g.visible) continue; d.t += dt; const k = Math.min(1, d.t / 0.35); d.g.position.lerpVectors(d.de, d.a, k * k); if (k >= 1) d.g.visible = false; }
 
   };
@@ -174,11 +184,11 @@ export async function creerReactions(R) {
 
   return {
     vue: P.vue, regarder: P.regarder, ecran: P.ecran, cliquer: P.cliquer,
-    liquide, buretteNiveau, gouttePointe, plongerElectrode, pipetter, tube, verserGouttes, auBain, flaconCG, flacons,
+    liquide, chimieBecher, rebaser, fractionElectrode, buretteNiveau, gouttePointe, plongerElectrode, pipetter, tubeInit, tubeT, agiterTube, verserGouttes, auBain, flaconCG, flacons,
     agiter: (v) => { agitation = v; P.vitesse(v); },
     bain: (T) => P.ecran('bain', T.toFixed(1) + ' °C'),
     tubesObjets: () => tubes.map((T) => T.g),
     rangerFlacons: (ids) => { for (const id in flacons) flacons[id].visible = false; ids.forEach((id, k) => { const F = flacons[id]; if (!F) return; F.visible = true; F.position.set(RX + 0.135 + k * 0.05, H, RZ + 0.01); }); },
-    _dbg: () => ({ bb: [bb.min.toArray(), bb.max.toArray()], pointeY, fondB, BC: BC.toArray(), bur: [new THREE.Box3().setFromObject(burette).min.toArray(), new THREE.Box3().setFromObject(burette).max.toArray()], pip: [new THREE.Box3().setFromObject(pip).min.toArray(), new THREE.Box3().setFromObject(pip).max.toArray()], pipPos: pip.position.toArray(), rB, rot: barreau && barreau.rotation.y, agitation,  beaker: beaker && beaker.name }),
+    _dbg: () => ({ bb: [bb.min.toArray(), bb.max.toArray()], pointeY, fondB, BC: BC.toArray(), bur: [new THREE.Box3().setFromObject(burette).min.toArray(), new THREE.Box3().setFromObject(burette).max.toArray()], pip: [new THREE.Box3().setFromObject(pip).min.toArray(), new THREE.Box3().setFromObject(pip).max.toArray()], pipPos: pip.position.toArray(), rB, cuve, tubes, rot: barreau && barreau.rotation.y, agitation,  beaker: beaker && beaker.name }),
   };
 }

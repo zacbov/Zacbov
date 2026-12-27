@@ -20,17 +20,23 @@
     <div class="chargement" id="chargement"><div class="sablier"></div><p>Chargement de l'appareil…</p></div>
     <div id="legende" hidden></div>
   </section>
-  <aside class="panneau">
-    <div class="volet actif">
-      <div class="consigne"><span class="numero">⚙</span><div><h2>Choisissez un appareil</h2><p>Tournez autour avec la souris (ou un doigt), zoomez à la molette. Les numéros dans la scène désignent ses parties.</p></div></div>
-      <div class="liste-app" id="liste"></div>
-      <div class="bloc-app"><h3 id="titre"></h3><p id="resume"></p><p class="petit"><b>En TP :</b> <span id="tp"></span></p></div>
-      <div class="bloc-app" id="blocInd" hidden><h3>Dans l'industrie pharmaceutique <span class="parcours" id="indParcours"></span></h3><p id="indTexte"></p><p class="source" id="indSource"></p></div>
-      <div class="bloc-app"><h3>Parties</h3><ol id="parties"></ol><div id="fiche"></div></div>
-      <div class="bloc-app"><h3>En fonctionnement</h3><ol id="etapesAnim"></ol><canvas id="spectre" width="320" height="150" hidden></canvas>
-        <div class="boutons-app"><button id="jouer">▶ Voir en fonctionnement</button><button id="recentrer" class="second">Recentrer</button></div></div>
-      <div class="bloc-app" id="blocExo" hidden><h3>✋ Manipuler soi-même</h3><div id="exo"></div></div>
-    </div>
+  <aside class="panneau eqp">
+    <nav class="choix" id="liste" aria-label="Choix de l'appareil"></nav>
+    <section class="detail">
+      <div class="tete-app"><h2 id="titre"></h2><span class="parcours" id="indParcours" hidden></span></div>
+      <div class="onglets-eq" role="tablist">
+        <button data-o="infos" class="actif">Présentation</button>
+        <button data-o="parties">Parties</button>
+        <button data-o="fonct">Fonctionnement</button>
+        <button data-o="exo" id="ongletExo">✋ Manipuler</button>
+      </div>
+      <div class="vol actif" data-o="infos"><p id="resume"></p><p class="petit"><b>En TP :</b> <span id="tp"></span></p>
+        <div id="blocInd" hidden><h3>Dans l'industrie pharmaceutique</h3><p id="indTexte"></p><p class="source" id="indSource"></p></div></div>
+      <div class="vol" data-o="parties"><ol id="parties"></ol><div id="fiche"></div></div>
+      <div class="vol" data-o="fonct"><ol id="etapesAnim"></ol><canvas id="spectre" width="320" height="150" hidden></canvas></div>
+      <div class="vol" data-o="exo" id="blocExo"><div id="exo"></div></div>
+    </section>
+    <div class="commandes boutons-app"><button id="jouer">▶ Voir en fonctionnement</button><button id="exercer" class="second">✋ Manipuler soi-même</button><button id="recentrer" class="second">⟲ Recentrer</button></div>
   </aside>
 </main>
 <script type="module" src="equipements/app.js"></script>

@@ -4,6 +4,7 @@
    Les Rf sont simulés (ordre de grandeur des valeurs observées en TP) ; le déroulé suit la fiche RSC « TLC and analgesics ». */
 import { creerRendu } from '../chimio/scene3d.js';
 import { atelier, THREE, V3, M, mesh, boite, flaconReactif, canevas, Verre } from '../commun/outils3d.js';
+import { liquefier } from '../commun/liquide.js';
 import { page, creerTP, $, fr, melanger } from '../commun/tp.js';
 
 const VUES = { ensemble: ['Paillasse', 'CCM'], plaque: ['Plaque', 'dépôts, front'], depot: ['Dépôts', 'capillaires, solutions', true], cuve: ['Cuve', 'développement'], uv: ['Lampe UV', '254 nm'] };
@@ -67,7 +68,7 @@ async function scene() {
   S.cuve = new THREE.Group(); S.cuve.position.set(0.25, H, -0.05); sc.add(S.cuve);
   const cv = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.06), Verre({ opacity: 0.16 })); cv.position.y = 0.07; S.cuve.add(cv);
   S.couvercle = boite(0.13, 0.008, 0.07, Verre({ opacity: 0.35 }), [0, 0.144, 0], 0.003); S.cuve.add(S.couvercle);
-  S.eluant = mesh(new THREE.BoxGeometry(0.115, 1, 0.055), new THREE.MeshStandardMaterial({ color: 0xdce9f2, transparent: true, opacity: 0.5, depthWrite: false })); S.eluant.scale.y = 0.0001; S.cuve.add(S.eluant);
+  S.eluant = mesh(new THREE.BoxGeometry(0.115, 1, 0.055), new THREE.MeshStandardMaterial({ color: 0xdce9f2, transparent: true, opacity: 0.5, depthWrite: false })); S.eluant.scale.y = 0.0001; liquefier(S.eluant); S.cuve.add(S.eluant);
   S.papier = mesh(new THREE.PlaneGeometry(0.11, 0.12), M(0xf6f4ee, { roughness: 0.95, side: THREE.DoubleSide }), [0, 0.065, -0.027]); S.papier.visible = false; S.cuve.add(S.papier);
   /* flacons de solutions (méthanol), capillaires, éluant, crayon, stylo */
   S.flacons = {}; [['para', 'Réf. paracétamol'], ['aspi', 'Réf. aspirine'], ['caf', 'Réf. caféine'], ['ech', 'Échantillon']].forEach(([k, n], i) => { const f = flaconReactif(n, { couleur: 0xe7eef2, h: 0.07, r: 0.016, sous: k === 'ech' ? 'comprimé broyé, méthanol' : '1 % m/V' }); f.position.set(-0.44 + i * 0.06, H, -0.2); sc.add(f); S.flacons[k] = f; });

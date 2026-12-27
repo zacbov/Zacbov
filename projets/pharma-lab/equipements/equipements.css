@@ -57,3 +57,46 @@
 .liste-app button.ind.tp::after { content: "TP"; float: right; font: 600 .66rem "IBM Plex Mono", monospace; border: 1px solid currentColor; border-radius: 2px; padding: 0 .25rem; margin-left: .4rem; opacity: .8; }
 .parcours { display: inline-block; font: 600 .66rem "IBM Plex Mono", monospace; color: #fff; border-radius: 2px; padding: .1rem .35rem; vertical-align: middle; margin-left: .3rem; }
 .bloc-app .source { font: .7rem "IBM Plex Mono", monospace; opacity: .7; margin-top: .4rem; }
+
+/* ---- v63 : panneau sans défilement — choix en haut (menus repliables), commandes en bas ---- */
+.panneau.eqp { display: flex; flex-direction: column; overflow: hidden; padding: .7rem .9rem .7rem; gap: .55rem; }
+.choix { flex: none; display: flex; flex-direction: column; gap: .25rem; }
+.choix details { border: 1.5px solid var(--c, var(--encre)); border-radius: 3px; background: #fffdf7; }
+.choix summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .45rem; padding: .3rem .55rem; font: 600 .74rem var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--c, var(--encre)); }
+.choix summary::-webkit-details-marker { display: none; }
+.choix summary::before { content: '▸'; transition: transform .15s; }
+.choix details[open] summary::before { transform: rotate(90deg); }
+.choix summary .nb { margin-left: auto; font-weight: 500; opacity: .7; }
+.choix summary .cour { margin-left: .3rem; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--encre); font-family: var(--serif); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.choix details[open] summary .cour { display: none; }
+.choix .puces { display: flex; flex-wrap: wrap; gap: .3rem; padding: .1rem .5rem .5rem; }
+.choix .puces button { border: 1.5px solid var(--c, var(--encre)); background: #fffaf0; border-radius: 999px; padding: .22rem .6rem; cursor: pointer; font-size: .82rem; line-height: 1.25; }
+.choix .puces button:hover { background: color-mix(in srgb, var(--c, #1d1b18) 12%, #fff); }
+.choix .puces button.actif { background: var(--c, var(--encre)); color: #fff; }
+.choix .puces button.tp::after { content: "TP"; font: 600 .6rem var(--mono); border: 1px solid currentColor; border-radius: 2px; padding: 0 .2rem; margin-left: .35rem; opacity: .8; }
+.detail { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1.5px solid var(--encre); border-radius: 3px; background: #fffdf7; }
+.tete-app { display: flex; align-items: center; gap: .4rem; padding: .45rem .7rem .2rem; }
+.tete-app h2 { margin: 0; font-size: 1.05rem; line-height: 1.2; }
+.onglets-eq { display: flex; gap: 0; padding: 0 .5rem; border-bottom: 1.5px solid var(--encre); }
+.onglets-eq button { border: none; background: none; padding: .35rem .6rem; cursor: pointer; font: 500 .78rem var(--mono); color: var(--doux); border-bottom: 3px solid transparent; margin-bottom: -1.5px; }
+.onglets-eq button.actif { color: var(--encre); border-bottom-color: var(--corail); }
+.onglets-eq button[hidden] { display: none; }
+.vol { display: none; flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; padding: .5rem .7rem; }
+.vol::-webkit-scrollbar { display: none; }
+.vol.actif { display: block; }
+.vol p { margin: .2rem 0; font-size: .86rem; line-height: 1.45; }
+.vol h3 { margin: .55rem 0 .2rem; font-size: .92rem; }
+.vol[data-o="parties"] #parties { flex-direction: row; flex-wrap: wrap; gap: .25rem .35rem; }
+.vol[data-o="parties"] #parties li { padding: .1rem .35rem .1rem .1rem; border: 1px solid var(--trait); border-radius: 999px; font-size: .8rem; }
+#fiche h3 { display: flex; gap: .4rem; align-items: center; }
+.commandes { flex: none; justify-content: stretch; }
+.commandes button { flex: 1 1 auto; }
+/* exercice : seules l'étape faite précédente, la courante et la suivante restent affichées */
+.exo-et li.fait:not(:has(+ li.courant)) { display: none; }
+.exo-et li.courant ~ li ~ li { display: none; }
+.exo:has(.exo-bilan) .exo-et { display: none; }
+.exo-et::before { content: attr(data-prog); display: block; font: 500 .7rem var(--mono); color: var(--doux); margin-left: -1.1rem; }
+@media (max-width: 900px) { .panneau.eqp { overflow: visible; } .vol { overflow: visible; } }
+.choix details.ici { box-shadow: inset 4px 0 0 var(--c, var(--encre)); }
+.vol .source { font: .7rem var(--mono); opacity: .7; margin-top: .4rem; }
+.onglets-eq button { white-space: nowrap; }

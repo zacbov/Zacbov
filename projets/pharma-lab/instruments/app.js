@@ -25,7 +25,7 @@ function scene() {
   const k = new THREE.DirectionalLight(0xfff4e2, 1.5); k.position.set(-1.5, 3, 2.5); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2 }); S.add(k);
   const plan = new THREE.Mesh(new THREE.BoxGeometry(6, 0.04, 4), new THREE.MeshStandardMaterial({ color: 0x2b2d2f, roughness: 0.4 })); plan.position.y = -0.02; plan.receiveShadow = true; S.add(plan);
   const mur = new THREE.Mesh(new THREE.PlaneGeometry(12, 5), new THREE.MeshStandardMaterial({ map: (() => { const t = carrelage('#f1f3ee', '#e8ebe4', '#cfd4c9', 12); t.repeat.set(8, 3); return t; })(), roughness: 0.6 })); mur.position.set(0, 2, -1.6); S.add(mur);
-  v.tick = (dt) => { if (etat.tourne) for (const [, p] of piv) if (p.j.t === 'continuous' || p.j.k === 'rotor') { const q = (etat.vals[p.j.n] || 0) + dt * 6; poser(p.j.n, q % (Math.PI * 2), false); } };
+  v.tick = (dt) => { placerPins(); if (etat.tourne) for (const [, p] of piv) if (p.j.t === 'continuous' || p.j.k === 'rotor') { const q = (etat.vals[p.j.n] || 0) + dt * 6; poser(p.j.n, q % (Math.PI * 2), false); } };
   const el = R.renderer ? R.renderer.domElement : $('#scene canvas');
   el.addEventListener('pointermove', (e) => survol(e)); el.addEventListener('pointerdown', (e) => { etat.dn = [e.clientX, e.clientY]; });
   el.addEventListener('pointerup', (e) => { if (etat.dn && Math.hypot(e.clientX - etat.dn[0], e.clientY - etat.dn[1]) < 5) cliquer(e); });
@@ -48,7 +48,7 @@ async function ouvrir(slug) {
   const a = CATALOGUE.find((x) => x.s === slug); if (!a) return; A = a; const mon = ++jeton; history.replaceState(null, '', '?i=' + slug);
   $$('#liste button').forEach((b) => b.classList.toggle('actif', b.dataset.s === slug));
   $('#fiche').hidden = false; { const src = $('#source'); if (src) { src.dataset.base ??= src.innerHTML; src.innerHTML = a.src ? `Modèle : « ${a.src.titre} » par <b>${a.src.auteur}</b>, <a href="${a.src.lien}" target="_blank" rel="noopener">Sketchfab</a>, ${a.src.lic} — via Objaverse (Allen AI), chargé depuis Hugging Face. Taille remise à l'échelle réelle.` : src.dataset.base; } } $('#titre').textContent = a.nom; $('#sous').textContent = `${a.marque || ''} ${a.modele || ''} · ${DOMAINES[a.dom] || a.dom}${a.en ? ' · ' + a.en : ''}`; $('#articulations').innerHTML = '';
-  $('#chargement').hidden = false; $('#charge').textContent = 'Chargement du modèle…'; etat.tourne = false;
+  $('#chargement').hidden = false; $('#charge').textContent = 'Chargement du modèle…'; etat.tourne = false; stopJeu(); $('#pins').innerHTML = ''; etat.pins = [];
   let gltf; try { gltf = await new Promise((ok, ko) => loader.load(a.url || BASE + a.glb, ok, (e) => { if (e.total) $('#charge').textContent = `Chargement du modèle… ${Math.round(100 * e.loaded / e.total)} %`; else $('#charge').textContent = `Chargement… ${(e.loaded / 1e6).toFixed(1)} Mo`; }, ko)); }
   catch (e) { $('#charge').textContent = 'Modèle indisponible (connexion à Hugging Face ?)'; console.error(e); return; }
   if (mon !== jeton) return;
@@ -66,7 +66,7 @@ async function ouvrir(slug) {
   pivots(a);
   if (a.dim) { const s0 = new THREE.Box3().setFromObject(Y).getSize(V3(0, 0, 0)); const m = Math.max(s0.x, s0.y, s0.z); if (m > 0) env.scale.setScalar(a.dim / m); Y.updateMatrixWorld(true); }
   const b = new THREE.Box3().setFromObject(Y), c = b.getCenter(V3(0, 0, 0)); Y.position.set(-c.x, -b.min.y, -c.z); Y.updateMatrixWorld(true);
-  $('#chargement').hidden = true; panneau(a); await cadrer(); window.__inst = { a, piv, I, poser, etat, THREE };
+  $('#chargement').hidden = true; panneau(a); creerPins(); await cadrer(); window.__inst = { a, piv, I, poser, etat, THREE };
 }
 function pivots(a) {
   const byName = new Map(); I.model.traverse((o) => { if (o.name) { byName.set(o.name, o); const b = o.name.replace(/\.\d{3}$/, ''); if (!byName.has(b)) byName.set(b, o); } });
@@ -99,11 +99,62 @@ function panneau(a) {
   const par = {}; js.forEach((j) => (par[kind(j)] ||= []).push(j));
   let h = ''; for (const k of ['door', 'rotor', 'other', 'knob', 'button']) { const L = par[k]; if (!L) continue; h += `<h4>${GROUPES[k]} (${L.length})</h4>`;
     if (k === 'button' && L.length > 6) { h += '<div class="boutons-touches">' + L.map((j) => `<button data-b="${j.n}" title="${j.n}">${fr(j.c || j.n)}</button>`).join('') + '</div>'; continue; }
-    h += L.map((j) => { const [lo, hi] = limites(j), has = piv.get(j.n)?.a; return `<div class="jrow${has ? '' : ' inactif'}" data-j="${j.n}" title="${j.n}${has ? '' : ' (pas de pièce séparée dans le modèle)'}"><span>${fr(j.c || j.n)}</span><input type="range" min="${lo}" max="${hi}" step="${(hi - lo) / 200}" value="0" ${has ? '' : 'disabled'}><span class="v">${val(j, 0)}</span></div>`; }).join(''); }
+    h += L.map((j) => { const [lo, hi] = limites(j), has = piv.get(j.n)?.a; return `<div class="jrow${has ? '' : ' inactif'}" data-j="${j.n}" title="${j.n}${has ? '' : ' (pas de pièce séparée dans le modèle)'}"><span><i class="numj"></i>${fr(j.c || j.n)}</span><input type="range" min="${lo}" max="${hi}" step="${(hi - lo) / 200}" value="0" ${has ? '' : 'disabled'}><span class="v">${val(j, 0)}</span></div>`; }).join(''); }
   $('#articulations').innerHTML = h || '<p class="petit">Cet instrument n\'a pas de pièce mobile modélisée.</p>';
   $$('#articulations .jrow input').forEach((inp) => inp.oninput = () => poser(inp.closest('.jrow').dataset.j, +inp.value));
   $$('#articulations [data-b]').forEach((b) => b.onclick = () => appuyer(b.dataset.b));
-  $('#tourner').hidden = !js.some((j) => kind(j) === 'rotor');
+}
+
+/* ---------- pastilles numérotées sur les pièces mobiles ---------- */
+const ORDRE = ['door', 'rotor', 'other', 'knob', 'button'];
+function partiesMobiles() {   // pièces réellement séparées, dans l'ordre du panneau ; les claviers de plus de 6 touches n'ont pas de pastilles
+  const js = A.j.filter((j) => !/foot|leveling|levelling/.test(j.n) && piv.get(j.n)?.a); const nb = js.filter((j) => kind(j) === 'button').length;
+  return ORDRE.flatMap((k) => (k === 'button' && nb > 6 ? [] : js.filter((j) => kind(j) === k)));
+}
+function creerPins() {
+  const zone = $('#pins'); zone.innerHTML = ''; etat.pins = [];
+  partiesMobiles().forEach((j, i) => { const p = piv.get(j.n); const b = new THREE.Box3().setFromObject(p.P); if (b.isEmpty()) return;
+    const loc = p.P.worldToLocal(b.getCenter(V3(0, 0, 0)));
+    const el = document.createElement('button'); el.className = 'pin'; el.textContent = i + 1; el.title = fr(j.c || j.n);
+    const nom = document.createElement('span'); nom.className = 'pin-nom'; nom.textContent = fr(j.c || j.n); el.appendChild(nom);
+    el.onclick = (e) => { e.stopPropagation(); montrer(j.n); actionner(j.n); }; zone.appendChild(el); etat.pins.push({ n: j.n, el, loc });
+    const r = $(`#articulations [data-j="${CSS.escape(j.n)}"] .numj`); if (r) r.textContent = i + 1; });
+  zone.classList.toggle('cache', !$('#pastilles').classList.contains('actif'));
+  const mob = A.j.some((j) => piv.get(j.n)?.a); ['#jouer', '#fermerTout'].forEach((q) => ($(q).hidden = !mob)); $('#pastilles').hidden = !etat.pins.length;
+}
+function montrer(n) {   // nom de la pièce affiché à côté de sa pastille, ligne surlignée dans le panneau
+  etat.pins.forEach((p) => p.el.classList.toggle('actif', p.n === n)); $$('#articulations .jrow').forEach((r) => r.classList.toggle('actif', r.dataset.j === n));
+  clearTimeout(etat.tNom); etat.tNom = setTimeout(() => etat.pins.forEach((p) => p.el.classList.remove('actif')), 2600);
+}
+function placerPins() {
+  if (!etat.pins || !etat.pins.length) return; const r = $('#scene').getBoundingClientRect(), cam = v.camera;
+  for (const p of etat.pins) { const w = piv.get(p.n).P.localToWorld(p.loc.clone()), s = w.project(cam); const vis = s.z < 1 && Math.abs(s.x) < 1.05 && Math.abs(s.y) < 1.05;
+    if (vis && (etat.nPin = (etat.nPin || 0) + 1) % 12 === 0) {   // pastille cachée derrière une autre pièce : estompée
+      const o = cam.position, d = w.clone().sub(o), L = d.length(); etat.ray.set(o, d.normalize()); etat.ray.far = L; const h = etat.ray.intersectObjects(etat.meshes, false)[0];
+      p.el.classList.toggle('derriere', !!h && h.distance < L - 0.02 && pivotDe(h.object) !== p.n); etat.ray.far = Infinity; }
+    p.el.style.display = vis ? '' : 'none'; p.el.style.left = ((s.x + 1) / 2 * r.width) + 'px'; p.el.style.top = ((1 - s.y) / 2 * r.height) + 'px'; }
+}
+
+/* ---------- ▶ en fonctionnement continu : chaque pièce mobile joue son mouvement, en boucle ---------- */
+let jeu = 0;
+function stopJeu() { jeu++; const b = $('#jouer'); if (b) { b.classList.remove('marche'); b.textContent = '▶ En fonctionnement'; } $('#legendeInst') && ($('#legendeInst').hidden = true); }
+async function lancerJeu() {
+  if ($('#jouer').classList.contains('marche')) { stopJeu(); etat.tourne = false; return; }
+  const id = ++jeu, ok = () => id === jeu, att = (s) => new Promise((f) => setTimeout(f, s * 1000)); const b = $('#jouer'); b.classList.add('marche'); b.textContent = '⏸ Pause';
+  const L = partiesMobiles(); const leg = $('#legendeInst');
+  if (!L.length && !A.j.some((j) => piv.get(j.n)?.a)) { leg.hidden = false; leg.textContent = "Cet instrument n'a pas de pièce mobile modélisée."; await att(2.5); stopJeu(); return; }
+  etat.tourne = L.some((j) => kind(j) === 'rotor');
+  const touches = A.j.filter((j) => kind(j) === 'button' && piv.get(j.n)?.a);
+  while (ok()) {
+    for (const j of L) { if (!ok()) return; const k = kind(j), [lo, hi] = limites(j), loin = Math.abs(hi) >= Math.abs(lo) ? hi : lo, nom = fr(j.c || j.n);
+      montrer(j.n); leg.hidden = false;
+      if (k === 'rotor') { leg.textContent = `${nom} : rotation`; await att(1.6); continue; }
+      if (k === 'button') { leg.textContent = `${nom} : appui`; await appuyer(j.n); await att(0.4); continue; }
+      if (k === 'knob') { leg.textContent = `${nom} : réglage`; await animer(j.n, lo + (hi - lo) * 0.75, 1.1); await att(0.3); await animer(j.n, 0, 0.9); continue; }
+      leg.textContent = `${nom} : ${j.t === 'prismatic' ? 'sortie puis retour' : 'ouverture puis fermeture'}`; await animer(j.n, loin, 1.1); if (!ok()) return; await att(0.7); await animer(j.n, 0, 1.0); await att(0.2); }
+    if (touches.length > 6 && ok()) { leg.textContent = 'Saisie au clavier'; for (const j of touches.slice(0, 6)) { if (!ok()) return; await appuyer(j.n); } }
+    await att(0.8);
+  }
 }
 async function appuyer(nom) { const p = piv.get(nom); if (!p) return; const [lo, hi] = limites(p.j); const q = Math.abs(hi) > Math.abs(lo) ? hi : lo; await animer(nom, q, 0.15); await animer(nom, 0, 0.2); }
 function actionner(nom) {
@@ -120,13 +171,13 @@ function pivotDe(o) { for (let q = o; q; q = q.parent) for (const [n, p] of piv)
 function viser(e) { const r = e.target.getBoundingClientRect(); etat.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), v.camera); const h = etat.ray.intersectObjects(etat.meshes, false)[0]; return h ? pivotDe(h.object) : null; }
 function survol(e) { if (!I) return; const n = viser(e), ib = $('#infobulle'); $$('#articulations .jrow').forEach((r) => r.classList.toggle('actif', r.dataset.j === n));
   if (n) { const r = $('#scene').getBoundingClientRect(); ib.hidden = false; ib.textContent = fr(piv.get(n).j.c || n) + ' — cliquer'; ib.style.left = (e.clientX - r.left) + 'px'; ib.style.top = (e.clientY - r.top) + 'px'; $('#scene').style.cursor = 'pointer'; } else { ib.hidden = true; $('#scene').style.cursor = ''; } }
-function cliquer(e) { const n = viser(e); if (n) actionner(n); }
+function cliquer(e) { const n = viser(e); if (n) { stopJeu(); montrer(n); actionner(n); } }
 
 /* ---------- démarrage ---------- */
 scene();
 $('#domaine').innerHTML += Object.entries(DOMAINES).map(([k, n]) => `<option value="${k}">${n} (${CATALOGUE.filter((a) => a.dom === k).length})</option>`).join('');
 ['#recherche', '#domaine', '#pharma'].forEach((s) => $(s).addEventListener('input', liste));
-$('#ouvrirTout').onclick = () => toutes(true); $('#fermerTout').onclick = () => { etat.tourne = false; for (const [n, p] of piv) if (p.a) animer(n, 0, 0.8); };
-$('#tourner').onclick = () => { etat.tourne = !etat.tourne; }; $('#recentrer').onclick = () => cadrer();
+$('#jouer').onclick = lancerJeu; $('#fermerTout').onclick = () => { stopJeu(); etat.tourne = false; for (const [n, p] of piv) if (p.a) animer(n, 0, 0.8); };
+$('#pastilles').onclick = () => { const b = $('#pastilles'); b.classList.toggle('actif'); $('#pins').classList.toggle('cache', !b.classList.contains('actif')); }; $('#recentrer').onclick = () => cadrer();
 liste(); const q0 = new URLSearchParams(location.search).get('i'); ouvrir(q0 && CATALOGUE.some((a) => a.s === q0) ? q0 : 'mt_xpr204e');
 window.__ouvrirInst = ouvrir;

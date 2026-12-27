@@ -4,7 +4,7 @@
    Le bilan de matière est tenu à part (this.n, en mmol) : le champ est recalé dessus, la simulation ne crée ni ne perd de matière. */
 export class Fluide {
   constructor({ profil, ml = 0, c = [0, 0, 0, 0], poids = [0, 0, 0, 0], reaction = null, N = 26, hMax = null, jauge = null, visco = 0.6, graine = 1 }) {
-    this.profil = profil; this.poids = poids; this.reaction = reaction; this.visco = visco; this.t = 0; this.alea = graine;
+    this.profil = profil; this.poids = poids; this.chute = [0, 0, 0, 0]; /* vitesse de sédimentation de chaque espèce, m/s */ this.reaction = reaction; this.visco = visco; this.t = 0; this.alea = graine;
     this.R = Math.max(...profil.map((p) => p[1])); this.y0 = profil[0][0]; this.H = hMax || profil[profil.length - 1][0];
     this.tab = []; let V = 0; const n = 600; for (let i = 0; i <= n; i++) { const y = this.y0 + (this.H - this.y0) * i / n; if (i) { const a = this.rayon(y), b = this.rayon(y - (this.H - this.y0) / n); V += Math.PI * (a * a + a * b + b * b) / 3 * (this.H - this.y0) / n * 1e6; } this.tab.push([y, V]); }
     if (jauge) { /* le trait de jauge fait foi : les volumes sont recalés dessus */ let i = this.tab.findIndex((t) => t[0] >= jauge.y); const k = jauge.ml / this.tab[i][1]; for (const t of this.tab) t[1] *= k; V *= k; }
@@ -74,6 +74,7 @@ export class Fluide {
     this.u = u2; this.u2 = u; this.v = v2; this.v2 = v; this.w = w2; this.w2 = w; this.C = C2; this.C2 = C; this.recaler();
     /* turbulence plus fine que la grille pendant l'agitation : brassage vers la moyenne, à matière constante */
     const tb = (sec * 1.5 + Math.abs(W) * 0.014) * dt; if (tb > 0) { const kt = 1 - Math.exp(-tb); for (let s = 0; s < 4; s++) { if (!this.n[s]) continue; const m = this.n[s] / this.ml, D = this.C[s]; for (let a = 0; a < n; a++) { const q = A[a]; D[q] += (m - D[q]) * kt; } } }
+    if (!W && !sec) for (let s = 0; s < 4; s++) { const vs = Math.min(0.9, this.chute[s] * dt / hy); if (!vs || !this.n[s]) continue; const D = this.C[s], cm = this.n[s] / this.ml * 9; for (let a = 0; a < n; a++) { const q = A[a], b = q - sy; if (plein[b] && D[b] < cm) { const f = D[q] * vs; D[q] -= f; D[b] += f; } } }
     if (this.reaction) { const x = [0, 0, 0, 0], D = this.C, av = [0, 1, 2, 3].map((s) => this.moyenne(s)); for (let a = 0; a < n; a++) { const q = A[a]; x[0] = D[0][q]; x[1] = D[1][q]; x[2] = D[2][q]; x[3] = D[3][q]; this.reaction(x, dt, this); D[0][q] = x[0]; D[1][q] = x[1]; D[2][q] = x[2]; D[3][q] = x[3]; } for (let s = 0; s < 4; s++) this.n[s] = Math.max(0, this.n[s] + (this.moyenne(s) - av[s]) * this.ml); }
     this.energie = Math.sqrt(e / n); this.ampl *= Math.exp(-dt * 2.2); this.version++; return this.energie;
   }

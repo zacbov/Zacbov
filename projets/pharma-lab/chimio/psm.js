@@ -1,6 +1,7 @@
 /* Poste de sécurité microbiologique (PSM classe II) : matériel dessiné en code (seringue graduée, flacon, poche, tubulure,
    aiguille sécurisée), animations des gestes et manipulations à la souris (piston, homogénéisation, clics sur les objets). */
 import { THREE, charger, carrelage, etiquetteTexture } from './scene3d.js';
+import { liquefier, verreReel } from '../commun/liquide.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /* ---------- textures ---------- */
@@ -31,7 +32,7 @@ function graduations(G, inverse) {
 const DIMS = { 5: [0.042, 0.0068, 6], 10: [0.058, 0.0088, 12], 20: [0.072, 0.0108, 24], 30: [0.078, 0.0122, 35], 50: [0.092, 0.0148, 60], 60: [0.098, 0.0148, 60] };
 function creerSeringue(cap, couleurLiq) {
   const [L, r, G] = DIMS[cap] || DIMS[50]; const g = new THREE.Group();
-  const verre = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.08, metalness: 0, transmission: 0.92, thickness: 0.001, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
+  const verre = verreReel();
   const blanc = new THREE.MeshStandardMaterial({ color: 0xf2f4f5, roughness: 0.45 });
   const corps = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 48, 1, true, Math.PI), verre); corps.position.y = L / 2; corps.renderOrder = 3; g.add(corps);
   const grad = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.004, r * 1.004, L, 48, 1, true, Math.PI), new THREE.MeshBasicMaterial({ map: graduations(G), transparent: true, depthWrite: false }));
@@ -42,7 +43,7 @@ function creerSeringue(cap, couleurLiq) {
   const luer = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.38, r * 0.42, 0.012, 24), blanc); luer.position.y = -r * 0.6 - 0.006; g.add(luer);
   const ailettes = new THREE.Mesh(new THREE.BoxGeometry(r * 4.2, 0.0025, r * 1.6), blanc); ailettes.position.y = L; g.add(ailettes);
   const liqMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(couleurLiq || '#cfe3f3'), roughness: 0.1, transparent: true, opacity: 0.62, depthWrite: false });
-  const liq = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r * 0.94, 1, 40), liqMat); liq.renderOrder = 2; g.add(liq);
+  const liq = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.94, r * 0.94, 1, 40), liqMat); liquefier(liq, { opacite: 0.85 }); g.add(liq);
   const joint = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.97, r * 0.97, 0.006, 32), new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.6 })); g.add(joint);
   const tige = new THREE.Group(); const tm = new THREE.MeshStandardMaterial({ color: 0xf6f7f8, roughness: 0.35, transparent: true, opacity: 0.9 });
   const b1 = new THREE.Mesh(new THREE.BoxGeometry(r * 1.5, L + 0.012, 0.0016), tm), b2 = new THREE.Mesh(new THREE.BoxGeometry(0.0016, L + 0.012, r * 1.5), tm);
@@ -50,7 +51,7 @@ function creerSeringue(cap, couleurLiq) {
   const pouce = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.05, r * 1.05, 0.0025, 32), tm); pouce.position.y = L + 0.013; tige.add(pouce); g.add(tige);
   const bulles = new THREE.Group(); const bm = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0, transmission: 1, transparent: true, opacity: 0.55, depthWrite: false });
   for (let i = 0; i < 9; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), bm); s.visible = false; s.scale.setScalar(0.0005); bulles.add(s); } g.add(bulles);
-  const S = { g, cap, G, L, r, liq: 0, air: 0, bulles: 0, regroupe: 0, liqMat };
+  const S = { g, cap, G, L, r, liq: 0, air: 0, bulles: 0, regroupe: 0, liqMat: liq.material };
   const u = (v) => Math.min(L, (v / G) * L);
   /* tipHaut : embout vers le haut (flacon retourné au-dessus) → l'air monte vers l'embout */
   S.maj = () => {
@@ -73,13 +74,13 @@ function creerSeringue(cap, couleurLiq) {
 /* ---------- flacon procédural (verre, liquide, capsule sertie) ---------- */
 function creerFlacon(vol, nom, couleurCap, couleurLiq) {
   const g = new THREE.Group(); const k = Math.cbrt(vol / 50); const R = 0.022 * k, H = 0.06 * k;
-  const verre = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0.9, thickness: 0.002, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false });
+  const verre = verreReel();
   const prof = [[0, 0], [R, 0], [R, H], [R * 0.95, H + R * 0.25], [R * 0.45, H + R * 0.55], [R * 0.42, H + R * 0.85], [0, H + R * 0.85]].map(([x, y]) => new THREE.Vector2(x, y));
   const corps = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), verre); corps.renderOrder = 3; g.add(corps);
   const sert = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.5, R * 0.5, R * 0.3, 32), new THREE.MeshStandardMaterial({ color: 0xc9ced3, metalness: 0.85, roughness: 0.25 })); sert.position.y = H + R * 0.85 + R * 0.1; g.add(sert);
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.5, R * 0.5, R * 0.12, 32), new THREE.MeshStandardMaterial({ color: couleurCap, roughness: 0.4 })); cap.position.y = H + R * 0.85 + R * 0.3; g.add(cap);
   const liqMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(couleurLiq), roughness: 0.1, transparent: true, opacity: 0.6, depthWrite: false });
-  const liq = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.94, R * 0.94, 1, 32), liqMat); liq.renderOrder = 2; g.add(liq);
+  const liq = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.94, R * 0.94, 1, 32), liqMat); liquefier(liq, { opacite: 0.85 }); g.add(liq);
   const etq = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.004, R * 1.004, H * 0.55, 40, 1, true, Math.PI * 0.55, Math.PI * 0.9), new THREE.MeshStandardMaterial({ map: texte([[nom, 46, true], ['solution à diluer', 30], ['CYTOTOXIQUE', 32, true, '#b42318']], 512, 200, { y0: 60, pas: 54 }), roughness: 0.6, side: THREE.DoubleSide }));
   etq.position.y = H * 0.45; g.add(etq);
   const F = { g, vol, reste: vol, H, R, retourne: false, flipOff: cap };
@@ -199,7 +200,7 @@ export async function creerPSM(R) {
     // tubulure : perforateur + chambre compte-gouttes + tube + site d'injection (bouchon bleu)
     const T = new THREE.Group(); const blancM = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: 0.4 });
     const perfo = new THREE.Group(); const pic = new THREE.Mesh(new THREE.ConeGeometry(0.0035, 0.02, 12), blancM); pic.rotation.x = Math.PI; pic.position.y = -0.01; perfo.add(pic);
-    const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.04, 20), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transmission: 0.9, transparent: true, opacity: 0.4, roughness: 0.05, depthWrite: false })); ch.position.y = 0.022; perfo.add(ch);
+    const ch = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.04, 20), verreReel()); ch.position.y = 0.022; perfo.add(ch);
     T.add(perfo); T.userData.perfo = perfo;
     const tubeMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f8fb, transparent: true, opacity: 0.55, roughness: 0.15, depthWrite: false });
     const site = new THREE.Group(); const sc = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.018), blancM); site.add(sc);

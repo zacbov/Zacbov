@@ -4,6 +4,7 @@
    Appareils : CPG Agilent 7890B (ChemLab-Assets, MBZUAI, CC BY-NC 4.0, chargé depuis Hugging Face) et HPLC Agilent 1260. */
 import { creerRendu, charger } from '../chimio/scene3d.js';
 import { atelier, THREE, V3, M, mesh, boite, flaconReactif, becher, canevas, Verre } from '../commun/outils3d.js';
+import { liquefier } from '../commun/liquide.js';
 import { page, creerTP, $, fr } from '../commun/tp.js';
 import { chargerInstrument } from '../instruments/chemlab.js';
 
@@ -50,7 +51,7 @@ async function scene() {
   const ser = new THREE.Group(); ser.add(mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.07, 18), Verre({ opacity: 0.45 }), [0, 0.035, 0]));
   S.piston = new THREE.Group(); S.piston.add(mesh(new THREE.CylinderGeometry(0.0013, 0.0013, 0.075, 10), M(0xc9cdd2, { metalness: 0.7, roughness: 0.3 }), [0, 0.0375, 0])); S.piston.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.004, 18), M(0x1d1b18), [0, 0.076, 0])); S.piston.position.y = 0.03; ser.add(S.piston);
   ser.add(mesh(new THREE.CylinderGeometry(0.00035, 0.00035, 0.05, 6), M(0xd8dbe0, { metalness: 0.8, roughness: 0.25 }), [0, -0.025, 0]));
-  S.liqSer = mesh(new THREE.CylinderGeometry(0.0038, 0.0038, 1, 14), new THREE.MeshStandardMaterial({ color: 0xc8e6a0, transparent: true, opacity: 0.7 }), [0, 0, 0]); S.liqSer.visible = false; ser.add(S.liqSer);
+  S.liqSer = mesh(new THREE.CylinderGeometry(0.0038, 0.0038, 1, 14), new THREE.MeshStandardMaterial({ color: 0xc8e6a0, transparent: true, opacity: 0.7 }), [0, 0, 0]); S.liqSer.visible = false; liquefier(S.liqSer); ser.add(S.liqSer);
   S.bulle = mesh(new THREE.SphereGeometry(0.003, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }), [0, 0.012, 0]); S.bulle.visible = false; ser.add(S.bulle);
   ser.rotation.z = Math.PI / 2; ser.position.set(-0.05, H + 0.006, 0.16); sc.add(ser); S.ser = ser; S.serRepos = ser.position.clone();
   /* SPE : cuve à vide, 3 cartouches C18 (lit blanc, bandes colorées), tubes collecteurs, manomètre */
@@ -61,7 +62,7 @@ async function scene() {
     c.add(mesh(new THREE.CylinderGeometry(0.0075, 0.0055, 0.065, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0xf3f3ef, transparent: true, opacity: 0.55, side: THREE.DoubleSide }), [0, 0.04, 0]));
     c.add(mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 0.014, 18), M(0xf7f5ee), [0, 0.016, 0]));
     const bandes = {}; [['para', 0x378add], ['pap', 0xe24b4a], ['ei', 0x1d9e75]].forEach(([k, col], j) => { const b = mesh(new THREE.CylinderGeometry(0.0069, 0.0069, 0.0025, 18), new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: 0.85 }), [0, 0.021 - j * 0.0035, 0]); b.visible = false; c.add(b); bandes[k] = b; });
-    const liq = mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 1, 18), new THREE.MeshStandardMaterial({ color: 0xdfeef8, transparent: true, opacity: 0.5, depthWrite: false }), [0, 0.03, 0]); liq.visible = false; c.add(liq);
+    const liq = mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 1, 18), new THREE.MeshStandardMaterial({ color: 0xdfeef8, transparent: true, opacity: 0.5, depthWrite: false }), [0, 0.03, 0]); liq.visible = false; liquefier(liq); c.add(liq);
     c.userData = { bandes, liq }; S.cart.push(c); }
   S.tubes = S.cart.map((c, i) => { const t = becher(5, { liquide: 0xdfeef8, niveau: 0 }); t.scale.setScalar(0.5); t.position.set(-0.06 + i * 0.06, 0.012, 0); spe.add(t); return t; });
   S.flSpe = {}; [['meoh', 'MeOH', 0x9fc5e8, 0.17], ['eau', 'Eau', 0xcfe2f3, 0.22], ['ech', 'Échantillon', 0xf6b26b, 0.27]].forEach(([k, n, c, x]) => { const f = flaconReactif(n, { couleur: c, h: 0.06, r: 0.014 }); f.position.set(x, H, 0.2); sc.add(f); S.flSpe[k] = f; });

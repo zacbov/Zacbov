@@ -21,7 +21,7 @@ export function creerRendu(hote) {
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  hote.appendChild(renderer.domElement);
+  hote.appendChild(renderer.domElement); window.__rendu = renderer;
   const pmrem = new THREE.PMREMGenerator(renderer); const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   const vues = new Set(); let active = null;
   const taille = () => { const w = hote.clientWidth || 800, h = hote.clientHeight || 600; renderer.setSize(w, h, false); for (const v of vues) { v.camera.aspect = w / h; v.camera.updateProjectionMatrix(); } };

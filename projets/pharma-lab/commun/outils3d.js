@@ -1,11 +1,13 @@
 /* Outils 3D communs des TP 5 à 9 : atelier (paillasse dessinée ou salle propre), caméra pilotable, clics et glissés sur les objets,
    textes sur canevas, et matériel dessiné en code à taille réelle (mètres) : verrerie, cuves, boîtes de Petri, plaque de CCM… */
 import { THREE, charger, carrelage } from '../chimio/scene3d.js';
+import { liquefier, verreReel } from './liquide.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 export { THREE };
 export const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0, ...o });
-export const Verre = (o = {}) => new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, transparent: true, opacity: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: THREE.DoubleSide, ...o });
+/* même verre dans tous les TP : presque invisible de face, bord net ; un verre teinté garde sa densité */
+export const Verre = (o = {}) => { const op = o.opacity ?? 0.25; return verreReel({ ...o, opacity: o.color != null && op >= 0.45 ? op : op * 0.2 }); };
 export const mesh = (g, m, p, r) => { const x = new THREE.Mesh(g, m); if (p) x.position.set(...p); if (r) x.rotation.set(...r); x.castShadow = true; x.receiveShadow = true; return x; };
 export const boite = (w, h, d, m, p, r = 0.004) => mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.2, h / 2.2, d / 2.2)), m, p);
 export function canevas(w, h, px, dessin) { const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.max(2, Math.round(px * h / w)); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -15,7 +17,7 @@ export const etiquette = (w, h, lignes, { fond = '#fffdf6', bord = '#1d1b18', px
   g.fillStyle = '#1d1b18'; lignes.forEach((l, i) => { g.font = `${i ? '' : 'bold '}${Math.round(H * (i ? 0.15 : 0.19))}px sans-serif`; g.fillText(l, W * 0.05, H * (0.38 + i * 0.2)); }); });
 
 /* ---------- atelier : rendu, lumière, décor, caméra, interactions ---------- */
-export async function atelier(R, { decor = 'paillasse', fond = 0xe9eee9, vues = {}, H = 0.9, plan: coulPlan = 0x2b2d2f } = {}) {
+export async function atelier(R, { decor = 'paillasse', fond = 0xe9eee9, vues = {}, H = 0.9, plan: coulPlan = 0x66757a } = {}) {
   const v = R.vue({ fond, fov: 36, orbite: true }), { scene, camera, controls } = v;
   scene.add(new THREE.HemisphereLight(0xfffbf2, 0x7d7a70, decor === 'salle' ? 0.25 : 0.7));
   const key = new THREE.DirectionalLight(0xfff4e2, decor === 'salle' ? 0.9 : 1.6); key.position.set(-1.2, 3, 2.2); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
@@ -82,7 +84,7 @@ export function fioleJaugee(cap = 10, { liquide = 0xeaf4fa } = {}) {      /* fio
 export function becher(cap = 50, { liquide = 0xeaf4fa, niveau = 0.4 } = {}) {
   const k = Math.cbrt(cap / 100), r = 0.026 * k, h = 0.07 * k, g = new THREE.Group();
   g.add(mesh(new THREE.CylinderGeometry(r, r, h, 32, 1, true), Verre(), [0, h / 2, 0])); g.add(mesh(new THREE.CircleGeometry(r, 32), Verre({ opacity: 0.35 }), [0, 0.001, 0], [-Math.PI / 2, 0, 0]));
-  const liq = mesh(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 1, 32), new THREE.MeshStandardMaterial({ color: liquide, transparent: true, opacity: 0.5, depthWrite: false })); g.add(liq);
+  const liq = mesh(new THREE.CylinderGeometry(r * 0.96, r * 0.96, 1, 32), new THREE.MeshStandardMaterial({ color: liquide, transparent: true, opacity: 0.5, depthWrite: false })); liquefier(liq); g.add(liq);
   const set = (n) => { liq.visible = n > 0.01; liq.scale.y = Math.max(0.001, n * h * 0.95); liq.position.y = liq.scale.y / 2 + 0.002; }; set(niveau);
   Object.assign(g.userData, { liq, set, h, r }); return g;
 }

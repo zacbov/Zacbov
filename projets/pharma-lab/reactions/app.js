@@ -33,11 +33,29 @@ const hex = (c) => { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255
 const mix = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((x, i) => Math.round(x + (B[i] - x) * t).toString(16).padStart(2, '0')).join(''); };
 function couleurIndic(id, p) {        // [couleur, opacité]
   const I = INDICATEURS[id]; if (!I) return ['#e8f2f6', 0.3];
-  if (I.universel) { const m = couleurPH(p).match(/\d+/g).map(Number); return ['#' + m.map((x) => x.toString(16).padStart(2, '0')).join(''), 0.8]; }
+  if (I.universel) { const m = couleurPH(p).match(/\d+/g).map(Number); return ['#' + m.map((x) => x.toString(16).padStart(2, '0')).join(''), 0.8, 3.5]; }
   const t = Math.max(0, Math.min(1, (p - I.bas) / (I.haut - I.bas)));
-  if (!I.acide) return t <= 0 ? ['#eef4f6', 0.3] : [mix('#f6e6ef', I.base, t), 0.35 + 0.5 * t];
-  return [mix(I.acide, I.base, t), 0.8];
+  if (!I.acide) return t <= 0 ? ['#eef4f6', 0.3] : [mix('#f6e6ef', I.base, t), 0.35 + 0.5 * t, 1 + 7 * t * t];
+  return [mix(I.acide, I.base, t), 0.8, 3.5];
 }
+
+/* ---------- chimie des tubes, calculée en chaque point ----------
+   espèces : voir chaque modèle ; concentrations en mmol/mL (= mol/L), précipités suivis comme une espèce qui sédimente */
+const abs3 = (o, rvb, c) => { o[0] += rvb[0] * c; o[1] += rvb[1] * c; o[2] += rvb[2] * c; };
+const MODELES = {
+  /* 0 alcaloïde libre · 1 Dragendorff · 2 Mayer · 3 précipité (orangé si Dragendorff présent) */
+  alcaloides: { depart: (e) => [e.alcaloide ? 0.012 : 0, 0, 0, 0], reactif: { hcldil: [0, 0, 0, 0], dragendorff: [0, 0.03, 0, 0], mayer: [0, 0, 0.05, 0] }, poids: [0, 4, 2, 0], chute: [0, 0, 0, 0.00035],
+    reaction: (x, dt) => { for (const s of [1, 2]) { const d = Math.min(x[0], x[s]) * (1 - Math.exp(-6 * dt)); x[0] -= d; x[s] -= d; x[3] += d; } },
+    optique: (c, o, C) => { abs3(o, [900, 21000, 64000], c[1]); const org = C.f.n[1] > 1e-6 ? 1 : C.orange || 0; if (C.f.n[1] > 1e-6) C.orange = 1; abs3(o, org ? [6000, 130000, 330000] : [1500, 3000, 12000], c[3]); o[3] += c[3] * 520000; abs3(o, [40, 110, 330], 0.03); } },
+  /* 0 Cu²⁺ · 1 tartrate et soude · 2 sucre réducteur · 3 Cu₂O */
+  fehling: { depart: (e) => [0, 0, e.reducteur ? 0.27 : 0, 0], reactif: { fehlingA: [0.14, 0, 0, 0], fehlingB: [0, 1, 0, 0] }, poids: [2, 0.4, 0, 0], chute: [0, 0, 0, 0.0005],
+    reaction: (x, dt, C) => { if (C.T < 65 || x[0] < 1e-6 || x[1] < 0.02 || x[2] < 1e-6) return; const d = x[0] * (1 - Math.exp(-(C.T - 60) / 14 * dt)); x[0] -= d; x[2] = Math.max(0, x[2] - d / 2); x[3] += d; },
+    optique: (c, o) => { const k = Math.min(1, c[1] / 0.08); abs3(o, [(1 - k) * 1300 + k * 21000, (1 - k) * 260 + k * 7600, (1 - k) * 40 + k * 700], c[0]); abs3(o, [2600, 34000, 60000], c[3]); o[3] += c[3] * 52000; } },
+  /* 0 MnO₄⁻ · 1 H⁺ · 2 éthanol · 3 MnO₂ */
+  kmno4: { depart: (e) => [0, 0, e.oxydable ? 1.7 : 0, 0], reactif: { h2so4dil: [0, 1, 0, 0], kmno4: [0.01, 0, 0, 0] }, poids: [6, 0.3, 0, 0], chute: [0, 0, 0, 0.0003],
+    reaction: (x, dt, C) => { if (C.T < 38 || x[0] < 1e-9 || x[2] < 0.01) return; const d = x[0] * (1 - Math.exp(-(C.T - 30) / 16 * dt)); x[0] -= d; if (x[1] < 0.02) x[3] += d; },
+    optique: (c, o) => { abs3(o, [52000, 420000, 90000], c[0]); abs3(o, [160000, 330000, 620000], c[3]); o[3] += c[3] * 260000; } },
+};
 
 /* ---------- liste des missions ---------- */
 function listeMissions() {
@@ -70,7 +88,7 @@ function lancer(id) {
 function remiseAZero() {
   clearInterval(robinetT); offClic && offClic(); offClic = null;
   p3('liquide', 0); p3('buretteNiveau', 0, false); p3('agiter', 0); p3('ecran', 'ph', '----', 'pH'); p3('bain', 20);
-  if (S) { for (let i = 0; i < 3; i++) S.tube(i, { v: 0 }); for (const id in S.flacons) S.flacons[id].visible = false; if (elec) S.plongerElectrode(false); }
+  if (S) { for (let i = 0; i < 3; i++) S.tubeInit(i); S.liquide(0); S.agiter(0); for (const id in S.flacons) S.flacons[id].visible = false; if (elec) S.plongerElectrode(false); }
   elec = false;
 }
 const plonger = async () => { if (!elec) { elec = true; await p3('plongerElectrode', true); } };
@@ -84,8 +102,8 @@ function etatTitrage() {
 }
 function majTitrage() {
   const T = E.T, p = etatTitrage(); T.pH = p;
-  const [c, o] = T.indic ? couleurIndic(T.indic, p) : ['#e8f2f6', 0.3];
-  p3('liquide', T.Va + T.Vb + T.eau, c, o); p3('buretteNiveau', T.Vb, T.plein);
+  const cle = `${T.indic}|${T.Va}|${T.eau}`; if (T.cle !== cle && T.Va) { T.cle = cle; const Vd = T.Va + T.eau; p3('chimieBecher', (t) => (T.indic ? couleurIndic(T.indic, calculPH([{ id: 'acetique', mol: T.Ca * T.Va / Vd * (1 - t) }, { id: 'naoh', mol: T.Cb * t }], 1)) : ['#e8f2f6', 0.12])); }
+  if (!T.depart && T.Va + T.eau) p3('liquide', T.Va + T.eau, false); if (T.Vb) T.depart = true; p3('liquide', T.Va + T.Vb + T.eau, T.Vb > 0); p3('buretteNiveau', T.Vb, T.plein);
   if (elec) p3('ecran', 'ph', p.toFixed(2), 'pH · 22 °C');
   const l = $('#lectureV'); if (l) l.textContent = fr(Math.round(T.Vb * 20) / 20, 2);
   if (E.m.id === 'phmetrie') { const lp = $('#lecturePH'); if (lp) lp.textContent = elec ? fr(p, 2) : '—'; }
@@ -111,7 +129,7 @@ function titrage(m) {
     }
   } });
   liste.push({ titre: "Prélever la prise d'essai", sous: '20,0 mL', vue: 'titrage', aide: "Solution d'acide acétique de concentration inconnue (≈ 0,1 mol/L). Prélevez exactement 20,0 mL dans le bécher.", faire: (z, fin) => {
-    boutons(z, VERRERIE_PRISE.map((v) => ({ t: v.nom, f: async () => { if (!v.ok) erreur(`Prise d'essai à ${v.nom.toLowerCase()}`, v.pourquoi, 3); z.innerHTML = ''; T.Va = 20; await p3('pipetter'); majTitrage(); journal(`Prise d'essai : 20,0 mL (${v.nom.toLowerCase()})`); fin(`20,0 mL d'acide acétique dans le bécher.`); } })));
+    boutons(z, VERRERIE_PRISE.map((v) => ({ t: v.nom, f: async () => { if (!v.ok) erreur(`Prise d'essai à ${v.nom.toLowerCase()}`, v.pourquoi, 3); z.innerHTML = ''; T.Va = 20; const pp = p3('pipetter'); if (R) await R.attendre(1.1); majTitrage(); await pp; journal(`Prise d'essai : 20,0 mL (${v.nom.toLowerCase()})`); fin(`20,0 mL d'acide acétique dans le bécher.`); } })));
   } });
   if (pm) liste.push({ titre: "Immerger l'électrode", sous: 'eau purifiée', vue: 'titrage', aide: "Le bulbe de l'électrode doit tremper. Faut-il compléter avec de l'eau purifiée ? Cela change-t-il le volume équivalent ?", faire: (z, fin) => {
     boutons(z, [{ t: 'Ajouter 20 mL d’eau purifiée, puis plonger l’électrode', f: async () => { T.eau = 20; z.innerHTML = ''; await plonger(); majTitrage(); journal("20 mL d'eau ajoutés, électrode immergée (la dilution ne change pas la quantité d'acide)"); fin("L'eau ajoutée ne change ni n(acide) ni Veq."); } },
@@ -153,7 +171,7 @@ function robinet(debit) {
   if (!debit) return;
   let n = 0; robinetT = setInterval(() => { if (T.Vb >= 50) { robinet(0); return; } verser(debit === 1 ? 0.1 : 0.05, n++ % (debit === 1 ? 1 : 1) === 0); }, debit === 1 ? 100 : 400);
 }
-function verser(dv, voirGoutte = true) { const T = E.T; T.Vb = Math.min(50, +(T.Vb + dv).toFixed(3)); if (voirGoutte) p3('gouttePointe'); majTitrage(); suivreVirage(); }
+function verser(dv, voirGoutte = true) { const T = E.T; T.Vb = Math.min(50, +(T.Vb + dv).toFixed(3)); majTitrage(); suivreVirage(); }
 function suivreVirage() { const T = E.T; if (!T.indic || T.vir) return; const I = INDICATEURS[T.indic]; const p = T.pH; if (p >= I.bas + (I.haut - I.bas) * 0.15 && !T.vir) { T.vir = T.Vb; } }
 function doserColor(z, fin) {
   const T = E.T;
@@ -224,7 +242,7 @@ function etatTube(t) {      // couleur et précipité selon le contenu et le cha
   return { couleur, opacite: op, precipite, precCouleur: precC, trouble, txt };
 }
 function majTubes() {
-  E.tubes.forEach((t, i) => { const e = etatTube(t); t.res = e; p3('tube', i, { v: t.v, ...e }); });
+  E.tubes.forEach((t, i) => { const e = etatTube(t); t.res = e; p3('tubeT', i, t.T); });
   const tb = $('#tabTubes'); if (tb) tb.innerHTML = '<tr><th>Tube</th><th>Réactifs</th><th>Aspect</th></tr>' + E.tubes.map((t, i) => `<tr><td><b>${LETTRE(i)}</b></td><td>${Object.keys(t.ajouts).map((k) => TESTS[k].nom.replace(/^Réactif de |^Liqueur de /, '')).join(', ') || '—'}${t.T > 20 ? ` · ${t.T} °C` : ''}</td><td><span class="pastille-coul" style="background:${t.res.couleur}"></span>${t.res.txt}</td></tr>`).join('');
 }
 function tubesMission(m) {
@@ -232,7 +250,7 @@ function tubesMission(m) {
   E.tubes = ordre.map((k) => ({ ech: k, v: 2, ajouts: {}, T: 20 }));
   // flacons compte-gouttes sur la paillasse
   if (S) { for (const id in S.flacons) S.flacons[id].visible = m.reactifs.includes(id); for (const id of m.reactifs) if (!S.flacons[id]) S.flaconCG(id, TESTS[id].nom, TESTS[id].couleur, id === 'kmno4' || id === 'dragendorff'); S.rangerFlacons(m.reactifs); }
-  majTubes();
+  E.tubes.forEach((t, i) => p3('tubeInit', i, { v: t.v, c: MODELES[m.id].depart(ECHANTILLONS[t.ech]), modele: MODELES[m.id] })); majTubes();
   let flacon = null, tubeSel = null, occupe = false;
   const liste = [
     { titre: 'Observer les tubes', sous: '2 mL chacun', vue: 'tubes', aide: `Trois tubes A, B, C : ${ordre.map((k) => ECHANTILLONS[k].nom.toLowerCase()).sort().join(' ; ')} — dans un ordre inconnu.`, faire: (z, fin) => boutons(z, [{ t: 'Commencer', cls: 'principal', f: () => { z.innerHTML = ''; fin('Les trois tubes sont limpides.'); } }]) },
@@ -246,7 +264,7 @@ function tubesMission(m) {
         occupe = true; const t = E.tubes[i];
         if (m.id === 'kmno4' && flacon === 'kmno4' && !t.ajouts.h2so4dil && !t.avertiAcide) { t.avertiAcide = true; }
         if (m.id === 'alcaloides' && flacon === 'mayer' && !t.ajouts.dragendorff && !E.mayerSeul) { E.mayerSeul = true; }
-        await p3('verserGouttes', flacon, i, flacon.startsWith('fehling') ? 8 : 5, TESTS[flacon].couleur);
+        await p3('verserGouttes', flacon, i, flacon.startsWith('fehling') ? 8 : 5, TESTS[flacon].couleur, MODELES[m.id].reactif[flacon], flacon.startsWith('fehling') ? 1 : 0.25);
         t.ajouts[flacon] = (t.ajouts[flacon] || 0) + 1; t.v += flacon.startsWith('fehling') ? 1 : 0.25; majTubes();
         journal(`${TESTS[flacon].nom} → tube ${LETTRE(i)} : ${t.res.txt}`); occupe = false;
       };
@@ -311,14 +329,15 @@ function libre() {
     <div class="actions" id="lVol"></div>
     <div class="choix-ligne"><span>Indicateur</span><div class="actions" id="lInd"></div></div>
     <div class="lecture"><span>V = <span id="lV">0</span> mL</span><b>pH <span id="lPH">—</span></b></div><p id="lType"></p>`;
-  (async () => { await plonger(); })(); vue('titrage');
+  (async () => { await plonger(); })(); p3('agiter', 500); vue('titrage');
   const maj = () => {
     const L = E.L; const comp = Object.entries(L.comp).map(([k, mol]) => ({ id: REACTIFS[k].espece, mol })).filter((c) => c.id);
-    const p = L.V ? calculPH(comp, L.V / 1000) : 7; L.pH = p; const [c, o] = L.indic ? couleurIndic(L.indic, p) : ['#e8f2f6', 0.3];
-    p3('liquide', L.V, c, o); p3('ecran', 'ph', L.V ? p.toFixed(2) : '----', 'pH'); $('#lV').textContent = fr(L.V, 1); $('#lPH').textContent = L.V ? fr(p, 2) : '—';
+    const p = L.V ? calculPH(comp, L.V / 1000) : 7; L.pH = p;
+    if (!L.V) p3('liquide', 0); else { const A = L.avant || { V: L.V, comp }, B = L.ajoute; p3('chimieBecher', (t) => { if (!L.indic) return ['#e8f2f6', 0.12]; const m = A.V ? A.comp.map((c) => ({ id: c.id, mol: c.mol / A.V * 1000 * (1 - t) })) : []; if (B && B.C && B.espece) m.push({ id: B.espece, mol: B.C * t }); return couleurIndic(L.indic, calculPH(m, 1)); }); p3('liquide', L.V, true); } p3('ecran', 'ph', L.V ? p.toFixed(2) : '----', 'pH'); $('#lV').textContent = fr(L.V, 1); $('#lPH').textContent = L.V ? fr(p, 2) : '—';
   };
   const ajout = (v) => { const k = $('#lReac').value, r = REACTIFS[k]; if (E.L.V + v > 95) { annonce('Bécher plein : rincez-le.', 'erreur'); return; }
-    E.L.V += v; if (r.C) E.L.comp[k] = (E.L.comp[k] || 0) + r.C * v / 1000; p3('gouttePointe'); maj();
+    if (E.L.dernier !== k) { E.L.dernier = k; E.L.ajoute = r; E.L.avant = { V: E.L.V, comp: Object.entries(E.L.comp).map(([q, mol]) => ({ id: REACTIFS[q].espece, mol })).filter((c) => c.id) }; p3('rebaser'); }
+    E.L.V += v; if (r.C) E.L.comp[k] = (E.L.comp[k] || 0) + r.C * v / 1000; maj();
     const fa = Object.keys(E.L.comp).some((x) => ['hcl', 'sulfurique'].includes(x)), fb = Object.keys(E.L.comp).some((x) => ['naoh', 'koh'].includes(x));
     journal(`+ ${v} mL ${r.nom} → pH ${fr(E.L.pH, 2)}${fa && fb && Math.abs(E.L.pH - 7) < 0.5 ? ' — neutralisation : H₃O⁺ + HO⁻ → 2 H₂O' : ''}`); $('#lType').textContent = r.type; };
   boutons($('#lVol', d), [{ t: '+ 1 goutte', f: () => ajout(0.05) }, { t: '+ 1 mL', f: () => ajout(1) }, { t: '+ 5 mL', f: () => ajout(5) }, { t: '+ 10 mL', f: () => ajout(10) }, { t: 'Rincer le bécher', cls: 'moins', f: () => { E.L = { comp: {}, V: 0, indic: null }; maj(); journal('Bécher rincé'); } }]);

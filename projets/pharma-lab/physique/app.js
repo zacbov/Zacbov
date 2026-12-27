@@ -3,6 +3,7 @@
    et étalement. Les valeurs reprennent les données des fiches de TP/TD de l'enseignant ; les mesures sont simulées avec un petit bruit. */
 import { creerRendu } from '../chimio/scene3d.js';
 import { atelier, THREE, V3, M, mesh, boite, becher, canevas, Verre } from '../commun/outils3d.js';
+import { liquefier } from '../commun/liquide.js';
 import { page, creerTP, $, fr } from '../commun/tp.js';
 
 const VUES = { ensemble: ['Paillasse', 'physique pharmaceutique'], vernier: ['Pied à coulisse', 'vernier au 1/10, 1/20, 1/50'], cryo: ['Cryoscopie', 'mélange réfrigérant, tube, thermomètre'], tension: ['Tensiomètre', 'lame, anneau'], capillaires: ['Capillaires', 'tubes associés, cathétomètre'], visco: ['Viscosimètre', 'rotatif, bain thermostaté'], osmose: ['Osmose', 'cuve à membrane, hématies'], laplace: ['Laplace', 'bulles reliées, étalement'] };
@@ -49,7 +50,7 @@ async function scene() {
   S.glace = new THREE.Group(); cr.add(S.glace); for (let i = 0; i < 46; i++) { const a = Math.random() * Math.PI * 2, r = 0.03 + Math.random() * 0.05; S.glace.add(mesh(new THREE.BoxGeometry(0.018, 0.016, 0.018), new THREE.MeshPhysicalMaterial({ color: 0xeaf6ff, roughness: 0.15, transmission: 0.3, transparent: true, opacity: 0.85 }), [Math.cos(a) * r, 0.01 + Math.random() * 0.06, Math.sin(a) * r], [Math.random(), Math.random(), 0])); } S.glace.visible = false;
   S.sel = mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.004, 30), M(0xffffff, { roughness: 0.95 }), [0, 0.07, 0]); S.sel.visible = false; cr.add(S.sel);
   S.tube = new THREE.Group(); S.tube.position.set(0, 0.03, 0); cr.add(S.tube); S.tube.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.15, 20, 1, true), Verre({ opacity: 0.4 }), [0, 0.075, 0]));
-  S.liqTube = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0xdff0fb, transparent: true, opacity: 0.6 }), [0, 0.03, 0]); S.tube.add(S.liqTube);
+  S.liqTube = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0xdff0fb, transparent: true, opacity: 0.6 }), [0, 0.03, 0]); liquefier(S.liqTube); S.tube.add(S.liqTube);
   S.sonde = mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.2, 10), M(0xc9cdd2, { metalness: 0.7 }), [0.004, 0.12, 0]); S.tube.add(S.sonde);
   S.agit = mesh(new THREE.TorusGeometry(0.008, 0.0012, 6, 20), M(0xc9cdd2, { metalness: 0.7 }), [-0.003, 0.04, 0], [Math.PI / 2, 0, 0]); S.tube.add(S.agit); S.tube.add(mesh(new THREE.CylinderGeometry(0.001, 0.001, 0.16, 6), M(0xc9cdd2, { metalness: 0.7 }), [-0.003, 0.12, 0]));
   const th = boite(0.09, 0.05, 0.03, M(0x2a2c30), [0.16, 0.025, 0.04], 0.004); cr.add(th); S.thermo = ecranTxt(0.07, 0.022); S.thermo.position.set(0.16, 0.035, 0.0555); cr.add(S.thermo); S.thermo.userData.ecrire('--.-- °C');
@@ -72,7 +73,7 @@ async function scene() {
   /* tubes capillaires associés + cuve + cathétomètre */
   const cp = new THREE.Group(); cp.position.set(-0.17, H, 0.02); sc.add(cp); S.cp = cp; S.cuve = becher(100, { liquide: 0xdff0fb, niveau: 0.6 }); cp.add(S.cuve);
   S.capi = [0.0012, 0.0006].map((rr, i) => { const t = new THREE.Group(); t.position.set(-0.008 + i * 0.016, 0, 0); cp.add(t); t.add(mesh(new THREE.CylinderGeometry(rr + 0.001, rr + 0.001, 0.16, 12, 1, true), Verre({ opacity: 0.35 }), [0, 0.1, 0]));
-    const col = mesh(new THREE.CylinderGeometry(rr, rr, 1, 10), new THREE.MeshStandardMaterial({ color: 0x5b8fd6, transparent: true, opacity: 0.8 }), [0, 0.05, 0]); col.scale.y = 0.04; col.position.y = 0.02; t.add(col); t.userData.col = col; return t; });
+    const col = mesh(new THREE.CylinderGeometry(rr, rr, 1, 10), new THREE.MeshStandardMaterial({ color: 0x5b8fd6, transparent: true, opacity: 0.8 }), [0, 0.05, 0]); col.scale.y = 0.04; col.position.y = 0.02; liquefier(col); t.add(col); t.userData.col = col; return t; });
   /* viscosimètre rotatif (type Brookfield) sur potence, bain thermostaté */
   const vi = new THREE.Group(); vi.position.set(0.48, H, -0.16); sc.add(vi); S.vi = vi;
   vi.add(boite(0.18, 0.02, 0.16, gris, [0, 0.01, 0], 0.005)); vi.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 12), M(0xc9cdd2, { metalness: 0.6 }), [-0.07, 0.22, -0.05]));
@@ -85,7 +86,7 @@ async function scene() {
   const os = new THREE.Group(); os.position.set(0.86, H, -0.12); sc.add(os); S.os = os;
   for (const x of [-0.04, 0.04]) os.add(mesh(new THREE.BoxGeometry(0.07, 0.16, 0.06), Verre({ opacity: 0.25 }), [x, 0.08, 0]));
   os.add(mesh(new THREE.PlaneGeometry(0.06, 0.15), new THREE.MeshStandardMaterial({ color: 0xc9b78a, transparent: true, opacity: 0.7, side: THREE.DoubleSide }), [0, 0.08, 0], [0, Math.PI / 2, 0]));
-  S.niv = [[-0.04, 0x9fd0ff], [0.04, 0xffd39f]].map(([x, c]) => { const m = mesh(new THREE.BoxGeometry(0.066, 1, 0.056), new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.55, depthWrite: false }), [x, 0, 0]); os.add(m); return m; });
+  S.niv = [[-0.04, 0x9fd0ff], [0.04, 0xffd39f]].map(([x, c]) => { const m = mesh(new THREE.BoxGeometry(0.066, 1, 0.056), new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.55, depthWrite: false }), [x, 0, 0]); liquefier(m, { opacite: 0.95 }); os.add(m); return m; });
   S.niveaux = (a, b) => { [a, b].forEach((h, i) => { S.niv[i].scale.y = h; S.niv[i].position.y = 0.003 + h / 2; }); }; S.niveaux(0.09, 0.09);
   const hemat = () => { const pts = []; for (let i = 0; i <= 20; i++) { const x = i / 20; pts.push(new THREE.Vector2(x * 0.008, 0.0012 + 0.0016 * x * x * (1 - x * 0.6))); } const g = new THREE.LatheGeometry(pts, 24); const m = new THREE.Mesh(g, M(0xc0392b, { roughness: 0.6, side: THREE.DoubleSide })); const m2 = m.clone(); m2.scale.y = -1; const gr = new THREE.Group(); gr.add(m, m2); return gr; };
   S.hem = []; for (let i = 0; i < 7; i++) { const h = hemat(); h.position.set(0.82 + (i % 4) * 0.02, H + 0.01, 0.1 + Math.floor(i / 4) * 0.022); h.rotation.set(0.3, i, 0); sc.add(h); S.hem.push(h); }

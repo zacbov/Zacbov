@@ -19,3 +19,15 @@
 #infobulle { position: absolute; pointer-events: none; background: rgba(27, 26, 22, .88); color: #fff; font: .75rem "IBM Plex Mono", monospace; padding: .2rem .45rem; border-radius: 3px; transform: translate(12px, -26px); z-index: 5; white-space: nowrap; }
 .aide3d { position: absolute; left: 10px; bottom: 10px; font: .7rem "IBM Plex Mono", monospace; background: rgba(255, 250, 240, .85); padding: .2rem .5rem; border-radius: 3px; }
 .source { font: .68rem "IBM Plex Mono", monospace; opacity: .7; margin-top: .7rem; }
+
+/* v63 : pastilles numérotées, nom au survol/clic, fonctionnement continu */
+#pins .pin-nom { position: absolute; left: 30px; top: 50%; transform: translateY(-50%); background: rgba(27, 26, 22, .9); color: #fff; font: 500 .74rem "IBM Plex Mono", monospace; padding: .18rem .45rem; border-radius: 3px; white-space: nowrap; pointer-events: none; display: none; }
+#pins .pin:hover .pin-nom, #pins .pin.actif .pin-nom { display: block; }
+#pins .pin { width: 22px; height: 22px; font-size: .7rem; }
+.numj { display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--encre); color: #fff; font: 600 .62rem "IBM Plex Mono", monospace; font-style: normal; margin-right: .35rem; }
+.numj:empty { display: none; }
+#legendeInst { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: #1d1b18e6; color: #fff; padding: .35rem .8rem; border-radius: 4px; font: .82rem "IBM Plex Mono", monospace; z-index: 4; }
+#jouer.marche { background: var(--corail); border-color: var(--corail); }
+#pastilles.actif { background: #fff1c9; }
+#pins .pin.derriere:not(:hover):not(.actif) { opacity: .4; }
+#legendeInst { white-space: nowrap; }

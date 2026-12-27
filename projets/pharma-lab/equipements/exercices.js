@@ -16,7 +16,7 @@ function base(ctx, titre, etapes) {
     <div class="boutons-app"><button class="second exo-rec">Recommencer</button><button class="second exo-fin">Quitter l'exercice</button></div></div>`;
   const lis = [...hote.querySelectorAll('.exo-et li')], m = hote.querySelector('.exo-msg'), plus = hote.querySelector('.exo-plus');
   const E = { erreurs: [], fait: new Set(), fini: false };
-  E.etape = (i) => { lis.forEach((l, k) => { l.classList.toggle('courant', k === i); }); E.cur = i; };
+  E.etape = (i) => { lis.forEach((l, k) => { l.classList.toggle('courant', k === i); }); E.cur = i; const ol = hote.querySelector('.exo-et'); if (ol) ol.dataset.prog = `Étape ${i + 1} / ${lis.length}`; };
   E.ok = (i) => { E.fait.add(i); lis[i] && lis[i].classList.add('fait'); };
   E.dire = (t, cls = '') => { m.className = 'exo-msg ' + cls; m.innerHTML = t; };
   E.faute = (t, cle) => { if (cle && E.erreurs.some((e) => e.cle === cle)) return; E.erreurs.push({ t, cle }); E.dire('⚠ ' + t, 'ko'); };

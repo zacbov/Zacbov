@@ -1,5 +1,6 @@
 /* Paillasse 3D du préparatoire : balance, pH-mètre, agitateur, verrerie, mortier, conditionnements. */
 import { THREE, charger, carrelage } from '../chimio/scene3d.js';
+import { liquefier, verreReel, Cuve, FOND } from '../commun/liquide.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 export async function creerPaillasse(R) {
@@ -14,7 +15,7 @@ export async function creerPaillasse(R) {
   mur.position.set(0, 2, -0.55); scene.add(mur);
   // paillasse : plan de travail résine noire sur meuble clair
   const H = 0.9;
-  const plan = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.8), new THREE.MeshStandardMaterial({ color: 0x2b2d2f, roughness: 0.35, metalness: 0.05 }));
+  const plan = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.8), new THREE.MeshStandardMaterial({ color: 0x66757a, roughness: 0.35, metalness: 0.05 }));
   plan.position.set(0, H - 0.02, -0.12); plan.receiveShadow = true; plan.castShadow = true; scene.add(plan);
   const meuble = new THREE.Mesh(new THREE.BoxGeometry(2.36, H - 0.04, 0.74), new THREE.MeshStandardMaterial({ color: 0xe6e1d6, roughness: 0.6 }));
   meuble.position.set(0, (H - 0.04) / 2, -0.12); scene.add(meuble);
@@ -36,7 +37,8 @@ export async function creerPaillasse(R) {
   const bain = await poser('bainmarie.glb', -0.98, -0.22, null);
   verrerie.scale.multiplyScalar(0.9);
   /* verrerie et petit matériel achetés (OBJ convertis à leur taille réelle) : verre translucide, graduations opaques */
-  const verreGLB = (g) => { g.traverse((o) => { if (!o.isMesh) return; const m = o.material = o.material.clone(); if (m.transparent) { m.depthWrite = false; m.side = THREE.DoubleSide; m.roughness = 0.05; m.metalness = 0; o.castShadow = false; o.renderOrder = 2; } }); return g; };
+  const verreGLB = (g) => { g.traverse((o) => { if (!o.isMesh) return; const m = o.material = o.material.clone(); if (m.transparent) { FOND.mats.add(m); if (!m.map) { o.material = verreReel(); o.castShadow = false; o.renderOrder = 2; return; } m.depthWrite = false; m.side = THREE.DoubleSide; m.roughness = 0.05; m.metalness = 0; o.castShadow = false; o.renderOrder = 2; } }); return g; };
+  verreGLB(verrerie);
   const pissette = await poser('pissette.glb', 0, 0, null);
   const entonnoir = verreGLB(await poser('entonnoir.glb', 0.8, 0.2, null));
   const pipette = verreGLB(await poser('pipette.glb', 0, 0, null)); pipette.rotation.set(0, 0.2, Math.PI / 2); pipette.position.set(0.3, H + 0.004, 0.22);
@@ -80,7 +82,8 @@ export async function creerPaillasse(R) {
   const ecrans = { balance: afficheur(balance), ph: afficheur(phm, '#9fe3f0'), bain: afficheur(bain, '#ffc46b'), agit: afficheur(agit, '#ffc46b') };
   // le bécher de l'agitateur : on retrouve la solution pour la teinter selon le pH
   let solution = null; agit.traverse((o) => { if (/solution|medium|liquid/i.test(o.name) && o.isMesh) solution = o; });
-  if (solution) { solution.material = solution.material.clone(); solution.material.transparent = true; solution.material.opacity = 0.75; }
+  if (solution) { solution.material = solution.material.clone(); liquefier(solution, { opacite: 0.7 }); }
+  agit.traverse((o) => { if (o.isMesh && /glass_clear/.test(o.material.name)) { o.material = verreReel(); o.renderOrder = 2; o.castShadow = false; } });
   // mortier et pilon (tour)
   const pts = [V3(0, 0, 0), V3(0.05, 0, 0), V3(0.065, 0.01, 0), V3(0.07, 0.05, 0), V3(0.075, 0.075, 0), V3(0.066, 0.075, 0), V3(0.06, 0.045, 0), V3(0.04, 0.02, 0), V3(0.0, 0.016, 0)].map((p) => new THREE.Vector2(p.x, p.y));
   const mortier = new THREE.Mesh(new THREE.LatheGeometry(pts, 40), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.55, side: THREE.DoubleSide }));
@@ -112,7 +115,7 @@ export async function creerPaillasse(R) {
     return V3((b.min.x + b.max.x) / 2, y, (b.min.z + b.max.z) / 2 - 0.03);
   })();
   const blanc = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.5 });
-  const verreM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 0.9, transparent: true, opacity: 0.35, thickness: 0.002 });
+  const verreM = verreReel();
   const C = {
     nacelle: (() => { const g = new THREE.Group(); const f = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.002, 0.07), blanc); g.add(f);
       for (const [x, z, w, d] of [[0, 0.035, 0.07, 0.002], [0, -0.035, 0.07, 0.002], [0.035, 0, 0.002, 0.07], [-0.035, 0, 0.002, 0.07]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, d), blanc); m.position.set(x, 0.006, z); g.add(m); } return g; })(),
@@ -161,8 +164,8 @@ export async function creerPaillasse(R) {
   }
   /* tube témoin (indicateur coloré) et bandelette de papier pH, près du pH-mètre */
   const tube = new THREE.Group(); if (tubeModele) tube.add(tubeModele); else { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.15, 20, 1, true), verreM); t.position.y = 0.075; tube.add(t); }
-  const tubeLiq = new THREE.Mesh(new THREE.CylinderGeometry(0.0078, 0.0078, 0.03, 20), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, roughness: 0.1 })); tubeLiq.position.y = 0.019; tube.add(tubeLiq);
-  const portoir = new THREE.Group(); { const bleu = new THREE.MeshStandardMaterial({ color: 0x2f6fd6, roughness: 0.5 });
+  const tubeLiq = new THREE.Mesh(new THREE.CylinderGeometry(0.0078, 0.0078, 0.03, 20), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, roughness: 0.1 })); tubeLiq.position.y = 0.019; liquefier(tubeLiq); tube.add(tubeLiq);
+  const portoir = new THREE.Group(); { const bleu = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.5 });
     for (const [y, h] of [[0.003, 0.006], [0.07, 0.005]]) { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.06, h, 0.035), bleu); pl.position.y = y; portoir.add(pl); }
     for (const x of [-0.027, 0.027]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.07, 0.035), bleu); m.position.set(x, 0.037, 0); portoir.add(m); } }
   const tubeG = new THREE.Group(); tubeG.add(portoir); tube.position.y = 0.006; tubeG.add(tube); tubeG.position.set(0.42, H, 0.05); tubeG.visible = false; scene.add(tubeG);
@@ -173,7 +176,7 @@ export async function creerPaillasse(R) {
   const QX = -0.27, QZ = 0.0;
   const eauM = new THREE.MeshPhysicalMaterial({ color: 0xbfdcec, transparent: true, opacity: 0.6, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false });
   const traitM = new THREE.MeshBasicMaterial({ color: 0x1b2430 });
-  const verreR = new THREE.MeshPhysicalMaterial({ color: 0xeaf4f8, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 });   // sans transmission : le liquide reste visible à travers
+  const verreR = verreReel();   // sans transmission : le liquide reste visible à travers
   // profil intérieur [y, r] d'un récipient ; volume cumulé pour trouver la hauteur d'un volume donné
   function profil(type, cap) {
     const P = [];
@@ -204,14 +207,12 @@ export async function creerPaillasse(R) {
     // trait de jauge (fiole) ou graduation du volume voulu
     rec.yTrait = hauteur(P, Math.min(cap, cible) * 1e-6);
     if (type === 'fiole') { const rT = P[P.length - 1][1] + 0.0014; const t = new THREE.Mesh(new THREE.TorusGeometry(rT, 0.0005, 6, 40), traitM); t.rotation.x = Math.PI / 2; t.position.y = hauteur(P, cap * 1e-6); rec.g.add(t); rec.yTrait = t.position.y; }
-    rec.liq = new THREE.Mesh(new THREE.BufferGeometry(), eauM); rec.liq.renderOrder = 1; rec.g.add(rec.liq);
-    rec.dessus = new THREE.Mesh(new THREE.CircleGeometry(1, 40), eauM); rec.dessus.rotation.x = -Math.PI / 2; rec.liq.renderOrder = 1; rec.g.add(rec.dessus);
+    // eau simulée : le jet de la pissette ride la surface et brasse le liquide
+    rec.cuve = new Cuve({ profil: P.map(([y, r]) => [y, r - 0.0002]), N: 20, jauge: { y: hauteur(P, cap * 1e-6), ml: cap }, menisque: type === 'fiole' ? { r: P[P.length - 1][1] - 0.0002, seuil: cap * 0.88 } : false, optique: (c, o) => { o[0] = 7; o[1] = 2.4; o[2] = 0.8; } }); rec.g.add(rec.cuve);
   }
   function niveau(ml) {
     if (!rec.type) return; const P = rec.P; const h = Math.min(P[P.length - 1][0] - 0.002, hauteur(P, ml * 1e-6));
-    rec.liq.geometry.dispose(); rec.liq.geometry = lathe(P, -0.0002, h, true);
-    let r = P[0][1]; for (let i = 1; i < P.length; i++) if (P[i][0] >= h) { const [y0, r0] = P[i - 1], [y1, r1] = P[i]; r = r0 + (r1 - r0) * ((h - y0) / (y1 - y0 || 1)); break; }
-    rec.dessus.scale.set(r - 0.0002, r - 0.0002, 1); rec.dessus.position.y = h; rec.h = h;
+    const dv = ml - rec.cuve.f.ml; if (dv > 0 && rec.cuve.f.ml > 0.5 && dv < 60) rec.cuve.f.ajouter(dv, [0, 0, 0, 0], { vy: 0.2, x: rec.cuve.f.rayon(h) * 0.3 }); else rec.cuve.f.fixer(ml); rec.cuve.maj(true); rec.cuve.reveiller(); rec.h = h;
   }
   // pissette : bout de l'embout repéré dans le maillage (point le plus éloigné de l'axe du flacon)
   pissette.updateMatrixWorld(true);
@@ -273,7 +274,7 @@ export async function creerPaillasse(R) {
     const cb = new THREE.Box3().setFromObject(bk || agit).getCenter(V3(0, 0, 0)), c = new THREE.Box3().setFromObject(b).getCenter(V3(0, 0, 0));
     const pivot = new THREE.Group(); pivot.position.set(cb.x, c.y, cb.z); scene.add(pivot); pivot.updateMatrixWorld(true); pivot.attach(b); b.position.sub(V3(c.x - cb.x, 0, c.z - cb.z)); return pivot; })();
   // vitesse affichée ralentie (0,3 à 1,5 tour/s) : à la vraie vitesse, un barreau symétrique paraît immobile à l'écran (effet stroboscopique)
-  { const t0 = v.tick; v.tick = (dt, t) => { t0 && t0(dt, t); if (barreau && vitesseAg) barreau.rotation.y += dt * (2 + 7.5 * Math.min(1, vitesseAg / 1200)); }; }
+  { const t0 = v.tick; v.tick = (dt, t) => { t0 && t0(dt, t); if (rec.type && rec.cuve) rec.cuve.tick(dt); if (barreau && vitesseAg) barreau.rotation.y += dt * (2 + 7.5 * Math.min(1, vitesseAg / 1200)); }; }
   const VUES = {
     agitateur: [V3(0.3, H + 0.45, 0.5), V3(0.25, H + 0.1, -0.12)],
     ensemble: [V3(0.05, H + 0.75, 1.35), V3(0.05, H + 0.08, -0.12)],

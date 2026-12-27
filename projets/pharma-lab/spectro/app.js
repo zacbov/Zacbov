@@ -4,6 +4,7 @@
    méthanol à 50 %, 2 à 24 µg/mL). */
 import { creerRendu, charger } from '../chimio/scene3d.js';
 import { atelier, THREE, V3, M, mesh, boite, fioleJaugee, flaconReactif, pissette, portoir, canevas, Verre } from '../commun/outils3d.js';
+import { liquefier } from '../commun/liquide.js';
 import { page, creerTP, $, fr } from '../commun/tp.js';
 
 const VUES = { ensemble: ['Paillasse', 'spectrophotomètre UV-visible'], appareil: ['Spectrophotomètre', 'porte-cuve, faisceau'], ecran: ['Écran', 'logiciel de mesure'], fioles: ['Fioles', 'gamme et échantillon'], cuves: ['Cuves', 'quartz, verre, plastique'] };
@@ -14,6 +15,8 @@ const SOURCES = ["Ph. Eur. 2.2.25, Spectrophotométrie d'absorption dans l'ultra
 const MISSIONS = [
   { id: 'dosage', icone: '◐', titre: 'Doser les gélules de spironolactone', court: 'gamme de 4 à 20 µg/mL, échantillon, teneur par gélule', resume: "Gélules de spironolactone à 5 mg préparées au TP 4. Vérifiez leur teneur par spectrophotométrie UV à 238 nm, par étalonnage externe.",
     rappel: '<p>Beer-Lambert : A = ε·l·C, linéaire aux faibles concentrations (ici jusqu\'à ≈ 24 µg/mL). Cuves en <b>quartz</b> sous 300 nm (le verre et le plastique absorbent l\'UV). Blanc avec le <b>même solvant</b> que les solutions. L\'échantillon doit tomber <b>dans la gamme</b> : sinon on dilue, on n\'extrapole pas.</p>' },
+  { id: 'dosage_sf', icone: '◑', titre: 'Doser les gélules — sans filet', court: 'personne ne vous arrête : vos erreurs faussent le résultat', consequences: true, resume: "Le même dosage, comme au laboratoire de contrôle : aucune alerte pendant la manipulation. Chaque erreur change vraiment les absorbances, et la teneur que vous trouvez décide du sort du lot. Le bilan remonte du résultat à ses causes.",
+    rappel: '<p>Une erreur de manipulation ne se voit souvent qu\'au résultat : un étalon mal préparé biaise toute la droite, une solution trouble surestime l\'échantillon. D\'autres erreurs se compensent (blanc sur l\'air, longueur d\'onde décalée : les étalons et l\'échantillon sont touchés de la même façon). C\'est l\'enquête sur un résultat hors spécification (OOS) : on remonte du chiffre au geste.</p>' },
   { id: 'controle', icone: '⌁', titre: "Contrôler le spectrophotomètre", court: 'filtre d\'oxyde d\'holmium, dichromate de potassium', resume: "Avant une série de dosages : vérifier l'exactitude des longueurs d'onde et de l'absorbance (Ph. Eur. 2.2.25).",
     rappel: "<p>Longueurs d'onde : pics de l'oxyde d'holmium (241,15 ; 287,15 ; 361,5 ; 536,3 nm), tolérance ± 1 nm dans l'UV et ± 3 nm dans le visible. Absorbance : dichromate de potassium en milieu perchlorique, absorbance spécifique attendue à 257 nm : 144,5 (142,8 à 146,2).</p>" },
 ];
@@ -58,7 +61,7 @@ async function scene() {
   /* cuves : quartz (deux faces dépolies, repère Q), verre optique, plastique (PS) */
   const cuve = (mat, rep) => { const g = new THREE.Group(); g.add(mesh(new THREE.BoxGeometry(0.0125, 0.045, 0.0125), mat, [0, 0.0225, 0]));
     const dep = M(0xf4f4f2, { roughness: 0.95, transparent: true, opacity: 0.85 }); for (const x of [-0.0064, 0.0064]) g.add(mesh(new THREE.PlaneGeometry(0.0125, 0.045), dep, [x, 0.0225, 0], [0, Math.PI / 2, 0]));
-    const liq = mesh(new THREE.BoxGeometry(0.0105, 1, 0.0105), new THREE.MeshStandardMaterial({ color: 0xeaf4fa, transparent: true, opacity: 0.6, depthWrite: false })); liq.scale.y = 0.0001; liq.position.y = 0.002; g.add(liq);
+    const liq = mesh(new THREE.BoxGeometry(0.0105, 1, 0.0105), new THREE.MeshStandardMaterial({ color: 0xeaf4fa, transparent: true, opacity: 0.6, depthWrite: false })); liq.scale.y = 0.0001; liq.position.y = 0.002; liquefier(liq); g.add(liq);
     const t = canevas(0.01, 0.008, 64, (x, w, h) => { x.fillStyle = '#1d1b18'; x.font = `bold ${h * 0.8}px sans-serif`; x.textAlign = 'center'; x.fillText(rep, w / 2, h * 0.85); }); const l = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.008), new THREE.MeshBasicMaterial({ map: t.t, transparent: true })); l.position.set(0, 0.04, 0.00632); g.add(l);
     g.userData.liq = liq; g.userData.remplir = (n) => { liq.scale.y = Math.max(0.0001, n * 0.04); liq.position.y = 0.002 + liq.scale.y / 2; }; return g; };
   const pc = portoir(3, { pas: 0.035 }); pc.position.set(0.04, H, 0.08); sc.add(pc);
@@ -101,14 +104,14 @@ const regression = (pts) => { const n = pts.length, sx = pts.reduce((s, p) => s 
   const a = (n * sxy - sx * sy) / (n * sxx - sx * sx), b = (sy - a * sx) / n, my = sy / n, ssr = pts.reduce((s, p) => s + (p[1] - (a * p[0] + b)) ** 2, 0), sst = pts.reduce((s, p) => s + (p[1] - my) ** 2, 0); return { a, b, r2: 1 - ssr / sst }; };
 
 /* cuve dans le porte-cuve (animation) puis lecture */
-async function mesurer(cle, C, titre, { bruit = 0.005, l = LMAX, retour = null } = {}) {
+async function mesurer(cle, C, titre, { bruit = 0.005, l = LMAX, retour = null, biais = null } = {}) {
   const f = S.fioles[cle], cu = S.cuves.quartz, p0 = cu.position.clone(), haut = V3(0, 0.09, 0);
   if (f) { const fp = f.position.y; await R.tween(0.35, (e) => { f.position.y = fp + 0.03 * Math.sin(e * Math.PI); }); }
   await Promise.all([A.regarder('appareil'), S.ouvrir(true)]);
   cu.userData.remplir(0.75); const dest = S.porte.clone().add(V3(0, -0.02, 0));
   await R.tween(0.8, (e) => { const k = Math.min(1, e * 1.4); cu.position.lerpVectors(p0, dest, e).add(haut.clone().multiplyScalar(Math.sin(e * Math.PI))); });
   await S.ouvrir(false); S.faisceau.visible = true;
-  const a = Math.max(0, spectre(C, l) + (Math.random() - 0.5) * 2 * bruit); ecran({ mode: 'lecture', A: a, titre, texte: a > 1.5 ? 'Absorbance hors du domaine linéaire' : '' }); await R.attendre(0.7);
+  let a = Math.max(0, spectre(C, l) + (Math.random() - 0.5) * 2 * bruit); if (biais) a = Math.max(0, biais(a, C)); ecran({ mode: 'lecture', A: a, titre, texte: a > 1.5 ? 'Absorbance hors du domaine linéaire' : '' }); await R.attendre(0.7);
   S.faisceau.visible = false; await S.ouvrir(true);
   await R.tween(0.6, (e) => { cu.position.lerpVectors(dest, p0, e).add(haut.clone().multiplyScalar(Math.sin(e * Math.PI))); }); cu.userData.remplir(0); await S.ouvrir(false);
   if (retour) await A.regarder(retour); return a;
@@ -118,62 +121,99 @@ async function mesurer(cle, C, titre, { bruit = 0.005, l = LMAX, retour = null }
 async function dosage(m, T) {
   const r = T.E.r, tene = 0.93 + r() * 0.12, masse = 9.8 + r() * 0.6, C0 = masse * 1000 / 100;   // µg/mL de la solution mère
   const CIBLES = [4, 8, 12, 16, 20], pts = []; let blanc = false, gestes = false, cuveOk = false;
+  /* sans filet : ce qui a vraiment été fait, et son effet physique sur chaque absorbance lue */
+  const SF = !!m.consequences, F = { pre: true, cuve: 'quartz', bal: false, eprM: false, eprG: false, v3: null, filtre: true, blanc: 'm', lam: LMAX, rince: true, eau: false, faces: true, n: 0, prec: 0 };
+  const vM = SF ? 100 * (1 + (r() < 0.5 ? -1 : 1) * (0.02 + r() * 0.02)) : 100, eG = [0, 0, 0, 0, 0].map(() => (r() - 0.5) * 0.16);
+  const biais = (a, C, k) => { if (!SF) return a; F.n++;
+    if (!F.pre) a += 0.004 * F.n;                                          // lampe qui dérive : la ligne de base monte au fil des lectures
+    if (F.cuve !== 'quartz') a += (r() - 0.5) * 0.06;                     // cuve qui absorbe : signal noyé, lecture instable (le blanc la retranche en moyenne)
+    if (F.blanc === 'a') a += 0.045; else if (F.blanc === 'e') a += 0.012; // solvant non retranché : décalage constant (se compense par l'ordonnée à l'origine)
+    if (!F.rince) a += 0.08 * (F.prec - a);                              // cuve non rincée : un peu de la solution d'avant
+    if (F.eau) a *= 0.97;                                                  // eau restée dans la cuve : solution diluée
+    if (!F.faces) a += 0.008 + r() * 0.012;                                // traces de doigts
+    if (k === 'ech' && !F.filtre) a *= 1.07;                               // particules : diffusion de la lumière
+    F.prec = a; return a; };
+  const Cvrai = (c, i) => { if (!SF) return c; let x = c * (F.eprM ? 100 / vM : 1); if (F.bal) x *= masse / F.balAff; if (F.eprG) x *= 1 + eG[i]; if (i === 2 && F.v3) x *= F.v3 / (12 * 10 / (F.bal ? F.balAff * 10 : C0)); return x; };
   for (const f of Object.values(S.fioles)) f.visible = false; ecran({ mode: 'accueil', texte: 'Appareil hors tension', lambda: null });
+  /* bilan « sans filet » : du résultat au geste. Liste les gestes qui ont réellement pesé sur les lectures. */
+  const remonter = (pct, ditConforme) => {
+    const vrai = tene * 100, vraiConf = vrai >= 90 && vrai <= 110, ecart = Math.abs(pct - vrai) < 0.05 ? 0 : pct - vrai, L = [];
+    const de = { pre: ['Lampe non préchauffée', "la ligne de base a monté au fil des lectures : la pente de la droite est faussée, et l'échantillon, lu en dernier, porte la plus forte dérive : sa teneur est surestimée"],
+      cuve: [`Cuve en ${F.cuve === 'ps' ? 'polystyrène' : 'verre'} à 238 nm`, "la cuve absorbe presque toute la lumière : les lectures deviennent instables et la droite perd sa précision"],
+      bal: ['Balance au centième de gramme', `la pesée affichait ${F.balAff} mg pour ${fr(masse, 2)} mg réellement pesés : toutes les concentrations des étalons sont fausses de ${fr((masse / F.balAff - 1) * 100, 1)} %, et la teneur de l'échantillon d'autant en sens inverse${Math.abs(masse / F.balAff - 1) < 0.01 ? ' (ici, par chance, la pesée tombait presque sur 10 mg : une autre fois, l\'écart peut atteindre 50 %)' : ''}`],
+      eprM: ['Éprouvette pour la solution mère', `volume réel ${fr(vM, 1)} mL au lieu de 100,0 : étalons ${vM < 100 ? 'plus' : 'moins'} concentrés qu'annoncé, teneur ${vM < 100 ? 'sous' : 'sur'}-estimée`],
+      eprG: ['Éprouvette pour la gamme', "chaque étalon est faux de quelques pour cent, au hasard : la droite est moins bonne (R² plus faible) et la teneur incertaine"],
+      v3: ['Volume de solution mère pour E3', "l'étalon du milieu n'a pas la concentration de son étiquette : il tire la droite"],
+      filtre: ['Échantillon non filtré', "les particules diffusent la lumière : l'absorbance de l'échantillon, et donc sa teneur, sont surestimées d'environ 7 %"],
+      blanc: [F.blanc === 'a' ? 'Zéro sur l\'air' : 'Zéro sur l\'eau', "l'absorbance du solvant s'ajoute à toutes les lectures, étalons compris : l'ordonnée à l'origine l'absorbe, l'effet sur la teneur est faible (erreur qui se compense)"],
+      lam: [`Mesure à ${fr(F.lam, 0)} nm`, "étalons et échantillon sont lus à la même longueur d'onde : le résultat reste juste, mais la sensibilité baisse et l'effet d'un petit décalage de l'appareil augmente"],
+      rince: ['Cuve non rincée avec la solution', "chaque lecture garde un peu de la solution d'avant ; l'échantillon, lu après l'étalon le plus concentré, est surestimé"],
+      eau: ["Rinçage à l'eau entre deux étalons", "l'eau restée dilue chaque solution de quelques pour cent"],
+      faces: ['Faces optiques touchées', "traces de doigts : quelques millièmes d'absorbance en plus, au hasard"] };
+    const fautes = { pre: !F.pre, cuve: F.cuve !== 'quartz', bal: F.bal, eprM: F.eprM, eprG: F.eprG, v3: F.v3 != null && Math.abs(F.v3 - 12 * 10 / (F.bal ? F.balAff * 10 : C0)) / (12 * 10 / C0) > 0.03, filtre: !F.filtre, blanc: F.blanc !== 'm', lam: Math.abs(F.lam - LMAX) > 2, rince: !F.rince, eau: F.eau, faces: !F.faces };
+    for (const [k, v] of Object.entries(fautes)) if (v) L.push(`<li><b>${de[k][0]}</b> — ${de[k][1]}.</li>`);
+    const sort = ditConforme === vraiConf ? (vraiConf ? 'Le lot est libéré : c\'était la bonne décision.' : 'Le lot est bloqué : c\'était la bonne décision.')
+      : ditConforme ? `<b>Vous avez libéré un lot non conforme.</b> Des gélules hors spécification partent chez les patients.` : `<b>Vous avez rejeté un lot conforme.</b> Le lot est détruit ou part en investigation (OOS) pour rien : coût, retard, rupture possible.`;
+    const lu = pct >= 90 && pct <= 110, lecture = ditConforme !== lu ? `<p>Attention : votre propre résultat (${fr(pct, 1)} %) était ${lu ? 'dans' : 'hors de'} l'intervalle 90–110 %, et vous avez conclu « ${ditConforme ? 'conforme' : 'non conforme'} ». ${ditConforme === vraiConf ? 'Cette erreur de lecture compense ici, par hasard, l\'erreur de mesure : on ne peut pas compter dessus.' : ''}</p>` : '';
+    return `<div class="bloc"><h3>Du résultat à la cause</h3><p>Teneur réelle du lot (connue du formateur) : <b>${fr(vrai, 1)} %</b>. Vous avez trouvé <b>${fr(pct, 1)} %</b>, soit un écart de ${ecart > 0 ? '+' : ''}${fr(ecart, 1)} point${Math.abs(ecart) >= 2 ? 's' : ''}.</p><p>${sort}</p>${lecture}
+      ${L.length ? `<p>Ce qui a pesé sur vos lectures :</p><ul>${L.join('')}</ul>` : '<p>Aucun geste n\'a faussé vos lectures : l\'écart restant vient du bruit de l\'appareil et des arrondis.</p>'}
+      <p class="petit">Au laboratoire, un résultat hors spécification ouvre une enquête (OOS) : on vérifie d'abord les calculs, puis les solutions, puis l'appareil, avant de mettre en cause le lot.</p></div>`;
+  };
   await T.etapes([
     { titre: 'Mettre en route', sous: 'lampe deutérium', vue: 'appareil', aide: "Allumez l'appareil (cliquez le voyant, ou le bouton). La lampe UV (deutérium) doit chauffer avant de mesurer.", faire: async (z, fin) => {
       const bs = T.boutons(z, [{ t: 'Allumer', f: () => go() }]); const go = async () => { bs.forEach((b) => (b.disabled = true)); S.voyant.material.emissive.setHex(0x22c55e); S.on = true; S.lcd.set(); ecran({ mode: 'accueil', texte: 'Autotest… lampe deutérium allumée' });
-        T.boutons(z, [{ t: 'Mesurer tout de suite', cls: 'moins', f: () => { T.erreur('Mesure sans préchauffage', "La lampe deutérium dérive pendant les 20 à 30 premières minutes : la ligne de base et les absorbances bougent. On attend la stabilisation (ou on suit le temps indiqué par le fabricant).", 2); fin('Mesures lancées sans attendre.'); } },
+        T.boutons(z, [{ t: 'Mesurer tout de suite', cls: 'moins', f: () => { F.pre = false; T.erreur('Mesure sans préchauffage', "La lampe deutérium dérive pendant les 20 à 30 premières minutes : la ligne de base et les absorbances bougent. On attend la stabilisation (ou on suit le temps indiqué par le fabricant).", 2); fin('Mesures lancées sans attendre.'); } },
           { t: 'Attendre 20 à 30 min (stabilisation)', cls: 'principal', f: async () => { ecran({ mode: 'accueil', texte: 'Préchauffage… (accéléré)' }); await R.attendre(1.2); ecran({ mode: 'accueil', texte: 'Prêt — lampe stable' }); fin('Lampe stabilisée.'); } }]); };
       A.clic({ v: S.voyant, i: S.inter }).then(() => { if (!bs[0].disabled) go(); }); } },
     { titre: 'Choisir les cuves', sous: 'trajet optique 1 cm', vue: 'cuves', aide: 'Mesure à 238 nm. Cliquez la cuve à utiliser (lettre gravée : Q, G, PS).', faire: async (z, fin) => {
       T.boutons(z, [{ t: 'Quartz (Q)', f: () => choix('quartz') }, { t: 'Verre optique (G)', f: () => choix('verre') }, { t: 'Plastique PS', f: () => choix('ps') }]);
-      const choix = (k) => { if (cuveOk) return; cuveOk = true; if (k !== 'quartz') T.erreur(`Cuve en ${k === 'ps' ? 'polystyrène' : 'verre'} à 238 nm`, "Le verre et le polystyrène absorbent sous 300 à 340 nm : à 238 nm, on mesure la cuve, pas la solution. Cuves en quartz (silice) pour l'UV.", 4);
+      const choix = (k) => { if (cuveOk) return; cuveOk = true; F.cuve = k; if (k !== 'quartz') T.erreur(`Cuve en ${k === 'ps' ? 'polystyrène' : 'verre'} à 238 nm`, "Le verre et le polystyrène absorbent sous 300 à 340 nm : à 238 nm, on mesure la cuve, pas la solution. Cuves en quartz (silice) pour l'UV.", 4);
         T.journal('Cuves en quartz, trajet optique 1 cm'); fin('Quartz : transparent dès 190 nm.'); };
       A.clic(S.cuves).then((h) => choix(h.cle)); } },
     { titre: 'Solution mère étalon', sous: '≈ 100 µg/mL', vue: 'fioles', aide: "Spironolactone de référence (SCR). Pesez environ 10 mg et dissolvez dans le méthanol à 50 %, volume final 100 mL.", faire: async (z, fin) => {
-      T.boutons(z, [{ t: 'Balance analytique (0,01 mg) + fiole jaugée 100 mL', cls: 'principal', f: () => ok() }, { t: 'Balance de précision (0,01 g) + fiole jaugée 100 mL', f: () => { T.erreur('Balance à 0,01 g pour 10 mg', "À 0,01 g près, 10 mg = 0,01 g : 100 % d'incertitude. Pour quelques milligrammes, balance analytique (0,01 mg, ou 0,1 mg au minimum).", 3); ok(); } },
-        { t: 'Balance analytique + éprouvette 100 mL', f: () => { T.erreur('Éprouvette pour la solution étalon', "Une solution étalon se prépare en fiole jaugée (classe A) : l'éprouvette est trop imprécise pour un dosage.", 3); ok(); } }]);
-      const ok = async () => { z.innerHTML = `<p class="mono">Pesée : ${fr(masse, 2)} mg dans une fiole de 100,0 mL</p>`; S.fioles.mere.visible = true; await A.regarder('fioles');
-        const c = await T.saisie(z, 'Concentration de la solution mère :', 'µg/mL'); if (Math.abs(c - C0) / C0 > 0.01) T.erreur(`Concentration mère ${fr(c, 1)} µg/mL`, `${fr(masse, 2)} mg dans 100 mL = ${fr(masse, 2)} × 1000 / 100 = ${fr(C0, 1)} µg/mL.`, 2);
-        T.journal(`Solution mère : ${fr(C0, 1)} µg/mL`); fin(`C₀ = ${fr(C0, 1)} µg/mL.`); }; } },
+      T.boutons(z, [{ t: 'Balance analytique (0,01 mg) + fiole jaugée 100 mL', cls: 'principal', f: () => ok() }, { t: 'Balance de précision (0,01 g) + fiole jaugée 100 mL', f: () => { F.bal = true; F.balAff = Math.round(masse / 10) * 10; T.erreur('Balance à 0,01 g pour 10 mg', "À 0,01 g près, 10 mg = 0,01 g : 100 % d'incertitude. Pour quelques milligrammes, balance analytique (0,01 mg, ou 0,1 mg au minimum).", 3); ok(); } },
+        { t: 'Balance analytique + éprouvette 100 mL', f: () => { F.eprM = true; T.erreur('Éprouvette pour la solution étalon', "Une solution étalon se prépare en fiole jaugée (classe A) : l'éprouvette est trop imprécise pour un dosage.", 3); ok(); } }]);
+      const ok = async () => { z.innerHTML = SF && F.bal ? `<p class="mono">Pesée : ${fr(F.balAff / 1000, 2)} g (balance au centième de gramme) dans une fiole de 100,0 mL</p>` : `<p class="mono">Pesée : ${fr(masse, 2)} mg dans une fiole de 100,0 mL</p>`; S.fioles.mere.visible = true; await A.regarder('fioles');
+        const c = await T.saisie(z, 'Concentration de la solution mère :', 'µg/mL'); const C0a = SF && F.bal ? F.balAff * 10 : C0; if (Math.abs(c - C0a) / C0a > 0.01) T.erreur(`Concentration mère ${fr(c, 1)} µg/mL`, `${fr(masse, 2)} mg dans 100 mL = ${fr(masse, 2)} × 1000 / 100 = ${fr(C0, 1)} µg/mL.`, 2);
+        const Cj = SF ? c : C0; T.journal(`Solution mère : ${fr(Cj, 1)} µg/mL`); fin(`C₀ = ${fr(Cj, 1)} µg/mL.`); }; } },
     { titre: "Gamme d'étalonnage", sous: '5 fioles de 10 mL', vue: 'fioles', aide: "Gamme à 4, 8, 12, 16 et 20 µg/mL dans des fioles jaugées de 10 mL, complétées au méthanol à 50 %. Quel volume de solution mère pour l'étalon E3 (12 µg/mL) ?", faire: async (z, fin) => {
-      const v3 = 12 * 10 / C0; const v = await T.saisie(z, 'Volume de solution mère pour E3 :', 'mL'); if (Math.abs(v - v3) / v3 > 0.03) T.erreur(`Volume pour E3 : ${fr(v, 2)} mL`, `C₁V₁ = C₂V₂ : V = 12 × 10 / ${fr(C0, 1)} = ${fr(v3, 2)} mL.`, 2);
+      const v3 = 12 * 10 / C0; const v = await T.saisie(z, 'Volume de solution mère pour E3 :', 'mL'); if (SF) F.v3 = v; if (Math.abs(v - v3) / v3 > 0.03) T.erreur(`Volume pour E3 : ${fr(v, 2)} mL`, `C₁V₁ = C₂V₂ : V = 12 × 10 / ${fr(C0, 1)} = ${fr(v3, 2)} mL.`, 2);
       z.insertAdjacentHTML('beforeend', `<table class="tableau"><tr><th>Étalon</th><th>C (µg/mL)</th><th>V mère (mL)</th></tr>${CIBLES.map((c, i) => `<tr><td>E${i + 1}</td><td class="num">${c}</td><td class="num">${fr(c * 10 / C0, 3)}</td></tr>`).join('')}</table><p>Avec quoi prélevez-vous ces volumes ?</p>`);
       const d = document.createElement('div'); z.appendChild(d);
-      T.boutons(d, [{ t: 'Pipette graduée de 2 mL (ou micropipette 1000 µL)', cls: 'principal', f: () => go() }, { t: 'Éprouvette graduée de 10 mL', f: () => { T.erreur('Éprouvette pour 0,4 à 2 mL', "Une éprouvette de 10 mL ne mesure pas 0,4 mL de façon juste : pipette graduée ou micropipette réglée et vérifiée.", 3); go(); } }]);
+      T.boutons(d, [{ t: 'Pipette graduée de 2 mL (ou micropipette 1000 µL)', cls: 'principal', f: () => go() }, { t: 'Éprouvette graduée de 10 mL', f: () => { F.eprG = true; T.erreur('Éprouvette pour 0,4 à 2 mL', "Une éprouvette de 10 mL ne mesure pas 0,4 mL de façon juste : pipette graduée ou micropipette réglée et vérifiée.", 3); go(); } }]);
       const go = async () => { d.innerHTML = ''; for (const k of ['E1', 'E2', 'E3', 'E4', 'E5']) { S.fioles[k].visible = true; await R.attendre(0.12); } T.journal('Gamme : 4, 8, 12, 16, 20 µg/mL'); fin('Gamme prête.'); }; } },
     { titre: "Solution de l'échantillon", sous: '1 gélule → 50 mL → 1/10', vue: 'fioles', aide: "Le contenu de 20 gélules est pesé et mélangé ; une prise égale à la masse moyenne d'une gélule (5 mg de spironolactone attendus) est dissoute dans le méthanol à 50 % en fiole de 50 mL. La solution est trouble (excipients).", faire: async (z, fin) => {
       T.boutons(z, [{ t: 'Filtrer (filtre seringue 0,45 µm), éliminer les premiers millilitres', cls: 'principal', f: () => go(true) }, { t: 'Mesurer directement la solution trouble', f: () => go(false) }]);
-      const go = async (filtre) => { if (!filtre) T.erreur('Solution trouble non filtrée', "Les particules diffusent la lumière : l'absorbance mesurée est surestimée. On filtre et on jette les premiers millilitres du filtrat (adsorption sur le filtre).", 3);
+      const go = async (filtre) => { F.filtre = filtre; if (!filtre) T.erreur('Solution trouble non filtrée', "Les particules diffusent la lumière : l'absorbance mesurée est surestimée. On filtre et on jette les premiers millilitres du filtrat (adsorption sur le filtre).", 3);
         S.fioles.ech50.visible = true; z.innerHTML = '<p>Puis 1,00 mL de cette solution est dilué en fiole de 10 mL.</p>'; const fd = await T.saisie(z, "Facteur de dilution total depuis la prise d'essai (volume en mL par gélule) :", 'mL');
         if (Math.abs(fd - 500) > 1) T.erreur(`Facteur de dilution : ${fr(fd, 0)}`, '50 mL puis 1/10 : la gélule est « diluée » dans 50 × 10 = 500 mL équivalents. Attendu : 5 mg / 500 mL = 10 µg/mL.', 2);
         S.fioles.ech10.visible = true; T.journal('Échantillon : 1 gélule → 50 mL → 1/10'); fin('Concentration attendue : 10 µg/mL (milieu de gamme).'); }; } },
     { titre: 'Blanc (zéro)', sous: 'même solvant', vue: 'appareil', aide: 'Remplissez la cuve de quartz pour faire le zéro à 238 nm.', faire: async (z, fin) => {
       T.boutons(z, [{ t: 'Méthanol à 50 % (le solvant des solutions)', cls: 'principal', f: () => go('m') }, { t: 'Eau purifiée', f: () => go('e') }, { t: 'Cuve vide (air)', f: () => go('a') }]);
-      const go = async (k) => { if (k !== 'm') T.erreur(k === 'e' ? 'Zéro sur l\'eau' : 'Zéro sur l\'air', "Le blanc contient tout sauf la substance dosée : même solvant (méthanol à 50 %), même type de cuve. Sinon l'absorbance du solvant est comptée avec celle de la spironolactone.", 3);
+      let parti = false; const go = async (k) => { if (parti) return; parti = true; z.querySelectorAll('button').forEach((b) => (b.disabled = true)); F.blanc = k; if (k !== 'm') T.erreur(k === 'e' ? 'Zéro sur l\'eau' : 'Zéro sur l\'air', "Le blanc contient tout sauf la substance dosée : même solvant (méthanol à 50 %), même type de cuve. Sinon l'absorbance du solvant est comptée avec celle de la spironolactone.", 3);
         blanc = true; ecran({ lambda: LMAX }); await mesurer(null, 0, 'Blanc : méthanol à 50 %', { bruit: 0 }); ecran({ mode: 'lecture', A: 0, titre: 'Zéro fait (blanc)' }); fin('Zéro fait.'); }; } },
     { titre: 'Spectre et longueur d\'onde', sous: '200 à 400 nm', vue: 'ecran', aide: "Enregistrez le spectre de l'étalon E3 (12 µg/mL), puis choisissez la longueur d'onde de mesure.", faire: async (z, fin) => {
       const pt = []; for (let l = 200; l <= 400; l += 2) pt.push([l, spectre(12, l)]); ecran({ mode: 'spectre', points: pt, l0: 200, l1: 400, amax: 0.8 });
-      const l = await T.saisie(z, 'Longueur d\'onde de mesure :', 'nm'); ecran({ mode: 'spectre', curseur: l });
+      const l = await T.saisie(z, 'Longueur d\'onde de mesure :', 'nm'); if (SF && l >= 200 && l <= 400) F.lam = l; ecran({ mode: 'spectre', curseur: l });
       if (Math.abs(l - LMAX) > 2) T.erreur(`Mesure à ${fr(l, 0)} nm`, `On mesure au maximum d'absorption (${LMAX} nm) : sensibilité maximale et faible effet d'une petite erreur de longueur d'onde. À ${fr(l, 0)} nm, on est sur un flanc du pic${l < 215 ? ' (et près de la coupure du solvant)' : ''}.`, 2);
-      ecran({ lambda: LMAX }); T.journal(`Mesure à ${LMAX} nm`); fin(`λ = ${LMAX} nm (maximum).`); } },
+      const lm = SF ? F.lam : LMAX; ecran({ lambda: lm }); T.journal(`Mesure à ${fr(lm, 0)} nm`); fin(SF ? `λ = ${fr(lm, 0)} nm.` : `λ = ${LMAX} nm (maximum).`); } },
     { titre: 'Mesurer la gamme', sous: '5 étalons', vue: 'fioles', aide: 'Comment manipulez-vous la cuve entre deux solutions ? Cochez ce que vous faites, puis cliquez chaque fiole de la gamme (de E1 à E5).', faire: async (z, fin) => {
       const G = [['rince', 'Rincer la cuve 2 fois avec la solution suivante', true], ['3q', 'Remplir aux trois quarts', true], ['essuie', 'Essuyer les faces avec du papier optique', true], ['doigts', 'Tenir la cuve par les faces dépolies', true], ['eau', 'Rincer la cuve à l\'eau entre deux étalons, sans la sécher', false], ['plein', 'Remplir à ras bord', false]];
       z.innerHTML = G.map(([k, t]) => `<label style="display:block;font-size:.84rem"><input type="checkbox" data-k="${k}"> ${t}</label>`).join('');
       const d = document.createElement('div'); z.appendChild(d); T.boutons(d, [{ t: 'Commencer les mesures', cls: 'principal', f: async () => {
-        const c = {}; z.querySelectorAll('input').forEach((i) => { c[i.dataset.k] = i.checked; i.disabled = true; }); d.innerHTML = '';
+        const c = {}; z.querySelectorAll('input').forEach((i) => { c[i.dataset.k] = i.checked; i.disabled = true; }); d.innerHTML = ''; F.rince = !!c.rince; F.eau = !!c.eau; F.faces = !!(c.essuie && c.doigts);
         if (!c.rince) T.erreur('Cuve non rincée avec la solution', "Il reste la solution précédente dans la cuve : on la rince avec un peu de la solution à mesurer (deux fois), puis on la remplit.", 2);
         if (c.eau) T.erreur("Rinçage à l'eau entre deux étalons", "L'eau restée dans la cuve dilue l'étalon suivant ; on rince avec la solution elle-même.", 1);
         if (!c['3q'] || c.plein) T.erreur('Niveau de remplissage', "Aux trois quarts : le faisceau traverse la solution, sans débordement sur les faces optiques.", 1);
         if (!c.essuie || !c.doigts) T.erreur('Faces optiques', "Traces de doigts ou gouttes sur les faces transparentes : elles absorbent et diffusent la lumière. On tient la cuve par les faces dépolies et on essuie au papier optique.", 2);
         gestes = true;
-        for (const [i, k] of ['E1', 'E2', 'E3', 'E4', 'E5'].entries()) { T.annonce(`Cliquez la fiole ${k}`); await A.clic({ [k]: S.fioles[k] }); const a = await mesurer(k, CIBLES[i] * (1 + (Math.random() - 0.5) * 0.006), `Étalon ${k} — ${CIBLES[i]} µg/mL`, { retour: i < 4 ? 'fioles' : null }); pts.push([CIBLES[i], a]); T.journal(`${k} : A = ${fr(a, 3)}`); }
+        for (const [i, k] of ['E1', 'E2', 'E3', 'E4', 'E5'].entries()) { T.annonce(`Cliquez la fiole ${k}`); await A.clic({ [k]: S.fioles[k] }); const a = await mesurer(k, Cvrai(CIBLES[i], i) * (1 + (Math.random() - 0.5) * 0.006), `Étalon ${k} — ${CIBLES[i]} µg/mL`, { retour: i < 4 ? 'fioles' : null, l: F.lam, biais: (x) => biais(x, CIBLES[i], k) }); pts.push([CIBLES[i], a]); T.journal(`${k} : A = ${fr(a, 3)}`); }
         const rg = regression(pts); ecran({ mode: 'droite', pts, reg: rg }); A.regarder('ecran');
         fin(`<table class="tableau"><tr><th>Étalon</th><th>C</th><th>A</th></tr>${pts.map((p, i) => `<tr><td>E${i + 1}</td><td class="num">${p[0]}</td><td class="num">${fr(p[1], 3)}</td></tr>`).join('')}</table><p class="mono">A = ${fr(rg.a, 4)}·C + ${fr(rg.b, 4)} ; R² = ${fr(rg.r2, 4)}</p>`); } }]); } },
     { titre: "Mesurer l'échantillon", sous: 'dans la gamme ?', vue: 'fioles', aide: "Cliquez la fiole « éch. 1/10 ».", faire: async (z, fin) => {
       if (!blanc) T.erreur('Pas de blanc', 'Le zéro est fait avant les mesures.', 2);
       T.annonce('Cliquez la fiole « éch. 1/10 »');
-      await A.clic({ e: S.fioles.ech10 }); const Ce = tene * 10, a = await mesurer('ech10', Ce, 'Échantillon (1/10)'); T.E.q.Ae = a; const rg = regression(pts); T.E.q.rg = rg; ecran({ mode: 'droite', pts, reg: rg, ech: a }); A.regarder('ecran');
+      await A.clic({ e: S.fioles.ech10 }); const Ce = tene * 10, a = await mesurer('ech10', Ce, 'Échantillon (1/10)', { l: F.lam, biais: (x) => biais(x, Ce, 'ech') }); T.E.q.Ae = a; const rg = regression(pts); T.E.q.rg = rg; ecran({ mode: 'droite', pts, reg: rg, ech: a }); A.regarder('ecran');
       T.journal(`Échantillon : A = ${fr(a, 3)}`); fin(`A échantillon = ${fr(a, 3)} (entre E${a < pts[2][1] ? '2' : '3'} et E${a < pts[2][1] ? '3' : '4'} : dans la gamme).`); } },
     { titre: 'Calculer la teneur', sous: 'mg par gélule', vue: 'ecran', aide: 'Avec la droite affichée, calculez la concentration de la solution mesurée, puis la masse de spironolactone par gélule.', faire: async (z, fin) => {
       const { a, b } = T.E.q.rg, Cm = (T.E.q.Ae - b) / a, mg = Cm * 500 / 1000;
@@ -183,7 +223,9 @@ async function dosage(m, T) {
       const conf = pct >= 90 && pct <= 110;
       T.boutons(dd, [{ t: 'Conforme (90 à 110 %)', f: () => concl(true) }, { t: 'Non conforme', f: () => concl(false) }]);
       const concl = (oui) => { dd.innerHTML = ''; if (oui !== conf) T.erreur('Conclusion', `Teneur ${fr(pct, 1)} % : ${conf ? 'dans' : 'hors de'} l'intervalle 90–110 % retenu pour ce lot.`, 2);
-        T.E.q.resultat = `Teneur moyenne : ${fr(mg, 2)} mg/gélule (${fr(pct, 1)} %) — ${conf ? 'conforme' : 'non conforme'}.`; fin(T.E.q.resultat); }; } },
+        T.E.q.resultat = `Teneur moyenne : ${fr(mg, 2)} mg/gélule (${fr(pct, 1)} %) — ${conf ? 'conforme' : 'non conforme'}.`;
+        if (SF) T.E.q.extra = remonter(pct, oui);
+        fin(T.E.q.resultat); }; } },
   ]);
 }
 
@@ -214,6 +256,6 @@ let T;
 (async () => {
   try { await scene(); } catch (e) { console.error(e); }
   $('#chargement').hidden = true;
-  T = creerTP({ missions: MISSIONS, sources: SOURCES, vues: VUES, regarder: (k) => A && A.regarder(k), demarrer: (m, t) => (m.id === 'dosage' ? dosage(m, t) : controle(m, t)) });
+  T = creerTP({ missions: MISSIONS, sources: SOURCES, vues: VUES, regarder: (k) => A && A.regarder(k), demarrer: (m, t) => (m.id.startsWith('dosage') ? dosage(m, t) : controle(m, t)) });
   T.vue('ensemble'); window.__spectro = { T, A, S, THREE, pret: true };
 })();

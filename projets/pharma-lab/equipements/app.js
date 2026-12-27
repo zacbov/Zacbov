@@ -40,7 +40,7 @@ function placerPins() {
 }
 function choisir(i) {
   choisi = i; const q = A.parties[i]; etat.pins.forEach((b, k) => b.classList.toggle('actif', k === i)); $$('#parties li').forEach((li, k) => li.classList.toggle('actif', k === i));
-  $('#fiche').innerHTML = `<h3><span class="num">${i + 1}</span>${q.nom}</h3><p>${q.role}</p>`;
+  $('#fiche').innerHTML = `<h3><span class="num">${i + 1}</span>${q.nom}</h3><p>${q.role}</p>`; if (!exo) onglet('parties');
   const w = monde(q.p); halo.position.copy(w); halo.userData.r = Math.max(0.006, A.dist * 0.035); halo.visible = true;
   const c = v.camera, dir = c.position.clone().sub(v.controls.target).normalize(); vers(w.clone().add(dir.multiplyScalar(A.dist * 0.55)), w, 0.8);
 }
@@ -48,10 +48,10 @@ function choisir(i) {
 /* ---------- chargement d'un appareil ---------- */
 async function ouvrir(id) {
   arreterExo(); anim++; remettreInd(); $('#legende').hidden = true; halo.visible = false; choisi = -1;
-  A = TOUS.find((x) => x.id === id) || APPAREILS[0]; $$('#liste button').forEach((b) => b.classList.toggle('actif', b.dataset.id === A.id));
+  A = TOUS.find((x) => x.id === id) || APPAREILS[0]; $$('#liste .puces button').forEach((b) => b.classList.toggle('actif', b.dataset.id === A.id)); menuCourant(); onglet('infos');
   $('#titre').textContent = A.nom + (A.modele ? ` — ${A.modele}` : ''); $('#resume').textContent = A.resume;
   $('#tp').textContent = A.scen ? (A.tp || "démonstration seulement : appareil d'industrie, rarement présent en salle de TP.") : A.tp;
-  const bi = $('#blocInd'); bi.hidden = !A.scen; if (A.scen) { const pc = PARCOURS[A.parcours]; $('#indParcours').textContent = pc.nom; $('#indParcours').style.background = pc.c; $('#indTexte').textContent = A.industrie; $('#indSource').textContent = SOURCE_IND; }
+  const bi = $('#blocInd'); bi.hidden = !A.scen; $('#indParcours').hidden = !A.scen; if (A.scen) { const pc = PARCOURS[A.parcours]; $('#indParcours').textContent = pc.nom.split(' (')[0]; $('#indParcours').style.background = pc.c; $('#indTexte').textContent = A.industrie; $('#indSource').textContent = A.fichier.startsWith('criblage/') ? 'Modèle 3D : OpenRSI, di-omics/autonomous-lab-instruments (licence MIT), converti pour le labo.' : SOURCE_IND; }
   $('#spectre').hidden = true;
   $('#parties').innerHTML = A.parties.map((q, i) => `<li data-i="${i}"><span class="num">${i + 1}</span>${q.nom}</li>`).join('');
   $$('#parties li').forEach((li) => li.onclick = () => choisir(+li.dataset.i));
@@ -246,7 +246,7 @@ const ACCESSOIRES = {
 /* animations : chaque étape met en évidence sa ligne */
 async function jouer() {
   if (!A || !G) return; const id = ++anim; const ok = () => id === anim; halo.visible = false; $('#pins').classList.add('cache');
-  const lis = $$('#etapesAnim li'); const etape = async (i, f) => { if (!ok()) throw 0; lis.forEach((l, k) => l.classList.toggle('courant', k === i)); $('#legende').hidden = false; $('#legende').textContent = `${i + 1}. ${A.etapes[i]}`; await f(); await R.attendre(0.5); };
+  const lis = $$('#etapesAnim li'); const etape = async (i, f) => { if (!ok()) throw 0; onglet('fonct'); lis.forEach((l, k) => l.classList.toggle('courant', k === i)); $('#legende').hidden = false; $('#legende').textContent = `${i + 1}. ${A.etapes[i]}`; await f(); await R.attendre(0.5); };
   $('#jouer').disabled = true;
   try { await vueGenerale();
     if (A.scen) { remettreInd(); for (let i = 0; i < A.scen.length; i++) await etape(i, async () => { for (const a of A.scen[i]) { if (!ok()) throw 0; await action(a, (t) => { $('#legende').textContent = `${i + 1}. ${A.etapes[i]} — ${t}`; }); } }); }
@@ -330,26 +330,34 @@ function spectre(e) {
 
 /* ---------- manipuler soi-même (exercices interactifs) ---------- */
 let exo = null;
-function arreterExo() { if (exo) { exo.stop(); exo = null; remettreInd(); $('#legende').hidden = true; } $('#pins').classList.remove('cache'); $('#jouer').disabled = false; }
+function arreterExo() { if (exo) { exo.stop(); exo = null; remettreInd(); $('#legende').hidden = true; } $('#pins').classList.remove('cache'); $('#jouer').disabled = false; $('#exercer').disabled = false; }
 function accueilExo() {
-  const b = $('#blocExo'); b.hidden = !EXERCICES[A.id]; if (b.hidden) return;
-  $('#exo').innerHTML = `<p class="petit">${EXERCICES_IND[A.id] || (A.id === 'pied' ? 'Allumez, faites le zéro, mesurez le comprimé vous-même : boutons cliquables, coulisseau à faire glisser.' : 'Réglez le volume, fixez le cône, aspirez et distribuez vous-même : bouton-poussoir à crans, immersion, éjection.')}</p><div class="boutons-app"><button id="exercer">✋ Manipuler</button></div>`;
-  $('#exercer').onclick = lancerExo;
+  const sans = !EXERCICES[A.id]; $('#ongletExo').hidden = sans; $('#exercer').hidden = sans; if (sans) { if ($('#blocExo').classList.contains('actif')) onglet('infos'); return; }
+  $('#exo').innerHTML = `<p class="petit">${EXERCICES_IND[A.id] || (A.id === 'pied' ? 'Allumez, faites le zéro, mesurez le comprimé vous-même : boutons cliquables, coulisseau à faire glisser.' : 'Réglez le volume, fixez le cône, aspirez et distribuez vous-même : bouton-poussoir à crans, immersion, éjection.')}</p><p class="petit">Cliquez « ✋ Manipuler soi-même » en bas du panneau pour commencer.</p>`;
 }
 function lancerExo() {
   if (!G) return;
-  arreterExo(); anim++; halo.visible = false; $('#legende').hidden = true; $('#pins').classList.add('cache'); $('#jouer').disabled = true;
+  arreterExo(); anim++; halo.visible = false; $('#legende').hidden = true; $('#pins').classList.add('cache'); $('#jouer').disabled = true; $('#exercer').disabled = true;
   exo = creerExercice(A.id, { THREE, G, v, R, hote: $('#exo'),
     cadrer: (c, d, o = [0.12, 0.55, 0.85]) => { const w = monde(c); return vers(w.clone().add(V3(d * o[0], d * o[1], d * o[2])), w, 0.9); },
     quitter: () => { arreterExo(); accueilExo(); vueGenerale(); }, relancer: () => { lancerExo(); },
     zone: (z) => (G.userData.zone ? G.userData.zone(z) : []), reset: remettreInd, action: (a) => action(a, (t) => { $('#legende').hidden = false; $('#legende').textContent = t; }) });
-  $('#blocExo').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  onglet('exo');
+}
+
+/* ---------- onglets du panneau ---------- */
+function onglet(o) { $$('.onglets-eq button').forEach((b) => b.classList.toggle('actif', b.dataset.o === o)); $$('.detail .vol').forEach((x) => x.classList.toggle('actif', x.dataset.o === o)); }
+function menuCourant() {   // referme les menus ; le groupe de l'appareil ouvert rappelle son nom
+  const g = A.scen ? A.parcours : 'tp'; $$('#liste details').forEach((d) => { d.open = false; d.classList.toggle('ici', d.dataset.g === g); d.querySelector('.cour').textContent = d.dataset.g === g ? '· ' + A.nom : ''; });
 }
 
 /* ---------- démarrage ---------- */
-$('#liste').innerHTML = '<p class="groupe">Paillasse de TP</p>' + APPAREILS.map((a) => `<button data-id="${a.id}">${a.nom}</button>`).join('')
-  + Object.entries(PARCOURS).map(([k, pc]) => `<p class="groupe" style="--c:${pc.c}">Industrie · ${pc.nom}</p>` + INDUSTRIE.filter((a) => a.parcours === k).map((a) => `<button data-id="${a.id}" class="ind${a.tp ? ' tp' : ''}" style="--c:${pc.c}" title="${a.modele}">${a.nom}</button>`).join('')).join('');
-$$('#liste button').forEach((b) => b.onclick = () => ouvrir(b.dataset.id));
+{ const grp = (cle, nom, c, liste) => `<details name="choix" data-g="${cle}" style="--c:${c}"><summary>${nom}<span class="cour"></span><span class="nb">${liste.length}</span></summary><div class="puces">${liste.map((a) => `<button data-id="${a.id}" class="${a.tp && a.scen ? 'tp' : ''}" title="${a.modele || ''}">${a.nom}</button>`).join('')}</div></details>`;
+  $('#liste').innerHTML = grp('tp', 'Paillasse de TP', '#1d1b18', APPAREILS) + Object.entries(PARCOURS).map(([k, pc]) => grp(k, pc.nom, pc.c, INDUSTRIE.filter((a) => a.parcours === k))).join('');
+  $$('#liste details').forEach((d) => d.addEventListener('toggle', () => { if (d.open) $$('#liste details').forEach((x) => { if (x !== d) x.open = false; }); }));
+  $$('#liste .puces button').forEach((b) => b.onclick = () => ouvrir(b.dataset.id)); }
+$$('.onglets-eq button').forEach((b) => b.onclick = () => onglet(b.dataset.o));
+$('#exercer').onclick = () => lancerExo();
 $('#jouer').onclick = jouer; $('#recentrer').onclick = () => { if (exo) { vueGenerale(); return; } anim++; remettreInd(); halo.visible = false; $('#pins').classList.remove('cache'); $('#jouer').disabled = false; vueGenerale(); };
 scene(); ouvrir((new URLSearchParams(location.search).get('app')) || APPAREILS[0].id);
 window.__ouvrir = ouvrir; window.__jouer = jouer;

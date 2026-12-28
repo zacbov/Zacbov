@@ -23,6 +23,29 @@ function sachetTexture(icone, mention) {
   return t;
 }
 
+/* la tunique du modèle était ouverte sur tout le dessus des épaules et des manches (devant et dos jamais cousus) :
+   une bande bombée relie les deux bords, de l'encolure au bas de la manche ; poids d'os mélangés d'un bord à l'autre */
+function coudreEpaules(m) {
+  const g = m.geometry; if (g.userData.cousu) return; g.userData.cousu = true; const P = g.attributes.position, N = g.attributes.normal, I = g.index.array, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, UV = g.attributes.uv;
+  const cle = (i) => `${Math.round(P.getX(i) * 20000)},${Math.round(P.getY(i) * 20000)},${Math.round(P.getZ(i) * 20000)}`, ar = new Map();
+  for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = I[t + e], b = I[t + (e + 1) % 3], ka = cle(a), kb = cle(b), k = ka < kb ? ka + '|' + kb : kb + '|' + ka, o = ar.get(k); if (o) o.n++; else ar.set(k, { n: 1, a, b }); }
+  const bord = new Map(); for (const o of ar.values()) if (o.n === 1) for (const i of [o.a, o.b]) bord.set(cle(i), i);
+  let hy = -9; for (const i of bord.values()) hy = Math.max(hy, P.getY(i));
+  const n0 = P.count, NX = 26, NZ = 6, p = [], nn = [], uv = [], si = [], sw = [], ix = [];
+  for (const s of [1, -1]) {
+    const L = [...bord.values()].filter((i) => P.getY(i) > hy - 0.035 && P.getX(i) * s > 0.1), zm = L.reduce((a, i) => a + P.getZ(i), 0) / L.length, tri = (f) => L.filter((i) => (P.getZ(i) > zm) === f).sort((a, b) => P.getX(a) * s - P.getX(b) * s), F = tri(true), D = tri(false); if (F.length < 4 || D.length < 4) continue;
+    const x0 = 0.115, x1 = Math.min(P.getX(F[F.length - 1]) * s, P.getX(D[D.length - 1]) * s);
+    const en = (C, x) => { let k = 0; while (k < C.length - 2 && P.getX(C[k + 1]) * s < x) k++; const a = C[k], b = C[k + 1], u = Math.min(1, Math.max(0, (x - P.getX(a) * s) / Math.max(1e-6, (P.getX(b) - P.getX(a)) * s))); const q = (A, c) => A.getComponent(a, c) * (1 - u) + A.getComponent(b, c) * u; return { p: [q(P, 0), q(P, 1), q(P, 2)], n: [q(N, 0), q(N, 1), q(N, 2)], uv: UV ? [q(UV, 0), q(UV, 1)] : [0, 0], w: [[a, 1 - u], [b, u]] }; };
+    const b0 = n0 + p.length / 3;
+    for (let i = 0; i <= NX; i++) { const x = x0 + (x1 - x0) * i / NX, A = en(F, x), B = en(D, x), gap = Math.hypot(...A.p.map((v, c) => v - B.p[c]));
+      for (let j = 0; j <= NZ; j++) { const v = j / NZ, h = Math.sin(v * Math.PI) * gap * 0.24 * Math.min(1, 0.1 + 3.5 * i / NX); p.push(...A.p.map((q, c) => q * (1 - v) + B.p[c] * v + (c === 1 ? h : 0))); const q = A.n.map((y, c) => y * (1 - v) + B.n[c] * v + (c === 1 ? Math.sin(v * Math.PI) * 1.2 : 0)), l = Math.hypot(...q) || 1; nn.push(...q.map((y) => y / l)); uv.push(...A.uv.map((y, c) => y * (1 - v) + B.uv[c] * v));
+        const M = new Map(); for (const [W, f] of [[A.w, 1 - v], [B.w, v]]) for (const [k, u] of W) for (let c = 0; c < 4; c++) { const w = SW.getComponent(k, c) * u * f; if (w > 0) M.set(SI.getComponent(k, c), (M.get(SI.getComponent(k, c)) || 0) + w); } const T = [...M].sort((a, b) => b[1] - a[1]).slice(0, 4), t = T.reduce((a, b) => a + b[1], 0) || 1; while (T.length < 4) T.push([0, 0]); for (const [o, w] of T) { si.push(o); sw.push(w / t); } } }
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) { const a = b0 + i * (NZ + 1) + j, b = a + 1, c = a + NZ + 1, d = c + 1; if (s > 0) ix.push(a, c, b, b, c, d); else ix.push(a, b, c, b, d, c); } }
+  if (!ix.length) return;
+  const joint = (A, L, t, T = Float32Array) => { const o = new T(A.count * t + L.length); for (let i = 0; i < A.count; i++) for (let c = 0; c < t; c++) o[i * t + c] = A.getComponent(i, c); o.set(L, A.count * t); return new THREE.BufferAttribute(o, t); };
+  const ng = new THREE.BufferGeometry(); ng.setAttribute('position', joint(P, p, 3)); ng.setAttribute('normal', joint(N, nn, 3)); if (UV) ng.setAttribute('uv', joint(UV, uv, 2)); ng.setAttribute('skinIndex', joint(SI, si, 4, Uint16Array)); ng.setAttribute('skinWeight', joint(SW, sw, 4)); ng.setIndex([...I, ...ix]); ng.userData.cousu = true; m.geometry = ng;
+}
+
 export async function creerHabillage(R) {
   const v = R.vue({ fond: 0xe8dcc6, fov: 30 });
   const { scene, camera } = v;
@@ -68,6 +91,7 @@ export async function creerHabillage(R) {
   const etat = { sabots: false };
 
   const g = await charger('infirmiere.glb'); const root = g.scene; scene.add(root);
+  { const t = root.getObjectByName('Tunique'); if (t && t.isSkinnedMesh) coudreEpaules(t); }
   const P = {}; const bones = {}; const mats = {};
   root.traverse((o) => {
     if (o.isBone) bones[o.name] = o;
@@ -108,8 +132,8 @@ export async function creerHabillage(R) {
   const POSES = {
     repos: { L: [V3(0.2, -1, 0.06), V3(0.06, -1, 0.22)] },
     tete: { L: [V3(0.75, 0.2, 0.45), 'tete'] },
-    devant: { L: [V3(0.32, -0.8, 0.5), V3(-0.5, -0.12, 1)] },
-    frotter: { L: [V3(0.3, -0.85, 0.45), V3(-0.62, -0.05, 1)] },
+    devant: { L: [V3(0.4, -0.9, 0.16), V3(-0.6, 0.0, 0.9)] },
+    frotter: { L: [V3(0.42, -0.9, 0.12), V3(-0.72, 0.02, 0.8)] },
     haut: { L: [V3(0.35, -0.55, 0.55), V3(-0.15, 0.85, 0.45)] },            // rinçage : mains au-dessus des coudes
     assise: { L: [V3(0.25, -0.9, 0.3), V3(0.05, -0.35, 1)] },             // mains sur les cuisses
   };
@@ -147,18 +171,19 @@ export async function creerHabillage(R) {
     qa.setFromAxisAngle(axe, ang); b.getWorldQuaternion(qw2); const q2 = qa.multiply(qw2);
     b.parent.getWorldQuaternion(qpar); b.quaternion.copy(qpar.invert().multiply(q2)); b.updateMatrixWorld(true);
   }
-  function mainNaturelle(cote, w) {
+  function mainNaturelle(cote, w, dirPouce = null, flex = 0.22) {   // dirPouce : où regarde le pouce (défaut : vers l'avant, paume contre la cuisse)
     if (w <= 0.02 || !pouce[cote] || !majeur[cote]) return;
     const s = cote === 'L' ? 1 : -1, avb = os[cote][1], main = os[cote][2];
     main.updateWorldMatrix(true, true);
     const h = wp(main), axe = wp(majeur[cote]).sub(h).normalize();
-    const cible = monde(V3(-0.25 * s, 0, 1)); cible.addScaledVector(axe, -cible.dot(axe)).normalize();
+    const cible = monde(dirPouce ? V3(dirPouce.x * s, dirPouce.y, dirPouce.z) : V3(-0.25 * s, 0, 1)); cible.addScaledVector(axe, -cible.dot(axe)).normalize();
     const angle = () => { const th = wp(pouce[cote]).sub(wp(main)); th.addScaledVector(axe, -th.dot(axe)).normalize(); let a = Math.acos(Math.max(-1, Math.min(1, th.dot(cible)))); if (V3().crossVectors(th, cible).dot(axe) < 0) a = -a; return a; };
     tournerMonde(avb, wp(main).sub(wp(avb)).normalize(), angle() * 0.65 * w); main.updateWorldMatrix(true, true);
     tournerMonde(main, axe, angle() * w);
     const paume = V3().crossVectors(axe, cible).normalize().multiplyScalar(s);
-    for (const b of doigts[cote]) { const e = b.children.find((c) => c.isBone); if (!e) continue; const d = wp(e).sub(wp(b)).normalize(); tournerMonde(b, V3().crossVectors(d, paume).normalize(), 0.22 * w); }
+    for (const b of doigts[cote]) { const e = b.children.find((c) => c.isBone); if (!e) continue; const d = wp(e).sub(wp(b)).normalize(); tournerMonde(b, V3().crossVectors(d, paume).normalize(), flex * w); }
   }
+  let tetePitch = 0; const REGARD = { frotter: 0.3, devant: 0.24, assise: 0.12, tete: 0.05 };   // elle regarde ce que font ses mains
   let souffle = 0;
   const pos = { x: 0, y: 0, z: 0, rot: 0 };          // position et orientation de la personne (animées)
   v.tick = (dt, t) => {
@@ -182,7 +207,10 @@ export async function creerHabillage(R) {
       for (const [k, w] of Object.entries(poids)) { if (w <= 0) continue; const [u, fo] = dirs(k, cote, t); a.addScaledVector(u.normalize(), w / tot); f.addScaledVector(fo.normalize(), w / tot); }
       viser(os[cote][0], os[cote][1], monde(a), 1); viser(os[cote][1], os[cote][2], monde(f), 1);
     }
-    for (const cote of ['L', 'R']) mainNaturelle(cote, ((poids.repos || 0) + (poids.assise || 0)) / tot);
+    for (const cote of ['L', 'R']) { mainNaturelle(cote, ((poids.repos || 0) + (poids.assise || 0)) / tot);
+      mainNaturelle(cote, ((poids.frotter || 0) + (poids.devant || 0)) / tot, V3(-0.15, 1, 0.1), 0.3);      // paumes face à face, pouces en haut
+      mainNaturelle(cote, (poids.haut || 0) / tot, V3(0.9, 0.1, -0.35), 0.16); }                         // rinçage : paumes vers le visage, doigts souples
+    { let c = 0; for (const [k, w] of Object.entries(poids)) c += (REGARD[k] || 0) * w / tot; tetePitch += (c - tetePitch) * Math.min(1, dt * 5); if (os.tete && tetePitch > 0.002) tournerMonde(os.tete, monde(V3(1, 0, 0)), tetePitch); }
     souffle += dt; if (os.sp) os.sp.rotation.x += Math.sin(souffle * 1.6) * 0.012;
   };
 

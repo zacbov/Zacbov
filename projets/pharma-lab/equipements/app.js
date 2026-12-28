@@ -273,7 +273,7 @@ const ANIMS = {
     await R.attendre(0.8); embout.forEach((o) => { o.visible = true; o.position.set(0, 0, 0); });
   },
   async pied(et) {
-    const U = G.userData, c = U.coul, gel = U.gel, L = 0.0100; const g0 = V3(-0.02, 0.002, 0.07);   // diamètre du comprimé c.position.x = 0; gel.position.copy(g0);
+    const U = G.userData, c = U.coul, gel = U.gel, L = 0.0100; const g0 = V3(-0.02, 0.002, 0.07);   /* L : diamètre du comprimé */ c.position.x = 0; gel.position.copy(g0);
     await et(0, async () => { U.ecran.userData.set('0.00'); await R.attendre(0.6); });
     await et(1, () => T(1.0, (e) => { c.position.x = 0.03 * e; U.ecran.userData.set((c.position.x * 1000).toFixed(2)); }));
     const jaw = V3(BEC_FIXE + L / 2, 0.0036, 0.029); /* centre du comprimé entre les becs : ils touchent la tranche aux deux extrémités d'un diamètre */ await et(2, () => T(0.9, (e) => { gel.position.lerpVectors(g0, jaw, e); gel.position.y += Math.sin(e * Math.PI) * 0.02; }));

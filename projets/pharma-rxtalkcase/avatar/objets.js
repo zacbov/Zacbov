@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { ouvrirCoupeIM } from './coupe_im.js';
 import { lancer as lancerJeu } from './jeux/base.js';
-import { ITEMS, forearm, forearmSkin, foot, surfW, armOnTable, handsDown, handsOnThighs, P, V3, body } from './equip.js';
+import { contour, ruban, texMetre, tronc, nuage } from './ancrage.js';
+import { ITEMS, pose, forearm, forearmSkin, foot, surfW, armOnTable, handsDown, handsOnThighs, P, V3, body } from './equip.js';
 
 /* ---------- repères du visage, des doigts, des bras ---------- */
 function headPt(b, off) {                                    // point du visage : décalage (repère du modèle, depuis l'os de la tête) qui suit les mouvements de la tête
@@ -21,7 +22,10 @@ function faceFor(b) {                                        // repères du visa
     oeil: e ? rel(e, 0, 0, 0.014) : FACE0.oeil, lobe: D.lobe ? rel(D.lobe, -0.004, 0, 0) : FACE0.lobe, masque: D.nose ? rel(D.nose.clone().lerp(D.mouth, 0.5), 0, 0, 0.0) : FACE0.masque };
   return FACE;
 }
-const fingerTip = (b, s = 'Left') => { const t = b.W(s + 'HandIndex4') || b.W(s + 'HandIndex3'), m = b.W(s + 'HandIndex3'); return { p: t, dir: t.clone().sub(m).normalize() }; };
+const fingerTip = (b, s = 'Left') => {                        // bout de l'index : pas d'os au bout sur certains modèles (la direction sortait nulle → oxymètre et autopiqueur à côté du doigt)
+  const b3 = b.W(s + 'HandIndex3'), b2 = b.W(s + 'HandIndex2'), b4 = b.W(s + 'HandIndex4'), dir = (b4 && b4.distanceTo(b3) > 0.004 ? b4.clone().sub(b3) : b3.clone().sub(b2)).normalize(), L = Math.max(0.022, b3.distanceTo(b2) * 1.05);
+  const hq = b.rig.bones[s + 'Hand'].getWorldQuaternion(new THREE.Quaternion()), pal = b.rig.palmL[s].clone().applyQuaternion(hq); pal.addScaledVector(dir, -pal.dot(dir)).normalize();
+  return { p: b3.clone().addScaledVector(dir, L), dir, dos: pal.negate() }; };
 const deltoid = (b, s, f = 0.28) => { const a = b.W(s + 'Arm'), e = b.W(s + 'ForeArm'), side = b.side(s), ax = e.clone().sub(a).normalize(); const n = side.clone().sub(ax.clone().multiplyScalar(side.dot(ax))).normalize();
   return { p: a.clone().lerp(e, f).add(n.clone().multiplyScalar(b.rig.armR * 0.8)), n, up: ax.clone().negate() }; };
 const TIERS = { deltoide: 0.28, deltoideH: 0.1, deltoideB: 0.46 }, DELTOS = ['deltoide_G', 'deltoide_D', 'deltoideH_G', 'deltoideH_D', 'deltoideB_G', 'deltoideB_D'];   // vaccination : tiers moyen (correct), tiers supérieur et inférieur (erreurs montrées en coupe)
@@ -56,16 +60,18 @@ export const PROC = {
     const mask = mesh(new THREE.SphereGeometry(0.055, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2.2), M(0xe8f4ff, { transparent: true, opacity: 0.6, side: THREE.DoubleSide }), [0, 0, 0], [-Math.PI / 2, 0, 0]); mask.scale.set(1, 1.25, 0.8); g.add(mask);
     g.add(mesh(new THREE.CylinderGeometry(0.018, 0.012, 0.05, 16), M(0xf7f7f7, { transparent: true, opacity: 0.8 }), [0, -0.05, 0.05]));
     const tube = new THREE.CatmullRomCurve3([V3(0, -0.075, 0.05), V3(0, -0.15, 0.07), V3(0.05, -0.25, 0.04)]); g.add(mesh(new THREE.TubeGeometry(tube, 20, 0.004, 8), M(0x9fd3ff, { transparent: true, opacity: 0.7 })));
-    g.add(mesh(new THREE.TorusGeometry(0.075, 0.003, 6, 30, Math.PI), M(0x2a9d8f), [0, 0.01, -0.01], [0, Math.PI / 2, 0])); return g; },
+    return g; },   // l'élastique est tendu autour de la tête réelle (sangleTete)
   ppc: () => { const g = new THREE.Group();                             // masque nasal de PPC (ouverture en -z), harnais, tuyau
-    const sh = mesh(new THREE.SphereGeometry(0.035, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), M(0xdfeaf0, { transparent: true, opacity: 0.75, side: THREE.DoubleSide }), [0, 0, 0], [-Math.PI / 2, 0, 0]); sh.scale.set(1, 1.3, 0.7); g.add(sh);
-    g.add(mesh(new THREE.TorusGeometry(0.034, 0.006, 8, 24), M(0x4a4f57), [0, 0, -0.002])); g.add(mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.03, 14), M(0x9aa3ab), [0, 0, 0.03], [Math.PI / 2, 0, 0]));
+    const sh = mesh(new THREE.SphereGeometry(0.024, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), M(0xdfeaf0, { transparent: true, opacity: 0.75, side: THREE.DoubleSide }), [0, 0.004, 0], [-Math.PI / 2, 0, 0]); sh.scale.set(0.9, 1.25, 0.8);   /* coque nasale : environ 4,5 × 6 cm */ g.add(sh);
+    const bord = mesh(new THREE.TorusGeometry(0.022, 0.004, 8, 24), M(0xb9c3cb, { roughness: 0.8 }), [0, 0.006, -0.002]); bord.scale.set(0.95, 1.25, 1); g.add(bord); g.add(mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.03, 14), M(0x9aa3ab), [0, 0, 0.03], [Math.PI / 2, 0, 0]));
     const tube = new THREE.CatmullRomCurve3([V3(0, 0, 0.045), V3(0, -0.04, 0.12), V3(0.02, -0.2, 0.18)]); g.add(mesh(new THREE.TubeGeometry(tube, 24, 0.011, 10), M(0x8e99a3)));
-    for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.11, 0.012, 0.003), M(0x3b3f45), [s * 0.08, 0.02, -0.03], [0, s * 0.6, 0])); return g; },
+    const har = M(0x3b3f45, { roughness: 0.9 });   // harnais : sangles basses sur les joues (sous les pommettes) vers les oreilles, sangles hautes de l'appui frontal vers les tempes
+    g.add(mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.045, 8), M(0x9aa3ab), [0, 0.052, 0.012])); g.add(mesh(new THREE.BoxGeometry(0.05, 0.012, 0.008), M(0xdfe6ea), [0, 0.074, 0.006]));   // tige et coussinet frontal
+    return g; },
   antiseptique: () => { const g = new THREE.Group();                    // flacon pulvérisateur : buse en +y
     g.add(mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.09, 20), M(0xffffff), [0, 0, 0])); g.add(mesh(new THREE.CylinderGeometry(0.023, 0.023, 0.035, 20), M(0xd65a31), [0, 0, 0]));
     g.add(mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.03, 12), M(0xeeeeee), [0, 0.06, 0])); g.add(mesh(new THREE.BoxGeometry(0.012, 0.02, 0.022), M(0xd65a31), [0, 0.08, 0])); return g; },
-  compresse: () => { const g = new THREE.Group(); const m = mesh(new THREE.BoxGeometry(0.075, 0.003, 0.075), M(0xffffff, { roughness: 1 })); g.add(m);   // compresse pliée, épaisseur en y
+  compresse: () => { const g = new THREE.Group(); const m = mesh(new THREE.BoxGeometry(0.075, 0.003, 0.075, 16, 1, 16), M(0xffffff, { roughness: 1 })); g.add(m);   // compresse pliée, épaisseur en y
     const lines = new THREE.Mesh(new THREE.PlaneGeometry(0.075, 0.075, 12, 12), new THREE.MeshBasicMaterial({ color: 0xe0e0e0, wireframe: true })); lines.rotation.x = -Math.PI / 2; lines.position.y = 0.0016; g.add(lines); return g; },
   plaie: () => {                                                       // écorchure peinte (texture à bords fondus, à plat contre la peau : normale +z, grand axe en x le long du membre)
     const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'), rnd = (() => { let k = 7; return () => (k = (k * 16807) % 2147483647) / 2147483647; })();
@@ -158,8 +164,11 @@ const plaieF = (b, api, ctx, extra) => {
 };
 const tiqueAt = (extra = 0) => (b, z, api) => { const F = forearmSkin(b, api, 'Left', WOUND, extra); return { p: F.p, n: F.n, up: F.ax }; };
 const woundAt = (extra = 0) => (b, z, api, ctx) => { const F = plaieF(b, api, ctx, extra); return { p: F.p, n: F.n, up: F.ax }; };
+const PLAIE_OS = (c) => { const W = c.plaie || { site: 'avantbras', cote: 'Left' }, g = /genou|jambe/.test(W.site); return { bone: W.cote + (g ? 'Leg' : W.site === 'main' ? 'Hand' : 'ForeArm'), os: g ? /Leg$/ : /ForeArm$|Hand/, peau: true, souple: true }; };
 const wristZone = (s, t = 0.1) => ({ label: s === 'Left' ? 'Poignet gauche' : 'Poignet droit', at: (b) => b.W(s + 'Hand').lerp(b.W(s + 'ForeArm'), t) });
 
+/* électrode droite : sous la clavicule, à mi-chemin entre le sternum et l'épaule (l'ellipse du tronc la faisait glisser vers l'aisselle) */
+const sousClav = (b) => { const D = b.D, o = b.rig.out.Right, y = D.shoulderY - (D.bustY != null ? 0.025 : 0.06); return { c: b.toW(V3(o * (D.armX || 0.17) * 0.27, y, D.zf(y))), n: b.dirW(V3(o * 0.18, 0.22, 1).normalize()) }; };
 const NEW = {
   vaccin: {
     label: 'Vaccination (injection intramusculaire)', consigne: "Injectez le vaccin par voie intramusculaire, puis posez un pansement.", hide: ['Sweatshirt'], manches: true, files: ['seringue.glb', 'pansement.glb'],
@@ -170,12 +179,12 @@ const NEW = {
       deltoideB_G: { label: 'Deltoïde G, tiers inf.', at: (b) => deltoid(b, 'Left', 0.46).p }, deltoideB_D: { label: 'Deltoïde D, tiers inf.', at: (b) => deltoid(b, 'Right', 0.46).p },
       avantbras_G: { label: 'Avant-bras gauche', at: (b) => b.W('LeftForeArm').lerp(b.W('LeftHand'), 0.4) }, fesse: { label: 'Fesse (quadrant supéro-externe)', at: (b) => b.toW(V3(0.1, b.D.hipsY - 0.02, b.D.zb(b.D.hipsY) - 0.02)) } },
     pieces: [
-      { id: 'seringue', node: 'seringue', label: 'Seringue (vaccin)', ephemere: 2600, ok: DELTOS, pose: { axis: '+y', up: '+z', gap: -0.012 },
+      { id: 'seringue', node: 'seringue', label: 'Seringue (vaccin)', ephemere: 2600, ok: DELTOS, peau: (z) => ({ bone: (/_D$/.test(z) ? 'Right' : 'Left') + 'Arm', os: /Arm$|Shoulder/, peau: true, axe: true }), pose: { axis: '+y', up: '+z', gap: -0.012 },
         at: (b, z) => deltoid(b, /_D$/.test(z) ? 'Right' : 'Left', TIERS[z.split('_')[0]]),
         coupe: (ctx, api, z) => ouvrirCoupeIM(api._ui, { zone: { deltoideH: 'haut', deltoideB: 'bas' }[z.id.split('_')[0]] || 'milieu', femme: !!api.femme, poids: ctx.poids || 74 }),
         faux: { avantbras_G: "L'avant-bras n'est pas un site d'injection intramusculaire : chez l'adulte, on pique dans le deltoïde.", fesse: "La fesse n'est plus recommandée pour les vaccins chez l'adulte (tissu graisseux épais, nerf sciatique) : préférez le deltoïde." },
         after: (ctx, api, P, co) => co ? { geste: co.geste, msg: co.msg, ok: co.ok } : ({ geste: 'injection intramusculaire du vaccin dans le deltoïde', msg: "Injection dans le deltoïde, aiguille perpendiculaire à la peau." }) },
-      { id: 'pansement', node: 'pansement', label: 'Pansement', ok: DELTOS, pose: { axis: '+z', up: '+x', gap: -0.001 },
+      { id: 'pansement', node: 'pansement', label: 'Pansement', ok: DELTOS, peau: (z) => ({ bone: (/_D$/.test(z) ? 'Right' : 'Left') + 'Arm', os: /Arm$|Shoulder/, peau: true, souple: true }), pose: { axis: '+z', up: '+x', gap: -0.001 },
         at: (b, z) => { const d = deltoid(b, /_D$/.test(z) ? 'Right' : 'Left', TIERS[z.split('_')[0]]); return { p: d.p, n: d.n, up: d.up }; },
         faux: { avantbras_G: "Le pansement se pose au point d'injection, sur le deltoïde.", fesse: "Le pansement se pose au point d'injection, sur le deltoïde." },
         after: () => ({ geste: "pansement posé au point d'injection" }) },
@@ -208,27 +217,29 @@ const NEW = {
     stage: { seat: 1, table: true, arms: armOnTable(false), cam: { pos: [0.45, 0.98, 0.95], look: [0.17, 0.75, 0.45] } },
     zones: { doigt_G: { label: 'Index gauche', at: (b) => fingerTip(b, 'Left').p }, poignet_G: wristZone('Left'), oreille: { label: 'Lobe de l\'oreille', at: (b) => headPt(b, faceFor(b).lobe) } },
     pieces: [{ id: 'oxymetre', node: 'oxymetre', label: 'Oxymètre', ok: ['doigt_G'], pose: { axis: '-y', up: '-z', gap: -0.02 },
-      at: (b) => { const f = fingerTip(b, 'Left'), hq = b.rig.bones.LeftHand.getWorldQuaternion(new THREE.Quaternion()), n = b.rig.palmL.Left.clone().applyQuaternion(hq).negate(); return { p: f.p.clone().sub(f.dir.clone().multiplyScalar(0.012)), n, up: f.dir }; },
+      at: (b) => { const f = fingerTip(b, 'Left'); return { p: f.p.clone().sub(f.dir.clone().multiplyScalar(0.014)), n: f.dos, up: f.dir }; },
       faux: { poignet_G: "L'oxymètre de pouls se pince au bout du doigt (pas de vernis), pas au poignet.", oreille: "Possible avec un capteur spécial, mais l'oxymètre de pince se met au bout du doigt." },
-      after: (ctx, api, Pl) => { const scr = Pl.g.getObjectByName('ecran'); if (scr) { scr.material.map = screenTex([['SpO2 ' + ctx.spo2 + '%', 30, 44], ['♥ ' + ctx.pouls, 30, 92, '#ffd166']]); scr.material.needsUpdate = true; }
+      coupe: (ctx, api) => lancerJeu('oxymetre', document.getElementById('wrap') || document.body, { A: api, spo2: ctx.spo2, pouls: ctx.pouls }),   // mini-jeu : conditions, doigt sans vernis, pince, main immobile, signal stable, lecture, désinfection
+      after: (ctx, api, Pl, co) => { const scr = Pl.g.getObjectByName('ecran'); if (scr) { scr.material.map = screenTex([['SpO2 ' + ctx.spo2 + '%', 30, 44], ['♥ ' + ctx.pouls, 30, 92, '#ffd166']]); scr.material.needsUpdate = true; }
+        if (co && co.geste) return { geste: co.geste, msg: co.msg, badge: `SpO2 ${ctx.spo2} % · pouls ${ctx.pouls}` };
         return { geste: `oxymétrie de pouls à l'index gauche : SpO2 ${ctx.spo2} %, pouls ${ctx.pouls}/min`, badge: `SpO2 ${ctx.spo2} % · pouls ${ctx.pouls}` }; } }],
   },
   thermometre: {
     label: 'Thermomètre sans contact', consigne: "Prenez la température.", file: 'thermometre.glb', fallback: { thermometre: () => PROC.boite(0x8f6fd6) },
     stage: STAND({ pos: [0.45, 1.62, 0.95], look: [0.05, 1.55, 0.05] }),
     zones: { front: faceZone('front', 'Front'), bouche: faceZone('bouche', 'Bouche'), aisselle: { label: 'Aisselle', at: (b) => b.W('LeftArm').add(b.up.clone().multiplyScalar(-0.08)) } },
-    pieces: [{ id: 'thermometre', node: 'thermometre', label: 'Thermomètre', ok: ['front'], pose: { axis: '+x', up: '+y', gap: 0.035 }, at: faceAt('front', 0.1),
+    pieces: [{ id: 'thermometre', node: 'thermometre', label: 'Thermomètre', ok: ['front'], pose: { axis: '+x', up: '+y', gap: 0.035, c: [0.046, 0.06, 0] }, at: faceAt('front', 0.1),   // c : capteur au bout du canon (le centre de la boîte est dans la poignée, 6 cm plus bas)
       faux: { bouche: "Ce thermomètre infrarouge se vise sur le front (ou la tempe), à quelques centimètres, sans contact.", aisselle: "Ce thermomètre est sans contact : on vise le front, pas l'aisselle." },
       after: (ctx) => ({ geste: `température frontale sans contact : ${fr(ctx.temp)} °C`, badge: `${fr(ctx.temp)} °C` }) }],
   },
   balance: {
-    label: 'Pèse-personne', consigne: "Pesez le patient.", file: 'balance.glb', fallback: { balance: () => mesh(new THREE.BoxGeometry(0.32, 0.03, 0.3), M(0xdfe6ea)) },
-    stage: STAND({ pos: [0.75, 0.7, 1.35], look: [0, 0.25, 0.15] }),
+    label: 'Pèse-personne', consigne: "Pesez le patient.", file: 'balance.glb', prep: (g) => { const o = g.getObjectByName('balance'); if (o) o.scale.multiplyScalar(1.22); }, fallback: { balance: () => mesh(new THREE.BoxGeometry(0.32, 0.03, 0.3), M(0xdfe6ea)) },
+    stage: STAND({ pos: [0.75, 0.7, 1.35], look: [0, 0.25, 0.15] }, { noMocap: true, jointes: 0.075 }),
     zones: { sol: { label: 'Au sol, sous les pieds', at: (b) => b.W('LeftFoot').lerp(b.W('RightFoot'), 0.5).setY(0.02) }, table: { label: 'Comptoir', at: (b) => b.toW(V3(0.45, b.D.hipsY, 0.5)) } },
     pieces: [{ id: 'balance', node: 'balance', label: 'Pèse-personne', ok: ['sol'], pose: { axis: '-y', up: '-z', gap: 0 },
       at: (b) => { const m = b.W('LeftToeBase').lerp(b.W('RightToeBase'), 0.5).lerp(b.W('LeftFoot').lerp(b.W('RightFoot'), 0.5), 0.5); m.y = 0; return { p: m, n: V3(0, 1, 0), up: b.fwd.clone().setY(0).normalize() }; },
       faux: { table: "Le pèse-personne se pose au sol, sur une surface dure et plane, et le patient monte dessus." },
-      after: (ctx, api) => { api.stage.lift = 0.03; return { geste: `pesée : ${fr(ctx.poids, 1)} kg`, badge: `${fr(ctx.poids, 1)} kg` }; } }],
+      after: (ctx, api, Pl) => { const bx = new THREE.Box3().setFromObject(Pl.g), h = Math.min(bx.max.x - bx.min.x, bx.max.y - bx.min.y, bx.max.z - bx.min.z); api.stage.lift = Math.min(0.07, Math.max(0.02, h * 0.8));   /* le patient monte dessus */ return { geste: `pesée : ${fr(ctx.poids, 1)} kg`, badge: `${fr(ctx.poids, 1)} kg` }; } }],
   },
   metre_ruban: {
     label: 'Mètre ruban', consigne: "Mesurez le tour de taille.", file: 'metre_ruban.glb', fallback: { metre_ruban: () => PROC.boite(0x5fb4c9) }, hide: ['Sweatshirt'],
@@ -236,7 +247,7 @@ const NEW = {
     zones: { taille: { label: 'Taille (au-dessus des hanches)', at: (b) => surfW(b, b.D.waistY ?? b.D.hipsY + 0.1, 0, 'Left').c }, poitrine: { label: 'Poitrine', at: (b) => surfW(b, b.D.bustY ?? b.D.chestY, 0, 'Left').c },
       hanches: { label: 'Hanches', at: (b) => surfW(b, b.D.hipY ?? b.D.hipsY - 0.08, 0.95, 'Left').c } },
     pieces: [{ id: 'metre_ruban', node: 'metre_ruban', label: 'Mètre ruban', ok: ['taille'], pose: { axis: '+z', up: '+y', gap: 0.004 },
-      at: (b) => { const S = surfW(b, b.D.waistY ?? b.D.hipsY + 0.1, 0, 'Left'); return { p: S.c, n: S.n, up: b.up }; },
+      at: (b, z, api) => { const S = tronc(b, api, 'metre', surfW(b, b.D.waistY ?? b.D.hipsY + 0.1, 0, 'Left'), 'Spine', pose(api)); return { p: S.c, n: S.n, up: b.up }; },
       faux: { poitrine: "Le tour de taille se mesure à mi-distance entre la dernière côte et la crête iliaque, pas à la poitrine.", hanches: "Le tour de hanches est une autre mesure : le tour de taille se prend plus haut, au-dessus des crêtes iliaques." },
       after: (ctx, api) => { const ring = tapeRing(api); api.root.add(ring); return { geste: `tour de taille : ${ctx.taille} cm`, badge: `Tour de taille : ${ctx.taille} cm`, extra: ring }; } }],
   },
@@ -247,10 +258,11 @@ const NEW = {
     props: [{ id: 'lancettes', node: 'lancettes', pose: { axis: '-y', up: '-z', gap: 0 }, at: (b) => { const f = fingerTip(b, 'Left'), fw = f.dir.clone().setY(0).normalize(), p = f.p.clone().add(fw.clone().multiplyScalar(0.06)).add(b.side('Right').multiplyScalar(0.13)); p.y = b.toW(V3(0, b.D.hipsY + 0.16, 0)).y; return { p, n: V3(0, 1, 0), up: fw }; } }],   // lancettes de rechange posées sur la table
     pieces: [
       { id: 'autopiqueur', node: 'autopiqueur', label: 'Autopiqueur (lancette neuve)', ok: ['doigt_G'], ephemere: 2400, pose: { axis: '+z', up: '+y', gap: 0.002 },   // repère glTF : stylo couché selon z, embout en +z
-        at: (b) => { const f = fingerTip(b, 'Left'), n = b.side('Left'); n.sub(f.dir.clone().multiplyScalar(n.dot(f.dir))).normalize();   // contre le côté de la pulpe, l'embout vers le doigt
+        at: (b) => { const f = fingerTip(b, 'Left'), n = b.side('Right'); n.sub(f.dir.clone().multiplyScalar(n.dot(f.dir))).addScaledVector(f.dir, 0.55).normalize();   // contre le côté libre de l'index (vers le pouce) ; avant, le stylo traversait les autres doigts
           return { p: f.p.clone().sub(f.dir.clone().multiplyScalar(0.007)).add(n.clone().multiplyScalar(0.007)), n, up: b.up }; },
         faux: { avantbras_G: "La glycémie capillaire se prélève sur le côté de la pulpe du doigt (moins douloureux que le centre).", lobe: "On prélève au bout du doigt, sur le côté de la pulpe." },
-        after: (ctx) => { ctx.pique = true; return { geste: 'pique le côté de la pulpe du doigt avec l\'autopiqueur (lancette neuve)', msg: 'Lancette neuve à usage unique, côté de la pulpe (pas le centre ni le pouce), mains lavées et séchées.' }; } },
+        coupe: (ctx, api) => lancerJeu('glycemie', document.getElementById('wrap') || document.body, { A: api, valeur: ctx.glyc }),   // mini-jeu : hygiène, bandelette, autopiqueur, site, goutte, lecture, conduite
+        after: (ctx, api, P, co) => { ctx.pique = true; if (co && co.geste) return { geste: co.geste, msg: co.msg, badge: `Glycémie ${fr(ctx.glyc, 2)} g/L` }; return { geste: 'pique le côté de la pulpe du doigt avec l\'autopiqueur (lancette neuve)', msg: 'Lancette neuve à usage unique, côté de la pulpe (pas le centre ni le pouce), mains lavées et séchées.' }; } },
       { id: 'lecteur', nodes: ['lecteur', 'bandelettes'], label: 'Lecteur et bandelette', ok: ['doigt_G'], requiert: ['pique'], requiertMsg: "Piquez d'abord le côté du doigt avec l'autopiqueur.", pose: { axis: '-y', up: '-z', gap: 0.0 },
         at: (b) => { const f = fingerTip(b, 'Left'), fw = f.dir.clone().setY(0).normalize(), p = f.p.clone().add(fw.clone().multiplyScalar(0.08)).add(b.side('Right').multiplyScalar(0.04)); p.y = b.toW(V3(0, b.D.hipsY + 0.16, 0)).y; return { p, n: V3(0, 1, 0), up: fw }; },
         faux: { avantbras_G: "On dépose la goutte du doigt sur la bandelette.", lobe: "On dépose la goutte du doigt sur la bandelette." },
@@ -260,9 +272,10 @@ const NEW = {
     label: "Chambre d'inhalation", consigne: "Montrez comment utiliser la chambre d'inhalation avec l'aérosol doseur.", fallback: { chambre: PROC.chambre },
     stage: STAND({ pos: [0.32, 1.6, 0.85], look: [0.02, 1.54, 0.1] }),
     zones: { bouche: faceZone('bouche', 'Bouche'), nez: faceZone('nez', 'Nez') },
-    pieces: [{ id: 'chambre', node: 'chambre', label: "Chambre d'inhalation", ok: ['bouche'], pose: { axis: '-z', up: '+y', gap: -0.006, c: [0, 0, -0.122] }, at: faceAt('bouche'),
+    pieces: [{ id: 'chambre', node: 'chambre', label: "Chambre d'inhalation", ok: ['bouche'], tient: (D, s, o) => (s === 'Right' ? { c: V3(o * 0.004, (D.mouth || D.chin).y - 0.032, (D.mouth || D.chin).z + 0.115), n: V3(0, -1, 0.12), fing: V3(-o, 0.05, 0.25), pole: P(o, 0.7, -1, 0.1), curl: 0.62, thumb: 0.55, av: 0.085, ep: 0.022 } : null), pose: { axis: '-z', up: '+y', gap: -0.006, c: [0, 0, -0.122] }, at: faceAt('bouche'),
       faux: { nez: "L'embout se met dans la bouche, lèvres bien serrées autour ; chez le petit enfant, on utilise un masque qui couvre nez et bouche." },
-      after: () => ({ geste: "montre l'utilisation de la chambre d'inhalation : une bouffée dans la chambre, puis respirations lentes par l'embout", msg: "Agiter, une bouffée dans la chambre, puis 5 à 6 respirations calmes, ou une inspiration lente et 10 secondes d'apnée." }) }],
+      coupe: (ctx, api) => lancerJeu('chambre', document.getElementById('wrap') || document.body, { A: api }),   // mini-jeu : embout, agiter, fixer l'aérosol, une bouffée, 5 à 6 respirations, entretien
+      after: (ctx, api, P, co) => (co && co.geste ? { geste: co.geste, msg: co.msg } : { geste: "montre l'utilisation de la chambre d'inhalation : une bouffée dans la chambre, puis respirations lentes par l'embout", msg: "Agiter, une bouffée dans la chambre, puis 5 à 6 respirations calmes, ou une inspiration lente et 10 secondes d'apnée." }) }],
   },
   nebuliseur: {
     label: 'Nébuliseur (masque)', consigne: "Placez le masque du nébuliseur.", fallback: { nebuliseur: PROC.nebuliseur },
@@ -270,7 +283,7 @@ const NEW = {
     zones: { visage: faceZone('nez', 'Nez et bouche'), menton: faceZone('menton', 'Menton') },
     pieces: [{ id: 'nebuliseur', node: 'nebuliseur', label: 'Masque de nébulisation', ok: ['visage'], pose: { axis: '-z', up: '+y', gap: 0.012, c: [0, 0, 0] },
       at: (b) => { const p = headPt(b, faceFor(b).masque); return { p, n: headDir(b, V3(0, 0, 1)), up: headDir(b, V3(0, 1, 0)) }; },
-      faux: { menton: "Le masque couvre le nez et la bouche, l'élastique derrière la tête." }, after: () => ({ geste: 'pose le masque du nébuliseur sur le nez et la bouche' }) }],
+      faux: { menton: "Le masque couvre le nez et la bouche, l'élastique derrière la tête." }, after: (ctx, api) => ({ geste: 'pose le masque du nébuliseur sur le nez et la bouche', extra: sangleTete(api, [['masque', 0, 0.03, 0.05, 0.006, 0x2a9d8f]]) }) }],
   },
   ppc: {
     label: 'Masque de PPC (apnée du sommeil)', consigne: "Placez le masque nasal de PPC.", fallback: { ppc: PROC.ppc },
@@ -278,10 +291,10 @@ const NEW = {
     zones: { nez: faceZone('nez', 'Nez'), bouche: faceZone('bouche', 'Bouche'), front: faceZone('front', 'Front') },
     pieces: [{ id: 'ppc', node: 'ppc', label: 'Masque nasal', ok: ['nez'], pose: { axis: '-z', up: '+y', gap: 0.006, c: [0, 0, 0] }, at: faceAt('nez'),
       faux: { bouche: "Ce masque est nasal : il couvre le nez ; un masque facial (bucco-nasal) se choisit si le patient respire par la bouche.", front: "L'appui frontal n'est pas le masque : celui-ci se pose sur le nez." },
-      after: () => ({ geste: 'pose le masque nasal de PPC et ajuste le harnais', msg: "Ajuster sans trop serrer : deux doigts doivent passer sous le harnais." }) }],
+      after: (ctx, api) => ({ extra: sangleTete(api, [['nez', -0.004, -0.012, 0.022, 0.012, 0x3b3f45], ['front', -0.012, 0.012, 0.024, 0.012, 0x3b3f45]]), geste: 'pose le masque nasal de PPC et ajuste le harnais', msg: "Ajuster sans trop serrer : deux doigts doivent passer sous le harnais." }) }],
   },
   pansement: {
-    label: 'Désinfection et pansement simple', consigne: "Nettoyez et désinfectez la plaie, puis protégez-la.", files: ['pansement.glb', 'bande.glb'],
+    label: 'Désinfection et pansement simple', consigne: "Nettoyez et désinfectez la plaie, puis protégez-la.", hide: ['Sweatshirt'], manches: true, files: ['pansement.glb', 'bande.glb'],
     multi: { pansement: 'pansement.glb', bande: 'bande.glb', ciseaux: 'ciseaux.glb' }, procs: { antiseptique: PROC.antiseptique, compresse: PROC.compresse, plaie: PROC.plaie },
     prep: (g) => { const b = g.getObjectByName('bande'); if (b) b.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.map = null; o.material.color.set(0xf4f4ef); } }); },
     stage: { seat: 1, table: true, arms: ARM_L_UP, cam: { pos: [0.5, 1.05, 0.95], look: [0.2, 0.76, 0.32] } },
@@ -295,20 +308,20 @@ const NEW = {
     pieces: [
       { id: 'antiseptique', node: 'antiseptique', label: 'Antiseptique', ephemere: 2200, ok: ['plaie'], pose: { axis: '+y', up: '+z', gap: 0.07 }, at: woundAt(0),
         faux: { main: "On désinfecte la plaie elle-même (après l'avoir nettoyée à l'eau et au savon)." }, after: () => ({ geste: 'nettoie puis désinfecte la plaie avec un antiseptique', msg: "Nettoyer à l'eau et au savon, rincer, puis antiseptique du centre vers l'extérieur." }) },
-      { id: 'compresse', node: 'compresse', label: 'Compresse stérile', ephemere: 2200, ok: ['plaie'], pose: { axis: '-y', up: '+x', gap: 0 }, at: woundAt(0.001),
+      { id: 'compresse', node: 'compresse', label: 'Compresse stérile', ephemere: 2200, ok: ['plaie'], peau: (z, c) => PLAIE_OS(c), pose: { axis: '-y', up: '+x', gap: 0 }, at: woundAt(0.001),
         faux: { main: "La compresse se pose sur la plaie." }, after: () => ({ geste: 'sèche la plaie avec une compresse stérile' }) },
-      { id: 'pansement', node: 'pansement', label: 'Pansement', remplace: ['bande'], ok: ['plaie'], pose: { axis: '+z', up: '+x', gap: 0 }, at: woundAt(0.0015),
+      { id: 'pansement', node: 'pansement', label: 'Pansement', remplace: ['bande'], ok: ['plaie'], peau: (z, c) => PLAIE_OS(c), pose: { axis: '+z', up: '+x', gap: 0 }, at: woundAt(0.0015),
         faux: { main: "Le pansement couvre la plaie, compresse centrée sur la lésion." }, after: () => ({ geste: 'pose un pansement adhésif sur la plaie' }) },
       { id: 'bande', node: 'bande', label: 'Bande de gaze', remplace: ['pansement'], ok: ['plaie'], pose: { axis: '-x', up: '+y', gap: 0.0 }, at: woundAt(0.004),
         faux: { main: "La bande se déroule autour de l'avant-bras, sur le pansement, sans serrer." },
-        after: (ctx, api) => { ctx.bande = true; const r = bandageRing(api); api.scene.add(r); return { geste: "maintient le pansement avec une bande de gaze, sans serrer", extra: r }; } },
+        after: (ctx, api, Pl) => { ctx.bande = true; const r = bandageRing(api); api.scene.add(r); if (Pl && Pl.holder) setTimeout(() => { Pl.holder.visible = false; }, 1600);   /* la bande enroulée remplace le rouleau */ return { geste: "maintient le pansement avec une bande de gaze, sans serrer", extra: r }; } },
       { id: 'ciseaux', node: 'ciseaux', label: 'Ciseaux à bande', ephemere: 2200, ok: ['plaie'], requiert: ['bande'], requiertMsg: "Déroulez d'abord la bande : les ciseaux servent à la couper.", pose: { axis: '-y', up: '+z', gap: 0.012 }, at: woundAt(0.03),
         faux: { main: "On coupe la bande une fois enroulée, sur l'avant-bras, sans toucher la peau (lame mousse côté peau)." },
         after: () => ({ geste: 'coupe la bande avec les ciseaux à bout mousse et fixe l\'extrémité', msg: "Couper la bande (bout mousse côté peau), fixer l'extrémité avec un sparadrap, sans serrer." }) },
     ],
   },
   tique: {
-    label: 'Retrait de tique', consigne: "Retirez la tique.", file: 'tire_tique.glb', fallback: { tire_tique: () => mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.055, 10), M(0xd0d0d0)) },
+    label: 'Retrait de tique', hide: ['Sweatshirt'], manches: true, consigne: "Retirez la tique.", file: 'tire_tique.glb', fallback: { tire_tique: () => mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.055, 10), M(0xd0d0d0)) },
     procs: { tique: PROC.tique, antiseptique: PROC.antiseptique },
     stage: { seat: 1, table: true, arms: ARM_L_UP, cam: { pos: [0.45, 1.0, 0.7], look: [0.19, 0.77, 0.24] } },
     props: [{ id: 'tique', node: 'tique', pose: { axis: '-z', up: '+y', gap: 0.0 }, at: tiqueAt(0.001) }],
@@ -323,19 +336,20 @@ const NEW = {
   },
   reanimation: {
     label: 'Réanimation : DAE et insufflations', consigne: "Le patient est inconscient et ne respire pas : posez les électrodes du DAE, puis le masque du BAVU.", files: ['dae.glb', 'bavu.glb'],
-    multi: { dae: 'dae.glb', bavu: 'bavu.glb' }, hide: ['Sweatshirt'],
-    stage: { seat: 0, lie: 1, arms: (D, s, o) => ({ ...handsDown(D, s, o), w: P(o, D.hx(D.hipsY) + 0.07, D.hipsY + 0.04, -0.1), palm: V3(0, 0, -1) }), cam: { pos: [0.7, 1.35, -0.85], look: [0.05, 0.1, -1.3] } },
+    multi: { dae: 'dae.glb', bavu: 'bavu.glb' }, hide: ['Sweatshirt'], decouvre: ['poitrine'],   // thorax découvert (soutien-gorge retiré) : les électrodes se collent sur la peau
+    stage: { seat: 0, lie: 1, arms: (D, s, o) => ({ ...handsDown(D, s, o), w: P(o, D.hx(D.hipsY) + 0.11, D.hipsY + 0.04, -0.085), pole: P(o, 1, 0, 0.35), palm: V3(0, 0, -1) })   /* coude vers l'extérieur : il s'enfonçait dans le tapis */, cam: { pos: [0.7, 1.35, -0.85], look: [0.05, 0.1, -1.3] } },
     props: [{ id: 'dae_sol', nodes: ['boitier', 'ecran', 'bouton_choc', 'marche', 'haut', 'bas', 'ok', 'voyant'], pose: { axis: '-z', up: '+y', gap: 0 },
       at: (b) => { const p = b.W('LeftArm').add(b.side('Left').multiplyScalar(0.35)); p.y = 0.0; return { p, n: V3(0, 1, 0), up: b.up.clone().setY(0).normalize() }; } }],
-    zones: { sousclav_D: { label: 'Sous la clavicule droite', at: (b) => surfW(b, b.D.bustY != null ? Math.max(b.D.shoulderY - 0.09, b.D.bustY + 0.06) : b.D.shoulderY - 0.09, 0.45, 'Right').c }, flanc_G: { label: 'Sous l\'aisselle gauche', at: (b) => surfW(b, b.D.chestY - 0.05, 1.25, 'Left').c },
+    zones: { sousclav_D: { label: 'Sous la clavicule droite', at: (b) => sousClav(b).c }, flanc_G: { label: 'Sous l\'aisselle gauche', at: (b) => surfW(b, b.D.chestY - 0.05, 1.25, 'Left').c },
       sternum: { label: 'Sternum', at: (b) => surfW(b, b.D.chestY, 0, 'Left').c }, visage: faceZone('nez', 'Visage') },
     pieces: [
-      { id: 'electrode_rouge', node: 'electrode_rouge', label: 'Électrode rouge', ok: ['sousclav_D'], pose: { axis: '-z', up: '+y', gap: 0.005 },
-        at: (b) => { const S = surfW(b, b.D.bustY != null ? Math.max(b.D.shoulderY - 0.09, b.D.bustY + 0.06) : b.D.shoulderY - 0.09, 0.45, 'Right'); return { p: S.c, n: S.n, up: b.up }; },   // sous la clavicule, au-dessus du sein
+      { id: 'electrode_rouge', node: 'electrode_rouge', label: 'Électrode rouge', ok: ['sousclav_D'], peau: { bone: 'Spine2', os: /Spine|Shoulder|Neck/, souple: true, peau: true, lisse: 0.05, arriere: 0.17 }, pose: { axis: '-z', up: '+y', gap: 0.005 },
+        at: (b) => { const S = sousClav(b); return { p: S.c, n: S.n, up: b.up }; },   // sous la clavicule, au-dessus du sein
         faux: { flanc_G: "Cette électrode va sous la clavicule droite ; l'autre se colle sur le côté gauche, sous l'aisselle.", sternum: "Pas sur le sternum : une électrode sous la clavicule droite, l'autre sous l'aisselle gauche, pour que le courant traverse le cœur." },
-        after: () => ({ geste: 'colle une électrode du DAE sous la clavicule droite' }) },
-      { id: 'electrode_verte', node: 'electrode_verte', label: 'Électrode verte', ok: ['flanc_G'], pose: { axis: '-z', up: '+y', gap: 0.005 },
-        at: (b) => { const S = surfW(b, b.D.chestY - 0.05, 1.25, 'Left'); return { p: S.c, n: S.n, up: b.up }; },
+        coupe: (ctx, api) => lancerJeu('dae', document.getElementById('wrap') || document.body, { A: api }),   // mini-jeu : conscience, respiration, alerte, massage, DAE, électrodes, analyse, choc
+        after: (ctx, api, P, co) => co && co.geste ? { geste: co.geste, msg: co.msg } : ({ geste: 'colle une électrode du DAE sous la clavicule droite' }) },
+      { id: 'electrode_verte', node: 'electrode_verte', label: 'Électrode verte', ok: ['flanc_G'], peau: { bone: 'Spine1', os: /Spine|Hips/, souple: true, peau: true, lisse: 0.05, arriere: 0.17 }, pose: { axis: '-z', up: '+y', gap: 0.005 },
+        at: (b) => { const S = surfW(b, b.D.chestY - 0.05, 1.05, 'Left'); return { p: S.c, n: S.n, up: b.up }; },
         faux: { sousclav_D: "L'électrode verte se colle sur le côté gauche du thorax, sous l'aisselle.", sternum: "Pas sur le sternum : sous l'aisselle gauche." },
         after: () => ({ geste: "colle l'autre électrode sur le côté gauche, sous l'aisselle ; le DAE analyse le rythme", msg: "Ne touchez plus le patient pendant l'analyse ; suivez les consignes vocales du DAE." }) },
       { id: 'bavu', node: 'bavu', label: 'BAVU (masque et ballon)', ok: ['visage'], pose: { axis: '-y', up: '-z', c: [0.01, -0.06, -0.2], gap: 0.004 },   // coussin du masque sur le nez et la bouche, pointe du masque vers le front, ballon vers le thorax
@@ -345,13 +359,13 @@ const NEW = {
     ],
   },
   injection_iv: {
-    label: 'Injection intraveineuse (hôpital)', consigne: "Posez le cathéter court, puis injectez par le site d'injection.", files: ['catheter.glb', 'seringue.glb'],
+    label: 'Injection intraveineuse (hôpital)', hide: ['Sweatshirt'], manches: true, consigne: "Posez le cathéter court, puis injectez par le site d'injection.", files: ['catheter.glb', 'seringue.glb'],
     multi: { catheter: 'catheter.glb', seringue: 'seringue.glb' },
     stage: { seat: 1, table: true, arms: ARM_L_UP, cam: { pos: [0.55, 1.08, 0.95], look: [0.2, 0.76, 0.3] } },
     zones: { avantbras_G: { label: 'Veine de l\'avant-bras', at: (b) => forearm(b, 'Left', 0.42).p }, coude_G: { label: 'Pli du coude', at: (b) => forearm(b, 'Left', 0.95).p },
       catheter: { label: 'Site d\'injection du cathéter', at: (b, api) => hubCatheter(api, forearm(b, 'Left', 0.3, 0)) || forearmSkin(b, api, 'Left', 0.3, 0.012).p } },
     pieces: [
-      { id: 'catheter', node: 'catheter', label: 'Cathéter court', ok: ['avantbras_G'], pose: { axis: '+y', up: '+z', gap: -0.009 }, dropOnPlace: ['aiguille'], at: (b, z, api) => { const F = forearmSkin(b, api, 'Left', 0.42); return { p: F.p, n: F.n, up: F.ax }; },
+      { id: 'catheter', node: 'catheter', label: 'Cathéter court', ok: ['avantbras_G'], pose: { axis: '+y', up: '+z', gap: -0.009 }, dropOnPlace: ['aiguille'], peau: { bone: 'LeftForeArm', os: /LeftForeArm$|LeftHand/, peau: true, axe: true, souple: true, seul: /^pansement/ }, at: (b, z, api) => { const F = forearmSkin(b, api, 'Left', 0.42); return { p: F.p, n: F.n, up: F.ax }; },
         faux: { coude_G: "On évite le pli du coude : la flexion coude le cathéter. Choisissez une veine droite de l'avant-bras.", catheter: "Posez d'abord le cathéter." },
         after: () => ({ geste: 'pose un cathéter veineux périphérique sur l\'avant-bras gauche (mandrin retiré), fixé par un pansement transparent', msg: 'Cathéter en place : le mandrin métallique est retiré, seul le cathéter souple reste dans la veine.' }) },
       { id: 'seringue', node: 'seringue', label: 'Seringue', ok: ['catheter'], pose: { axis: '+y', up: '+x', gap: 0.0 },
@@ -385,7 +399,7 @@ Object.assign(NEW, {
     stage: STAND({ pos: [0.3, 1.28, 1.05], look: [0, 1.2, 0.05] }),
     zones: { poumon_D: { label: 'Thorax droit', at: (b) => surfW(b, b.D.chestY + 0.02, 0.55, 'Right').c }, poumon_G: { label: 'Thorax gauche', at: (b) => surfW(b, b.D.chestY + 0.02, 0.55, 'Left').c },
       ventre: { label: 'Ventre', at: (b) => surfW(b, b.D.waistY ?? b.D.hipsY + 0.12, 0, 'Left').c }, cou: { label: 'Cou', at: (b) => b.W('Neck').add(b.fwd.clone().multiplyScalar(0.05)) } },
-    pieces: [{ id: 'stethoscope', node: 'stethoscope', label: 'Stéthoscope', ok: ['poumon_D', 'poumon_G'], pose: { axis: '-y', up: '+z', gap: 0.004, c: [0.048, 0.012, 0.087] },   // pavillon contre la peau, embouts vers le haut
+    pieces: [{ id: 'stethoscope', node: 'stethoscope', label: 'Stéthoscope', ok: ['poumon_D', 'poumon_G'], peau: { bone: 'Spine2', os: /Spine/, peau: true, lisse: 0.04, arriere: 0.17 }, pose: { axis: '-y', up: '+z', gap: 0.004, c: [0.048, 0.012, 0.087] },   // pavillon contre la peau, embouts vers le haut
       at: (b, z) => { const S = surfW(b, b.D.chestY + 0.02, 0.55, z === 'poumon_D' ? 'Right' : 'Left'); return { p: S.c, n: S.n, up: b.up }; },
       faux: { ventre: "Pour les poumons, on ausculte le thorax (devant, sur les côtés et dans le dos), pas le ventre.", cou: "Le cou ne renseigne pas sur la respiration pulmonaire : posez le pavillon sur le thorax." },
       after: (ctx) => { const R = { normal: 'murmure vésiculaire normal, symétrique', sibilants: 'sifflements à l\'expiration (sibilants)', crepitants: 'crépitants en fin d\'inspiration' }[ctx.ausc || 'normal'];
@@ -398,7 +412,8 @@ Object.assign(NEW, {
     pieces: [{ id: 'otoscope', node: 'otoscope', label: 'Otoscope', ok: ['oreille'], pose: { axis: '+y', up: '-z', gap: -0.006, c: [0, 0.15, 0] },
       at: (b) => { const L = faceFor(b).lobe.clone().add(V3(0.004, 0.03, 0.012)), p = headPt(b, L), n = p.clone().sub(headPt(b, V3(0, L.y, L.z))).normalize(); return { p, n, up: headDir(b, V3(0, 1, 0)) }; },   // dans l'axe du conduit, vers l'extérieur de la tête
       faux: { nez: "L'otoscope examine le conduit auditif et le tympan : on le place dans l'oreille.", oeil: "Pas l'œil ! L'otoscope s'introduit doucement à l'entrée du conduit auditif." },
-      after: (ctx) => { const R = { normal: 'tympan gris nacré, translucide : normal', otite: 'tympan rouge et bombé : otite moyenne aiguë probable', externe: 'conduit rouge et gonflé, douloureux : otite externe probable', bouchon: 'conduit obstrué par un bouchon de cérumen' }[ctx.tympan || 'normal'];
+      coupe: (ctx, api) => lancerJeu('otoscope', document.getElementById('wrap') || document.body, { A: api, tympan: ctx.tympan || 'normal' }),   // mini-jeu : préparation, tragus, traction du pavillon, introduction, lecture, conseil
+      after: (ctx, api, P, co) => { if (co && co.geste) return { geste: co.geste, msg: co.msg }; const R = { normal: 'tympan gris nacré, translucide : normal', otite: 'tympan rouge et bombé : otite moyenne aiguë probable', externe: 'conduit rouge et gonflé, douloureux : otite externe probable', bouchon: 'conduit obstrué par un bouchon de cérumen' }[ctx.tympan || 'normal'];
         return { geste: `examine l'oreille à l'otoscope : ${R}`, badge: R.split(' : ')[0].replace(/^./, (c) => c.toUpperCase()), msg: (ctx.tympan || 'normal') === 'normal' ? 'Rien d\'anormal au tympan.' : ctx.tympan === 'bouchon' ? 'Bouchon : pas de coton-tige ; un soluté céruménolytique si le tympan est sain, sinon médecin.' : 'Orientez vers un médecin : le pharmacien ne pose pas le diagnostic.' }; } }],
   },
 });
@@ -408,32 +423,32 @@ const surfaceVue = (b, api, p0, d) => {                     // premier point de 
   for (const m of ms) m.traverse((k) => { if (k.isSkinnedMesh) k.computeBoundingSphere(); });
   const h = rc.intersectObjects(ms, true).find((x) => x.object.visible); return h ? h.point : p0;
 };
-const sein = (s) => (b) => { const S = surfW(b, b.D.bustY ?? b.D.chestY - 0.03, 0.45, s); return { p: S.c, n: S.n, up: b.up }; };
-const mollet = (b, api) => { const k = b.W('RightLeg'), a = b.W('RightFoot'), d = b.side('Right'); const p = surfaceVue(b, api, k.clone().lerp(a, 0.38), d); return { p, n: d, up: k.clone().sub(a).normalize() }; };
+const sein = (s) => (b, z, api) => { const S0 = surfW(b, b.D.bustY ?? b.D.shoulderY - 0.11, 0.45, s), S = api ? tronc(b, api, 'sein' + s, S0, 'Spine2', pose(api)) : S0;   /* sans relief net (ventre plus saillant que la poitrine, Crowd84) : mamelon ≈ 11 cm sous l'épaule */ return { p: S.c, n: S.n, up: b.up }; };
+const mollet = (b, api) => { const k = b.W('RightLeg'), a = b.W('RightFoot'), d = b.side('Right'); const p = surfaceVue(b, api, k.clone().lerp(a, 0.48), d); return { p, n: d, up: k.clone().sub(a).normalize() }; };
 const bassin = (b, api) => { const p0 = b.W('Hips').add(b.up.clone().multiplyScalar(-0.04)); return { p: surfaceVue(b, api, p0, b.fwd.clone()), n: b.fwd.clone(), up: b.up }; };
 Object.assign(NEW, {
   tire_lait: {
     label: 'Tire-lait manuel', femme: true, consigne: "Montrez la mise en place : téterelle centrée sur le mamelon, à faire sur la peau, ici par-dessus le vêtement pour l'explication.", multi: { tire_lait: 'tire_lait.glb' },
     stage: STAND({ pos: [0.45, 1.3, 1.0], look: [0.02, 1.2, 0.1] }),
     zones: { sein_G: { label: 'Sein gauche', at: (b) => sein('Left')(b).p }, sein_D: { label: 'Sein droit', at: (b) => sein('Right')(b).p }, ventre: { label: 'Ventre', at: (b) => surfW(b, b.D.waistY ?? b.D.hipsY + 0.1, 0, 'Left').c } },
-    pieces: [{ id: 'tire_lait', node: 'tire_lait', label: 'Tire-lait', ok: ['sein_G', 'sein_D'], pose: { axis: '+z', up: '+y', gap: 0.012, c: [0, 0.16, 0.04] },   // téterelle (ouverture vers +z) contre le sein, biberon vers le bas
-      at: (b, z) => sein(z === 'sein_D' ? 'Right' : 'Left')(b), faux: { ventre: "La téterelle se centre sur le mamelon." },
+    pieces: [{ id: 'tire_lait', node: 'tire_lait', label: 'Tire-lait', ok: ['sein_G', 'sein_D'], tient: (D, s, o, z, api) => { const c = z === 'sein_D' ? 'Right' : 'Left'; if (s !== c) return null; const p = api.root.worldToLocal(sein(c)(body(api), z, api).p.clone()); return { c: p.add(V3(o * 0.028, -0.115, 0.075)), n: P(o, 1, 0, 0.15), fing: P(o, -0.1, 0.12, 1), pole: P(o, 0.9, -1, -0.5), curl: 0.62, thumb: 0.6, av: 0.075, ep: 0.02 }; }, pose: { axis: '+z', up: '+y', gap: 0.012, c: [0, 0.16, 0.04] },   // téterelle (ouverture vers +z) contre le sein, biberon vers le bas
+      at: (b, z, api) => sein(z === 'sein_D' ? 'Right' : 'Left')(b, z, api), faux: { ventre: "La téterelle se centre sur le mamelon." },
       after: () => ({ geste: 'montre la mise en place du tire-lait (téterelle centrée sur le mamelon)', msg: "Mains lavées, matériel propre ; téterelle centrée, aspiration douce et sans douleur ; lait : 4 h à température ambiante, 48 h au réfrigérateur (au fond, pas dans la porte)." }) }],
   },
   poche_urine: {
     label: 'Poche à urine (de jambe)', consigne: "Fixez la poche de jambe sur le mollet, sous le niveau de la vessie.", multi: { poche_urine: 'poche_urine.glb' },
     stage: STAND({ pos: [0.75, 0.6, 1.0], look: [0.05, 0.42, 0.05] }),
     zones: { mollet: { label: 'Mollet (côté)', at: (b) => mollet(b, { rig: b.rig }).p }, cuisse: { label: 'Cuisse (côté)', at: (b) => b.W('RightUpLeg').lerp(b.W('RightLeg'), 0.5).add(b.side('Right').multiplyScalar(0.09)) }, ventre: { label: 'Ventre', at: (b) => surfW(b, b.D.waistY ?? b.D.hipsY + 0.1, 0, 'Left').c } },
-    pieces: [{ id: 'poche_urine', node: 'poche_urine', label: 'Poche à urine', ok: ['mollet', 'cuisse'], pose: { axis: '-y', up: '-x', gap: 0.008 },
+    pieces: [{ id: 'poche_urine', node: 'poche_urine', label: 'Poche à urine', ok: ['mollet', 'cuisse'], pose: { axis: '-y', up: [0.56, 0, 0.83], gap: 0.006, c: [-0.018, 0, -0.004] },   // la poche est en diagonale dans son fichier : raccord (haut) vers +x+z
       at: (b, z) => z === 'cuisse' ? { p: b.W('RightUpLeg').lerp(b.W('RightLeg'), 0.5).add(b.side('Right').multiplyScalar(0.09)), n: b.side('Right'), up: b.up } : mollet(b, { rig: b.rig }),
       faux: { ventre: "Jamais au-dessus de la vessie : l'urine refluerait. La poche se porte sur la jambe, plus bas." },
-      after: () => ({ geste: 'fixe la poche à urine de jambe au mollet, sous le niveau de la vessie', msg: "Poche toujours sous la vessie, tuyau sans coude ; vider aux deux tiers ; système clos, robinet nettoyé ; poche de nuit raccordée sans ouvrir le système." }) }],
+      after: (ctx, api, Pl) => ({ extra: Pl && Pl.zone === 'cuisse' ? undefined : (() => { const g = sanglesMollet(api); api.scene.add(g); return g; })(), geste: 'fixe la poche à urine de jambe au mollet, sous le niveau de la vessie', msg: "Poche toujours sous la vessie, tuyau sans coude ; vider aux deux tiers ; système clos, robinet nettoyé ; poche de nuit raccordée sans ouvrir le système." }) }],
   },
   change_complet: {
     label: 'Culotte absorbante', consigne: "Choisissez la taille : présentez la culotte à hauteur du bassin (tour de taille).", multi: { change_complet: 'change_complet.glb' },
     stage: STAND({ pos: [0.4, 1.0, 1.25], look: [0.02, 0.92, 0.1] }),
     zones: { bassin: { label: 'Bassin (taille)', at: (b) => b.W('Hips').add(b.fwd.clone().multiplyScalar(0.14)) }, ventre: { label: 'Poitrine', at: (b) => surfW(b, b.D.chestY, 0, 'Left').c } },
-    pieces: [{ id: 'change_complet', node: 'change_complet', label: 'Culotte absorbante', ok: ['bassin'], pose: { axis: '-z', up: '+y', gap: 0.03 }, at: (b) => bassin(b, { rig: b.rig }),
+    pieces: [{ id: 'change_complet', node: 'change_complet', label: 'Culotte absorbante', ok: ['bassin'], tient: (D, s, o) => ({ w: P(o, 0.175, D.hipsY + 0.075, D.zf(D.hipsY) + 0.075), pole: P(o, 1, -0.6, -0.4), fing: P(o, -0.75, -0.1, 0.65), palm: P(o, -0.5, -0.2, -0.8), curl: 0.6, thumb: 0.7, suit: 0.45 }), pose: { axis: '-z', up: '+y', gap: 0.03 }, at: (b) => bassin(b, { rig: b.rig }),
       faux: { ventre: "La taille se choisit au tour de taille et des hanches." },
       after: () => ({ geste: 'présente la culotte absorbante au niveau du bassin pour choisir la taille', msg: "Taille selon le tour de taille ; absorption selon les fuites ; changer dès qu'elle est mouillée ; toilette douce et crème barrière." }) }],
   },
@@ -465,7 +480,8 @@ Object.assign(NEW, {
     zones: { narine: faceZone('narine', 'Narines'), bouche: faceZone('bouche', 'Bouche'), oreille: { label: 'Oreille', at: (b) => headPt(b, faceFor(b).lobe) } },
     pieces: [{ id: 'lunettes', node: 'lunettes_o2', label: 'Lunettes à oxygène', ephemere: 400, ok: ['narine'], pose: { axis: '+z', up: '+y', gap: 0.04 }, at: (b) => ({ p: headPt(b, faceFor(b).narine), n: b.fwd, up: b.up }),
       faux: { bouche: "Les lunettes délivrent l'oxygène par le nez : les deux embouts vont dans les narines.", oreille: "Commencez par les embouts dans les narines, puis passez la tubulure sur les oreilles." },
-      after: (ctx, api) => ({ geste: "pose les lunettes à oxygène (embouts dans les narines, tubulure sur les oreilles, coulisseau sous le menton) et rappelle le débit prescrit",
+      coupe: (ctx, api) => lancerJeu('oxygene', document.getElementById('wrap') || document.body, { A: api, debit: ctx.debit }),   // mini-jeu : sécurité, branchement, débit, embouts, oreilles, coulisseau, conseils
+      after: (ctx, api, P, co) => (co && co.geste) ? { geste: co.geste, msg: co.msg, extra: (() => { const g = lunettesO2(api); api.scene.add(g); return g; })() } : ({ geste: "pose les lunettes à oxygène (embouts dans les narines, tubulure sur les oreilles, coulisseau sous le menton) et rappelle le débit prescrit",
         msg: "Débit prescrit, sans le modifier soi-même ; ni flamme ni tabac ou cigarette électronique ; pas de crème grasse, huile ou pommade sur le visage ni dans le nez (produits à base d'eau) ; aérer la pièce ; protéger le dessus des oreilles si la tubulure irrite.",
         extra: (() => { const g = lunettesO2(api); api.scene.add(g); return g; })() }) }],
   },
@@ -480,6 +496,20 @@ Object.assign(NEW, {
         extra: (() => { const g = piccLigne(api); api.scene.add(g); return g; })() }) }],
   },
 });
+/* sangle tendue autour de la tête (peau et cheveux) : part des bords du masque, passe derrière ; [repère, décalage vertical devant, montée vers l'arrière, demi-largeur du masque, hauteur, couleur] */
+function sangleTete(api, L) {
+  const b = body(api), G = new THREE.Group(), H = api.rig.bones.Head, F = faceFor(b), q = H.getWorldQuaternion(new THREE.Quaternion()).multiply(api.rig.restWQ.Head.clone().invert()), qi = q.clone().invert(), h0 = b.W('Head');
+  const pts = nuage(api, h0.clone().add(V3(0, 0.08, 0).applyQuaternion(q)), 0.26, { os: /Head|Neck|Jaw|Eye/, cheveux: true }).map((x) => x.p.clone().sub(h0).applyQuaternion(qi));
+  for (const [cle, dy, monte, dl, h, col] of L) {
+    const f = F[cle], z0 = f.z, pente = monte / 0.2, y = (z) => f.y + dy + (z0 - z) * pente, S = pts.filter((p) => Math.abs(p.y - y(p.z)) < 0.011); if (S.length < 12) continue;
+    const cz = (Math.max(...S.map((p) => p.z)) + Math.min(...S.map((p) => p.z))) / 2, N = 64, R = new Array(N).fill(0); for (const p of S) { const a = Math.atan2(p.x, p.z - cz), r = Math.hypot(p.x, p.z - cz), k = ((Math.round(a / (Math.PI * 2) * N) % N) + N) % N; for (const j of [k - 1, k, k + 1]) { const i = (j + N) % N; if (r < 0.122) R[i] = Math.max(R[i], r); } }   /* queue de cheval et chignon ignorés */
+    for (let it = 0; it < 6; it++) { const Q = R.slice(); for (let i = 0; i < N; i++) { const m = (Q[(i + 1) % N] + Q[(i + N - 1) % N]) / 2; R[i] = Math.max(Q[i] * 0.995, m); } }   // tendue : enjambe les creux
+    const P0 = []; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, r = R[i % N] + 0.0035, x = r * Math.sin(a), z = cz + r * Math.cos(a); if (z > z0 - 0.03 && Math.abs(x) < dl) continue; P0.push(V3(x, y(z), z)); }
+    if (P0.length < 8) continue; const deb = V3(dl * 0.92, f.y + dy, z0 + 0.004), fin = V3(-dl * 0.92, f.y + dy, z0 + 0.004), C = new THREE.CatmullRomCurve3([deb, ...P0, fin]).getSpacedPoints(110), p = [], ix = [];
+    C.forEach((c, i) => { for (const s of [1, -1]) { const v = V3(c.x, c.y + s * h / 2, c.z).applyQuaternion(q).add(h0); p.push(v.x, v.y, v.z); } if (i) { const k = i * 2; ix.push(k - 2, k - 1, k, k - 1, k + 1, k); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); G.add(new THREE.Mesh(g, M(col, { roughness: 0.9, side: THREE.DoubleSide }))); }
+  suitOs(api, G, 'Head'); api.scene.add(G); return G;
+}
 function suitOs(api, g, os) {                                   // le groupe suit l'os depuis sa pose au moment de la création
   const B = api.rig.bones[os]; B.updateMatrixWorld(true); const inv = B.matrixWorld.clone().invert();
   g.matrixAutoUpdate = false; g.userData.follow = true; api.extras.push(() => { g.matrix.copy(B.matrixWorld).multiply(inv); g.matrixWorldNeedsUpdate = true; }); return g;
@@ -518,8 +548,8 @@ function piccLigne(api) {
 }
 
 /* bracelet : bande ajustée au poignet (épaisseur mesurée par lancer de rayon, poignet ovale), étiquette d'identité */
-function braceletRing(api) {
-  const b = body(api), F0 = forearm(b, 'Left', 0.07, 0), x0 = F0.ax.clone().cross(F0.n).normalize(), skins = api.rig.meshes.filter((m) => /body|corps|tete/i.test(m.name));
+function braceletRing(api, cote = 'Left') {
+  const b = body(api), F0 = forearm(b, cote, 0.07, 0), x0 = F0.ax.clone().cross(F0.n).normalize(), skins = api.rig.meshes.filter((m) => /body|corps|tete/i.test(m.name));
   for (const m of skins) m.traverse((k) => { if (k.isSkinnedMesh) { k.computeBoundingSphere(); k.computeBoundingBox(); } });   // enveloppes du maillage posé (sinon les rayons manquent le bras ramené devant)
   const bord = (d) => { const rc = new THREE.Raycaster(F0.p.clone().add(d.clone().multiplyScalar(0.12)), d.clone().negate(), 0, 0.12); const h = rc.intersectObjects(skins, true)[0]; return h ? 0.12 - h.distance : 0.025; };
   const np = bord(F0.n), nm = bord(F0.n.clone().negate()), xp = bord(x0), xm = bord(x0.clone().negate());
@@ -529,7 +559,7 @@ function braceletRing(api) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.016, 40, 1, true), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.55 }));
   m.scale.set(rx, 1, rn); m.userData.follow = true;
-  api.extras.push(() => { const F = forearm(b, 'Left', 0.07, 0), x = F.ax.clone().cross(F.n).normalize();   // repère direct (x, axe, normale)
+  api.extras.push(() => { const F = forearm(b, cote, 0.07, 0), x = F.ax.clone().cross(F.n).normalize();   // repère direct (x, axe, normale)
     m.position.copy(F.p).add(F.n.clone().multiplyScalar(cn)).add(x.clone().multiplyScalar(cx)); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, F.ax, F.n)); });
   return m;
 }
@@ -551,17 +581,32 @@ function sondeTube(api) {
 
 /* anneaux procéduraux : ruban autour de la taille, bande autour de l'avant-bras */
 function tapeRing(api) {
-  const D = api.D, y = D.waistY ?? D.hipsY + 0.1, rx = D.hx(y) + 0.004, zf = D.zf(y) + 0.004, zb = D.zb(y) - 0.004, zc = (zf + zb) / 2, rz = (zf - zb) / 2, pts = [];
+  const D = api.D, y = D.waistY ?? D.hipsY + 0.1; { const C = contour(api, y, 0.0085); if (C) return ruban(C, 0.014, new THREE.MeshStandardMaterial({ map: texMetre(), side: THREE.DoubleSide, roughness: 0.7 })); }   // ruban plat posé sur le contour réel (avant : ellipse, écartée sur les côtés)
+  const rx = D.hx(y) + 0.004, zf = D.zf(y) + 0.004, zb = D.zb(y) - 0.004, zc = (zf + zb) / 2, rz = (zf - zb) / 2, pts = [];
   for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; pts.push(V3(rx * Math.sin(a), y, zc + rz * Math.cos(a))); }
   return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 128, 0.004, 4, true), M(0xf2d04a));
 }
-function bandageRing(api) {
-  const g = new THREE.Group(), mat = M(0xf7f7f2, { roughness: 1 });
-  for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.004, 6, 28), mat); r.userData.t = 0.38 + i * 0.05; g.add(r); }
-  g.userData.follow = true; api.extras.push(() => {
-    const R = api.rig, w = R.bones.LeftHand.getWorldPosition(V3(0, 0, 0)), e = R.bones.LeftForeArm.getWorldPosition(V3(0, 0, 0)), ax = e.clone().sub(w).normalize();
-    for (const r of g.children) { r.position.copy(w.clone().lerp(e, r.userData.t)); r.quaternion.setFromUnitVectors(V3(0, 0, 1), ax); r.scale.setScalar(0.85 + 0.35 * r.userData.t); }
-  }); return g;
+function bandageRing(api) {                                 // bande de gaze : tours qui se chevauchent, ajustés à la section mesurée de l'avant-bras
+  const g = new THREE.Group(), mat = M(0xf7f7f2, { roughness: 1, side: THREE.DoubleSide });
+  for (let i = 0; i < 6; i++) g.add(anneauMembre(api, ['LeftHand', 'LeftForeArm'], 0.34 + i * 0.045, 0.05, mat, 0.004 + (i % 2) * 0.0012, true));
+  g.userData.follow = true; return g;
+}
+function sanglesMollet(api) {                                // deux sangles élastiques autour du mollet droit, en haut et en bas de la poche
+  const g = new THREE.Group(), mat = M(0xe9e4da, { roughness: 0.95, side: THREE.DoubleSide });
+  for (const t of [0.34, 0.62]) g.add(anneauMembre(api, ['RightFoot', 'RightLeg'], t, 0.028, mat, 0.0125, false));   // par-dessus les plis du pantalon
+  g.userData.follow = true; return g;
+}
+/* anneau autour d'un membre (bande, sangle) : section elliptique mesurée une fois par lancers de rayon (peau, ou ce qui est visible : vêtement), puis suit le membre */
+function anneauMembre(api, os, t, h, mat, marge, peau) {
+  const b = body(api), meshes = api.rig.meshes.filter((m) => (peau ? /body|corps|tete/i.test(m.name) : m.visible));
+  const repere = () => { const A = b.W(os[0]), B = b.W(os[1]), ax = B.clone().sub(A).normalize(), p = A.clone().lerp(B, t), n = b.fwd.clone(); n.sub(ax.clone().multiplyScalar(n.dot(ax))).normalize(); return { p, ax, n, x: ax.clone().cross(n).normalize() }; };
+  for (const m of meshes) m.traverse((k) => { if (k.isSkinnedMesh) { k.computeBoundingSphere(); k.computeBoundingBox(); } });
+  const F0 = repere(), bord = (d) => { const rc = new THREE.Raycaster(F0.p.clone().add(d.clone().multiplyScalar(0.15)), d.clone().negate(), 0, 0.15); const x = rc.intersectObjects(meshes, true).find((k) => k.object.visible); return x ? 0.15 - x.distance : 0.035; };
+  const np = bord(F0.n), nm = bord(F0.n.clone().negate()), xp = bord(F0.x), xm = bord(F0.x.clone().negate());
+  const cn = (np - nm) / 2, cx = (xp - xm) / 2, rn = (np + nm) / 2 + marge, rx = (xp + xm) / 2 + marge;
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, h, 40, 1, true), mat); m.scale.set(rx, 1, rn);
+  api.extras.push(() => { const F = repere(); m.position.copy(F.p).add(F.n.clone().multiplyScalar(cn)).add(F.x.clone().multiplyScalar(cx)); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(F.x, F.ax, F.n)); });
+  return m;
 }
 
 /* ---------- catalogue de la réserve : nom affiché, famille, fichiers, mots du cas qui rendent l'objet pertinent ---------- */
@@ -751,6 +796,8 @@ for (const [id, it] of Object.entries(NEW)) {
   }
   ITEMS[id] = it;
 }
+/* perfusion : le bracelet du fichier est une plaque rigide → même bracelet souple que l'identification, au poignet choisi */
+{ const br = ITEMS.perfusion.pieces.find((p) => p.id === 'bracelet'); br.ephemere = 350; br.after = (ctx, api, Pl) => ({ geste: "pose le bracelet d'identification au poignet et vérifie l'identité", msg: 'Bracelet en place : faire énoncer nom, prénom et date de naissance.', extra: (() => { const g = braceletRing(api, Pl && Pl.zone === 'avantbras_G' ? 'Left' : 'Right'); api.scene.add(g); return g; })() }); }
 export { NEW as SCENES_GESTES };
 
 /* ---------- réactions de la patiente aux gestes (sensation, surprise, gêne) : [réplique, émotion, zone touchée] ---------- */

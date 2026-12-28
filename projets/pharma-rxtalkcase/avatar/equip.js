@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { surface, epouser, fixer, lire, tronc } from './ancrage.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const P = (o, x, y, z) => V3(o * x, y, z);
@@ -40,12 +41,13 @@ function plante(b, api, s, f) {                             // hauteur de la pla
   const solY = f.flat(f.ball, 0).dot(b.up); R[s] = hs.length ? Math.min(...hs) - solY : 0.021; return R[s];   // pas de pied sous la chaussure (patient homme) : dans la chaussure
 }
 function sole(b, api, s) {                                   // plante du pied nu par lancers de rayon (talon, avant-pied) : suit l'inclinaison réelle du pied
-  const f = foot(b, s), skins = (api._skin && api._skin.skins) || api.rig.meshes.filter((m) => /body|corps/i.test(m.name)), rc = new THREE.Raycaster();
-  const hit = (p, n) => { rc.set(p.clone().sub(n.clone().multiplyScalar(0.15)), n); rc.far = 0.2; const h = rc.intersectObjects(skins, false)[0]; return h ? h.point.clone() : null; };
+  const f = foot(b, s), R = api._rayAB = api._rayAB || {}, cl = 'sole:' + s; if (R[cl] === null) return null; if (R[cl]) { const h = lire(R[cl].h), t = lire(R[cl].t); return { H: h.p, T: t.p, ax: h.up, n: h.n, f }; } if (!pose(api)) return null;
+  const hit = (p, n) => { const S = surface(api, p, n.clone().negate(), { peau: true, os: new RegExp(s + '(Foot|Toe)'), avant: 0.16, arriere: 0.02 }); return S ? S.p.clone() : null; };
   const H0 = hit(f.ank.clone().sub(f.fw.clone().multiplyScalar(0.04)), b.up), T0 = hit(f.ball.clone().add(f.fw.clone().multiplyScalar(0.015)), b.up);
-  if (!H0 || !T0) return null;
+  if (!H0 || !T0) { R[cl] = null; return null; }
   const ax = T0.clone().sub(H0).normalize(), n = b.up.clone().sub(ax.clone().multiplyScalar(b.up.dot(ax))).normalize();
   const H = hit(H0.clone().add(n.clone().multiplyScalar(0.01)), n) || H0, T = hit(T0.clone().add(n.clone().multiplyScalar(0.01)), n) || T0;
+  const os = b.rig.bones[s + 'Foot']; R[cl] = { h: fixer(os, { p: H, n, up: ax }), t: fixer(os, { p: T, n, up: ax }) };
   return { H, T, ax, n, f };
 }
 const forearm = (b, s, t, lift = 0.035, around = 0) => {     // point de l'avant-bras à la fraction t (0 = poignet, 1 = coude), face antérieure (paume) ou tournée de « around » rad
@@ -55,12 +57,12 @@ const forearm = (b, s, t, lift = 0.035, around = 0) => {     // point de l'avant
   return { p: w.clone().lerp(e, t).add(n.clone().multiplyScalar(lift)), n, ax, w, e };
 };
 
+const pose = (api) => !api._eqT0 || performance.now() - api._eqT0 > 1700;   // le patient a pris la posture de la scène
 const forearmSkin = (b, api, s, t, extra = 0) => {         // comme forearm, mais posé sur la vraie peau (rayon mesuré une fois par lancer de rayon, mis en cache)
   const key = s + ':' + t, R = (api._rayAB = api._rayAB || {});
   if (R[key] == null) {
-    const F = forearm(b, s, t, 0), rc = new THREE.Raycaster(), skins = (api._skin && api._skin.skins) || api.rig.meshes.filter((m) => /body/i.test(m.name));
-    rc.set(F.p.clone().add(F.n.clone().multiplyScalar(0.12)), F.n.clone().negate()); rc.far = 0.12;
-    const h = rc.intersectObjects(skins, false)[0]; R[key] = h ? 0.12 - h.distance : 0.025;
+    if (!pose(api)) return forearm(b, s, t, 0.032 + extra);      // bras encore en mouvement : valeur provisoire, rien n'est gardé
+    const F = forearm(b, s, t, 0), S = surface(api, F.p, F.n, { peau: true, os: new RegExp(s + '(ForeArm|Hand)$'), avant: 0.07, arriere: 0 }); R[key] = S ? S.p.clone().sub(F.p).dot(F.n) : 0.03;
   }
   return forearm(b, s, t, R[key] + extra);
 };
@@ -132,18 +134,18 @@ export const ITEMS = {
     label: 'Poche de stomie', file: 'stomie.glb', consigne: "Colostomie gauche : placez l'appareillage sur la peau, sur la stomie.", hide: ['Sweatshirt'], need: 'buste',   // ventre découvert avec l'accord du patient (espace de confidentialité)
     stage: { seat: 0, arms: handsDown, cam: { pos: [0.18, 1.06, 0.95], look: [0, 0.98, 0.05] } },
     zones: {
-      FIG: { label: 'Fosse iliaque gauche', at: (b) => surfW(b, b.D.hipsY + 0.03, 0.55, 'Left').c },
-      FID: { label: 'Fosse iliaque droite', at: (b) => surfW(b, b.D.hipsY + 0.03, 0.55, 'Right').c },
+      FIG: { label: 'Fosse iliaque gauche', at: (b, api) => surfW(b, hauteurStomie(api), 0.55, 'Left').c },
+      FID: { label: 'Fosse iliaque droite', at: (b, api) => surfW(b, hauteurStomie(api), 0.55, 'Right').c },
       ombilic: { label: 'Ombilic', at: (b) => surfW(b, b.D.hipsY + 0.12, 0, 'Left').c },
     },
     pieces: [{ id: 'poche', nodes: ['poche', 'support', 'collerette', 'papier'], dropOnPlace: ['papier'], label: 'Poche de stomie', ok: ['FIG'],
       faux: { FID: "Une colostomie gauche (côlon descendant ou sigmoïde) se situe dans la fosse iliaque gauche ; à droite, ce serait plutôt une iléostomie.", ombilic: "La stomie n'est pas à l'ombilic : elle est dans la fosse iliaque, sous la ceinture." },
       obj: { A: V3(-0.633, 8.586, -8.28), B: V3(-0.633, 9.586, -8.28), up: V3(0, 0, -1) },
-      fit: (b, zone) => { const s = zone === 'FID' ? 'Right' : 'Left', S = surfW(b, b.D.hipsY + 0.03, 0.55, s); const A = S.c.clone().add(S.n.clone().multiplyScalar(0.004));
+      fit: (b, zone, api) => { const s = zone === 'FID' ? 'Right' : 'Left', S = tronc(b, api, 'stomie' + s, surfW(b, hauteurStomie(api), 0.55, s), 'Hips', pose(api)); const A = S.c.clone().add(S.n.clone().multiplyScalar(0.002));
         return { A, B: A.clone().add(b.up), up: S.n }; }, scale: 0.01 }],
   },
   perfusion: {
-    label: 'Matériel de perfusion', file: 'perfusion.glb', consigne: "Préparez la perfusion : bracelet, cathéter court, poche sur la potence.", pole: true,
+    label: 'Matériel de perfusion', file: 'perfusion.glb', consigne: "Préparez la perfusion : bracelet, cathéter court, poche sur la potence.", pole: true, hide: ['Sweatshirt'], manches: true,
     stage: { seat: 1, table: true, arms: armOnTable(true), cam: { pos: [0.85, 1.38, 1.8], look: [0.25, 1.08, 0.3] } },
     zones: {
       poignet_D: { label: 'Poignet droit', at: (b) => b.W('RightHand').lerp(b.W('RightForeArm'), 0.12) },
@@ -160,7 +162,7 @@ export const ITEMS = {
       { id: 'catheter', nodes: ['catheter'], dropOnPlace: ['Cath_case', 'blue_thingy'], label: 'Cathéter court', ok: ['avantbras_G'],
         faux: { coude_G: "On évite le pli du coude pour un cathéter de perfusion : la flexion le coude et le déloge. Préférez l'avant-bras.", poignet_D: "Le poignet est une zone mobile et douloureuse : choisissez une veine droite de l'avant-bras.", potence: "Le cathéter va dans une veine du patient." },
         obj: { A: V3(0, -0.285, -0.585), B: V3(0, -0.285, -0.45), up: V3(1, 0, 0) },
-        fit: (b) => { const F = forearm(b, 'Left', 0.42, 0.032); return { A: F.p, B: F.p.clone().add(F.ax), up: F.n }; }, scale: 1 },
+        fit: (b, z, api) => { const F = forearmSkin(b, api, 'Left', 0.42, 0.007); return { A: F.p, B: F.p.clone().add(F.ax), up: F.n }; }, scale: 1 },
       { id: 'poche', nodes: ['poche'], label: 'Poche de soluté', ok: ['potence'],
         faux: { avantbras_G: "La poche se suspend en hauteur à la potence, au-dessus du cœur, pour que le soluté s'écoule.", coude_G: "La poche se suspend à la potence.", poignet_D: "La poche se suspend à la potence." },
         obj: { A: V3(0.024, 0.5, -0.548), B: V3(0.024, 0.044, -0.548), up: V3(1, 0, 0) },
@@ -168,6 +170,11 @@ export const ITEMS = {
     ],
   },
 };
+/* stomie : fosse iliaque, mais au-dessus de la ceinture du pantalon quand il est taille haute (la poche disparaissait sous le jean d'Amanda) */
+function hauteurStomie(api) {
+  if (api._yStomie) return api._yStomie; const D = api.D; let y = D.hipsY + 0.03; const pa = api.rig.meshes.find((m) => /^Pants/.test(m.name)); if (pa && api.femme) { const P = pa.geometry.attributes.position, L = [], v = V3(0, 0, 0); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(pa.bindMatrix); if (Math.abs(v.x) > 0.06 && Math.abs(v.x) < 0.13 && v.z > 0) L.push(v.y); } if (L.length) { L.sort((a, b) => a - b); y = Math.max(y, L[Math.floor(L.length * 0.995)] + 0.035); } }
+  return (api._yStomie = Math.min(y, D.hipsY + 0.17));
+}
 function surfW(b, y, ang, s) {                              // point de surface du tronc (via surf d'avatar.js recopié pour rester indépendant), en monde
   const D = b.D, o = b.rig.out[s], rx = D.hx(y), zf = D.zf(y), zb = D.zb(y), zc = (zf + zb) / 2, rz = Math.max((zf - zb) / 2, 0.05);
   const c = V3(o * rx * Math.sin(ang), y, zc + rz * Math.cos(ang)), n = V3(o * Math.sin(ang) / rx, 0, Math.cos(ang) / rz).normalize();
@@ -209,7 +216,7 @@ export function createEquip(api, opts = {}) {
     g.updateMatrixWorld(true); return (cache[id] = g);
   }
   const cloneAt = (o) => { o.updateWorldMatrix(true, false); const c = o.clone(true); o.matrixWorld.decompose(c.position, c.quaternion, c.scale); c.updateMatrix(); return c; };   // copie avec la transformation complète (échelle des parents comprise)
-  const AXV = (a) => { const v = V3(0, 0, 0); v[a[1]] = a[0] === '-' ? -1 : 1; return v; };
+  const AXV = (a) => { if (Array.isArray(a)) return V3(...a).normalize(); const v = V3(0, 0, 0); v[a[1]] = a[0] === '-' ? -1 : 1; return v; };   // '+x'… ou vecteur [x, y, z]
 
   // --- interface (plateau, message) : éléments HTML posés sur la scène ---
   function buildUI() {
@@ -244,15 +251,30 @@ export function createEquip(api, opts = {}) {
 
   // --- prise et dépôt d'une pièce ---
   function grab(piece, card, ev) {
-    if (card.classList.contains('done')) return; held = { piece, card }; card.classList.add('held');
+    if (card.classList.contains('done')) return; held = { piece, card, ap: null }; card.classList.add('held'); try { held.ap = creerApercu(piece); } catch (e) { held.ap = null; }
     const g = ui.querySelector('.eq-ghost'); g.textContent = piece.label; g.style.display = 'block'; move(ev);
     markers.forEach((z) => z.dom.classList.add('show'));
   }
+  /* la pièce tenue est montrée en 3D sous le pointeur, déjà orientée comme sur le patient ; près d'une zone, elle s'en approche */
+  function objet(piece) { const g = new THREE.Group(); for (const n of piece.nodes || [piece.node]) { const o = cur.model.getObjectByName(n); if (o) g.add(cloneAt(o)); } g.updateMatrixWorld(true); if (piece.wrap) wrapGeometry(g, piece.wrap); g.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); return g; }
+  function creerApercu(piece) { if (piece.wear || !cur.model) return null; const g = objet(piece); if (!g.children.length) return null; const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.add(g); holder.visible = false; scene.add(holder);
+    const P = { piece, zone: piece.ok[0], holder, g, t0: 0, M: null }; if (piece.pose) poseLandmarks(P, g, piece.pose); return P; }
+  function oterApercu() { if (held && held.ap) { scene.remove(held.ap.holder); const M = held.ap.M; held.ap = null; return M; } return null; }
+  const _ray = new THREE.Raycaster();
+  function apercu(b) {
+    const A = held.ap, pc = A.piece; if (held.x === undefined) return; const r = canvas.getBoundingClientRect(), dehors = held.x < 0 || held.y < 0 || held.x > r.width || held.y > r.height; if (dehors) { A.holder.visible = false; return; }
+    const proche = zoneAt(held.x, held.y); let ref = proche, bd = 1e9; if (!ref) for (const z of markers) { const s = zoneScreen(z); if (!s) continue; const d = Math.hypot(s.x - held.x, s.y - held.y); if (d < bd) { bd = d; ref = z; } } if (!ref || !ref.world) return;
+    const zid = pc.ok.includes(ref.id) ? ref.id : pc.ok[0], zr = markers.find((m) => m.id === zid) || ref; A.zone = zid; let M; try { M = pc.pose ? poseMatrix({ ...A, fixe: null, piece: { ...pc, peau: null } }, b) : fitMatrix(pc.obj, pc.fit(b, zid, api), typeof pc.scale === 'function' ? pc.scale(b, api) : pc.scale); } catch (e) { return; }
+    _ray.setFromCamera(new THREE.Vector2(held.x / r.width * 2 - 1, 1 - held.y / r.height * 2), camera); const prof = camera.position.distanceTo(ref.world) - (proche ? 0.05 : 0.12), cible = _ray.ray.at(Math.max(0.2, prof), V3(0, 0, 0)), z0 = zr.world || ref.world;
+    const pM = V3(0, 0, 0).setFromMatrixPosition(M).add(cible).sub(z0); M.setPosition(pM); if (!A.M) A.M = M.clone(); else { const a = V3(0, 0, 0), qa = new THREE.Quaternion(), sa = V3(0, 0, 0), c = V3(0, 0, 0), qc = new THREE.Quaternion(), sc = V3(0, 0, 0); A.M.decompose(a, qa, sa); M.decompose(c, qc, sc); A.M.compose(a.lerp(c, 0.45), qa.slerp(qc, 0.35), sc); }
+    A.holder.matrix.copy(A.M); A.holder.matrixWorldNeedsUpdate = true; A.holder.visible = true;
+  }
   function move(ev) { if (!held) return; const r = canvas.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, g = ui.querySelector('.eq-ghost');
-    g.style.left = x + 'px'; g.style.top = y + 'px'; const z = zoneAt(x, y); markers.forEach((m) => m.dom.classList.toggle('hot', m === z)); }
+    held.x = x; held.y = y; g.style.left = x + 'px'; g.style.top = (y + (held.ap ? 54 : 0)) + 'px'; const z = zoneAt(x, y); markers.forEach((m) => m.dom.classList.toggle('hot', m === z)); }
+  let depuis = null;                                          // position d'où part la pièce lâchée
   async function drop(ev) {
     if (!held) return; const r = canvas.getBoundingClientRect(), z = zoneAt(ev.clientX - r.left, ev.clientY - r.top), { piece, card } = held;
-    held = null; card.classList.remove('held'); ui.querySelector('.eq-ghost').style.display = 'none'; markers.forEach((m) => m.dom.classList.remove('show', 'hot'));
+    depuis = oterApercu(); held = null; card.classList.remove('held'); ui.querySelector('.eq-ghost').style.display = 'none'; markers.forEach((m) => m.dom.classList.remove('show', 'hot'));
     if (!z) return; return deposer(piece, card, z);
   }
   async function deposer(piece, card, z) {
@@ -279,7 +301,8 @@ export function createEquip(api, opts = {}) {
     if (res && res.badge) badge(res.badge, P);
     if (res && res.remove) res.remove.forEach(removeProp);
     for (const q of placed) if (q !== P && !q.parti && (piece.remplace || []).includes(q.piece.id)) retirer(q);    // ex. la bande remplace le pansement
-    if (piece.ephemere) setTimeout(() => { if (placed.includes(P)) retirer(P); }, piece.ephemere);                // ex. antiseptique, compresse : utilisés puis jetés
+    if (piece.ephemere && piece.ephemere <= 400) { P.parti = true; scene.remove(P.holder); }                     // remplacé aussitôt par sa version portée (plus de rouleau de tubulure devant le visage)
+    else if (piece.ephemere) setTimeout(() => { if (placed.includes(P)) retirer(P); }, piece.ephemere);                // ex. antiseptique, compresse : utilisés puis jetés
     if (res && res.extra) (cur._extra = cur._extra || []).push(res.extra);
     emit({ type: 'geste', objet: cur.id, piece: piece.id, zone: z.id, texte: (res && res.geste) || `${piece.label} placé : ${z.label.toLowerCase()}` });
   }
@@ -311,7 +334,7 @@ export function createEquip(api, opts = {}) {
   }
   function place(piece, zone, animate) {
     if (piece.wear) {                                       // pièce portée : couche du modèle révélée (bas, ceinture, prothèse…)
-      const n = typeof piece.wear === 'function' ? piece.wear(cur.ctx || {}) : piece.wear; api.porter && api.porter(n, true);
+      const n = typeof piece.wear === 'function' ? piece.wear(cur.ctx || {}) : piece.wear; api.porter && api.porter(n, true); { const o = api.root.getObjectByName(n); if (o && /Ceinture|Corset/.test(n)) o.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) { mt.polygonOffset = true; mt.polygonOffsetFactor = 0; mt.polygonOffsetUnits = -5200; } }); for (const e of cur._extra || []) if (e.parent) e.parent.remove(e); }   /* ceinture et corset se portent par-dessus le pantalon (il les perçait) ; le mètre ruban est retiré */
       const holder = new THREE.Group(); scene.add(holder); const P = { piece, zone, holder, t0: 0, from: null, g: holder, wear: n }; placed.push(P); return P;
     }
     const src = cur.model, g = new THREE.Group(), names = piece.nodes || [piece.node];
@@ -325,7 +348,8 @@ export function createEquip(api, opts = {}) {
     if (piece.pose) poseLandmarks(P, g, piece.pose);
     if (animate) {                                          // l'objet arrive depuis la caméra
       const s = typeof piece.scale === 'number' ? piece.scale : 1, f = camera.position.clone().add(camera.getWorldDirection(V3(0, 0, 0)).multiplyScalar(0.45)).add(V3(0, -0.12, 0));
-      P.from = new THREE.Matrix4().compose(f, camera.quaternion.clone(), V3(s, s, s)); }
+      P.from = depuis || new THREE.Matrix4().compose(f, camera.quaternion.clone(), V3(s, s, s)); depuis = null; }
+    if (piece.tient) { const base = cur.armsBase; api.stage.arms = (D, s, o) => (!P.parti && piece.tient(D, s, o, zone, api)) || (base ? base(D, s, o) : null); }   // le patient tient l'objet
     placed.push(P); return P;
   }
   function update() {                                       // à chaque image : suit le corps
@@ -334,8 +358,16 @@ export function createEquip(api, opts = {}) {
     const rr = canvas.getBoundingClientRect(); let hors = false;
     for (const z of markers) { z.world = z.at(b, api); const s = zoneScreen(z); if (s) { z.dom.style.left = s.x + 'px'; z.dom.style.top = s.y + 'px'; if (!s.vis || s.x < 46 || s.x > rr.width - 46 || s.y < 70 || s.y > rr.height - 90) hors = true; } }
     const now = performance.now(); cur.horsT = hors ? cur.horsT || now : 0;   // on attend la fin du changement de posture, et une zone hors cadre pendant plus d'une demi-seconde
+    /* gros plan : juste après la pose, la caméra s'approche de l'objet, puis revient dès qu'on reprend une pièce */
+    const der = placed.length ? placed[placed.length - 1] : null;
+    if (der && !der.wear && !held && cur.cam0 && !cur.pole && der.vu !== false) { if (!der.t1) der.t1 = now; const age = now - der.t1;
+      if (age > 750 && !der.gp) { const bx = new THREE.Box3().setFromObject(der.holder), vide = bx.isEmpty() || !der.holder.parent, zm = markers.find((m) => m.id === der.zone), c = vide ? (zm && zm.world ? zm.world.clone() : cur.cam0.look.clone()) : bx.getCenter(V3(0, 0, 0)), t = vide ? 0.2 : bx.getSize(V3(0, 0, 0)).length(), d = cur.cam0.pos.clone().sub(cur.cam0.look), L = d.length(), dist = Math.min(L, Math.max(0.42, t * 2.4)); der.gp = { pos: c.clone().add(d.normalize().multiplyScalar(dist)), look: c.clone() }; }
+      if (der.gp && age < 5200) { api.stage.cam = der.gp; cur.horsT = now; hors = false; } else if (der.gp && !der.fin) { der.fin = true; const c0 = cur.cam0, z = cur.zoom || 1; api.stage.cam = { pos: c0.look.clone().add(c0.pos.clone().sub(c0.look).multiplyScalar(z)), look: c0.look.clone() }; } }
+    else if (held && der && der.gp && !der.fin) { der.fin = true; const c0 = cur.cam0, z = cur.zoom || 1; api.stage.cam = { pos: c0.look.clone().add(c0.pos.clone().sub(c0.look).multiplyScalar(z)), look: c0.look.clone() }; }
     if (hors && now - (cur.t0 || 0) > 1800 && now - cur.horsT > 600 && cur.cam0 && (cur.zoom || 1) < 1.7) {                // une zone sort du cadre : la caméra recule doucement
       cur.zoom = (cur.zoom || 1) * 1.025; const c0 = cur.cam0; api.stage.cam = { pos: c0.look.clone().add(c0.pos.clone().sub(c0.look).multiplyScalar(cur.zoom)), look: c0.look.clone() }; }
+    if (cur.pieds === undefined && api.stage.seat && !api.stage.table && now - (cur.t0 || 0) > 1500) {   // patient plus petit que le modèle de réglage : les pieds passaient sous le sol
+      const y = Math.min(...['Left', 'Right'].map((s) => { const S = sole(b, api, s), f = foot(b, s); return S ? Math.min(S.H.y, S.T.y) : f.heel.y; })); cur.pieds = y; if (y < 0.012) { api.stage.lift = 0.016 - y; } }
     api._placed = placed;
     for (const p of placed) {
       if (p.wear) continue;
@@ -344,7 +376,9 @@ export function createEquip(api, opts = {}) {
       if (p.from) { const k = Math.min(1, (performance.now() - p.t0) / 700), e = 1 - Math.pow(1 - k, 3); const a = new THREE.Vector3(), qa = new THREE.Quaternion(), sa = new THREE.Vector3(), bb = new THREE.Vector3(), qb = new THREE.Quaternion(), sb = new THREE.Vector3();
         p.from.decompose(a, qa, sa); M.decompose(bb, qb, sb); M.compose(a.lerp(bb, e), qa.slerp(qb, e), sa.lerp(sb, e)); if (k >= 1) p.from = null; }
       p.holder.matrix.copy(M); p.holder.matrixWorldNeedsUpdate = true;
+      if (p.souple && !p.from) { p.souple = false; const s = lire(p.fixe); p.holder.updateMatrixWorld(true); epouser(api, p.g, s.p, s.n, p.optS); }   // l'objet souple épouse la peau
     }
+    if (held && held.ap) apercu(b);
     for (const pr of props) { pr.holder.matrix.copy(poseMatrix(pr, b)); pr.holder.matrixWorldNeedsUpdate = true; }
     for (const bd of badges) { const w = bd.z ? (bd.z.world ? bd.z.world.clone().add(V3(0.0, 0.0, 0)) : null) : V3(0, 0, 0).setFromMatrixPosition(bd.P.holder.matrix).add(bd.lift || V3(0, 0, 0)); if (w) { bd.world = w; const sc = zoneScreen(bd); if (sc) { bd.dom.style.left = sc.x + 'px'; bd.dom.style.top = sc.y + 'px'; } } }
     if (cur.pole && api._pole) drawLine(b);
@@ -357,7 +391,10 @@ export function createEquip(api, opts = {}) {
     P.obj = { A: C, B: C.clone().add(ax), up }; P.ext = Math.abs(size.dot(ax)) / 2; P.axis = ax;
   }
   function poseMatrix(P, b) {
-    const pc = P.piece || P, s = (pc.at || pc.pose.at)(b, P.zone, api, cur.ctx || {}); if (!s) return P.holder.matrix.clone();
+    const pc = P.piece || P; let s = P.fixe ? lire(P.fixe) : (pc.at || pc.pose.at)(b, P.zone, api, cur.ctx || {}); if (!s) return P.holder.matrix.clone();
+    if (pc.peau && !P.fixe && pose(api)) {                   // surface réelle relevée une fois, puis suivie avec l'os
+      const o = typeof pc.peau === 'function' ? pc.peau(P.zone, cur.ctx || {}) : pc.peau, S = surface(api, s.p, s.n, o), os = b.rig.bones[o.bone];
+      if (os) { const f = { p: S ? S.p : s.p, n: S && !o.axe ? S.n : s.n, up: s.up || b.up }; P.fixe = fixer(os, f); P.souple = !!o.souple && !!S; P.optS = o; s = lire(P.fixe); } else P.fixe = null; }
     const n = s.n.clone().normalize(), A = s.p.clone().add(n.clone().multiplyScalar(P.ext + ((pc.pose && pc.pose.gap) || 0)));
     return fitMatrix(P.obj, { A, B: A.clone().sub(n), up: s.up || b.up }, 1);
   }
@@ -384,7 +421,7 @@ export function createEquip(api, opts = {}) {
   function drawLine(b) {
     const bag = placed.find((p) => p.piece.id === 'poche'), cat = placed.find((p) => p.piece.id === 'catheter');
     if (!bag || !cat || bag.from || cat.from) { if (line) line.visible = false; return; }
-    const a = api._pole.hook.clone().add(V3(0, -0.3, 0)), F = forearm(b, 'Left', 0.42, 0.032), c = F.p.clone().sub(F.ax.clone().multiplyScalar(0.01));
+    const a = api._pole.hook.clone().add(V3(0, -0.3, 0)), F = forearmSkin(b, api, 'Left', 0.42, 0.001), c = F.p.clone().sub(F.ax.clone().multiplyScalar(0.01));
     const ch = a.clone().add(V3(0, -0.09, 0)), mid = a.clone().lerp(c, 0.55); mid.y = Math.min(a.y, c.y) - 0.12;
     const curve = new THREE.CatmullRomCurve3([a, ch, mid, c.clone().add(F.ax.clone().multiplyScalar(-0.08)).add(F.n.clone().multiplyScalar(0.02)), c]);
     if (!line) { line = new THREE.Group(); const tube = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xdfe8ee, transparent: true, opacity: 0.75, roughness: 0.2 }));
@@ -403,6 +440,7 @@ export function createEquip(api, opts = {}) {
     const need = (item.needFor && item.needFor(ctx)) || item.need;
     if (need && api.tenue && !api.tenue[need]) { emit({ type: 'besoin', objet: id, need, label: item.label }); return false; }
     cur = { id, ...item, model: await loadItem(id, item), ctx };
+    if (item.decouvre && api.decouvrir && api.tenue) { cur.tenue0 = { ...api.tenue }; for (const z of item.decouvre) api.decouvrir(z); }   // scène qui impose de découvrir le patient (DAE : thorax nu), tenue rétablie à la fermeture
     if (ctx.ok) cur.pieces = cur.pieces.map((p) => ctx.ok[p.id] ? { ...p, ok: ctx.ok[p.id] } : p);    // le cas peut changer la bonne zone (ex. iléostomie → FID)
     if (id === 'collier') {                                // taille : on compare la hauteur menton–épaule du patient à la hauteur de la mentonnière
       const D = api.D, need = (D.chin.y - D.shoulderY) * 100 * (api.femme ? 1 / 0.88 : 1); let best = cur.pieces[0];   // hauteur épaule–menton (cm), ramenée à l'échelle du collier
@@ -414,8 +452,8 @@ export function createEquip(api, opts = {}) {
     const D = api.D || {}, KY = [[0, 0], [1.001, D.hipsY ?? 1.001], [1.101, D.waistY ?? (D.hipsY ?? 1.001) + 0.1], [1.445, D.shoulderY ?? 1.445], [1.597, D.headY ?? 1.597], [2.4, (D.headY ?? 1.597) + 0.8]];
     const mapY = (y) => { for (let i = 1; i < KY.length; i++) if (y <= KY[i][0] || i === KY.length - 1) { const [a0, b0] = KY[i - 1], [a1, b1] = KY[i], t = (y - a0) / (a1 - a0); return b0 + (b1 - b0) * t; } return y; };
     const dr = S.seat ? (S.drop ?? 0.43) : 0, cy = (v) => V3(v[0], S.lie ? v[1] : mapY(v[1] + dr) - dr, v[2]);   // cadrages réglés sur le patient homme : recalés sur les repères du modèle chargé
-    api.stage = { seat: S.seat, lie: S.lie, headPitch: S.headPitch, table: S.table, knee: S.knee, ankle: S.ankle, drop: S.drop, arms: S.arms, cam: { pos: cy(S.cam.pos), look: cy(S.cam.look) }, headLock: item.headLock || S.lie };
-    cur.cam0 = { pos: cy(S.cam.pos), look: cy(S.cam.look) }; cur.zoom = 1; cur.t0 = performance.now();
+    api.stage = { seat: S.seat, lie: S.lie, headPitch: S.headPitch, table: S.table, knee: S.knee, ankle: S.ankle, noMocap: S.noMocap, jointes: S.jointes, drop: S.drop, arms: S.arms, cam: { pos: cy(S.cam.pos), look: cy(S.cam.look) }, headLock: item.headLock || S.lie };
+    cur.cam0 = { pos: cy(S.cam.pos), look: cy(S.cam.look) }; cur.zoom = 1; cur.t0 = api._eqT0 = performance.now(); api._rayAB = {}; cur.armsBase = S.arms;
     for (const [k, v] of Object.entries(S.morphs || {})) api.manual[k] = v;
     for (const pr of item.props || []) if (!pr.si || pr.si(ctx)) addProp(pr);   // si : accessoire seulement si le cas le prévoit (plaie)
     if (item.pole && !api._pole) makePole(); if (api._pole) api._pole.g.visible = !!item.pole;
@@ -446,12 +484,12 @@ export function createEquip(api, opts = {}) {
     }
     if (api.applyTenue) api.applyTenue();
   }
-  function reset() { for (const o of (cur && cur._extra) || []) o.parent && o.parent.remove(o); if (cur) { cur._extra = []; cur.mesures = {}; } if (ui) ui.querySelectorAll('.eq-choix').forEach((m) => m.remove()); for (const p of placed) { scene.remove(p.holder); if (p.wear && api.porter && !p.keep) api.porter(p.wear, false); } placed = []; if (line) line.visible = false; badges.forEach((b) => b.dom.remove()); badges = []; for (const p of props) scene.remove(p.holder); props = []; if (cur) for (const pr of cur.props || []) if (!pr.si || pr.si(cur.ctx || {})) addProp(pr); if (ui) ui.querySelectorAll('.eq-card').forEach((c) => c.classList.remove('done', 'held')); }
+  function reset() { oterApercu(); if (cur && api.stage && cur.armsBase) api.stage.arms = cur.armsBase; for (const o of (cur && cur._extra) || []) o.parent && o.parent.remove(o); if (cur) { cur._extra = []; cur.mesures = {}; } if (ui) ui.querySelectorAll('.eq-choix').forEach((m) => m.remove()); for (const p of placed) { scene.remove(p.holder); if (p.wear && api.porter && !p.keep) api.porter(p.wear, false); } placed = []; if (line) line.visible = false; badges.forEach((b) => b.dom.remove()); badges = []; for (const p of props) scene.remove(p.holder); props = []; if (cur) for (const pr of cur.props || []) if (!pr.si || pr.si(cur.ctx || {})) addProp(pr); if (ui) ui.querySelectorAll('.eq-card').forEach((c) => c.classList.remove('done', 'held')); }
   function close() {
     for (const p of placed) p.keep = true;                   // le matériel enfilé reste porté quand on termine le geste
-    reset(); if (cur) { const i = api.extras.indexOf(update); if (i >= 0) api.extras.splice(i, 1); emit({ type: 'fermeture', objet: cur.id }); }
+    reset(); if (cur) { const i = api.extras.indexOf(update); if (i >= 0) api.extras.splice(i, 1); emit({ type: 'fermeture', objet: cur.id }); if (cur.tenue0 && api.tenue) api.tenue = cur.tenue0; }
     for (const p of props) scene.remove(p.holder); props = []; if (cur) for (const k of Object.keys((cur.stage && cur.stage.morphs) || {})) delete api.manual[k];
-    cur = null; held = null; if (ui) ui.style.display = 'none'; if (api._pole) api._pole.g.visible = false; if (api._floor) api._floor.visible = false; setMeshes(null); canvas.style.pointerEvents = 'none';
+    oterApercu(); cur = null; held = null; api._eqT0 = 0; if (ui) ui.style.display = 'none'; if (api._pole) api._pole.g.visible = false; if (api._floor) api._floor.visible = false; setMeshes(null); canvas.style.pointerEvents = 'none';
   }
   window.addEventListener('pointermove', move); window.addEventListener('pointerup', (e) => { if (held && e.target.closest && e.target.closest('.eq-card')) return; drop(e); });
   canvas.addEventListener('pointerup', drop);
@@ -460,4 +498,4 @@ export function createEquip(api, opts = {}) {
     /* pour les tests : placer directement une pièce */ _place: (pid, zone) => { const p = cur.pieces.find((x) => x.id === pid), zid = zone || p.ok[0]; place(p, zid, false); afterPlace(p, markers.find((m) => m.id === zid) || { id: zid, label: zid }); } };
 }
 
-export { forearm, forearmSkin, foot, surfW, armOnTable, handsDown, handsOnThighs, P, V3, body };
+export { pose, forearm, forearmSkin, foot, surfW, armOnTable, handsDown, handsOnThighs, P, V3, body };

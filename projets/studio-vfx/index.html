@@ -59,10 +59,12 @@ body.net #app{grid-template-columns:minmax(0,1fr)}body.net #panneau{display:none
       <div class="g" id="res"></div><p class="n" id="credit"></p>
       <div class="g"><button id="talign">1. Aligner</button><button id="tfen">2. Ouvrir la fenêtre</button><button id="tfin">Quitter le tableau</button></div>
       <div class="g"><button id="tauto" aria-pressed="true">Alignement auto</button><label class="fichier">Modèle de visage<input type="file" id="tmodele" accept=".task"></label></div>
+      <p class="n">Zone remplacée</p><div class="g" id="zones"></div>
+      <div class="g"><button id="trid" aria-pressed="false">Mode ridicule</button><button id="plein">Plein écran (F)</button></div>
       <div id="z-tableau"></div></div></details>
     <details><summary>Ambiance</summary><div><div class="g" id="amb"></div><div id="z-ambiance"></div></div></details>
     <details><summary>Encres et trames</summary><div><div class="c"><label><input type="color" id="encreA">Sombre</label><label><input type="color" id="encreB">Claire</label></div><div id="z-style"></div></div></details>
-    <details open><summary>Sortie</summary><div><div class="g"><button id="rec">Enregistrer</button><button id="photo">Photo PNG</button><button id="net">Image seule (H)</button><button id="fen">Fenêtre pour OBS</button></div>
+    <details open><summary>Sortie</summary><div><div class="g"><button id="rec">Enregistrer</button><button id="photo">Photo PNG</button><button id="partage">Partager la photo</button><button id="net">Image seule (H)</button><button id="fen">Fenêtre pour OBS</button></div>
       <p class="n">Garde cette page visible pendant la diffusion : un onglet caché ralentit.</p></div></details>
   </div>
 </div>
@@ -93,6 +95,7 @@ const REGLAGES={
     // Quantité de gélules, bulles, flocons, ou intensité du film/glitch. 0 = rien, 1 = maximum
     ["force","Intensité de l'ambiance",0,1,.01,"ambiance"],
     // Placement du visage sur le tableau
+    ["tFusion","Fusion peinture",0,1,.01,"tableau"], // 0 = photo, 1 = peint
     ["tZoom","Zoom sur le tableau",.5,3,.05,"tableau"],
     ["tTaille","Taille du visage",.3,3,.01,"tableau"],["tAngle","Inclinaison (degrés)",-45,45,1,"tableau"],
     ["tX","Gauche / droite",-.6,.6,.005,"tableau"],["tY","Bas / haut",-.6,.6,.005,"tableau"],
@@ -102,7 +105,7 @@ const REGLAGES={
     taille:1,px:0,py:0,contour:0,nEcho:0,delai:3,teinte:1,fondu:.85,dx:0,dy:0,zoomE:0,trame:6,contraste:1.15,encreA:"#17120f",encreB:"#ffd9df",
     amb:"Aucune", // Aucune, Gélules, Bulles, Neige, Vieux film ou Glitch
     force:.5,
-    tZoom:1,tTaille:1,tAngle:0,tX:0,tY:0,tAccord:.45},   // intensité de l'ambiance, 0 à 1
+    tFusion:.6,tZoom:1,tTaille:1,tAngle:0,tX:0,tY:0,tAccord:.45},   // intensité de l'ambiance, 0 à 1
   // Compositions : seules les valeurs différentes de "base" sont écrites
   compositions:{
     "Officine":{},
@@ -238,7 +241,7 @@ void main(){vec3 c=fond(p,uFlou);
  o=vec4(c,1);}`;
 const ECHO=TETE+`void main(){vec2 q=cam(p);o=vec4(texture(uV,clamp(q,0.,1.)).rgb,texture(uM,q).r*dans(q));}`;
 // Cadre : l'effet ne s'applique qu'à l'intérieur des quatre doigts
-const CADRE=TETE+`uniform int uSt;uniform vec2 uQ[4];uniform float uPres,uInv,uForce,uTrait,uAccord,uAngle,uEch;uniform int uTab;uniform vec2 uVis;uniform sampler2D uTabT;uniform int uAmb;
+const CADRE=TETE+`uniform int uSt;uniform vec2 uQ[4];uniform float uPres,uInv,uForce,uTrait,uAccord,uAngle,uEch;uniform int uTab;uniform vec2 uVis;uniform sampler2D uTabT,uMq;uniform float uFusion,uRid,uZone;uniform vec2 uOa,uOb,uBo;uniform int uAmb;
 `+STYLES+`
 vec3 src(vec2 q){return texture(uC,clamp(q,0.,1.)).rgb;}
 // Ambiances : couche posée sur toute l'image finale
@@ -259,10 +262,20 @@ vec3 ambiance(vec3 c){
  float b=floor(uT*10.),h=floor(p.y*18.);if(ha(vec2(h,b))<uForce*.25){float d=(ha(vec2(b,h))-.5)*.12;c=vec3(src(p+vec2(d+.012,0)).r,src(p+vec2(d,0)).g,src(p+vec2(d-.012,0)).b);}
  return c;}
 // Visage déplacé, agrandi et incliné pour tomber sur celui du tableau
-vec3 visage(){vec2 f=vec2(uR.x/uR.y,1),d=(p-.5-uVis)*f;float a=cos(uAngle),b=sin(uAngle);d=mat2(a,-b,b,a)*d/uEch;
- vec3 v=texture(uV,clamp(cam(d/f+.5),0.,1.)).rgb,m=textureLod(uTabT,p,6.).rgb;return mix(v,v*m/max(lu(m),.08),uAccord);}
+// Ridicule : grossit localement autour d'un point (coordonnées caméra)
+vec2 loupe(vec2 q,vec2 c,float r,float f){vec2 d=q-c;float l=length(d*vec2(1,1./uVa));return c+d*mix(1.-f,1.,smoothstep(0.,r,l));}
+float voile=1.; // découpe au contour, calculée par visage()
+vec3 visage(){vec2 f=vec2(uR.x/uR.y,1),d=(p-.5-uVis)*f;float a=cos(uAngle),b=sin(uAngle);d=mat2(a,-b,b,a)*d/uEch;vec2 q=cam(d/f+.5);
+ if(uRid>.5){q=loupe(q,uOa,.09,.55);q=loupe(q,uOb,.09,.55);q=loupe(q,uBo,.13,.5);}
+ voile=texture(uMq,q).r*dans(q);
+ vec3 v=texture(uV,clamp(q,0.,1.)).rgb,m=textureLod(uTabT,p,6.).rgb;v=mix(v,v*m/max(lu(m),.08),uAccord);
+ // Fusion : ton relief, avec les couleurs locales, les ombres et le grain de la peinture
+ vec3 loc=textureLod(uTabT,p,4.5).rgb;float moy=0.;for(int i=0;i<8;i++){float t=float(i)*.785;moy+=lu(texture(uV,q+vec2(cos(t),sin(t))*.06).rgb)/8.;}
+ vec3 peint=loc*clamp(lu(texture(uV,clamp(q,0.,1.)).rgb)/max(moy,.08),.35,1.7)+(lu(texture(uTabT,p).rgb)-lu(textureLod(uTabT,p,1.6).rgb));
+ return mix(v,peint,uFusion);}
 void main(){if(uTab>0){vec3 c=texture(uTabT,p).rgb;
   if(uTab==1)c=mix(c,visage(),.45);
+  else if(uZone>.5){vec3 v=visage();c=mix(c,v,voile);}
   else if(uPres>.01){vec2 f=vec2(uR.x/uR.y,1);float d=1e3,m=1e3;for(int i=0;i<4;i++){vec2 a=uQ[i]*f,e=uQ[(i+1)%4]*f-a,w=p*f-a;d=min(d,(e.x*w.y-e.y*w.x)/max(length(e),1e-4));m=min(m,length(w-e*clamp(dot(w,e)/max(dot(e,e),1e-6),0.,1.)));}
    c=mix(c,visage(),smoothstep(-.006,.012,d)*uPres);c=mix(c,vec3(1),(1.-smoothstep(.002,.004,m))*uTrait);}
   o=vec4(ambiance(c),1);return;}
@@ -387,7 +400,18 @@ const TABLEAU={resultats:12,  // vignettes par recherche (1 à 50)
   douceur:.35,      // vitesse de l'alignement automatique : .1 lent et stable, 1 immédiat
   // modèle de visage, téléchargé une fois à l'ouverture d'un tableau
   modele:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'};                 // images immobiles avant verrouillage (suivi à 15 par seconde environ)
-const T={tex:null,mode:0,fige:false,calme:0,auto:true,img:null,visP:null,faceP:null,faceV:null,charge:null};
+// Contours (numéros des points du visage) découpés pour chaque zone
+const CONTOURS={oeilG:[70,63,105,66,107,133,153,145,144,33],oeilD:[336,296,334,293,300,263,373,374,380,362],
+  bouche:[61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146],
+  visage:[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109]};
+const ZONES={"Mains":[],"Visage":['visage'],"Yeux":['oeilG','oeilD'],"Bouche":['bouche']};
+const MQ=document.createElement('canvas');MQ.width=640;MQ.height=360;
+function masque(m){const x=MQ.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,640,360);x.filter='blur(4px)'; // douceur du bord
+  x.fillStyle=x.strokeStyle='#fff';x.lineJoin='round';
+  for(const n of ZONES[T.zone]){x.lineWidth=n==='visage'?0.1:10;x.beginPath();CONTOURS[n].forEach(i=>x.lineTo(m[i].x*640,m[i].y*360));x.closePath();x.fill();if(n!=='visage')x.stroke()}
+  gl.bindTexture(gl.TEXTURE_2D,T.mq);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,MQ);
+  const c=(...n)=>[n.reduce((s,i)=>s+m[i].x,0)/n.length,1-n.reduce((s,i)=>s+m[i].y,0)/n.length];T.pts=[c(33,133),c(362,263),c(13,14)]}
+const T={mq:tex(2,2),zone:'Mains',rid:false,pts:[[0,0],[0,0],[0,0]],tex:null,mode:0,fige:false,calme:0,auto:true,img:null,visP:null,faceP:null,faceV:null,charge:null};
 function chargerVisage(octets){if(octets)T.charge=null;return T.charge??=(async()=>{const m=octets||new Uint8Array(await(await fetch(TABLEAU.modele).then(r=>{if(!r.ok)throw Error(r.status);return r})).arrayBuffer());
   const o=mode=>creer(FaceLandmarker,{runningMode:mode,numFaces:1,baseOptions:{modelAssetBuffer:m.slice()}});T.faceP=await o('IMAGE');T.faceV=await o('VIDEO')})().catch(e=>{console.error(e);T.charge=null})}
 // yeux, bouche et nez d'un visage, convertis par la fonction v(x,y) en coordonnées d'écran
@@ -404,7 +428,7 @@ function recadrer(){const b=T.img;if(!b)return;const r=T.faceP?.detect(b).faceLa
   k*=S.tZoom;const w=b.width*k,h=b.height*k,borne=(o,d,D)=>d<D?(D-d)/2:Math.min(0,Math.max(D-d,o)),ox=borne(960-cx*k,w,1920),oy=borne(432-cy*k,h,1080);
   const c=toile(x=>x.drawImage(b,ox,oy,w,h));if(T.tex)gl.deleteTexture(T.tex);T.tex=charger(c);
   T.visP=r?reperes(r,(x,y)=>[(ox+x*w)/1920,1-(oy+y*h)/1080]):null}
-function mode(m){T.mode=m;T.fige=false;T.calme=0;coins=null;pres=0;S.cadre=m===2?'Doigts':'Éteint';if(m){S.decor='Original';S.stC='Bichromie'}if(m===2){chargerMains();dire('Cadre la zone avec tes mains, puis ne bouge plus.')}maj()}
+function mode(m){T.mode=m;T.fige=false;T.calme=0;coins=null;pres=0;S.cadre=m===2&&T.zone==='Mains'?'Doigts':'Éteint';if(m){S.decor='Original';S.stC='Bichromie'}if(S.cadre==='Doigts'){chargerMains();dire('Cadre la zone avec tes mains, puis ne bouge plus.')}maj()}
 async function accrocher(src){dire('Chargement du tableau…');try{const r=await fetch(src);if(!r.ok)throw 0;const b=await createImageBitmap(await r.blob());
   T.img=b;await chargerVisage();S.tZoom=1;T.auto=true;recadrer();mode(1);$('tauto').setAttribute('aria-pressed',true);
   dire(!T.faceV?'Modèle de visage indisponible : ajoute le fichier face_landmarker.task ou aligne à la main.':!T.visP?'Aucun visage repéré sur ce tableau. Aligne à la main.':'Regarde la caméra, je t\'aligne.')}catch{dire("Ce tableau n'a pas pu être chargé. Essaie-en un autre.")}}
@@ -441,7 +465,7 @@ function rendre(t){
     if(seg&&S.methode==='IA')seg.segmentForVideo(vid,ts,r=>{const m=r.confidenceMasks[0],f=m.getAsFloat32Array(),n=f.length;if(lu8?.length!==n)lu8=new Uint8Array(n);for(let i=0;i<n;i++)lu8[i]=f[i]*255;
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.bindTexture(gl.TEXTURE_2D,tM);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,m.width,m.height,0,gl.RED,gl.UNSIGNED_BYTE,lu8);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)});
     if(mains&&S.cadre==='Doigts'&&im%2===0)suivre(lireMains(mains.detectForVideo(vid,ts)));
-    if(T.mode&&T.auto&&T.visP&&T.faceV&&im%3===0){const m=T.faceV.detectForVideo(vid,ts).faceLandmarks[0];if(m)aligner(m)}
+    if(T.mode&&T.faceV&&im%2===0){const m=T.faceV.detectForVideo(vid,ts).faceLandmarks[0];if(m){masque(m);if(T.auto&&T.visP)aligner(m)}}
     im++}
   const actif=S.cadre==='Souris'?!!coins:S.cadre==='Doigts'&&coins&&(T.fige||vu<8);pres+=((actif?1:0)-pres)*.22;
   const va=vid.videoWidth/vid.videoHeight,oa=W/H,o=S.decor.startsWith('Original'),D=pret(S.decor),pal=R.palettes[S.palette].flatMap(hex),uni=d=>d.c?hex(d.c):hex(d.u==='B'?S.encreB:S.encreA);
@@ -455,7 +479,7 @@ function rendre(t){
   passe(PC,C.f,W,H,{...U,...plan(D)});
   if(S.stC==='Autre décor'&&pres>.01)passe(PC,A.f,W,H,{...U,...plan(pret(o?'Apothicaire':'Original'))});
   if(coins)coins.forEach((c,i)=>{Q[i*2]=c[0];Q[i*2+1]=c[1]});
-  passe(PF,null,W,H,{...U,uC:C.t,uAlt:A.t,uQ:Q,uPres:coins?pres:0,uInv:S.inverse?1:0,uSt:S.stC==='Autre décor'?99:STY.indexOf(S.stC),uAmb:AMB.indexOf(S.amb),uForce:S.force,uTab:T.tex?T.mode:0,uTabT:T.tex,uVis:[S.tX,S.tY],uEch:S.tTaille,uAngle:S.tAngle*Math.PI/180,uAccord:S.tAccord,uTrait:T.fige?0:1,uTaille:T.tex&&T.mode?1:U.uTaille,uPos:T.tex&&T.mode?[0,0]:U.uPos});
+  passe(PF,null,W,H,{...U,uC:C.t,uAlt:A.t,uQ:Q,uPres:coins?pres:0,uInv:S.inverse?1:0,uSt:S.stC==='Autre décor'?99:STY.indexOf(S.stC),uAmb:AMB.indexOf(S.amb),uForce:S.force,uTab:T.tex?T.mode:0,uTabT:T.tex,uVis:[S.tX,S.tY],uEch:S.tTaille,uAngle:S.tAngle*Math.PI/180,uAccord:S.tAccord,uTrait:T.fige?0:1,uFusion:S.tFusion,uRid:T.rid?1:0,uZone:T.zone==='Mains'?0:1,uMq:T.mq,uOa:T.pts[0],uOb:T.pts[1],uBo:T.pts[2],uTaille:T.tex&&T.mode?1:U.uTaille,uPos:T.tex&&T.mode?[0,0]:U.uPos});
 }
 
 /* ---------- Interface ---------- */
@@ -480,7 +504,17 @@ let mr=null;$('rec').onclick=()=>{if(mr){mr.stop();return}const t=['video/mp4;co
 $('fen').onclick=()=>{const w=open('','sortie','width=1280,height=720');if(!w){dire('Le navigateur a bloqué la fenêtre. Autorise les pop-ups pour cette page.');return}w.document.title='Sortie studio';w.document.body.style.cssText='margin:0;background:#000;overflow:hidden';const v=w.document.createElement('video');v.muted=v.autoplay=true;v.style.cssText='width:100vw;height:100vh;object-fit:contain';v.srcObject=cv.captureStream(30);w.document.body.replaceChildren(v);v.play()};
 for(const k of['tTaille','tAngle','tX','tY'])$('r-'+k).addEventListener('input',()=>{T.auto=false;$('tauto').setAttribute('aria-pressed',false)});
 $('r-tZoom').addEventListener('input',recadrer);
+function zones(){$('zones').replaceChildren(...Object.keys(ZONES).map(n=>{const b=document.createElement('button');b.textContent=n==='Mains'?'Cadre des mains':n;b.setAttribute('aria-pressed',n===T.zone);
+  b.onclick=()=>{T.zone=n;zones();if(!T.tex)return dire("Choisis d'abord un tableau.");if(n!=='Mains'&&!T.faceV)return dire('Cette zone demande le modèle de visage.');mode(2)};return b}))}
+zones();
+$('trid').onclick=()=>{T.rid=!T.rid;$('trid').setAttribute('aria-pressed',T.rid)};
+const plein=()=>document.fullscreenElement?document.exitFullscreen():$('scene').requestFullscreen().catch(()=>dire('Plein écran refusé.'));
+$('plein').onclick=plein;addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&!/INPUT|SELECT/.test(e.target.tagName))plein()});
+// Partage : ouvre le menu de l'appareil. Sans ce menu, la photo est téléchargée.
+$('partage').onclick=()=>cv.toBlob(async b=>{const d={files:[new File([b],'studio.png',{type:'image/png'})]};
+  if(navigator.canShare?.(d)){try{await navigator.share(d)}catch(e){if(e.name!=='AbortError'){tele(b,'studio.png');dire('Partage impossible, photo téléchargée.')}}}
+  else{tele(b,'studio.png');dire('Ce navigateur ne sait pas partager un fichier. Photo téléchargée : envoie-la sur ton téléphone.')}});
 maj();requestAnimationFrame(rendre);
-window.STUDIO={T,S,aligner,recadrer,lire:lireMains,maj,vid,allume,get seg(){return seg},get mains(){return mains},get coins(){return coins}};
+window.STUDIO={masque,mode,T,S,aligner,recadrer,lire:lireMains,maj,vid,allume,get seg(){return seg},get mains(){return mains},get coins(){return coins}};
 </script>
 </body></html>

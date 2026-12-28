@@ -5,6 +5,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { debardeur, comblerNuque } from './jeux/debardeur.js';
+import { retailler } from './vetements.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const W = 'MouthWhistle_NarrowAdjust_', B2 = (n, v) => ({ [n + '_Left']: v, [n + '_Right']: v });
@@ -13,18 +14,18 @@ const W = 'MouthWhistle_NarrowAdjust_', B2 = (n, v) => ({ [n + '_Left']: v, [n +
 export const EMOTIONS = {
   neutre: { face: {}, gesture: 'repos', head: [0, 0, 0] },
   surprise: { face: { ...B2('BrowsUp', .9), ...B2('EyesWide', .9), Jaw_Down: .3, MouthOpen: .25, ...B2('UpperLipUp', .15) }, gesture: 'surprise', head: [-0.08, 0, 0] },
-  tristesse: { face: { ...B2('BrowsIn', .6), ...B2('BrowsUp', .2), ...B2('Frown', .5), MouthDown: .25, LowerLipOut: .25, ...B2('Blink', .15) }, gesture: 'abattu', head: [0.14, 0, 0.05] },
+  tristesse: { face: { ...B2('BrowsIn', .6), ...B2('BrowsUp', .2), ...B2('Frown', .5), MouthDown: .25, LowerLipOut: .25, ...B2('Blink', .15) }, gesture: 'abattu', head: [0.32, 0.06, 0.05], regard: [0.05, 0.28] },
   joie: { face: { ...B2('Smile', .85), ...B2('Squint', .35), ...B2('CheekPuff', .1), ...B2('BrowsUp', .12) }, gesture: 'ouvert', head: [-0.03, 0, 0] },
-  colere: { face: { ...B2('BrowsDown', .8), ...B2('Frown', .35), ...B2('Squint', .3), ...B2('NoseScrunch', .4), ...B2('MouthNarrow', .3), LowerLipIn: .2 }, gesture: 'poings', head: [0.05, 0, 0] },
+  colere: { face: { ...B2('BrowsDown', .8), ...B2('Frown', .35), ...B2('Squint', .3), ...B2('NoseScrunch', .4), ...B2('MouthNarrow', .3), LowerLipIn: .2 }, gesture: 'poings', head: [0.1, 0, 0] },
   peur: { face: { ...B2('BrowsUp', .8), ...B2('BrowsIn', .6), ...B2('EyesWide', .8), ...B2('MouthNarrow', .3), Jaw_Down: .2 }, gesture: 'protege', head: [-0.05, 0, 0] },
-  degout: { face: { ...B2('NoseScrunch', .8), ...B2('UpperLipUp', .6), ...B2('BrowsDown', .4), ...B2('Squint', .3), MouthDown: .2 }, gesture: 'repos', head: [0.04, 0.1, 0] },
-  doute: { face: { BrowsUp_Left: .65, BrowsDown_Right: .3, MouthNarrow_Left: .4, Midmouth_Left: .3, Squint_Right: .15 }, gesture: 'reflexion', head: [0.02, 0.08, 0.1] },
-  fatigue: { face: { ...B2('Blink', .45), ...B2('BrowsDown', .15), Jaw_Down: .05 }, gesture: 'abattu', head: [0.12, 0, -0.04] },
+  degout: { face: { ...B2('NoseScrunch', .8), ...B2('UpperLipUp', .6), ...B2('BrowsDown', .4), ...B2('Squint', .3), MouthDown: .2 }, gesture: 'repousse', head: [-0.04, 0.34, 0.08], regard: [0.1, 0] },
+  doute: { face: { BrowsUp_Left: .65, BrowsDown_Right: .3, MouthNarrow_Left: .4, Midmouth_Left: .3, Squint_Right: .15 }, gesture: 'reflexion', head: [0.04, 0.12, 0.13], regard: [0.3, -0.2], regardDur: 2.6 },
+  fatigue: { face: { ...B2('Blink', .45), ...B2('BrowsDown', .15), Jaw_Down: .05 }, gesture: 'abattu', head: [0.22, 0, -0.08], regard: [0, 0.16] },
   douleur: { face: { ...B2('Squint', .6), ...B2('BrowsIn', .5), ...B2('BrowsDown', .3), ...B2('MouthNarrow', .5), ...B2('Frown', .3), ...B2('NoseScrunch', .3) }, gesture: 'ventre', head: [0.1, 0, 0] },
   anxieux: { face: { ...B2('BrowsIn', .55), ...B2('BrowsUp', .15), ...B2('EyesWide', .35), ...B2('Frown', .35), ...B2('MouthNarrow', .25), MouthDown: .15, LowerLipIn: .15 }, gesture: 'protege', head: [0.02, 0, 0], jitter: 0.008, blink: 1.6 },
-  presse: { face: { ...B2('Frown', .35), ...B2('BrowsDown', .3) }, gesture: 'heure', head: [0.12, 0.05, 0], jitter: 0.006 },
+  presse: { face: { ...B2('Frown', .35), ...B2('BrowsDown', .3) }, gesture: 'heure', head: [0.12, 0.05, 0], regard: [0.06, 0.45], regardDur: 1.7, tete: [0.34, 0.08, 0], jitter: 0.006 },
   bavard: { face: { ...B2('Smile', .3), ...B2('BrowsUp', .15) }, gesture: 'explique', head: [0, 0, 0] },
-  gene: { face: { ...B2('BrowsIn', .2), ...B2('BrowsUp', .15), ...B2('MouthNarrow', .15) }, gesture: 'repos', head: [0.08, 0.1, 0] },
+  gene: { face: { ...B2('BrowsIn', .2), ...B2('BrowsUp', .15), ...B2('MouthNarrow', .15) }, gesture: 'nuque', head: [0.16, 0.2, 0.06], regard: [0.25, 0.2], regardDur: 3 },
 };
 export const PROFIL_EMO = { presse: 'presse', bavard: 'bavard', anxieux: 'anxieux', observance: 'gene', '': 'neutre' };
 export function guessEmotion(text, profil = '') {
@@ -51,11 +52,13 @@ const hip = (D, o) => { const { c, n } = surf(D, D.hipsY + 0.085, 1.85, o); retu
 const aPortee = (D, o, p, f = 0.86) => {                       // cible ramenée vers l'épaule si le bras devrait être tendu (coude plié)
   if (!D.armLen) return p; const S = V3(o * D.armX, D.shoulderY, D.armZ), d = p.clone().sub(S), L = d.length(), m = f * D.armLen;
   return L > m ? S.add(d.multiplyScalar(m / L)) : p; };
-const hang = (D, o) => ({ w: P(o, D.hx(D.hipsY) + 0.045, D.hipsY + 0.03, D.zf(D.hipsY) * 0.35 + 0.035), pole: P(o, 0.35, 0, -1), fing: V3(0, -1, 0.12), palm: P(o, -1, 0, 0.1), curl: 0.26, thumb: 0.2, suit: 0.75 });   // bras ballant, paume contre la cuisse
+const hang = (D, o) => {                                         // bras ballant : presque tendu depuis l'épaule (avant v73 le poignet était à hauteur du bassin, coudes pliés, « cow-boy »), paume vers la cuisse
+  const dx = Math.max(D.hx(D.hipsY) + 0.03 - (D.armX || 0.17), 0.035), dz = 0.05, l = 0.982 * (D.armLen || 0.5), dy = Math.sqrt(Math.max(l * l - dx * dx - dz * dz, 0.04));
+  return { w: V3(o * ((D.armX || 0.17) + dx), D.shoulderY - dy, (D.armZ || 0) + dz), pole: P(o, 0.25, 0, -1), fing: P(o, -0.06, -1, 0.1), palm: P(o, -1, 0, -0.3), curl: 0.24, thumb: 0.3, suit: 0.8, ballant: 1 }; };   // bras ballant, paume contre la cuisse
 export const GESTURES = {
   repos: (D, s, o) => hang(D, o),                                                                           // bras détendus le long du corps, coudes à peine pliés (au comptoir)
   hanches: (D, s, o) => hip(D, o),                                                                          // mains sur les hanches
-  explique: (D, s, o) => s === 'Right' ? { w: P(o, 0.16, D.chestY - 0.1, D.zf(D.chestY) + 0.23), pole: P(o, 0.6, -1, -0.3), fing: P(o, 0.1, 0.25, 1), palm: P(o, -0.55, 0.8, 0), curl: 0.18, thumb: 0.1, suit: 0.35 } : hang(D, o),
+  explique: (D, s, o) => s === 'Right' ? { w: P(o, 0.2, D.chestY - 0.11, D.zf(D.chestY) + 0.1), pole: P(o, 0.45, -1, -0.4), fing: P(o, 0.1, 0.25, 1), palm: P(o, -0.55, 0.8, 0), curl: 0.18, thumb: 0.1, suit: 0.35 } : hang(D, o),
   surprise: (D, s, o) => ({ w: P(o, 0.15, D.chestY - 0.13, D.zf(D.chestY - 0.1) + 0.12), pole: P(o, 0.55, -1, -0.25), fing: P(o, 0.15, 0.75, 0.6), palm: P(o, -0.25, -0.15, 1), curl: 0.12, thumb: 0.1, suit: 0.55 }),   // mains un peu levées devant le ventre, paumes vers l'avant, poignets dans l'axe
   jointes: (D, s, o) => ({ w: aPortee(D, o, P(o, 0.05, D.hipsY + 0.01, D.zf(D.hipsY) + 0.1)), pole: P(o, 1, -0.7, -0.15), fing: P(o, -0.75, -0.6, 0.15), palm: P(o, -0.25, 0.1, -1), curl: 0.3, thumb: 0.25, suit: 0.7 }),   // attente : mains jointes devant le bas-ventre
   abattu: (D, s, o) => ({ ...hang(D, o), curl: 0.28, shrug: -0.2 }),                                       // bras ballants, épaules affaissées
@@ -63,23 +66,25 @@ export const GESTURES = {
   poings: (D, s, o) => ({ w: P(o, D.hx(D.hipsY) + 0.07, D.hipsY + 0.05, 0.07), pole: P(o, 0.5, 0, -1), fing: V3(0, -1, 0.25), palm: P(o, -1, 0, 0), curl: 1, thumb: 1, shrug: 0.2, suit: 0.8 }),   // poings serrés le long du corps, bras tendus
   protege: (D, s, o) => ({ w: P(o, 0.14, D.chestY + 0.03, D.zf(D.chestY) + 0.12), pole: P(o, 0.55, -1, -0.25), fing: P(o, -0.15, 1, 0.2), palm: P(o, -0.25, 0, 1), suit: 0.3, curl: 0.05, thumb: 0.1 }),   // mains levées devant la poitrine, paumes vers l'avant, doigts souples (pas de griffe)
   reflexion: (D, s, o) => s === 'Right'
-    ? { c: D.chin.clone().add(V3(0, -0.035, 0.02)), n: V3(0, -0.6, 0.8), fing: V3(0, 0.7, 0.7), pole: P(o, 0.3, -1, D.bust > 0.012 ? 0.75 : 0), curl: 0.85, thumb: 0.55 }     // main sous le menton
+    ? { c: D.chin.clone().add(V3(0, -0.022, 0.012)), n: V3(0, -0.6, 0.8), fing: V3(0, 0.7, 0.7), pole: P(o, 0.3, -1, D.bust > 0.012 ? 0.75 : 0), curl: 0.85, thumb: 0.55 }     // main sous le menton
     : (() => { const { c, n } = surf(D, D.hipsY + 0.2, -0.35, o); return { c, n, fing: P(o, -1, 0.15, 0), pole: P(o, 1, -0.6, 0.1), curl: 0.2, thumb: 0.15 }; })(),   // avant-bras en travers du ventre
   ventre: (D, s, o) => s === 'Right' ? (() => { const { c, n } = surf(D, D.hipsY + 0.12, 0.15, o); return { c, n, fing: V3(-o, -0.35, 0), pole: P(o, 0.9, -0.6, -0.3), curl: 0.15 }; })() : hang(D, o),   // une main sur le ventre, l'autre bras ballant
-  heure: (D, s, o) => s === 'Left' ? { w: P(o, 0.02, D.chestY - 0.04, D.zf(D.chestY) + 0.15), pole: P(o, 0.5, -1, -0.1), fing: P(o, -1, 0.15, 0.2), palm: V3(0, -1, 0), curl: 0.2, thumb: 0.15, suit: 0.5 } : hang(D, o),   // regarde sa montre (poignet gauche)
+  heure: (D, s, o) => s === 'Left' ? { w: P(o, 0.03, D.chestY + 0.0, D.zf(D.chestY) + 0.13), pole: P(o, 0.7, -1, -0.1), fing: P(o, -1, 0.1, 0.05), palm: V3(0, -0.75, -0.65), curl: 0.42, thumb: 0.4, suit: 0.8 } : hang(D, o),   // regarde sa montre (poignet gauche)
+  nuque: (D, s, o) => D.bust > 0.012 ? GESTURES.jointes(D, s, o) : s === 'Right' ? { c: V3(o * 0.035, D.neckY + 0.035, D.neckBack ?? -0.08), n: P(o, 0.45, 0, -1), fing: V3(-o, -0.12, 0), pole: P(o, 1, 0.25, 0.45), curl: 0.3, thumb: 0.2 } : hang(D, o),   // gêne : l'homme se passe la main sur la nuque, la femme joint les mains
+  repousse: (D, s, o) => s === 'Right' ? { w: P(o, 0.17, D.chestY - 0.03, D.zf(D.chestY) + 0.17), pole: P(o, 0.6, -1, -0.2), fing: P(o, -0.1, 1, 0.25), palm: P(o, -0.1, 0.1, 1), curl: 0.1, thumb: 0.05, suit: 0.25, shrug: 0.15 } : hang(D, o),   // dégoût : une main écarte, la tête se détourne
   haussement: (D, s, o) => ({ ...hang(D, o), curl: 0.2, shrug: 1 }),                                     // seules les épaules montent
 };
 /* parties du corps : la paume se pose sur la zone (main opposée pour l'épaule, le bras et la poitrine). Le bras touché est lu sur le squelette, donc la main suit sa position réelle. */
 export const TOUCH = {
-  front: (D, s, o, R) => ({ hand: 'Right', c: D.forehead.clone().add(V3(0, 0.02, -0.005)), n: V3(0, 0.35, 1), fing: V3(1, 0.3, 0), pole: P(-1, 1, -0.15, 0.35), curl: 0.2 }),   // coude écarté sur le côté, avant-bras presque horizontal
+  front: (D, s, o, R) => ({ hand: 'Right', c: D.forehead.clone().add(V3(0, -0.004, -0.004)), n: V3(-0.45, 0.05, 1), fing: V3(1, 0.1, 0), pole: P(-1, 1, -0.3, 0.5), curl: 0.27, thumb: 0.4, av: 0.12, ep: 0.014 }),   /* bout des doigts posé sur le front (avant : la paume, et les doigts dépassaient de la tête) */   // coude écarté sur le côté, avant-bras presque horizontal
   gorge: (D, s, o, R) => ({ hand: 'Right', c: V3(0, D.neckY - 0.03, D.neckFront), n: V3(0, -0.15, 1), fing: V3(1, 0.45, 0), pole: P(-1, 0.4, -1, 0.1), curl: 0.3 }),
-  poitrine: (D, s, o, R) => { const big = D.bust > 0.012, { c, n } = surf(D, big ? (D.chestY + D.shoulderY) / 2 + 0.02 : D.chestY + 0.03, big ? 0.3 : 0.45, o); return { hand: s === 'Left' ? 'Right' : 'Left', c, n, fing: V3(o * 0.5, 0.85, 0), pole: P(-o, 0.3, -1, big ? 1 : 0.45), curl: 0.12 }; },
+  poitrine: (D, s, o, R) => { const big = D.bust > 0.012, { c, n } = surf(D, big ? (D.chestY + D.shoulderY) / 2 + 0.03 : D.chestY + 0.07, big ? 0.3 : 0.32, o); return { hand: s === 'Left' ? 'Right' : 'Left', c, n, fing: V3(o * 0.95, 0.4, 0), pole: P(-o, 0.7, -1, big ? 0.7 : 0.25), curl: 0.14, thumb: 0.2, av: 0.085, ep: 0.026 }; },
   ventre: (D, s, o, R) => { const { c, n } = surf(D, D.hipsY + 0.11, s === 'Left' ? 0.35 : -0.2, D.sideSign.Left); return { hand: 'Right', c, n, fing: V3(D.sideSign.Left, -0.3, 0), pole: P(D.sideSign.Right, 0.9, -0.6, -0.3), curl: 0.15 }; },
-  epaule: (D, s, o, R) => ({ hand: s === 'Left' ? 'Right' : 'Left', c: V3(o * 0.175, D.shoulderY + 0.03, D.zf(D.shoulderY) - 0.02), n: V3(o * 0.3, 0.65, 0.7), fing: V3(o * 0.2, 0.45, -0.85), pole: P(-o, 0.15, -0.7, 0.75), curl: 0.22, thumb: 0.15 }),
-  bras: (D, s, o, R) => { const a = R.local(s + 'Arm'), e = R.local(s + 'ForeArm'), m = a.lerp(e, 0.5), ax = e.clone().sub(R.local(s + 'Arm')).normalize(), n = V3(o * 0.55, 0, 0.85); n.sub(ax.clone().multiplyScalar(n.dot(ax))).normalize();
-    return { hand: s === 'Left' ? 'Right' : 'Left', c: (() => { const c = m.add(n.clone().multiplyScalar(0.055)); c.z = Math.max(c.z + 0.02 + 1.5 * (D.bust || 0), D.zf(c.y) - 0.02); return c; })(), n, fing: V3(o * 0.6, 0, -0.8), pole: P(-o, 0.3, -1, 0.85), curl: 0.35, thumb: 0.3 }; },   // coude en avant : l'avant-bras passe devant la poitrine
+  epaule: (D, s, o, R) => { const a = R.local(s + 'Arm'); return { hand: s === 'Left' ? 'Right' : 'Left', c: a.clone().add(V3(o * 0.012, 0.05, 0.035)), n: V3(o * 0.25, 0.75, 0.6), fing: V3(o * 0.75, 0.2, -0.65), pole: P(-o, 0.1, -1, 0.7), curl: 0.3, thumb: 0.2, av: 0.09, ep: 0.022, os: 1 }; },   /* la main coiffe l'épaule (point lu sur l'os), doigts vers l'arrière */
+  bras: (D, s, o, R) => { const a = R.local(s + 'Arm'), e = R.local(s + 'ForeArm'), ax = e.clone().sub(a).normalize(), m = a.clone().lerp(e, 0.48), n = V3(o * 0.92, 0, 0.4); n.sub(ax.clone().multiplyScalar(n.dot(ax))).normalize();
+    return { hand: s === 'Left' ? 'Right' : 'Left', c: m.addScaledVector(n, (R.armR || 0.05) * 0.95), n, fing: V3(o * 0.1, 0.12, -1), pole: P(-o, 0.25, -1, 0.6 + 6 * Math.max(0, D.bust || 0)), curl: 0.3, thumb: 0.05, av: 0.075, ep: 0.022 }; },   /* la main enveloppe l'extérieur du bras, doigts vers l'arrière ; l'avant-bras passe devant la poitrine (avant : poing en l'air devant le bras) */
   reins: (D, s, o, R) => { const { c, n } = surf(D, D.hipsY + 0.08, 2.5, o); return { hand: s, c, n, fing: P(o, -0.45, -1, 0), pole: P(o, 1, 0, -0.5), curl: 0.1 }; },
-  cuisse: (D, s, o, R) => ({ hand: s, c: P(o, D.hx(D.hipsY) * 0.55, D.hipsY - 0.1, D.zf(D.hipsY - 0.1) + 0.005), n: P(o, 0.25, 0, 1), fing: P(o, -0.1, -1, 0), pole: P(o, 0.5, 0, -1), curl: 0.2 }),
+  cuisse: (D, s, o, R) => ({ hand: s, c: P(o, D.hx(D.hipsY) * 0.8, D.hipsY - 0.13, D.zf(D.hipsY - 0.1) - 0.02), n: P(o, 0.55, 0, 1), fing: P(o, -0.12, -1, 0), pole: P(o, 0.5, 0, -1), curl: 0.16, thumb: 0.15 }),   /* sur l'avant de la cuisse (avant : trop près de l'aine) */
 };
 export const ZONES = { front: 'Tête (front)', gorge: 'Gorge', poitrine: 'Poitrine', ventre: 'Ventre', epaule: 'Épaule', bras: 'Bras', reins: 'Bas du dos', cuisse: 'Cuisse' };
 export function guessTouch(text) {
@@ -93,7 +98,7 @@ export function guessTouch(text) {
 export function resolveSpec(sp) {
   if (!sp.c) return sp;
   const n = sp.n.clone().normalize(), f = sp.fing.clone().sub(n.clone().multiplyScalar(sp.fing.dot(n))).normalize();
-  return { ...sp, w: sp.c.clone().add(n.clone().multiplyScalar(0.032)).sub(f.clone().multiplyScalar(0.07)), fing: f, palm: n.clone().negate() };
+  return { ...sp, w: sp.c.clone().add(n.clone().multiplyScalar(sp.ep ?? 0.032)).sub(f.clone().multiplyScalar(sp.av ?? 0.07)), fing: f, palm: n.clone().negate() };   // av : distance poignet → point de contact le long des doigts ; ep : épaisseur de la main à cet endroit
 }
 
 /* ---------- squelette : calcul géométrique pur (testable sans navigateur) ---------- */
@@ -130,18 +135,32 @@ export class Rig {
         if (chain.length) (fn === 'Thumb' ? this.thumbs[s] : this.fingers[s]).push({ f: fn, chain });
       }
     }
+    for (const s of ['Left', 'Right']) this.pouce(s);
     this.measure();
+  }
+  /* pouce : la position « poing » est résolue une fois (le bout du pouce vient se poser sur l'index et le majeur pliés). L'ancien axe fixe faisait sortir le pouce du poing sur certains modèles. */
+  pouce(s) {
+    const T = this.thumbs[s][0]; if (!T || T.chain.length < 2 || !this.palmL[s]) return; const ch = T.chain, wp = (b) => b.getWorldPosition(V3(0, 0, 0)), b4 = this.bones[`${s}HandThumb4`];
+    this.curl(s, 1, 0); for (const e of ch) e.b.quaternion.copy(this.tpose[e.key]); this.root.updateMatrixWorld(true);
+    const p = (f, k) => { const b = this.bones[`${s}Hand${f}${k}`]; return b ? wp(b) : null; }, i2 = p('Index', 2), i3 = p('Index', 3), m2 = p('Middle', 2), m3 = p('Middle', 3); if (!i2 || !m2 || !i3 || !m3) return;
+    const H = this.bones[s + 'Hand'], base = wp(this.bones[`${s}HandMiddle1`]), av = i2.clone().add(m2).multiplyScalar(0.5).sub(base).normalize(), pn = this.palmL[s].clone().applyQuaternion(H.getWorldQuaternion(new THREE.Quaternion())), L = wp(ch[1].b).distanceTo(wp(ch[ch.length - 1].b)) || 0.03;
+    const dehors = i2.clone().add(i3).add(m2).add(m3).multiplyScalar(0.25).sub(wp(H)).normalize(), cible = i2.clone().lerp(i3, 0.55).lerp(m2.clone().lerp(m3, 0.55), 0.45).addScaledVector(pn, 0.014).addScaledVector(dehors, 0.008);
+    const bout = () => b4 ? wp(b4) : wp(ch[ch.length - 1].b).clone().addScaledVector(wp(ch[ch.length - 1].b).sub(wp(ch[ch.length - 2].b)).normalize(), L * 0.85);
+    const butee = [0.95, 0.8, 0.95];
+    for (let it = 0; it < 30; it++) for (let i = ch.length - 1; i >= 0; i--) { const { b, key } = ch[i], o = wp(b), u = bout().sub(o).normalize(), v = cible.clone().sub(o).normalize(), q = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(u, v), 0.35);
+      this.setWorldQ(b, q.multiply(b.getWorldQuaternion(new THREE.Quaternion()))); const a = b.quaternion.angleTo(this.tpose[key]); if (a > butee[i]) b.quaternion.copy(this.tpose[key].clone().slerp(b.quaternion, butee[i] / a)); this.root.updateMatrixWorld(true); }
+    for (const e of ch) e.poing = e.b.quaternion.clone(); for (const k in this.bones) if (k.startsWith(s + 'Hand') && k !== s + 'Hand') this.bones[k].quaternion.copy(this.tpose[k]); this.root.updateMatrixWorld(true);
   }
   local(n) { return this.root.worldToLocal(this.bones[n].getWorldPosition(V3(0, 0, 0))); }
   measure() {                                                       // dimensions du corps (repère du modèle), lues sur le squelette et sur les vêtements en pose de repos
     const L = (n) => this.local(n), hips = L('Hips'), neck = L('Neck'), head = L('Head'), A = L('LeftArm');
     const top = this.bones.HeadTop_End ? L('HeadTop_End') : head.clone().add(V3(0, 0.2, 0));
-    const bins = {}, y0 = hips.y - 0.15, y1 = A.y + 0.05, step = 0.04, face = []; let neckFront = neck.z + 0.06;
+    const bins = {}, y0 = hips.y - 0.15, y1 = A.y + 0.05, step = 0.04, face = []; let neckFront = neck.z + 0.06, neckBack = neck.z;
     for (const m of this.meshes) {
       const cloth = /sweat|shirt|pants/i.test(m.name), body = m === this.body || this.morphs.includes(m) || /^body/i.test(m.name); if (!cloth && !body) continue;
       const p = V3(0, 0, 0), pos = m.geometry.attributes.position, n = pos.count;
       for (let i = 0; i < n; i += 2) { p.fromBufferAttribute(pos, i); const w = this.root.worldToLocal(m.localToWorld(p.clone()));
-        if (body) { if (Math.abs(w.x) < 0.02 && Math.abs(w.y - (neck.y - 0.03)) < 0.02) neckFront = Math.max(neckFront, w.z); if (w.y > neck.y + 0.02 && Math.abs(w.x) < 0.12) face.push(w); continue; }
+        if (body) { if (Math.abs(w.x) < 0.02 && Math.abs(w.y - (neck.y - 0.03)) < 0.02) neckFront = Math.max(neckFront, w.z); if (body && Math.abs(w.x) < 0.03 && Math.abs(w.y - (neck.y + 0.03)) < 0.025) neckBack = Math.min(neckBack, w.z); if (w.y > neck.y + 0.02 && Math.abs(w.x) < 0.12) face.push(w); continue; }
         if (Math.abs(w.x) > 0.23 || w.y < y0 || w.y > y1) continue;
         const k = Math.round((w.y - y0) / step), b = bins[k] || (bins[k] = { hx: 0, zf: -9, zb: 9 }); b.hx = Math.max(b.hx, Math.abs(w.x)); b.zf = Math.max(b.zf, w.z); b.zb = Math.min(b.zb, w.z); }
     }
@@ -150,7 +169,7 @@ export class Rig {
       for (let i = 0; i < pos.count; i++) { p.fromBufferAttribute(pos, i); const w = this.root.worldToLocal(m.localToWorld(p.clone())), t = w.clone().sub(A0).dot(ax) / L2; if (t > 0.3 && t < 0.6) ds.push(w.distanceTo(A0.clone().add(ax.clone().multiplyScalar(t)))); }
       ds.sort((x, y) => x - y); this.armR = ds.length ? ds[Math.floor(ds.length * 0.85)] : 0.05; }
     const at = (y, key, def) => { const k = Math.round((y - y0) / step); for (const d of [0, 1, -1, 2, -2]) { const b = bins[k + d]; if (b && b.hx > 0) return b[key]; } return def; };
-    this.D = { hipsY: hips.y, chestY: (hips.y + A.y) / 2 + 0.03, shoulderY: A.y, neckY: neck.y, headY: head.y, neckFront, sideSign: { Left: this.out.Left, Right: this.out.Right },
+    this.D = { hipsY: hips.y, chestY: (hips.y + A.y) / 2 + 0.03, shoulderY: A.y, neckY: neck.y, headY: head.y, neckFront, neckBack, sideSign: { Left: this.out.Left, Right: this.out.Right },
       hx: (y) => at(y, 'hx', 0.17), zf: (y) => at(y, 'zf', 0.12), zb: (y) => at(y, 'zb', -0.1),
       chin: head.clone().add(V3(0, -0.06, 0.1)), forehead: head.clone().add(V3(0, 0.088, 0.112)) };
     { const a = this.local('LeftArm'), e = this.local('LeftForeArm'), h = this.local('LeftHand'); this.D.armLen = a.distanceTo(e) + e.distanceTo(h); this.D.armX = Math.abs(a.x); this.D.armZ = a.z; }   // portée du bras (cibles atteignables)
@@ -170,6 +189,7 @@ export class Rig {
       this.D.lobe = ear && ear.clone();
     }
     this.D.bust = this.D.zf(this.D.chestY + 0.05) - this.D.zf(this.D.hipsY + 0.12);   // relief de la poitrine (patiente) : les coudes passent devant
+    if (this.root.getObjectByName('SoutienGorge')) this.D.bust = Math.max(this.D.bust, 0.03);   // haut ample (vetements.js) : le relief n'est plus lisible sur le tissu
     if (this.D.bust > 0.012) { const D = this.D, scan = (a, b_, f) => { let best = null; for (let y = a; y <= b_; y += 0.01) { const v = f(y); if (best === null || v > best.v) best = { y, v }; } return best ? best.y : (a + b_) / 2; };
       D.waistY = scan(D.hipsY + 0.04, D.chestY + 0.02, (y) => -D.hx(y));                         // taille : tronc le plus étroit
       D.bustY = scan(D.chestY - 0.04, D.shoulderY - 0.06, (y) => D.zf(y));                       // poitrine : relief maximal
@@ -226,7 +246,7 @@ export class Rig {
       });
     }
     const tb = clamp(thumb, -0.3, 1);
-    for (const { chain } of this.thumbs[s]) chain.forEach(({ b, key, axis }, i) => { b.quaternion.copy(this.tpose[key]).multiply(new THREE.Quaternion().setFromAxisAngle(axis, tang[i] * tb + (i ? 0.12 : 0.05))); });   // pouce jamais tout raide
+    for (const { chain } of this.thumbs[s]) chain.forEach(({ b, key, axis, poing }, i) => { if (poing) { b.quaternion.copy(this.tpose[key]).slerp(poing, clamp(tb * 0.92 + 0.08, 0, 1)); return; } b.quaternion.copy(this.tpose[key]).multiply(new THREE.Quaternion().setFromAxisAngle(axis, tang[i] * tb + (i ? 0.12 : 0.05))); });   // pouce jamais tout raide
   }
   turn(name, ax, ang, add = false) {                               // rotation autour d'un axe du monde ; add = s'ajoute à la rotation déjà appliquée dans l'image
     const b = this.bones[name]; if (!b) return; const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()), q = new THREE.Quaternion().setFromAxisAngle(ax, ang);
@@ -273,8 +293,10 @@ export async function createAvatar(el, opts = {}) {
   const fit = () => { const w = el.clientWidth || 300, h = el.clientHeight || 400; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(fit); ro.observe(el); fit();
   const gltf = await new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(o.draco || 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/')).setMeshoptDecoder(MeshoptDecoder).loadAsync(o.glb); scene.add(gltf.scene);
+  try { gltf.scene.updateMatrixWorld(true); retailler(THREE, gltf.scene); } catch (e) { console.warn('Vêtements d\'origine conservés :', e); }
   gltf.scene.traverse((m) => { if (m.isMesh) for (const mt of [].concat(m.material)) if (mt && 'envMapIntensity' in mt) mt.envMapIntensity = ENV_I; });
-  const rig = new Rig(gltf.scene), names = Object.keys(rig.dict || {}), D = rig.D, look = V3(0, 1.4, 0);
+  const rig = new Rig(gltf.scene), /* formes du visage de TOUS les maillages (tête, bouche, cils, yeux…) : avant, seul le dernier comptait → Amanda et Crowd84 n'avaient ni expression ni mouvement des lèvres */
+    names = [...new Set([...Object.keys(rig.dict || {}), ...rig.morphs.flatMap((m) => Object.keys(m.morphTargetDictionary)).filter((n) => /Blink|Brow|Smile|Frown|Squint|Eyes|Jaw|Mouth|Mid|Lip|Cheek|Nose|Tongue|Bouche/.test(n))])], D = rig.D, look = V3(0, 1.4, 0);
   {                                                                    // sol sous les pieds : carrelage clair qui se fond dans le décor + ombre de contact
     const tex = (dessin) => { const c = document.createElement('canvas'); c.width = c.height = 512; dessin(c.getContext('2d')); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; };
     const sol = tex((g) => {
@@ -464,7 +486,7 @@ export async function createAvatar(el, opts = {}) {
     }
     const h = rig.local('Head'), face = o.view === 'visage';
     API.stage = { seat: 0, arms: null, table: false, cam: { pos: V3(h.x, h.y + (face ? 0.02 : -0.08), h.z + (face ? 0.8 : 2.1)), look: V3(h.x, h.y - (face ? 0.02 : 0.3), h.z) } };
-    API.posture = 'debout'; setTimeout(() => { if (API.posture === 'debout' && !API.stage.seat) { API.stage.cam = null; camInit = false; view(); } }, 2500);
+    API.posture = 'debout'; const st0 = API.stage; setTimeout(() => { if (API.posture === 'debout' && API.stage === st0)   /* une scène ouverte entre-temps garde sa caméra */ { API.stage.cam = null; camInit = false; view(); } }, 2500);
   };
   function placeCuff() {
     const A = rig.bones.LeftArm.getWorldPosition(V3(0, 0, 0)), E = rig.bones.LeftForeArm.getWorldPosition(V3(0, 0, 0)), ax = A.clone().sub(E).normalize();
@@ -541,15 +563,15 @@ export async function createAvatar(el, opts = {}) {
     MC.react = { nom, t0: performance.now() / 1000, dur: MC.clips[nom].images / 30, fondu: o.fondu || 0.4 }; return true;
   }
   const PAROLE = ['Talking', 'Talking_1', 'Talking_2', 'Talking_3'];
-  const REACTION = { surprise: 'Reacting', joie: 'Thankful', doute: 'Thinking', gene: 'Shrugging' };
+  const REACTION = { surprise: 'Reacting', joie: 'Thankful' };
   const FOND = { fatigue: 'Dizzy_Idle', douleur: 'Dizzy_Idle' };
   const MC_OS_BRAS = (s) => [s + 'Shoulder', s + 'Arm', s + 'ForeArm', s + 'Hand', ...Object.keys(rig.bones).filter((k) => k.startsWith(s + 'Hand') && k !== s + 'Hand')];
   const MC_TRONC = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
   const poseA = {}, poseB = {}, poseR = {}, poseT = {};
-  let nextBlink = 1.5, blinkT = -9, last = 0, sacc = [0, 0], nextSacc = 2, headS = [0, 0, 0], eT0 = 0, ePrev = null, gPrev = null, gT0 = 0;
+  let nextBlink = 1.5, blinkT = -9, last = 0, sacc = [0, 0], nextSacc = 2, headS = [0, 0, 0], regS = [0, 0], eT0 = 0, ePrev = null, gPrev = null, gT0 = 0;
   /* les émotions fortes sont des réactions : le geste dure quelques secondes puis le patient revient à une attitude d'attente,
      et le visage garde une version atténuée de l'émotion */
-  const BREF = { surprise: 2.2, protege: 3.5, poings: 3, ouvert: 2.5, reflexion: 4, heure: 3, ventre: 5, explique: 99 };
+  const BREF = { surprise: 2.2, protege: 3.5, poings: 3, ouvert: 2.5, reflexion: 4, heure: 2.4, repousse: 2.2, nuque: 3.2, ventre: 5, explique: 99 };
   const CALME = { anxieux: 'jointes', peur: 'jointes', gene: 'jointes', doute: 'jointes' };
   const VIF = { surprise: [2.5, 0.25], peur: [4, 0.5], colere: [4, 0.45], douleur: [6, 0.6], anxieux: [5, 0.7], joie: [4, 0.55] };   // durée pleine, puis part gardée
   const lisse = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
@@ -557,7 +579,7 @@ export async function createAvatar(el, opts = {}) {
   const boucle = (ms) => {
     if (ms - tVoile > 500) { tVoile = ms; API._voileVerif && API._voileVerif(); }
     const t = ms / 1000, dt = Math.min(0.1, t - last || 0.016); last = t; const E = EMOTIONS[API.emotion] || EMOTIONS.neutre, neg = NEG.has(API.emotion);
-    if (API.emotion !== ePrev || API._relance) { ePrev = API.emotion; eT0 = t; gT0 = t; API._relance = false; }
+    if (API.emotion !== ePrev || API._relance) { ePrev = API.emotion; eT0 = t; gT0 = t; API._relance = false; if (MC.react) { const R_ = MC.react, tt = performance.now() / 1000 - R_.t0; R_.dur = Math.min(R_.dur, tt + R_.fondu); } }   // nouvelle émotion : la réaction précédente se fond au lieu de continuer
     const vif = VIF[API.emotion], fI = vif ? 1 - (1 - vif[1]) * lisse(vif[0], vif[0] + 1.5, t - eT0) : 1;
     if (ext && !API.speaking && (!ext.demarre || ext.demarre())) API.speaking = true;
     if (ext && ext.texte) { const tx = ext.texte(); if (tx.length !== ext._n) { ext._n = tx.length; VQ = visemes(tx || 'a'); } }   // flux Live : visèmes de la transcription reçue   // voix locale : la synthèse de la 1re phrase prend 0,3 à 2 s
@@ -621,7 +643,9 @@ export async function createAvatar(el, opts = {}) {
     const gn = API.speaking && g0 === 'repos' ? 'explique' : g0, k = 1 - Math.exp(-dt * (g0 === gPrev ? 5 : 2.5));   // tronc, tête, regard (retour au calme plus lent)
     rig.bones.Spine2.quaternion.copy(rig.tpose.Spine2);   // os sans réglage procédural : remis au repos à chaque image (sinon la toux s'accumule)
     rig.turn('Spine1', AX.x, Math.sin(t * 1.4) * 0.012); rig.turn('Spine', AX.z, Math.sin(t * 0.27) * 0.012);   // respiration, léger balancement
-    const HL = API.stage.headLock ? 0.15 : 1, jit = HL * (E.jitter || 0) * Math.sin(t * 7), hp = (E.head || [0, 0, 0]).map((v) => v * HL);   // collier cervical : tête maintenue headS = headS.map((v, i) => v + (hp[i] - v) * k);
+    const HL = API.stage.headLock ? 0.15 : 1, jit = HL * (E.jitter || 0) * Math.sin(t * 7), hp = ((E.tete && t - eT0 < (E.regardDur || 0) ? E.tete : E.head) || [0, 0, 0]).map((v) => v * HL);   // collier cervical : tête maintenue
+    headS = headS.map((v, i) => v + (hp[i] - v) * k);   // (v73 : cette ligne était avalée par le commentaire précédent → la tête ne suivait aucune émotion)
+    regS = regS.map((v, i) => v + (((E.regard && t - eT0 < (E.regardDur || 1e9) ? E.regard[i] : 0) * HL) - v) * k);
     rig.turn('Neck', AX.y, HL * Math.sin(t * 0.6) * 0.02 + jit + headS[1] * 0.5); rig.turn('Neck', AX.x, headS[0] * 0.5, true);
     rig.turn('Head', AX.x, HL * (Math.sin(t * 0.9) * 0.01 + (API.speaking ? Math.sin(t * 5.5) * 0.025 : 0)) + headS[0] * 0.5); rig.turn('Head', AX.y, headS[1] * 0.5, true); rig.turn('Head', AX.z, headS[2], true);
     if (API.stage.headPitch) { API._hp = (API._hp || 0) + (API.stage.headPitch - (API._hp || 0)) * k; } else API._hp = (API._hp || 0) * (1 - k);
@@ -650,12 +674,14 @@ export async function createAvatar(el, opts = {}) {
     }
     if (Math.abs(API._hp || 0) > 1e-3) { const hb = rig.bones.Head, ax = V3(1, 0, 0).transformDirection(gltf.scene.matrixWorld); rig.turn('Neck', ax, API._hp * 0.45, true); rig.root.updateMatrixWorld(true); rig.turn('Head', ax, API._hp * 0.55, true); }   // tête basculée (prélèvement nasal)
     if (t > nextSacc) { sacc = [(Math.random() - 0.5) * 0.12, (Math.random() - 0.5) * 0.08]; nextSacc = t + 1.5 + Math.random() * 2.5; }
-    for (const e of ['LeftEye', 'RightEye']) { rig.turn(e, AX.y, sacc[0]); rig.turn(e, AX.x, sacc[1], true); }
+    for (const e of ['LeftEye', 'RightEye']) { const vg = (API.verge ?? (API.corps ? 0.1 : 0)) * (e === 'LeftEye' ? 1 : -1);   /* patient homme : yeux du modèle convergents (il louchait) → axes redressés */
+      rig.turn(e, AX.y, vg + sacc[0] + clamp(regS[0] - headS[1] * 0.75, -0.5, 0.5)); rig.turn(e, AX.x, sacc[1] + clamp(regS[1] - headS[0] * 0.75, -0.4, 0.4), true);   /* le regard reste sur le pharmacien quand la tête s'incline, sauf émotion qui le détourne */ }
     const SG = API.stage; seat += ((SG.seat || 0) - seat) * (1 - Math.exp(-dt * 4)); lie += ((SG.lie || 0) - lie) * (1 - Math.exp(-dt * 3));
     const enF = API.base === 'fauteuil' && fauteuil; if (fauteuil) fauteuil.visible = !!enF && seat > 0.5;
-    gltf.scene.position.y = -(enF ? fdrop : SG.drop ?? 0.43) * seat + (SG.bedY ?? 0.15) * lie; gltf.scene.rotation.x = -Math.PI / 2 * lie;            // posture assise ; allongé sur le dos (réanimation)            // posture assise
+    gltf.scene.position.y = -(enF ? fdrop : SG.drop ?? 0.43) * seat + (SG.bedY ?? 0.15) * lie; API._lift = (API._lift || 0) + ((SG.lift || 0) - (API._lift || 0)) * (1 - Math.exp(-dt * 4)); gltf.scene.position.y += API._lift; gltf.scene.rotation.x = -Math.PI / 2 * lie;   /* lift : monté sur le pèse-personne */            // posture assise ; allongé sur le dos (réanimation)            // posture assise
     jb += ((SG.jambes || 0) - jb) * (1 - Math.exp(-dt * 5));   /* malaise : jambes surélevées, patient allongé */
     for (const s of ['Left', 'Right']) { rig.turn(s + 'UpLeg', AX.x, -1.45 * seat - jb * lie); rig.turn(s + 'Leg', AX.x, (SG.knee ?? 1.5) * seat + 0.08 * jb * lie); rig.turn(s + 'Foot', AX.x, (SG.ankle || 0) * seat); }
+    if (SG.jointes) { gltf.scene.updateMatrixWorld(true); const av = V3(0, 0, 1).transformDirection(gltf.scene.matrixWorld), ec = (rig.bones.LeftFoot.getWorldPosition(V3(0, 0, 0)).distanceTo(rig.bones.RightFoot.getWorldPosition(V3(0, 0, 0))) / 2 - SG.jointes) / (D.hipsY * 0.9); if (Math.abs(ec) > 0.004) for (const s of ['Left', 'Right']) rig.turn(s + 'UpLeg', av, (rig.out[s] > 0 ? -1 : 1) * ec, true); }   // pieds rapprochés (pèse-personne)
     const pas = marche > 0.01 && ARR ? ARR.ph : null;
     if (MP) for (const k of MC_TRONC.slice(6)) if (MP[k] && rig.bones[k]) { if (MC.debout && rig.tpose[k]) rig.bones[k].quaternion.copy(rig.tpose[k]); rig.bones[k].quaternion.slerp(MP[k], MC.w * Math.min(1, MC.amp + 0.1)); }   // jambes capturées (debout seulement), même amplitude que le bassin
     if (pas !== null) {                                                                // marche (arrivée) : hanche, genou et cheville de chaque jambe, en opposition ; le corps monte et descend à chaque pas
@@ -681,7 +707,7 @@ export async function createAvatar(el, opts = {}) {
     const G = GESTURES[gn] || GESTURES.repos, tch = touchState && touchState.until !== null && TOUCH[touchState.part] ? touchState : null, th = tch ? TOUCH[tch.part](D, tch.side, rig.out[tch.side], rig).hand : null;
     for (const s of th === 'Left' ? ['Right', 'Left'] : ['Left', 'Right']) {             // la main qui touche est placée en dernier (elle peut viser l'autre bras)
       const raw = SG.arms && SG.arms(D, s, rig.out[s]) ? SG.arms(D, s, rig.out[s]) : s === th ? { ...TOUCH[tch.part](D, tch.side, rig.out[tch.side], rig) } : G(D, s, rig.out[s]), spec = resolveSpec(raw);
-      if (MP && !SG.arms && !(s === th && tch.part === 'bras')) suivreCorps(spec, D);   // 'bras' vise déjà l'os animé
+      if (MP && !SG.arms && !(s === th && (tch.part === 'bras' || raw.os))) suivreCorps(spec, D);   // 'bras' vise déjà l'os animé
       if (!spec.fing) { spec.fing = V3(0, -1, 0); spec.palm = V3(-rig.out[s], 0, 0); }
       if (!st[s]) st[s] = { w: spec.w.clone(), pole: spec.pole.clone(), fing: spec.fing.clone(), palm: spec.palm.clone(), curl: spec.curl || 0, thumb: spec.thumb || 0, shrug: spec.shrug || 0, suit: spec.suit || 0 };
       const q = st[s], kk = s === th ? 1 - Math.exp(-dt * 7) : k; q.w.lerp(spec.w, kk); q.pole.lerp(spec.pole, kk); q.fing.lerp(spec.fing, kk).normalize(); q.palm.lerp(spec.palm, kk).normalize();
@@ -753,7 +779,7 @@ export async function createAvatar(el, opts = {}) {
       if (API.femme && (t.poitrine || API.porte.has('SoutienGorgeMastectomie'))) hide('SoutienGorge');
       if (API.corps) { if (!haut) { hide('CorpsHaut'); hide('CorpsTaille'); } if (!t.jambes) hide('CorpsBas'); hide('CorpsBras'); hide('Maillot'); hide('Debardeur'); }
       if (API.femme) { const vu = (n) => { const o = byName(n); return !!o && o.visible; };   // sous-vêtements cachés sous un vêtement opaque (ils traversaient le jean / le t-shirt par endroits)
-        if (vu('Pants')) hide('Culotte'); if (vu('Shirt') && !API.manches) hide('SoutienGorge'); }   // corps du patient : seulement la partie découverte (pas de peau qui traverse les vêtements)
+        if (vu('Pants')) hide('Culotte'); if (vu('Shirt')) hide('SoutienGorge'); }   // corps du patient : seulement la partie découverte (pas de peau qui traverse les vêtements)
     }
     if (haut) hide('Sweatshirt');                                            // patient homme : pas de peau sous le tee-shirt, seul le sweat se retire
     for (const n of MED) API.porte.has(n) ? unhide(n) : hide(n);
@@ -918,7 +944,7 @@ export async function createAvatar(el, opts = {}) {
     return (BOXER = { parts, set visible(v) { for (const c of parts) c.visible = v; } });
   }
   function applyTenueH() {
-    applyTenue0();
+    applyTenue0(); { const pa = byName('Pants'), sh = byName('Shirt'), v = !!(pa && pa.visible && sh && sh.visible); gltf.scene.traverse((q) => { if (/^Ceinture_/.test(q.name)) q.visible = v; if (/^Taille_/.test(q.name)) q.visible = false; }); }   // doublure de la ceinture (vetements.js)
     if (API.corps) { const bx = boxer(), cb = byName('CorpsBas'), pa = byName('Pants'), ct = byName('CorpsTaille'); if (bx) { const jambes = !!cb && cb.visible && !(pa && pa.visible), torse = !!ct && ct.visible;   /* torse nu : le haut du slip dépasse du pantalon (taille basse, pubis sinon visible) */
       for (const q of bx.parts) q.visible = jambes || (torse && q.name === 'Boxer_CorpsBas'); } }
     if (API.corps) {   /* sweat retiré (vaccin, perfusion…) : peau du buste entière (CorpsHaut + CorpsTaille) sous un débardeur ajusté au corps du scan
@@ -930,6 +956,7 @@ export async function createAvatar(el, opts = {}) {
       else { const shirt = byName('Shirt'), D = debH(), ct = byName('CorpsTaille');
         if (D) { const porte = nu && !!shirt && shirt.visible; D.porter(porte); if (porte) { shirt.visible = false; ch.visible = true; if (ct) ct.visible = true; } }   /* débardeur tiré de la peau (jeux/debardeur.js) au lieu de CorpsBras + Maillot */
         else { const m = nu ? corpsBras() : brasH; if (m) m.visible = nu; const ma = byName('Maillot'); if (ma && nu && shirt && shirt.visible) { ma.visible = true; shirt.visible = false; } } }
+      { const bx = boxer(), pa = byName('Pants'); if (bx && nu && pa && pa.visible) for (const q of bx.parts) if (q.name === 'Boxer_CorpsBas') { q.visible = true; if (!q.userData.m0) { q.userData.m0 = q.material; q.userData.mp = q.material.clone(); q.userData.mp.color.set(0x2a2a2c); } q.material = q.userData.mp; } if (bx && !(nu && pa && pa.visible)) for (const q of bx.parts) if (q.userData.m0) q.material = q.userData.m0; }   // débardeur : ceinture nette, de la couleur du pantalon, devant son bord dentelé
       const pg = byName('Poignet'); if (pg) pg.visible = !(nu || buste); }
     if (!PEAU_H) return;
     const vis = (n) => { const o = byName(n); let v = !!o; if (o) { v = o.visible; o.traverse((c) => { if (c.isMesh && !c.visible) v = false; }); } return v; };
@@ -982,9 +1009,9 @@ export async function createAvatar(el, opts = {}) {
   const teinteTissu = (m) => { let c = [m.color.r, m.color.g, m.color.b].map((x) => Math.pow(Math.max(0, x), 1 / 2.2));
     try { const im = m.map && m.map.image; if (im && im.width) { const cv = document.createElement('canvas'); cv.width = cv.height = 8; const g = cv.getContext('2d'); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; const s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s[k] += d[i + k] / 255; c = c.map((x, k) => x * s[k] / 64); } } catch (e) { /* texture illisible */ }
     const v = (f) => `vec3(${c.map((x) => (x * f).toFixed(3)).join(', ')})`; return `if (!gl_FrontFacing) gl_FragColor.rgb = ${v(0.8)}; gl_FragColor.rgb = max(gl_FragColor.rgb, ${v(0.52)});`; };
-  for (const nom of (API.femme ? (byName('Tete') ? ['Shirt', 'Pants'] : []) : API.corps ? ['Maillot'] : [])) {   /* MetaHumans (t-shirt) et patient homme (maillot des bras nus, le haut du pantalon le perçait) ; MetaHumans : la peau des épaules et des clavicules perçait le t-shirt (taches claires) → t-shirt gonflé de 3,5 mm dans le shader et prioritaire en profondeur (comme dans les jeux 3D) */
-    const sh = byName(nom); if (sh) { sh.updateMatrixWorld(true); sh.traverse((x) => { if (!x.isMesh) return; const k = 0.0035 / Math.max(1e-6, x.matrixWorld.getMaxScaleOnAxis());
-      for (const m of [].concat(x.material)) { Object.assign(m, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 });   /* double face : les coutures qui s'ouvrent au gonflement montrent l'envers du tissu */
+  for (const nom of (API.femme ? (byName('Tete') ? ['Shirt', 'Pants'] : ['Shirt']) : API.corps ? ['Maillot'] : [])) {   /* MetaHumans (t-shirt) et patient homme (maillot des bras nus, le haut du pantalon le perçait) ; MetaHumans : la peau des épaules et des clavicules perçait le t-shirt (taches claires) → t-shirt gonflé de 3,5 mm dans le shader et prioritaire en profondeur (comme dans les jeux 3D) */
+    const sh = byName(nom); if (sh) { sh.updateMatrixWorld(true); sh.traverse((x) => { if (!x.isMesh) return; const v5 = API.femme && !byName('Tete'), k = v5 ? 0 : 0.0035 / Math.max(1e-6, x.matrixWorld.getMaxScaleOnAxis());   /* v5 : pas de gonflement, seulement l'envers du tissu (l'intérieur du col sortait noir aux épaules) */
+      for (const m of [].concat(x.material)) { if (!v5) Object.assign(m, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: nom === 'Pants' ? 0 : -1.5, polygonOffsetUnits: nom === 'Pants' ? 0 : -6 });   /* pantalon : pas de décalage de profondeur (les plis de la ceinture perçaient le t-shirt) ; double face : les coutures qui s'ouvrent au gonflement montrent l'envers du tissu */
         const tt = teinteTissu(m); m.onBeforeCompile = (sd) => { sd.vertexShader = sd.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n transformed += normalize(objectNormal) * ${k.toFixed(6)};`); sd.fragmentShader = sd.fragmentShader.replace('#include <dithering_fragment>', tt + '\n#include <dithering_fragment>'); };
         m.customProgramCacheKey = () => 'gonfle' + k.toFixed(6) + tt; m.needsUpdate = true; } }); } }
   API.applyTenue = API.femme ? applyTenueF : applyTenueH;

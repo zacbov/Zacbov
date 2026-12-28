@@ -9,6 +9,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clone as cloneSquelette } from 'three/addons/utils/SkeletonUtils.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { debardeur, comblerNuque } from './debardeur.js';
+import { retailler } from '../vetements.js';
 
 export { THREE };
 export const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -154,7 +155,7 @@ export async function kit3d(J, o = {}) {
     let racine;
     if (A && A._skin && A._skin.gltf) { racine = cloneSquelette(A._skin.gltf.scene); }
     else {
-      let g = cacheGlb.get(glb); if (!g) { const L = new GLTFLoader(); const D = new DRACOLoader().setDecoderPath(draco || window.AVATAR_DRACO || window.LABO_DRACO || 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/'); L.setDRACOLoader(D); g = await L.loadAsync(glb); cacheGlb.set(glb, g); }
+      let g = cacheGlb.get(glb); if (!g) { const L = new GLTFLoader(); const D = new DRACOLoader().setDecoderPath(draco || window.AVATAR_DRACO || window.LABO_DRACO || 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/'); L.setDRACOLoader(D); g = await L.loadAsync(glb); try { g.scene.updateMatrixWorld(true); retailler(THREE, g.scene); } catch (e) { console.warn('Vêtements d\'origine conservés :', e); } cacheGlb.set(glb, g); }
       racine = cloneSquelette(g.scene);
     }
     { const parasites = []; racine.traverse((x) => { if (x.isMesh && ((!x.isSkinnedMesh && !x.name) || x.userData.groupe !== undefined || /^Int_/.test(x.name))) parasites.push(x); }); parasites.forEach((x) => x.parent && x.parent.remove(x)); }   /* objets de la scène du chat accrochés à l'avatar (matériel posé, tapis…), sans nom, et organes de « Voir l'intérieur » (muscles, vaisseaux : ils sortaient à travers les vêtements) : pas dans le jeu */
@@ -165,7 +166,7 @@ export async function kit3d(J, o = {}) {
     /* envers du tissu (vu par une couture ouverte, un ourlet, l'intérieur d'une manche) : dans l'ombre du vêtement il sortait presque noir → teinte du tissu un peu assombrie */
     const os = {}, meshes = []; racine.traverse((x) => { if (x.isBone) os[x.name.replace(/^mixamorig[_:]?/, '')] = x; if (x.isMesh) { meshes.push(x); x.frustumCulled = false; x.material = Array.isArray(x.material) ? x.material.map((m) => m.clone()) : x.material.clone();
       for (const m of [].concat(x.material)) { m.clippingPlanes = null; m.clipIntersection = false; }   /* plans de coupe hérités de l'avatar du chat (manches relevées, bas qui se déroule) : ils suivent l'avatar du chat, pas ce clone, et coupaient des bouts de bras */
-      if (/^(Shirt|Sweatshirt|Debardeur|Pants)/.test(x.name)) for (const m of [].concat(x.material)) { Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -6 }); gonfler(x, m, 0.0035); }
+      if (/^(Shirt|Sweatshirt|Debardeur|Pants)/.test(x.name)) for (const m of [].concat(x.material)) { { const pa = /^Pants/.test(x.name); Object.assign(m, { polygonOffset: true, polygonOffsetFactor: pa ? 0 : -1.5, polygonOffsetUnits: pa ? 0 : -6 }); } gonfler(x, m, 0.0035);   /* le pantalon ne passe pas devant le t-shirt */ }
       if (/^Maillot/.test(x.name)) for (const m of [].concat(x.material)) Object.assign(m, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); } });   /* maillot : la peau dessous est déjà retirée (CorpsBras) ; gonflé, il laissait des fentes au bord */   /* vêtements tirés vers l'avant : évite que la peau perce le tissu quand le bras ou le dos bougent */   /* matériaux propres au jeu (découpe de la bouche, etc.) */
     /* repos : la pose de liaison (T) */
     racine.traverse((x) => { if (x.isSkinnedMesh) { x.skeleton.pose(); } });
@@ -243,7 +244,7 @@ export async function kit3d(J, o = {}) {
     P.tenue = (mode) => { for (const m of meshes) { const n = m.name.replace(/\.\d+$/, ''); let v = true;
         if (/^(BasContention|CeintureLombaire|Corset|SoutienGorgeMastectomie|ProtheseMammaire_[GD]|Poignet|Debardeur|Bracelet|ShirtSansManches)/.test(n) && !/^SoutienGorge$/.test(n)) v = false;
         if (/^(CorpsHaut|CorpsTaille|CorpsBas|CorpsBras|Maillot)$/.test(n)) v = false;
-        if (/^(Boxer_|CulotteNette)/.test(n)) v = false;   /* sous-vêtements fabriqués par l'avatar du chat (pantalon toujours porté dans les jeux) */
+        if (/^(Boxer_|CulotteNette)/.test(n) || (/^Ceinture_/.test(n) && /^(ventre|thorax|bras)$/.test(mode || ''))) v = false; if (/^Taille_/.test(n)) v = /^(ventre|thorax|bras)$/.test(mode || '');   /* sous-vêtements fabriqués par l'avatar du chat (pantalon toujours porté dans les jeux) */
         if (mode === 'ventre' || mode === 'thorax') { if (/^(Shirt|Sweatshirt|Maillot)$/.test(n)) v = false; if (/^(CorpsHaut|CorpsTaille)$/.test(n)) v = true; }
         if (mode === 'thorax' && /^SoutienGorge/.test(n)) v = false;   /* DAE : thorax nu, soutien-gorge retiré */
         if (mode === 'bras') { if (/^(Sweatshirt|Shirt)$/.test(n) && !P.femme) v = false; if (/^(Sweatshirt)$/.test(n)) v = false; if (!P.femme) { if (P.debardeur) { if (/^(CorpsHaut|CorpsTaille|Debardeur_)/.test(n)) v = true; } else if (/^(Maillot|CorpsBras)$/.test(n)) v = true; } }

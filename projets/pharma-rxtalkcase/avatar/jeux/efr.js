@@ -28,7 +28,9 @@ export async function jouer(hote, o = {}) {
   const CVF = th.cvf * reel.cvf * (0.97 + r() * 0.06), VEMS = CVF * reel.tif * (0.98 + r() * 0.04), DEP = th.dep * reel.dep * (0.95 + r() * 0.08);
   /* repères du visage */
   const hd = P.os('Head'); let bouche = null; for (let dy = 0.0; dy > -0.08 && !bouche; dy -= 0.004) { const s = P.surface(V3(hd.x, hd.y + dy, 1), V3(0, 0, -1)); if (s && s.point.z > hd.z + 0.08) bouche = s.point; }
-  bouche = bouche || V3(hd.x, hd.y - 0.02, hd.z + 0.1); let nez = null; { const s = P.surface(V3(hd.x, bouche.y + 0.035, 1), V3(0, 0, -1)); nez = s ? s.point : bouche.clone().add(V3(0, 0.035, 0.01)); }
+  bouche = bouche || V3(hd.x, hd.y - 0.02, hd.z + 0.1); let nez = null; { const s = P.surface(V3(hd.x, bouche.y + 0.035, 1), V3(0, 0, -1)); nez = s ? s.point : bouche.clone().add(V3(0, 0.035, 0.01));
+    /* vrai bout du nez = point le plus en avant au-dessus de la bouche (un seul rayon tombait à côté selon les visages : pince au coin de l'œil) */
+    let m = null; for (let dy = 0.012; dy <= 0.06; dy += 0.003) for (let dx = -0.012; dx <= 0.0121; dx += 0.004) { const q = P.surface(V3(bouche.x + dx, bouche.y + dy, 1), V3(0, 0, -1)); if (q && (!m || q.point.z > m.z)) m = q.point.clone(); } if (m) nez = m; }
   /* matériel sur la desserte : ordinateur, spiromètre, débitmètres, pince-nez, embouts */
   const des = desserte(K, { x: 0.55, z: 0.45, y: 0.82, l: 0.5, p: 0.34, rot: -0.5 }), yD = des.userData.y;
   const pc = new THREE.Group(); pc.position.set(-0.08, yD, -0.06); des.add(pc); pc.add(mk(new THREE.BoxGeometry(0.3, 0.012, 0.2), M(0x2a2c30), [0, 0.006, 0]));
@@ -52,7 +54,7 @@ export async function jouer(hote, o = {}) {
   const mwd = new THREE.Group(); mwd.add(mk(new THREE.BoxGeometry(0.045, 0.03, 0.09), M(0x8b949e), [0, 0, 0])); const lcd = K.texte(0.03, 0.014, (g, W, H, t = '') => { g.fillStyle = '#c7d8b9'; g.fillRect(0, 0, W, H); g.fillStyle = '#1b2a17'; g.font = `600 ${H * 0.62}px monospace`; g.textAlign = 'right'; g.fillText(t, W - 6, H * 0.75); }, 256);
   lcd.rotation.x = -Math.PI / 2; lcd.position.set(0, 0.0151, -0.01); mwd.add(lcd); mwd.add(mk(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 20), M(0xf3ead2), [0, 0, 0.07], [Math.PI / 2, 0, 0])); mwd.userData.bout = 0.095;
   mwd.position.set(0.18, yD + 0.015, -0.06); des.add(mwd);
-  const pince = new THREE.Group(); pince.add(mk(new THREE.TorusGeometry(0.012, 0.0025, 8, 20, Math.PI * 1.3), M(0x3a6db5)), mk(new THREE.BoxGeometry(0.008, 0.006, 0.004), M(0x3a6db5), [0.011, -0.006, 0]), mk(new THREE.BoxGeometry(0.008, 0.006, 0.004), M(0x3a6db5), [-0.011, -0.006, 0]));
+  const pince = new THREE.Group(); pince.add(mk(new THREE.TorusGeometry(0.012, 0.0025, 8, 20, Math.PI * 1.3).rotateZ(-Math.PI * 0.15), M(0x3a6db5)), mk(new THREE.BoxGeometry(0.008, 0.006, 0.004), M(0x3a6db5), [0.011, -0.006, 0]), mk(new THREE.BoxGeometry(0.008, 0.006, 0.004), M(0x3a6db5), [-0.011, -0.006, 0]));
   { const h = mk(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })); h.castShadow = false; pince.add(h); } pince.position.set(-0.16, yD + 0.006, 0.1); pince.rotation.x = -Math.PI / 2; des.add(pince);
   /* tenue de l'appareil à la bouche (main droite) */
   let tenu = null, tick = null; const repos = new Map();
@@ -90,7 +92,7 @@ export async function jouer(hote, o = {}) {
     J.etape(mode === 'cv' ? 0 : 1); J.vider('Installation', `<p>Pince-nez, embout neuf à filtre, lèvres serrées autour de l'embout. Position ?</p>`);
     await J.choix([{ k: 'ok', t: `${Il} reste debout (ou assis, dos droit), tête droite` }, { k: 'pench', t: 'Penché en avant, tête baissée', pourquoi: 'Tête baissée et thorax plié gênent l\'expiration : les volumes sont sous-estimés.' }], { bon: 'ok' });
     J.dire('Cliquez le pince-nez (bleu) sur la desserte pour le poser sur le nez.'); await vueDes();
-    await K.clic({ p: pince }); K.add(pince); pince.rotation.set(0, 0, 0); await vueFace(); const p0 = pince.getWorldPosition(V3(0, 0, 0)); await K.tween(0.8, (e) => pince.position.lerpVectors(p0, nez.clone().add(V3(0, -0.004, 0.012)), e));
+    await K.clic({ p: pince }); K.add(pince); pince.rotation.set(0, 0, 0); pince.scale.setScalar(1.25); await vueFace(); const p0 = pince.getWorldPosition(V3(0, 0, 0)); await K.tween(0.8, (e) => pince.position.lerpVectors(p0, nez.clone().add(V3(0, 0.004, -0.007)), e)); await K.attendre?.(0.9);
     J.dire('Cliquez le spiromètre pour le donner au patient.', 'ok'); await vueDes(); await K.clic({ s: spiro }); await porter(spiro); await vueFace(); J.ok(mode === 'cv' ? 0 : 1);
   }
 

@@ -33,7 +33,18 @@ try {
   console.warn('API GitHub indisponible, conservation des dates actuelles.');
 }
 
-// 3. Scanner tous les sous-dossiers de /projets
+// 3. Inférer la catégorie d'un nouveau dossier depuis les topics de son dépôt GitHub
+const normName = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+const reposByName = new Map(ghRepos.map(r => [normName(r.name), r]));
+
+function inferCat(slug) {
+  const topics = reposByName.get(normName(slug))?.topics || [];
+  if (topics.includes('3d')) return '3D';
+  if (topics.includes('game')) return 'Jeux';
+  return 'À classer';
+}
+
+// 4. Scanner tous les sous-dossiers de /projets
 if (fs.existsSync(PROJETS_DIR)) {
   const folders = fs.readdirSync(PROJETS_DIR, { withFileTypes: true })
     .filter(d => d.isDirectory())
@@ -58,7 +69,8 @@ if (fs.existsSync(PROJETS_DIR)) {
       try { localMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8')); } catch {}
     }
 
-    const prev = bySlug.get(slug);
+    const link = localMeta.link || slug;
+    const prev = bySlug.get(link) || bySlug.get(slug);
     let title = localMeta.name || prev?.name || slug;
     if (!localMeta.name && !prev?.name) {
       const html = fs.readFileSync(indexPath, 'utf8');
@@ -66,18 +78,19 @@ if (fs.existsSync(PROJETS_DIR)) {
       if (m) title = m[1].trim();
     }
 
-    bySlug.set(slug, {
+    bySlug.set(link, {
       name: title,
-      cat: localMeta.cat || prev?.cat || 'Perso',
-      link: slug,
+      cat: localMeta.cat || prev?.cat || inferCat(slug),
+      link,
       desc: localMeta.desc || prev?.desc || 'Nouveau projet',
       score: localMeta.score ?? prev?.score ?? 3,
       updatedAt
     });
+    if (slug !== link) bySlug.delete(slug);
   }
 }
 
-// 4. Synchroniser les dépôts GitHub externes (dates + auto-import si topic "portfolio")
+// 5. Synchroniser les dépôts GitHub externes (dates + auto-import si topic "portfolio")
 for (const repo of ghRepos) {
   if (repo.name.toLowerCase() === 'zacbov' || repo.fork) continue;
 
@@ -96,7 +109,7 @@ for (const repo of ghRepos) {
     const targetUrl = homeUrl || repoUrl;
     bySlug.set(targetUrl, {
       name: repo.name,
-      cat: repo.topics.includes('3d') ? '3D' : repo.topics.includes('game') ? 'Jeux' : 'Perso',
+      cat: repo.topics.includes('3d') ? '3D' : repo.topics.includes('game') ? 'Jeux' : 'À classer',
       link: targetUrl,
       desc: repo.description || 'Dépôt GitHub',
       score: 4,

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pharma-Golf</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath d=%27M11 2h10v9h9v10h-9v9H11v-9H2V11h9z%27 fill=%27%230f9d6b%27/%3E%3C/svg%3E"><link rel="stylesheet" href="polices/polices.css">
+<style>
+/* Couleurs de l'interface : --papier = cartes claires, --encre = texte, --vert = croix de pharmacie */
+:root{--papier:#fff4df;--encre:#1c1a2e;--vert:#0f9d6b;--menthe:#4fe0a6;--u:clamp(13px,1.05vw,22px)}
+*{box-sizing:border-box;margin:0} html,body{height:100%;overflow:hidden;background:#04060b;color:var(--papier);font:500 var(--u)/1.35 Plex,ui-monospace,monospace}
+[hidden]{display:none!important} #c{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,.s{font-family:Fraunces,Georgia,serif;letter-spacing:-.02em;line-height:.92;font-weight:800} i{font-family:Fraunces,Georgia,serif}
+button{font:700 1em Plex,ui-monospace,monospace;border:0;border-radius:.8em;padding:.85em 1.4em;background:var(--encre);color:var(--papier);cursor:pointer} button:focus-visible{outline:3px solid var(--menthe);outline-offset:3px}
+#charge{position:fixed;inset:0;z-index:50;background:#0f9d6b;color:var(--papier);display:grid;place-content:center;text-align:center;gap:1em} #charge h1{font-size:9em}
+/* accueil : la page de gauche présente, l'ordonnance de droite accueille les joueurs */
+#salon{position:fixed;inset:0;z-index:10;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(24em,.8fr);gap:3em;padding:3em;align-items:end;background:linear-gradient(90deg,rgba(8,10,24,.62),rgba(8,10,24,.05) 60%)}
+#salon h1{font-size:min(11.5em,19vh);align-self:start} #salon h1 i{font-weight:400;color:var(--menthe)} .g{display:flex;flex-direction:column;justify-content:space-between;height:100%;gap:2em;min-height:0}
+#parcours{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8em;max-width:46em} #parcours a{color:var(--encre);text-decoration:none;background:var(--p);border-radius:1.1em;padding:1em 1.2em;opacity:.72;transition:opacity .15s,transform .15s} #parcours a:hover,#parcours a:focus-visible{opacity:1;transform:translateY(-2px);outline:none} #parcours a.sel{opacity:1;box-shadow:0 0 0 .28em var(--papier)} #parcours .s{font-size:1.75em;display:block;margin-bottom:.25em} #parcours small{font-size:.86em}
+.papier{background:var(--papier);color:var(--encre);border-radius:1.6em;padding:1.6em 1.8em;max-height:100%;overflow:auto} #ordo{align-self:center;display:flex;flex-direction:column;gap:1em}
+#ordo .s{font-size:2.5em} #qr{display:block;width:100%;max-width:min(17em,34vh);margin:auto;image-rendering:pixelated;border-radius:.5em} #code{font:700 3em/1 Plex,monospace;letter-spacing:.18em;text-align:center;padding-left:.18em}
+.pl{display:flex;align-items:center;gap:.7em;min-height:2.3em;border-top:1px solid rgba(28,26,46,.18)} .pl b{font:700 1.15em Fraunces,serif} .pl span{margin-left:auto;font-size:.86em} .pt{width:1.15em;height:1.15em;border-radius:50%;background:var(--j);flex:none} .pl.vide{opacity:.45} .pl.vide .pt{background:none;border:.14em dashed var(--encre)}
+#go{width:100%;font-size:1.15em} #go:disabled{opacity:.35;cursor:default} #reseau{font-size:.86em;min-height:1.3em}
+/* pendant le jeu */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5} #trou{position:absolute;left:2em;top:1.6em;text-shadow:0 2px 14px rgba(0,0,0,.65)} #trou .s{font-size:2.6em;max-width:11em} #trou p{margin-top:.5em}
+#table{position:absolute;right:2em;top:1.6em;display:flex;flex-direction:column;gap:.35em;min-width:14em} #table div{display:flex;align-items:center;gap:.6em;background:rgba(8,10,24,.62);border-radius:2em;padding:.35em 1em .35em .5em} #table b{font:700 1.1em Fraunces,serif} #table span{margin-left:auto} #table .joue{background:var(--j);color:var(--encre)} #table .joue .pt{background:var(--encre)} #table .off{opacity:.45}
+#tour{position:absolute;left:2em;bottom:2em;width:26em;background:var(--j);color:var(--encre);border-radius:1.6em;padding:1.1em 1.4em 1.3em} #tour .s{font-size:2.3em} #tour .l{display:flex;justify-content:space-between;margin:.5em 0 .7em} #gauge{position:relative;height:1.6em;border-radius:1em;background:rgba(28,26,46,.25);overflow:hidden} #gauge i{position:absolute;inset:0;background:var(--papier);transform-origin:0 0;transform:scaleX(0);transition:transform .12s} #gauge b{position:absolute;top:0;bottom:0;width:.3em;margin-left:-.15em;background:var(--encre)} #tour p{font-size:.86em;margin-top:.6em;min-height:1.3em}
+#plan{position:absolute;right:2em;bottom:2em;width:15em;height:15em} #dit{position:absolute;left:50%;top:26%;transform:translate(-50%,-50%);text-align:center;text-shadow:0 .05em .4em rgba(0,0,0,.6);opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.2,1.6,.4,1)} #dit.on{opacity:1;transform:translate(-50%,-50%) scale(1.05)} #dit .s{font-size:6.5em;color:var(--j,var(--papier))} #dit p{font-size:1.4em;margin-top:.4em}
+#intro{position:absolute;left:2em;bottom:2em;text-shadow:0 2px 18px rgba(0,0,0,.7)} #intro .n{font:400 italic 3em Fraunces,serif;color:var(--menthe)} #intro .s{font-size:min(8em,15vh);max-width:8em;margin:.05em 0 .12em}
+#carte{position:fixed;inset:0;z-index:12;display:grid;place-content:center;padding:2em;background:rgba(8,10,24,.35)} #carte .papier{width:min(64em,94vw)} #carte h2{font-size:3.6em;margin-bottom:.35em} table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums} td,th{padding:.55em .3em;text-align:center;border-top:1px solid rgba(28,26,46,.18);font-weight:500} th{font-size:.86em;border:0} td:first-child,th:first-child{text-align:left} td:last-child{font-weight:700;font-size:1.3em} td .pt{display:inline-block;vertical-align:-.2em;margin-right:.5em} td b{font:700 1.2em Fraunces,serif} td.sous{color:#fff;background:var(--vert);border-radius:.6em} td.sur{color:#c2321f} #cbas{display:flex;gap:.8em;margin-top:1.2em;align-items:center;flex-wrap:wrap} #cbas button.b2{background:rgba(28,26,46,.12);color:var(--encre)}
+#son{position:fixed;left:50%;top:1em;transform:translateX(-50%);z-index:20;background:rgba(8,10,24,.7);padding:.5em 1em;font-weight:500} #perf{position:fixed;left:50%;bottom:0;z-index:30;background:#000a;color:#8f8;font:12px/1.5 monospace;padding:4px 8px}
+@media(max-width:900px){ #salon{grid-template-columns:1fr;overflow:auto;padding:1.4em;gap:1.4em} .g{height:auto} #salon h1{font-size:6em} #plan{display:none} }
+@media(prefers-reduced-motion:reduce){ #dit{transition:opacity .2s} }
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script></head><body>
+<canvas id="c"></canvas>
+<div id="charge"><h1>Pharma<br><i style="font-weight:400">Golf</i></h1><p>Préparation du terrain <b id="_pc">0 %</b></p></div>
+<main id="salon" hidden>
+  <div class="g"><h1>Pharma<br><i>Golf</i></h1><nav id="parcours" aria-label="Choix du parcours"></nav></div>
+  <aside id="ordo" class="papier"><h2 class="s">Scanne pour prendre ton club</h2><img id="qr" alt="QR code pour rejoindre la salle"><div id="code"></div><div id="joueurs"></div><button id="go" disabled>Commencer la partie</button><p id="reseau" role="status"></p></aside>
+</main>
+<div id="hud" hidden>
+  <div id="trou"><h2 class="s"></h2><p></p></div><div id="table"></div>
+  <div id="tour" hidden><div class="s"></div><div class="l"><span id="tclub"></span><span id="treste"></span></div><div id="gauge"><i></i><b></b></div><p id="taide"></p></div>
+  <canvas id="plan" width="360" height="360"></canvas>
+  <div id="dit"><div class="s"></div><p></p></div>
+  <div id="intro" hidden><div class="n"></div><div class="s"></div><p></p></div>
+</div>
+<div id="carte" hidden><div class="papier"><h2 class="s"></h2><div id="ctab"></div><div id="cbas"></div></div></div>
+<button id="son" hidden>Activer le son</button><div id="perf" hidden></div>
+<script src="lib/qrcode.js"></script><script type="module" src="js/jeu.js"></script>
+</body></html>

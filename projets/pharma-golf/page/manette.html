@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1c1a2e"><title>Pharma-Golf · club</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath d=%27M11 2h10v9h9v10h-9v9H11v-9H2V11h9z%27 fill=%27%230f9d6b%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="polices/polices.css">
+<style>
+/* Couleurs : --c = couleur du joueur (donnée par le jeu), --encre et --papier = texte et fond clair */
+:root{--c:#ff5f4c;--encre:#1c1a2e;--papier:#fff4df;--vert:#0f9d6b}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--c);color:var(--encre);font:500 16px/1.35 Plex,ui-monospace,monospace;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background .3s}
+[hidden]{display:none!important}
+section{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:800;line-height:.95;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(44px,15vw,72px)} h2{font-size:clamp(30px,9.5vw,46px)} i{font-family:Fraunces,Georgia,serif}
+button,input{font:700 17px Plex,ui-monospace,monospace;color:inherit;border:0;border-radius:14px;min-height:52px;touch-action:manipulation}
+button{background:var(--encre);color:var(--papier);padding:0 18px} button:active{transform:translateY(2px)}
+button.clair{background:rgba(255,244,223,.55);color:var(--encre)}
+input{width:100%;background:var(--papier);padding:0 16px;font-size:20px;user-select:text;-webkit-user-select:text} input:focus-visible,button:focus-visible{outline:3px solid var(--encre);outline-offset:2px}
+label{font-size:14px} .bas{margin-top:auto;display:flex;flex-direction:column;gap:10px} .carte{background:var(--papier);border-radius:20px;padding:16px}
+#prise{display:flex;gap:14px;align-items:center} #prise svg{width:92px;flex:none} #prise p{font-size:14px}
+/* pendant le tour */
+#tour{gap:10px} .haut{display:flex;justify-content:space-between;gap:10px;font-size:14px} .haut b{font-weight:700}
+#clubs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} #clubs button{padding:0;min-height:58px;background:rgba(255,244,223,.5);color:var(--encre);line-height:1.1} #clubs small{display:block;font:500 11px Plex,monospace;opacity:.8} #clubs .sel{background:var(--papier)}
+#vise{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px} #vise button{padding:0;font-size:24px;min-height:62px} #vise #voir{font-size:14px;background:rgba(255,244,223,.55);color:var(--encre)}
+#jauge{position:relative;height:30px;border-radius:15px;background:rgba(28,26,46,.28);overflow:hidden} #jauge i{position:absolute;inset:0;background:var(--papier);transform-origin:0 50%;transform:scaleX(0)} #jauge b{position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:var(--encre)}
+#frappe{flex:1;min-height:150px;border-radius:28px;background:var(--papier);color:var(--encre);font:800 clamp(28px,8.6vw,42px)/1 Fraunces,Georgia,serif;letter-spacing:-.02em;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;box-shadow:inset 0 -8px 0 rgba(28,26,46,.14)}
+#frappe small{font:500 14px/1.35 Plex,monospace;letter-spacing:0;max-width:26ch;text-align:center} #frappe.on{background:var(--encre);color:var(--papier);box-shadow:none;transform:none}
+@media(orientation:landscape){ #tour{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto 1fr} #tour .haut,#clubs,#vise,#jauge{grid-column:1} #frappe{grid-column:2;grid-row:1/6} #entree{overflow:auto} #prise svg{width:60px} h1{font-size:40px} h2{font-size:28px} }
+#reglage{margin-left:auto;min-height:40px;font-size:13px;padding:0 12px}
+</style></head><body>
+
+<section id="entree">
+  <h1>Pharma<br><i style="font-weight:500">Golf</i></h1>
+  <form id="f" class="bas">
+    <div id="zcode" hidden><label for="code">Code affiché sur l’écran</label><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="KXPM"></div>
+    <div><label for="nom">Ton nom</label><input id="nom" maxlength="10" autocomplete="off" placeholder="Camille"></div>
+    <button>Prendre mon club</button>
+    <p id="msg" role="status" style="min-height:44px;font-size:14px"></p>
+  </form>
+</section>
+
+<section id="attente" hidden>
+  <div class="haut"><span id="amoi"></span><button id="reglage" class="clair" type="button">Force : normale</button></div>
+  <h2 id="atitre">C’est bon !</h2><p id="atexte"></p>
+  <div class="bas">
+    <div id="prise" class="carte"><svg viewBox="0 0 92 120" fill="none" stroke="#1c1a2e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g><rect x="34" y="34" width="26" height="50" rx="5" fill="#fff4df"/><circle cx="47" cy="50" r="6" fill="#0f9d6b" stroke="none"/><path d="M26 30c4-8 12-14 24-13 12 1 18 8 18 20 0 9-4 14-8 16M34 46c-7-1-9-5-6-8M34 57c-7 0-9-5-6-8"/><path d="M47 90v18m-8-7 8 8 8-8"/><animateTransform attributeName="transform" type="rotate" values="0 47 20;42 47 20;-34 47 20;0 47 20" keyTimes="0;.45;.62;1" dur="2.8s" repeatCount="indefinite"/></g></svg>
+      <p><b>Haut du téléphone vers le sol</b>, comme un manche. Serre-le bien et garde de la place autour de toi.</p></div>
+    <button id="go" hidden>Commencer la partie</button><button id="suite" hidden>Continuer</button>
+  </div>
+</section>
+
+<section id="tour" hidden>
+  <div class="haut"><span id="ttrou"></span><b id="tcoup"></b></div>
+  <div id="clubs"></div>
+  <div id="vise"><button data-v="-1" aria-label="Viser à gauche">◀</button><button id="voir">Voir le trou</button><button data-v="1" aria-label="Viser à droite">▶</button></div>
+  <div id="jauge"><i></i><b hidden></b></div>
+  <div id="frappe" role="button"><span id="fmot">Tiens appuyé</span><small id="faide"></small></div>
+</section>
+
+<script type="module">
+import { RELAIS, CLUBS, COULEURS } from "./js/reglages.js";
+import { Elan, ELAN } from "./js/elan.js";
+const $=i=>document.getElementById(i), Q=new URLSearchParams(location.search), txt=(e,t)=>{ e=$(e); if(e.textContent!==t) e.textContent=t; };
+const mem=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem("pg_"+k); localStorage.setItem("pg_"+k,v); }catch(e){} return null; };
+let salle=(Q.get("s")||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,4), id=mem("id"); if(!id){ id=Math.random().toString(36).slice(2,14); mem("id",id); }
+let ws=null, place=-1, E={phase:"salon"}, ecran=1, capteur=false, veut=false, vibre=true;
+$("zcode").hidden=salle.length===4; $("nom").value=mem("nom")||"";
+const envoie=o=>{ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); };
+
+// ---------------------------------------------------------------- capteur
+const club=new Elan(); let sens=mem("sens")||"normale"; if(!ELAN.sensibilites[sens]) sens="normale";
+const majSens=()=>{ club.sens=ELAN.sensibilites[sens]; txt("reglage","Force : "+sens); }; majSens();
+$("reglage").onclick=()=>{ const l=Object.keys(ELAN.sensibilites); sens=l[(l.indexOf(sens)+1)%l.length]; mem("sens",sens); majSens(); };
+let env=0;
+function surMesure(e){ if(e.beta==null||e.gamma==null) return; capteur=true; const t=(e.timeStamp||performance.now())/1000, r=club.mesure(t,e.alpha,e.beta,e.gamma);
+  if(E.phase!=="tour") return; if(r){ jauge(r.force); if(r.arme&&!tire){ frapper(r.force,r.torsion); } else if(!tire){ envoie({t:"essai",p:+r.force.toFixed(3)}); } }
+  const n=performance.now(); if(n-env>36){ env=n; envoie({t:"k",a:Math.round(club.angle),f:Math.round(club.torsion),o:club.arme?1:0}); } }
+async function ouvrirCapteur(){ try{ if(typeof DeviceOrientationEvent==="undefined") return; if(DeviceOrientationEvent.requestPermission&&await DeviceOrientationEvent.requestPermission()!=="granted") return; }catch(e){ return; }
+  addEventListener("deviceorientation",surMesure); for(let i=0;i<10&&!capteur;i++) await new Promise(r=>setTimeout(r,100)); }
+async function confort(){ try{ await document.documentElement.requestFullscreen({navigationUI:"hide"}); await screen.orientation.lock("portrait"); }catch(e){} veille(); }
+let _v=null; async function veille(){ try{ _v=await navigator.wakeLock.request("screen"); }catch(e){} } document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&veut){ veille(); if(!ws||ws.readyState>1) connecter(); } });
+
+// ---------------------------------------------------------------- sons et vibrations du club
+let AC=null; const son=(f0,f1,d,v,type="triangle",bruit=0)=>{ if(!AC) return; const t=AC.currentTime,g=AC.createGain(); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.0001,t+d); g.connect(AC.destination); let o;
+  if(bruit){ const b=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate),a=b.getChannelData(0); for(let i=0;i<a.length;i++) a[i]=Math.random()*2-1; o=AC.createBufferSource(); o.buffer=b; const q=AC.createBiquadFilter(); q.type="bandpass"; q.frequency.setValueAtTime(f0,t); q.frequency.exponentialRampToValueAtTime(f1,t+d); o.connect(q); q.connect(g); } else { o=AC.createOscillator(); o.type=type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+d); o.connect(g); } o.start(t); o.stop(t+d); };
+const vib=m=>{ try{ navigator.vibrate&&navigator.vibrate(m); }catch(e){} };
+
+// ---------------------------------------------------------------- frapper
+let tire=false, tenu=false, fin=0, doigt=null; const F=$("frappe");
+function jauge(f){ $("jauge").firstElementChild.style.transform=`scaleX(${f})`; }
+function frapper(p,f){ tire=true; tenu=false; envoie({t:"tir",p:+p.toFixed(3),f:+f.toFixed(1)}); vib(30+p*70); son(900,300,.25,.25,"triangle",1); son(E.club?520:1200,E.club?160:700,.12,.6); club.lacher(); majFrappe(); setTimeout(()=>{ if(E.phase==="tour"){ tire=false; majFrappe(); } },2500); }
+function majFrappe(){ F.classList.toggle("on",tenu); txt("fmot",tire?"Frappé !":tenu?(capteur?"Balance !":"Lâche au bon moment"):"Tiens appuyé"); txt("faide",tire?"":capteur?(tenu?"Recule le club, puis traverse la balle.":"Pouce posé = la balle part. Pouce levé = coup d’essai."):(tenu?"":"Inclinaison indisponible : la jauge monte et descend toute seule.")); }
+const prendre=e=>{ e.preventDefault(); if(tire||E.phase!=="tour") return; clearTimeout(fin); try{ F.setPointerCapture(e.pointerId); }catch(x){} tenu=true; club.club=E.club; club.armer(); vib(15); if(!capteur){ const t0=performance.now(); cancelAnimationFrame(doigt); const f=()=>{ if(!tenu) return; const u=((performance.now()-t0)/1300)%2; F._f=u<1?u:2-u; jauge(F._f); doigt=requestAnimationFrame(f); }; f(); } majFrappe(); };
+const rendre=ms=>{ if(!tenu) return; clearTimeout(fin); fin=setTimeout(()=>{ if(!tenu) return; if(!capteur){ frapper(F._f||0,0); return; } tenu=false; club.lacher(); majFrappe(); },ms); };
+F.addEventListener("pointerdown",prendre); F.addEventListener("pointerup",()=>rendre(capteur?350:0));       // la main se desserre souvent pendant l'élan : le coup compte encore un instant
+F.addEventListener("pointercancel",()=>rendre(capteur?1500:0)); F.addEventListener("contextmenu",e=>e.preventDefault());
+document.querySelectorAll("#vise button[data-v]").forEach(b=>{ const d=+b.dataset.v, a=e=>{ e.preventDefault(); try{b.setPointerCapture(e.pointerId);}catch(x){} envoie({t:"v",d}); }, z=()=>envoie({t:"v",d:0}); b.addEventListener("pointerdown",a); b.addEventListener("pointerup",z); b.addEventListener("pointercancel",z); });
+{ const b=$("voir"); b.addEventListener("pointerdown",e=>{ e.preventDefault(); try{b.setPointerCapture(e.pointerId);}catch(x){} envoie({t:"cam",v:1}); }); for(const n of ["pointerup","pointercancel"]) b.addEventListener(n,()=>envoie({t:"cam",v:0})); }
+$("clubs").innerHTML=CLUBS.map((c,i)=>`<button data-c="${i}">${c.nom}<small>${c.detail}</small></button>`).join(""); $("clubs").onclick=e=>{ const b=e.target.closest("button"); if(b){ envoie({t:"club",c:+b.dataset.c}); vib(10); } };
+$("go").onclick=()=>envoie({t:"go"}); $("suite").onclick=()=>envoie({t:"suite"});
+
+// ---------------------------------------------------------------- affichage
+function montrer(){ const moi=E.phase==="tour", dedans=place>=0&&veut; $("entree").hidden=dedans; $("attente").hidden=!dedans||moi; $("tour").hidden=!dedans||!moi; if(!dedans) return;
+  document.documentElement.style.setProperty("--c",COULEURS[place]); document.querySelector("meta[name=theme-color]").content=COULEURS[place]; txt("amoi",`${mem("nom")||"Joueur "+(place+1)} · salle ${salle}`);
+  if(moi){ txt("ttrou",`Trou ${E.trou} · par ${E.par} · ${E.reste} m`); txt("tcoup",`Coup ${E.coups+1}`); document.querySelectorAll("#clubs button").forEach((b,i)=>b.classList.toggle("sel",i===E.club)); club.club=E.club; const r=$("jauge").lastElementChild; r.hidden=!(E.rep>=0); r.style.left=Math.round(E.rep*100)+"%"; majFrappe(); return; }
+  let a="",b=""; if(!ecran){ a="Écran déconnecté"; b="Le jeu revient dès que la page est rouverte."; }
+  else if(E.phase==="salon"){ a="C’est bon !"; b=E.n>1?`${E.n} joueurs dans la salle. Quand tout le monde est là, lancez la partie.`:"Les autres joueurs scannent le même code. Lance la partie quand tu veux."; }
+  else if(E.phase==="intro"){ a=E.nom||""; b=`Trou ${E.trou}, par ${E.par}. Regarde l’écran.`; }
+  else if(E.phase==="vol"){ a="La balle roule"; b=E.quoi||""; }
+  else if(E.phase==="attente"){ a=E.quoi||"Attends ton tour"; b=E.qui?`C’est à ${E.qui} de jouer.`:""; }
+  else if(E.phase==="bilan"){ a=E.quoi||"Trou terminé"; b=`Total : ${E.total}`; }
+  else if(E.phase==="fin"){ a=E.quoi||"Partie terminée"; b=`Total : ${E.total}`; }
+  txt("atitre",a); txt("atexte",b); $("go").hidden=E.phase!=="salon"||!ecran; $("suite").hidden=!["intro","bilan","fin"].includes(E.phase)||!ecran; txt("suite",E.phase==="fin"?"Rejouer":"Continuer"); $("prise").hidden=!["salon","intro"].includes(E.phase); }
+
+// ---------------------------------------------------------------- réseau
+let essais=0, vie=0;
+function connecter(){ if(!veut) return; clearInterval(vie); const w=ws=new WebSocket(`${RELAIS.replace(/^http/,"ws")}/ws/${salle}?role=tel&id=${id}`); let refus=false;
+  w.onopen=()=>{ essais=0; vie=setInterval(()=>{ if(w.readyState===1) w.send("ping"); },20000); };
+  w.onmessage=e=>{ if(w!==ws||e.data==="pong") return; const d=JSON.parse(e.data);
+    if(d.t==="place"){ place=d.place; ecran=d.ecran; envoie({t:"nom",n:mem("nom")||""}); montrer(); }
+    else if(d.t==="refus"){ refus=true; veut=false; place=-1; montrer(); txt("msg",d.raison==="pleine"?"La salle est complète : quatre joueurs y sont déjà.":"Aucune salle avec ce code. Vérifie-le sur l’écran."); $("zcode").hidden=false; $("code").value=salle; }
+    else if(d.t==="ecran"){ ecran=d.v; montrer(); } else if(d.t==="qui") envoie({t:"nom",n:mem("nom")||""});
+    else if(d.t==="etat"){ const av=E.phase; E=d; if(E.phase==="tour"&&av!=="tour"){ tire=false; tenu=false; club.lacher(); jauge(0); vib([40,60,40]); } if(E.phase!=="tour"){ tenu=false; club.lacher(); } montrer(); }
+    else if(d.t==="fx"){ if(d.k==="trou"){ vib([40,40,40,40,160]); son(520,1040,.5,.4,"sine"); } else if(d.k==="mur") vib(18); } };
+  w.onclose=()=>{ if(w!==ws||refus||!veut) return; essais++; if(place>=0&&essais>1){ $("attente").hidden=false; $("tour").hidden=true; txt("atitre","Connexion perdue"); txt("atexte","Nouvel essai en cours. Ta place est gardée."); } else if(place<0) txt("msg","Le relais ne répond pas. Nouvel essai…"); setTimeout(connecter,Math.min(4000,400*essais)); }; }
+$("f").onsubmit=async e=>{ e.preventDefault(); const c=$("zcode").hidden?salle:$("code").value.toUpperCase().replace(/[^A-Z]/g,""); if(c.length!==4){ txt("msg","Le code a quatre lettres."); return; } salle=c; const n=$("nom").value.trim().slice(0,10); mem("nom",n); $("nom").blur(); txt("msg","Connexion…");
+  try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); AC.resume(); }catch(x){} const p=ouvrirCapteur(); await p; confort(); veut=true; connecter(); };
+for(const n of ["gesturestart","dblclick"]) document.addEventListener(n,e=>e.preventDefault(),{passive:false});
+if(location.hash==="#test") window.TEL={club,surMesure,get E(){return E},get place(){return place}};
+</script></body></html>

@@ -1,0 +1,13 @@
+# Relais Pharma-Golf. Mise en ligne : npx wrangler deploy
+name = "pharma-golf"              # donne l'adresse https://pharma-golf.tice-pharma.workers.dev
+main = "worker.js"
+compatibility_date = "2026-04-07"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "SALLES"
+class_name = "Salle"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Salle"]    # stockage compris dans l'offre gratuite de Cloudflare

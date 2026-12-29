@@ -10,12 +10,20 @@ import { sons } from './son.js'
 import { scan } from './champignon.js'
 import { redingote } from './redingote.js'
 import { livre, bois, matiereLivres, matiereAcajou } from './livres.js'
-import { etuve, lampe, microscope, balance, loupe, encrier, feuille, fauteuil, petri, flacon, portoirFlacons } from './mobilier.js'
-import { recipient, tubeGelose, oublier, Grains, FOND } from './verrerie.js'
+import { etuve, lampe, microscope, balance, loupe, encrier, feuille, fauteuil, petri, flacon, portoirFlacons, laiton } from './mobilier.js'
+import { coiffeuse as meubleCoiffeuse } from './mobilier33.js'
+import { recipient, tubeGelose, oublier, Grains, FOND, matiereVerre } from './verrerie.js'
 
 const amorti = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt))
 const mono2 = (g, px) => { g.font = `${px}px "Courier Prime", monospace` }
 const texture = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t }
+/* Les matières de 1933 : l'émail des cuisinières et la fonte noire des poêles, mates, sans veine ni tache. */
+const _bruit = (n, c) => toile(n, n, (x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); for (let i = 0; i < w * h / 3; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * .13})`; x.fillRect(Math.random() * w, Math.random() * h, 2, 2) } })
+let _fn, _em
+const fonteNoire = () => _fn || (_fn = new THREE.MeshStandardMaterial({ map: texture(_bruit(128, '#2b2825')), roughness: .74, metalness: .32 }))
+const emailCreme = () => _em || (_em = new THREE.MeshStandardMaterial({ map: texture(_bruit(128, '#d8cfbc')), roughness: .22, metalness: .05 }))
+const tour = (pts, m, seg = 24) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(...q)), seg), m)
+const placer = (o, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); return o }
 
 export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
   const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(34, 1, .02, 12)
@@ -469,31 +477,50 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
 
     /* ---- affaire II : Violette Nozière ---- */
 
-    // Les deux verres : les incliner vers la lumière, puis recueillir le dépôt.
+    // Les deux verres : les incliner vers la lumière, puis racler le fond de l'un d'eux.
     verres() {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .26, .74); C.lookAt(0, 0, 0)
-      for (const x of [-.09, .09]) {
-        const v = recipient('verre', { ml: 9, couleur: '#efe9d8', distance: .05, trouble: 6, depot: 190, couleurDepot: '#fffaf0', ambiant: .6 })
-        v.position.set(x, .003, 0); g.add(v); suivis.push(dt => v.userData.cuve.tick(dt))
+      const nappe = new THREE.Mesh(new THREE.PlaneGeometry(.9, .6), new THREE.MeshStandardMaterial({ map: texture(toile(256, 192, (x, w, h) => {
+        x.fillStyle = '#d9d2bb'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(120,40,36,.5)'; x.lineWidth = 7
+        for (let i = 0; i <= 256; i += 42) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.moveTo(0, i); x.lineTo(w, i); x.stroke() }
+      })), roughness: .4 }))
+      nappe.rotation.x = -Math.PI / 2; nappe.position.y = -.001; g.add(nappe)
+      const verres = []
+      for (const x of [-.085, .085]) {
+        const v = recipient('verre', { ml: 24, couleur: '#efe9d8', distance: .05, trouble: 5.5, depot: 170, couleurDepot: '#fffaf0', ambiant: .6, k: 1.5 })
+        v.position.set(x, .002, 0); g.add(v); verres.push(v); suivis.push(dt => { if (v.visible) v.userData.cuve.tick(dt) })
       }
-      const depot = voile2(
-        toile(128, 128, (x, w, h) => { x.fillStyle = '#efeadc'; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(255,255,255,${.3 + Math.random() * .5})`; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 0, 7); x.fill() } }),
+      // le fond du verre, une fois celui-ci vidé : un disque de poudre à racler
+      const fond = voile2(
+        toile(128, 128, (x, w, h) => { x.fillStyle = '#efeadc'; x.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(255,255,255,${.35 + Math.random() * .5})`; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 4, 0, 7); x.fill() } }),
         toile(128, 128, (x, w, h) => { x.fillStyle = '#b9b2a0'; x.fillRect(0, 0, w, h) }),
-        .05, .05)
-      depot.rotation.x = -Math.PI / 2; depot.position.set(-.09, .004, 0); g.add(depot)
+        .085, .085)
+      fond.rotation.x = -Math.PI / 2; fond.position.set(0, .004, 0); fond.visible = false; g.add(fond)
       return [
-        { consigne: 'Inclinez les verres vers la lumière.', geste: () => tourner(g, { rx: 0, ry: 0, but: .8, marge: .3, dit: () => ui.dire('Au fond de chacun, une poudre blanche mal dissoute. Un troisième verre, propre, est resté dans l’égouttoir.') }) },
-        { consigne: 'Recueillez le dépôt du bout du doigt.', geste: () => { g.rotation.set(0, 0, 0); return frotter(depot, null, { seuil: .5, dit: () => ui.dire('Une poudre fine, amère, qui ne sent rien. Il y en a dans les deux verres, et pas dans le troisième.') }) } },
+        { consigne: 'Inclinez les verres vers la lumière.',
+          geste: () => tourner(g, { rx: 0, ry: 0, but: .8, marge: .3, dit: () => ui.dire('Au fond de chacun, une poudre blanche mal dissoute. Un troisième verre, propre, est resté dans l’égouttoir de la cuisine.') }) },
+        { consigne: 'Videz-en un, et raclez le fond du bout du doigt.', vue: [0, .14, .20, 0, 0, 0],
+          geste: () => {
+            g.rotation.set(0, 0, 0); for (const v of verres) v.visible = false; nappe.visible = false; fond.visible = true
+            return frotter(fond, null, { seuil: .5, dit: () => ui.dire('Une poudre fine, amère, qui ne sent rien. Il y en a dans les deux verres, et pas dans le troisième.') })
+          } },
       ]
     },
 
     // La cuisinière : le robinet, et la boîte d'allumettes.
     robinet() {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .14, .78); C.lookAt(0, 0, 0)
-      const fonte = fab.mat('fonte', { etat: .5 }), la = fab.mat('laiton', { rouille: .3 })
+      const la = fab.mat('laiton', { rouille: .3 })
+      // le corps est en tôle émaillée crème, le dessus en fonte noire : une cuisinière à gaz des années trente
+      const corps = new THREE.Mesh(new THREE.BoxGeometry(.52, .24, .3), emailCreme()); corps.position.y = -.15; g.add(corps)
+      const dessus = new THREE.Mesh(new THREE.BoxGeometry(.54, .022, .32), fonteNoire()); dessus.position.y = -.022; g.add(dessus)
+      for (const x of [-.14, .14]) { // les deux brûleurs
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(.045, .05, .014, 20), fonteNoire()); c.position.set(x, -.004, -.04); g.add(c)
+        const t = new THREE.Mesh(new THREE.TorusGeometry(.028, .006, 6, 18), fonteNoire()); t.rotation.x = Math.PI / 2; t.position.set(x, .006, -.04); g.add(t)
+      }
       const b = fab.constructeur(4, .5)
-      b.boite(fonte, .52, .26, .3, 0, -.14, 0, { r: .01 }); b.cyl(la, .013, .14, -.1, .02, .04, { vers: 'y+' }); b.cyl(la, .013, .14, .1, .02, .04, { vers: 'y+' })
-      g.add(b.fin('cuisiniere'))
+      b.cyl(la, .013, .14, -.1, .02, .04, { vers: 'y+' }); b.cyl(la, .013, .14, .1, .02, .04, { vers: 'y+' })
+      g.add(b.fin('robinets'))
       const manette = new THREE.Mesh(new THREE.BoxGeometry(.075, .012, .016), fab.mat('laiton'))
       manette.position.set(-.1, .09, .04); g.add(manette)
       const boite = new THREE.Mesh(new THREE.BoxGeometry(.055, .018, .035), new THREE.MeshStandardMaterial({ map: texture(toile(128, 64, (x, w, h) => { papier(x, w, h, '#c08a4a'); x.fillStyle = '#3a2a18'; mono2(x, 11); x.fillText('ALLUMETTES', 10, 38) })), roughness: .9 }))
@@ -507,7 +534,10 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     // Le poêle : fouiller les cendres, dégager ce qui n'a pas brûlé.
     cendres() {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .5, .52); C.lookAt(0, 0, 0)
-      const bac = new THREE.Mesh(new THREE.BoxGeometry(.3, .06, .22), fab.mat('fonte', { etat: .7 })); bac.position.y = -.04; g.add(bac)
+      // le foyer ouvert du poêle : trois parois de fonte autour du lit de cendres
+      const bac = new THREE.Mesh(new THREE.BoxGeometry(.34, .05, .26), fonteNoire()); bac.position.y = -.035; g.add(bac)
+      for (const [w, h, d, x, y, z] of [[.02, .13, .26, -.17, .04, 0], [.02, .13, .26, .17, .04, 0], [.36, .13, .02, 0, .04, -.14]])
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), fonteNoire()).translateX(x).translateY(y).translateZ(z))
       const lit = voile2(
         toile(256, 192, (x, w, h) => {
           papier(x, w, h, '#e4dcc4'); x.fillStyle = '#2a2018'
@@ -522,6 +552,73 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
       lit.rotation.x = -Math.PI / 2; lit.position.y = -.008; g.add(lit)
       return [
         { consigne: 'Écartez les cendres, doucement.', geste: () => frotter(lit, null, { seuil: .58, dit: () => ui.dire('Sous la cendre, un papier à peine atteint : un en-tête de pharmacie, un nom de médecin, et la fin d’un mot, « …nal ».') }) },
+      ]
+    },
+
+    /**
+     * La coiffeuse : le seul meuble fermé à clé. La clé est sous le marbre ; dedans, les tubes vides
+     * et la feuille d'ordonnance restée vierge — celle sur laquelle on s'est exercé.
+     */
+    coiffeuse() {
+      const o = meubleCoiffeuse({}); o.position.set(0, -.72, -.06); S.add(o); const P = o.userData.parties
+      C.position.set(.02, .26, 1.08); C.lookAt(0, .02, 0)
+      // la clé, plaquée sous le dessus de marbre
+      const cle = new THREE.Group(); cle.position.set(-.21, -.034, .10)
+      cle.add(new THREE.Mesh(new THREE.CylinderGeometry(.0035, .0035, .042, 8), laiton()))
+      cle.add(placer(new THREE.Mesh(new THREE.TorusGeometry(.009, .0028, 6, 14), laiton()), 0, .026, 0, Math.PI / 2))
+      cle.add(placer(new THREE.Mesh(new THREE.BoxGeometry(.004, .010, .009), laiton()), 0, -.016, .006))
+      cle.rotation.z = Math.PI; o.userData.parties.tiroir.parent.add(cle); cle.position.y = .742
+      // le contenu du tiroir : quatre tubes et une feuille à en-tête
+      const dedans = new THREE.Group(); P.tiroir.add(dedans); dedans.visible = false
+      const tubes = []
+      for (let i = 0; i < 4; i++) {
+        const t = new THREE.Group(), vide = i < 3
+        t.add(tour([[0, 0], [.0105, 0], [.0115, .004], [.0115, .062], [.0125, .066], [.0125, .070], [0, .070]], matiereVerre(), 18))
+        if (!vide) t.add(new THREE.Mesh(new THREE.CylinderGeometry(.0098, .0098, .028, 16), new THREE.MeshStandardMaterial({ color: '#f2efe4', roughness: .9 })).translateY(.016))
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(.0128, .0128, .012, 16), new THREE.MeshStandardMaterial({ color: '#8a2f22', roughness: .6 })); b.position.y = .070; t.add(b)
+        const et = new THREE.Mesh(new THREE.CylinderGeometry(.0118, .0118, .030, 16, 1, true, -1.1, 2.2), new THREE.MeshStandardMaterial({ map: texture(etiquette('Soménal', vide ? 'vide' : 'entamé')), roughness: .9, side: THREE.DoubleSide }))
+        et.position.y = .032; t.add(et)
+        t.rotation.z = Math.PI / 2; t.position.set(-.21 + i * .105, .012, .035 + (i % 2) * .02); t.rotation.y = i * .7
+        dedans.add(t); tubes.push(t)
+      }
+      const vierge = new THREE.Mesh(new THREE.PlaneGeometry(.17, .23), new THREE.MeshStandardMaterial({ map: texture(ecriture('entete', 0)), roughness: 1, side: THREE.DoubleSide }))
+      vierge.rotation.x = -Math.PI / 2; vierge.position.set(.06, .004, -.03); dedans.add(vierge)
+      return [
+        { consigne: 'Le tiroir est fermé à clé. Cherchez la clé : on ne la porte pas sur soi chez soi.',
+          geste: () => toucher([
+            { o: P.glace, fait: () => ui.dire('Rien derrière la glace.') },
+            { o: P.serrure, fait: () => ui.dire('Fermé. La serrure est neuve, et le bois n’est pas forcé.') },
+            { o: cle, stop: true, fait: () => { cle.visible = false; ui.dire('Sous le marbre, plaquée contre le bois : une petite clé de meuble.') } },
+          ], { dit: () => {} }) },
+        { consigne: 'Ouvrez le tiroir.', vue: [0, .14, .72, 0, -.08, .02],
+          geste: () => tirer(P.tiroir, { axe: 'z', de: .20, a: .46, dit: () => { dedans.visible = true; ui.dire('Quatre tubes de pharmacie, dont trois entièrement vides. Et dessous, une feuille.') } }) },
+        { consigne: 'Sortez la feuille et tournez-la vers la lumière.', vue: [0, .28, .34, 0, .02, 0],
+          // La feuille quitte le tiroir et se présente à plat : on la fait pivoter dans un sens ou dans l'autre.
+          geste: () => { S.add(vierge); vierge.rotation.set(0, 0, 0); vierge.position.set(0, .02, 0); vierge.scale.set(1.3, 1.3, 1.3)
+            return tourner(vierge, { rx: 0, ry: 0, but: .9, marge: .4, dit: () => ui.dire('Une feuille à en-tête du docteur Déron, vierge. Il en manque deux au carnet, et celle-ci n’a jamais servi : on s’est exercé sur les autres.') }) } },
+      ]
+    },
+
+    /** Le buffet : le livret de caisse d'épargne, sorti et laissé dessus, et la colonne des retraits. */
+    livret() {
+      const g = new THREE.Group(); S.add(g); C.position.set(0, .34, .62); C.lookAt(0, -.02, 0)
+      const plateau = new THREE.Mesh(bois(1.0, .024, .5, 0, -.056, 0, 'x'), matiereAcajou()); g.add(plateau)
+      const liv = new THREE.Mesh(new THREE.PlaneGeometry(.17, .245), new THREE.MeshStandardMaterial({ map: texture(ecriture('livret', 0)), roughness: 1, side: THREE.DoubleSide }))
+      liv.rotation.x = -Math.PI / 2; liv.position.set(-.02, -.042, .01); g.add(liv)
+      const couv = new THREE.Mesh(new THREE.BoxGeometry(.18, .006, .255), new THREE.MeshStandardMaterial({ color: '#4a5a46', roughness: .85 }))
+      couv.position.set(-.02, -.046, .01); g.add(couv)
+      // la poussière du plateau : le livret y a laissé son rectangle propre, ailleurs
+      const voile = voile2(
+        toile(256, 128, (x, w, h) => { x.fillStyle = '#5a4532'; x.fillRect(0, 0, w, h) }),
+        toile(256, 128, (x, w, h) => { x.fillStyle = '#6a5440'; x.fillRect(0, 0, w, h); for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(200,195,180,${Math.random() * .35})`; x.fillRect(Math.random() * w, Math.random() * h, 3, 2) } }),
+        .34, .18)
+      voile.rotation.x = -Math.PI / 2; voile.position.set(.26, -.042, -.02); g.add(voile)
+      return [
+        { consigne: 'Le livret du ménage est sorti du buffet. Ouvrez-le.',
+          geste: () => tourner(g, { rx: 0, ry: 0, but: .55, marge: .3, dit: () => ui.dire('Caisse d’épargne de Paris, au nom de Baptiste Nozière. Six retraits depuis le printemps, de plus en plus gros.') }) },
+        { consigne: 'La dernière ligne est d’hier. Passez le doigt sur le plateau, à côté.',
+          vue: [.2, .3, .5, .18, -.04, 0],
+          geste: () => { g.rotation.set(0, 0, 0); return frotter(voile, null, { seuil: .45, dit: () => ui.dire('Le plateau est poussiéreux partout, sauf un rectangle net : le livret dormait dans le buffet, et quelqu’un l’en a sorti cette nuit.') }) } },
       ]
     },
 
@@ -584,6 +681,8 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     // Pour les essais automatiques : la scène de l'examen et sa caméra, afin de viser les objets à l'écran.
     get scene() { return S }, get camera() { return C }, get etape() { return etape },
     redimensionner: cadrer,
+    /** Rend la mémoire de la scène d'examen : on en crée une par scène de jeu. */
+    detruire() { this.fermer(); S.environment?.dispose?.(); voile.material.dispose(); voile.geometry.dispose() },
     dessiner(dt) {
       if (!suite) return
       t += dt; voile.material.uniforms.a.value = Math.min(1, t * 3); cas?.maj?.(dt); for (const f of suivis) f(dt)

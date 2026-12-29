@@ -41,7 +41,7 @@ function panneau(l, h, pl, ph, { fond = true } = {}) {
  * partie(), mode(), lieux, agir(id), examen, app, pos, conseil(), present(), deduit(), repond().
  */
 export function creerCasque(renderer, scene, socle, camera, jeu) {
-  const g = new THREE.Group(); g.visible = false; scene.add(g)
+  const g = new THREE.Group(); g.visible = false; if (scene) scene.add(g)
   const ray = new THREE.Raycaster(), v = new THREE.Vector3(), v2 = new THREE.Vector3(), tete = new THREE.Vector3()
   const aspect = () => Math.max(1.2, Math.min(1.9, innerWidth / Math.max(1, innerHeight)))
 
@@ -191,7 +191,7 @@ export function creerCasque(renderer, scene, socle, camera, jeu) {
 
   function carnetArchives(x, w, h, Z, p) {
     if (dossier) {
-      const im = images[dossier.id] || (images[dossier.id] = jeu.pieceArchive(dossier.type))
+      const im = images[dossier.id] || (images[dossier.id] = jeu.pieceArchive(dossier.type, p.affaire.id))
       const lu = (dossier.donne || []).every(c => p.constats.includes(c))
       fell(x, 36); x.fillStyle = NOIR; x.fillText(dossier.nom, 40, 130)
       const H = h - 240, L = H * im.width / im.height
@@ -378,6 +378,8 @@ export function creerCasque(renderer, scene, socle, camera, jeu) {
       pCarnet.o.visible = true; dessinerCarnet()
     },
     ouvrirCarnet: basculerCarnet, panneaux: { pExamen, pOutils, pCarnet, pHud },
+    /** La scène change d'une affaire à l'autre : les panneaux suivent. */
+    rattacher(s) { s.add(g) },
     maj(dt) {
       if (!g.visible) return
       camera.updateWorldMatrix(true, false)

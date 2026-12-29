@@ -29,23 +29,27 @@ const FINITION = {
     a*=mix(1.,smoothstep(1.02,.28,length(c*vec2(asp,1.))),vig);a+=(h(v*vec2(1913.,1077.)+fract(t)*61.)-.5)*gr*(1.-.6*l);gl_FragColor=vec4(a,1.);}`,
 }
 export function creerImage(renderer, scene, camera, qualite, exposition) {
+  let sc = scene
   let q = QUALITES[qualite], cp = null, fin = null, echelle = 1, somme = 0, n = 0, attente = 5, baisse = -99, plancher = 0
   const fige = new URLSearchParams(location.search).get('dyn') === '0'
   const taille = () => { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.ratio) * echelle); renderer.setSize(innerWidth, innerHeight); if (cp) { cp.setPixelRatio(renderer.getPixelRatio()); cp.setSize(innerWidth, innerHeight); fin.uniforms.asp.value = innerWidth / innerHeight } }
   const monter = () => {
     cp?.dispose(); cp = null; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = exposition * (q.chaine ? 1 : .78)
     if (q.chaine) try {
-      cp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 })); cp.addPass(new RenderPass(scene, camera))
-      if (q.ao) { const g = new GTAOPass(scene, camera, innerWidth, innerHeight); g.updateGtaoMaterial({ radius: .28, distanceExponent: 1.6, thickness: 1, scale: 1.1 }); g.blendIntensity = .85; cp.addPass(g) }
+      cp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 })); cp.addPass(new RenderPass(sc, camera))
+      if (q.ao) { const g = new GTAOPass(sc, camera, innerWidth, innerHeight); g.updateGtaoMaterial({ radius: .28, distanceExponent: 1.6, thickness: 1, scale: 1.1 }); g.blendIntensity = .85; cp.addPass(g) }
       cp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), IMAGE.halo, .6, .95)); fin = new ShaderPass(FINITION); fin.uniforms.expo.value = exposition; cp.addPass(fin)
     } catch (e) { console.warn('Chaîne d’image indisponible, rendu direct', e); cp = null }
     taille()
   }
   monter()
   return {
-    taille, get etat() { return `${q.nom} ×${echelle.toFixed(1)}` },
+    taille,
+    /** On change de scène sans refaire la chaîne : seules les passes qui la tiennent sont remontées. */
+    changerScene(s, expo) { sc = s; if (expo) exposition = expo; monter() },
+    get etat() { return `${q.nom} ×${echelle.toFixed(1)}` },
     regler(nom) { q = QUALITES[nom]; echelle = 1; monter() },
-    dessiner(dt) { if (cp && !renderer.xr.isPresenting) { fin.uniforms.t.value += dt; cp.render(dt) } else renderer.render(scene, camera) },
+    dessiner(dt) { if (cp && !renderer.xr.isPresenting) { fin.uniforms.t.value += dt; cp.render(dt) } else renderer.render(sc, camera) },
     /** Baisse la finesse si l'image traîne, la remonte prudemment (l'attente double à chaque baisse). */
     mesurer(ms, s) {
       if (fige || document.hidden || ms > 400 || s < 4 || renderer.xr.isPresenting) return

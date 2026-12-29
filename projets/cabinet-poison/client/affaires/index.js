@@ -5,6 +5,6 @@ import girard from './girard.js'
 import noziere from './noziere.js'
 
 export const TOUTES = [girard, noziere]
-export const AFFAIRES = [girard]
+export const AFFAIRES = [girard, noziere]
 export const affaireParId = id => AFFAIRES.find(a => a.id === id) || AFFAIRES[0]
 export default AFFAIRES

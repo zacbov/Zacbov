@@ -184,7 +184,7 @@ const octets = async b => new Uint8Array(await new Response(new Blob([b]).stream
  * Éclaire la scène avec la lumière cuite.
  * salles : [{ min, max, centre, lampes: [{ p, c }] }] — la dernière salle dont la boîte contient l'objet l'emporte.
  */
-export async function eclairer(renderer, scene, { carte, sommets, salles, finesse = 256, atre = null }) {
+export async function eclairer(renderer, scene, { carte, sommets, salles, boites = null, finesse = 256, atre = null }) {
   const { coque, objets, places, sommets: n } = decouper(scene)
   const [img, brut] = await Promise.all([new THREE.TextureLoader().loadAsync(carte), octets(sommets)])
   if (brut.length !== n * 4) throw new Error(`lumière cuite périmée (${brut.length / 4} sommets cuits, ${n} dans la scène) : lancez « npm run cuire »`)
@@ -195,7 +195,13 @@ export async function eclairer(renderer, scene, { carte, sommets, salles, finess
     s.u = { uLp: { value: s.lampes.map(l => l.p) }, uLc: { value: s.lampes.map(l => new THREE.Color(l.c).multiplyScalar(l.i)) }, uBa: { value: s.min }, uBb: { value: s.max }, uBc: { value: s.centre } }
   }
   const boite = new THREE.Box3(), milieu = new THREE.Vector3(), cache = new Map(), cuites = []
-  const salleDe = o => { boite.setFromObject(o).getCenter(milieu); return milieu.x > .15 ? 1 : 0 }
+  /** À quelle pièce appartient un objet : la boîte qui contient son centre, ou le découpage par défaut en deux. */
+  const salleDe = o => {
+    boite.setFromObject(o).getCenter(milieu)
+    if (!boites) return milieu.x > .15 ? 1 : 0
+    for (const b of boites) if (milieu.x >= b.min.x && milieu.x <= b.max.x && milieu.z >= b.min.z && milieu.z <= b.max.z) return b.salle
+    return 0
+  }
   const habiller = (o, c) => {
     const s = salleDe(o), k = o.material.uuid + s + (c ? 'c' : 's')
     if (!cache.has(k)) { const m = cuireMatiere(o.material, salles[s], c); m.userData.salle = s; cache.set(k, m); cuites.push(m) }

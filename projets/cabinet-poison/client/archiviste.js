@@ -43,7 +43,7 @@ const liaison = relier('archiviste', code, {
 
 /* ---------- accueil ---------- */
 for (const a of AFFAIRES) {
-  const b = document.createElement('button'); b.className = 'affaire'
+  const b = document.createElement('button'); b.className = 'affaire'; b.dataset.id = a.id
   b.innerHTML = `<b>${a.titre}</b><span>${a.date}</span><small>${a.sous_titre}</small>`
   b.onclick = () => { for (const x of $('affaires').children) x.setAttribute('aria-pressed', x === b); choix = a.id }
   $('affaires').append(b)
@@ -64,7 +64,7 @@ for (const [k, d] of Object.entries(DIFFICULTES)) {
 function commencer(p) {
   partie = creerPartie(affaireParId(p.affaire), p.difficulty); debut = performance.now()
   images = {}
-  for (const d of partie.affaire.documents) images[d.id] = pieceArchive(d.type).toDataURL()
+  for (const d of partie.affaire.documents) images[d.id] = pieceArchive(d.type, partie.affaire.id).toDataURL()
   carnet = creerCarnet(partie, {
     deduction: dep => { sons.indice(); liaison.envoyer({ type: 'deduction', id: dep.id }) },
     reponse: (q, o, juste) => { juste ? sons.declic() : sons.erreur(); liaison.envoyer({ type: 'reponse', q: q.id, o: o.id, juste }) },

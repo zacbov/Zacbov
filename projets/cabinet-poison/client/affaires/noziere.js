@@ -19,22 +19,32 @@ export const noziere = {
   sous_titre: 'Affaire Violette Nozière',
   date: 'Paris, 23 août 1933',
   duree: 35,
-  salle: ['logement'],
+  salle: ['cuisine', 'sejour', 'chambre', 'fille'],
 
   ouverture: `Deux étages de la rue de Madagascar sentent encore le gaz. Baptiste Nozière est mort cette nuit,
 sa femme Germaine respire à peine. Leur fille a prévenu les voisins, puis a disparu.
 On parle d'un accident. Le commissaire veut savoir avant les journaux.`,
 
+  prologue: [
+    { page: 'releve', titre: 'Le gaz', texte: 'Un logement sent le gaz à deux heures du matin. Le père est mort, la mère respire à peine.', duree: 8 },
+    { page: 'rapport', titre: 'Déjà en mars', texte: 'Cinq mois plus tôt, les mêmes parents dormaient pendant qu’un rideau brûlait dans le couloir.', duree: 8, solo: true },
+    { page: 'ordonnance', titre: 'Le remède', texte: 'Une ordonnance au nom d’un médecin prescrit un somnifère pour les deux parents à la fois.', duree: 8, solo: true },
+    { page: 'pv', titre: 'Le médecin', texte: 'Le docteur Déron n’a rien prescrit de tel, et ne signe pas ainsi.', duree: 7, solo: true },
+    { page: 'registre', titre: 'Les achats', texte: 'Trois officines du quartier ont vendu le même produit en quatre jours, à la même personne.', duree: 7, solo: true },
+    { page: 'notice', titre: 'La dose', texte: 'Un demi-tube endort. Au-delà de deux, le sommeil ne se distingue plus du coma.', duree: 7, solo: true },
+    { page: 'lieu', titre: 'Votre mission', texte: 'La fille a prévenu les voisins, puis a disparu. On parle d’un accident : dites ce qui s’est passé dans ce logement, et pourquoi le gaz n’y est pour rien.', duree: 9 },
+  ],
+
   pieces: [
-    { id: 'verres', nom: 'Les deux verres sur la table', piece: 'logement', examen: 'verres', donne: ['depot'],
+    { id: 'verres', nom: 'Les deux verres sur la table', piece: 'sejour', examen: 'verres', donne: ['depot'],
       amorce: 'Deux verres, et un fond blanc au cul de chacun.' },
-    { id: 'cuisiniere', nom: 'La cuisinière', piece: 'logement', examen: 'robinet', donne: ['gaz'],
+    { id: 'cuisiniere', nom: 'La cuisinière à gaz', piece: 'cuisine', examen: 'robinet', donne: ['gaz'],
       amorce: 'Un robinet ouvert, et une allumette intacte dans la boîte.' },
-    { id: 'coiffeuse', nom: 'La coiffeuse de la jeune fille', piece: 'logement', examen: 'tiroir', donne: ['tubes'],
+    { id: 'coiffeuse', nom: 'La coiffeuse de la jeune fille', piece: 'fille', examen: 'coiffeuse', donne: ['tubes'],
       amorce: 'Le seul meuble fermé à clé du logement.' },
-    { id: 'poele', nom: 'Le poêle de la chambre', piece: 'logement', examen: 'cendres', donne: ['brule'],
+    { id: 'poele', nom: 'Le poêle de la chambre', piece: 'chambre', examen: 'cendres', donne: ['brule'],
       amorce: 'On a brûlé du papier, au mois d’août.' },
-    { id: 'buffet', nom: 'Le buffet de la salle à manger', piece: 'logement', examen: 'liasse', donne: ['livret'],
+    { id: 'buffet', nom: 'Le buffet de la salle à manger', piece: 'sejour', examen: 'livret', donne: ['livret'],
       amorce: 'Le livret de caisse d’épargne du ménage est dessus, pas dedans.' },
   ],
 

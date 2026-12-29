@@ -115,6 +115,27 @@ export function ecriture(type, i = 0) {
         g.strokeStyle = ROUGE; g.lineWidth = 1.6; g.beginPath(); g.moveTo(W2 - 86, 108); g.bezierCurveTo(W2 - 60, 92, W2 - 40, 118, W2 - 18, 100); g.stroke()   // le même paraphe sur les trois
         g.restore()
       }
+    } else if (type === 'entete') {
+      // La feuille à en-tête, restée vierge : c'est le modèle sur lequel on s'est exercé.
+      papier(g, w, h, '#eae2c8')
+      g.fillStyle = SEPIA; serif(g, 30); g.fillText('Docteur H. DÉRON', 40, 74)
+      mono(g, 15); g.fillText('Ancien interne des hôpitaux de Paris', 40, 104); g.fillText('Hôpital Bichat — consultations le mardi', 40, 128)
+      g.strokeStyle = 'rgba(45,33,19,.4)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(36, 146); g.lineTo(w - 36, 146); g.stroke()
+      mono(g, 14); g.fillStyle = 'rgba(45,33,19,.5)'; g.fillText('Paris, le', 40, h - 180)
+      g.strokeStyle = 'rgba(45,33,19,.18)'; for (let y = h - 150; y < h - 40; y += 34) { g.beginPath(); g.moveTo(40, y); g.lineTo(w - 40, y); g.stroke() }
+    } else if (type === 'livret') {
+      // Le livret de caisse d'épargne : les retraits de l'été, d'une autre main que celle du père.
+      papier(g, w, h, '#dcd2b4')
+      g.fillStyle = SEPIA; serif(g, 25); g.textAlign = 'center'; g.fillText('CAISSE D’ÉPARGNE DE PARIS', w / 2, 56); mono(g, 13); g.fillText('Livret nominatif — NOZIÈRE, Baptiste', w / 2, 80); g.textAlign = 'left'
+      g.strokeStyle = 'rgba(45,33,19,.4)'; g.beginPath(); g.moveTo(34, 96); g.lineTo(w - 34, 96); g.stroke()
+      let y = 132; mono(g, 14); g.fillText('DATE', 40, y); g.fillText('OPÉRATION', 150, y); g.textAlign = 'right'; g.fillText('SOLDE', w - 40, y); g.textAlign = 'left'; y += 12
+      g.beginPath(); g.moveTo(34, y); g.lineTo(w - 34, y); g.stroke(); y += 34
+      const L2 = [['3 avril', 'versement', '+ 400', '6 200'], ['2 mai', 'retrait', '− 500', '5 700'], ['6 juin', 'retrait', '− 800', '4 900'], ['11 juillet', 'retrait', '− 1 200', '3 700'], ['4 août', 'retrait', '− 1 500', '2 200'], ['21 août', 'retrait', '− 2 000', '200']]
+      for (const [d, op, m, so] of L2) {
+        main(g, 22, 'Reenie Beanie'); g.fillStyle = ENCRE; g.fillText(d, 40, y); g.fillText(op, 150, y)
+        g.fillStyle = m.startsWith('−') ? ROUGE : ENCRE; g.textAlign = 'right'; g.fillText(m, w - 150, y); g.fillStyle = ENCRE; g.fillText(so, w - 40, y); g.textAlign = 'left'; y += 46
+      }
+      para(g, 'Les six derniers retraits ne sont pas de la main du titulaire.', 40, y + 10, w - 80, { px: 14, couleur: ROUGE })
     } else {
       const noms = ['Louis Delpierre', 'A. Vernet', 'Henri Girard']
       const fournisseurs = ['Maison Poulenc frères — appareils', 'Établissements Verdier — optique', 'Droguerie Centrale — milieux de culture']
@@ -163,13 +184,78 @@ const tampon = (g, x, y, texte, couleur = ROUGE) => {
   serif(g, 22); g.textAlign = 'center'; g.fillText(texte, 0, 8); g.textAlign = 'left'; g.restore()
 }
 
-/** Une pièce d'archive, par type. */
-export function piece(type) {
+/* ---------- les pièces de l'affaire Nozière (1933) ---------- */
+/** Les dossiers de la seconde affaire : même main, même encre, mais une autre époque et un autre crime. */
+function pieceNoziere(type, g, w, h, X, L, plume) {
+  if (type === 'ordonnance') {
+    g.fillStyle = SEPIA; serif(g, 26); g.fillText('Docteur H. DÉRON', X, 62)
+    let y = para(g, 'Hôpital Bichat — consultations', X, 86, L, { px: 14, apres: 26 })
+    const o = { px: 26, inter: 1.3, police: plume, couleur: ENCRE, apres: 14 }
+    y = para(g, 'Paris, le 18 août 1933', X + 190, y, L - 190, o)
+    y = para(g, 'Soménal, trois tubes. À prendre le soir, pour les deux parents, contre les suites de la maladie héréditaire.', X, y + 10, L, o)
+    y = para(g, 'Ne pas interrompre le traitement.', X, y, L, o)
+    para(g, 'Dr H. Déron', X + 250, y + 24, L - 250, { ...o, px: 34 })
+    para(g, 'Pièce saisie chez le pharmacien, rue de Reuilly. L’en-tête est imprimé ; le texte et la signature sont d’une autre encre et d’une autre main.', X, h - 96, L, { px: 15, couleur: ROUGE })
+    tampon(g, w - 160, 150, 'SAISI')
+  } else if (type === 'pv') {
+    entete(g, w, 'PROCÈS-VERBAL D’AUDITION', 'Commissariat du XIIe arrondissement — 23 août 1933')
+    let y = para(g, 'Témoin : docteur H. DÉRON, médecin des hôpitaux.', X, 138, L, { px: 15, apres: 20 })
+    const o = { px: 25, inter: 1.3, police: plume, couleur: ENCRE, apres: 14 }
+    y = para(g, '« Je n’ai jamais prescrit cela. On ne met pas deux malades sur une seule ordonnance, et je ne signe pas ainsi. »', X, y, L, o)
+    y = para(g, '« J’ai vu la jeune fille pour elle-même, au mois de mars. Les parents, jamais pour ce motif. »', X, y, L, o)
+    y = para(g, '« Je leur avais fait dire de venir me voir. Le père est venu. C’était le 21 au matin. »', X, y, L, o)
+    para(g, 'Lu et persisté. Signé : H. Déron. Le brigadier.', X, y + 14, L, { px: 14 })
+  } else if (type === 'registre') {
+    entete(g, w, 'REGISTRE DES SUBSTANCES VÉNÉNEUSES', 'Relevé de trois officines du XIIe — août 1933')
+    let y = 142
+    for (const [of_, date, qte, nom] of [
+      ['Pharmacie du Progrès, rue de Reuilly', '18 août 1933', '1 tube', 'Mlle Nozière'],
+      ['Pharmacie Lemaire, avenue Daumesnil', '20 août 1933', '1 tube', 'Mlle Nozière'],
+      ['Pharmacie centrale, rue de Charenton', '21 août 1933', '1 tube', 'Mlle Nozière'],
+      ['Pharmacie du Progrès, rue de Reuilly', '22 mars 1933', '1 tube', 'Mlle Nozière'],
+    ]) {
+      g.fillStyle = SEPIA; serif(g, 21); g.fillText(of_, X, y); g.fillStyle = ROUGE; g.textAlign = 'right'; mono(g, 17); g.fillText(qte, w - X, y); g.textAlign = 'left'
+      y = para(g, `${date} — Soménal (diéthyl-malonyl-urée) — porteur : ${nom}, sur ordonnance du Dr Déron`, X, y + 26, L, { px: 14, apres: 14 })
+      g.strokeStyle = 'rgba(45,33,19,.22)'; g.beginPath(); g.moveTo(X, y - 6); g.lineTo(w - X, y - 6); g.stroke()
+    }
+    para(g, 'Quatre tubes en tout, dont trois en quatre jours, dans trois officines différentes. Aucune ne pouvait savoir pour les autres.', X, y + 16, L, { couleur: ROUGE })
+  } else if (type === 'notice') {
+    entete(g, w, 'FORMULAIRE PHARMACEUTIQUE', 'Notice du Soménal — hypnotique')
+    let y = para(g, 'Poudre blanche cristalline, sans odeur, de saveur amère. Se dissout mal à froid : elle laisse un dépôt au fond du verre.', X, 146, L)
+    y = para(g, 'Dose usuelle : un demi-tube le soir. Le sommeil vient en une heure.', X, y, L)
+    y = para(g, 'Au-delà de deux tubes pour une même personne, le sommeil devient coma : la respiration se ralentit, puis s’arrête.', X, y, L, { couleur: ROUGE })
+    y = para(g, 'L’amertume se masque dans une boisson sucrée ; elle reste perceptible dans l’eau claire.', X, y, L)
+    para(g, 'Conservation : officines seulement, inscription obligatoire au registre des substances vénéneuses.', X, y + 8, L, { px: 14 })
+  } else if (type === 'releve') {
+    entete(g, w, 'COMPAGNIE DU GAZ DE PARIS', 'Relevé du compteur — 9, rue de Madagascar, 6e étage')
+    let y = 148
+    for (const [t, v] of [['Index relevé le 1er août', '412 m³'], ['Index relevé le 23 août, 2 h 10', '417 m³'], ['Consommation du mois, cuisine comprise', '5 m³'], ['Écoulement attribuable au robinet ouvert', '0,4 m³ environ']]) {
+      g.fillStyle = SEPIA; mono(g, 17); g.fillText(t, X, y); g.textAlign = 'right'; g.fillStyle = v.startsWith('0,4') ? ROUGE : SEPIA; g.fillText(v, w - X, y); g.textAlign = 'left'; y += 34
+    }
+    y += 16
+    y = para(g, 'Pour asphyxier deux personnes dans deux pièces de ce volume, il faut compter plusieurs mètres cubes et plusieurs heures.', X, y, L)
+    y = para(g, 'Le robinet n’a donc pas coulé plus d’une heure, et la quantité passée ne pouvait tuer personne.', X, y, L, { couleur: ROUGE })
+    para(g, 'Relevé contradictoire fait en présence du brigadier Mayeul, locataire du même palier.', X, y + 8, L, { px: 14 })
+    tampon(g, w - 150, h - 90, 'CONTRÔLÉ')
+  } else if (type === 'rapport') {
+    entete(g, w, 'RAPPORT DES SAPEURS-POMPIERS', 'Intervention du 23 mars 1933, même logement')
+    let y = 146
+    y = para(g, 'Appel à 2 h 15. Feu éteint à l’arrivée : le rideau du couloir avait brûlé sur toute sa hauteur.', X, y, L)
+    y = para(g, 'Les deux époux Nozière trouvés endormis, impossibles à réveiller. Transportés à Saint-Antoine, revenus à eux dans la journée.', X, y, L)
+    y = para(g, 'La fille, seule éveillée, avait donné l’alerte chez les voisins.', X, y, L)
+    y = para(g, 'Conclusion portée au registre : intoxication par la fumée.', X, y + 6, L, { apres: 20 })
+    para(g, 'Observation du service : un rideau qui brûle sur place fait peu de fumée, et personne n’a signalé de suie dans les pièces.', X, y, L, { couleur: ROUGE })
+  }
+}
+
+/** Une pièce d'archive, par type. `affaire` choisit le jeu de dossiers quand deux affaires partagent un type. */
+export function piece(type, affaire = 'girard') {
   const [W, H] = TAILLE.page
   return toile(W, H, (g, w, h) => {
     papier(g, w, h, '#e9ddbc')
     mono(g, 14); g.fillStyle = SEPIA
     const X = 42, L = w - 84, plume = (gg, px) => main(gg, px, 'Reenie Beanie')
+    if (affaire === 'noziere') return pieceNoziere(type, g, w, h, X, L, plume)
     if (type === 'police') {
       entete(g, w, 'L’ABEILLE — POLICES SUR LA VIE', 'Extrait du registre, exercices 1912 à 1918')
       let y = 146

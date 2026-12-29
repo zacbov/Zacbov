@@ -11,6 +11,8 @@ from mathutils.bvhtree import BVHTree
 RAYONS_MURS = int(os.environ.get('MURS', 512)); RAYONS_MEUBLES = int(os.environ.get('MEUBLES', 768)); REBONDS = 6
 GAIN = (1., 1.)   # (fenêtre, flammes)
 ici = os.path.dirname(os.path.abspath(__file__)); D = json.load(open(ici + '/tmp/scene.json')); B = open(ici + '/tmp/scene.bin', 'rb').read()
+SCENE = D.get('scene', 'girard')
+SORTIE = os.path.normpath(ici + '/../client/cuit' + ('' if SCENE == 'girard' else '/' + SCENE)); os.makedirs(SORTIE, exist_ok=True)
 C = D['DECOUPE']['carte']; LMAX = D['LMAX']; t0 = time.time()
 def dire(*a): print(f'[{time.time()-t0:6.1f} s]', *a, flush=True)
 # trois.js : y vers le haut ; Blender : z vers le haut
@@ -52,17 +54,24 @@ for l, nom, om in ((pleins, 'meubles', True), (minces, 'etiquettes', False)):
     o, P, I = maille(l, nom, om); a = o.data.attributes.new('aL', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = a; meubles.append((o, l))
     if om: Ps, Is = [P], [I]
 # ------------------------------------------------------------ les sources
-src = D['SOURCES']; F = D['fenetre']; sal = D['PLAN']['salon']; jour = []; feux = []
+src = D['SOURCES']; F = D['fenetre']; jour = []; feux = []
+sal = D['PLAN'].get('salon') or D['PLAN']['sejour']   # la pièce qui a la fenêtre principale
 def lampe(nom, typ, p, coul, force, groupe, **k):
     l = bpy.data.lights.new(nom, typ); l.color = lin(coul); l.energy = force
     for a, v in k.items(): setattr(l, a, v)
     o = bpy.data.objects.new(nom, l); o.location = p; S.collection.objects.link(o); groupe.append(o); return o
 def viser(o, vers): o.rotation_euler = (Vector(vers) - o.location).to_track_quat('-Z', 'Y').to_euler()
 yc = F['y'] + F['h'] / 2
-ciel = lampe('ciel', 'AREA', (sal['x0'] - .16, -F['z'], yc), src['ciel']['couleur'], src['ciel']['force'], jour, shape='RECTANGLE', size=F['w'] + .5, size_y=F['h'] + .5); viser(ciel, (sal['x0'] + 3, -F['z'], yc - 1.3))
-r = lampe('rayon', 'AREA', (sal['x0'] - 3.6, -F['z'] + 1.15, 4.25), src['rayon']['couleur'], src['rayon']['force'], jour, shape='DISK', size=.34, spread=math.radians(34)); viser(r, (sal['x0'], -F['z'], yc))
+# le jour : une nappe devant la fenêtre, et un trait de lumière rasant (soleil bas, ou bec de gaz de la rue)
+DEHORS = ('ciel', 'rayon') if 'ciel' in src else ('aube', 'reverbere')
+ciel = lampe('ciel', 'AREA', (sal['x0'] - .16, -F['z'], yc), src[DEHORS[0]]['couleur'], src[DEHORS[0]]['force'], jour, shape='RECTANGLE', size=F['w'] + .5, size_y=F['h'] + .5); viser(ciel, (sal['x0'] + 3, -F['z'], yc - 1.3))
+r = lampe('rayon', 'AREA', (sal['x0'] - 3.6, -F['z'] + 1.15, 4.25), src[DEHORS[1]]['couleur'], src[DEHORS[1]]['force'], jour, shape='DISK', size=.34, spread=math.radians(34)); viser(r, (sal['x0'], -F['z'], yc))
+# une seconde fenêtre, s'il y en a une (la cuisine des Nozière)
+if 'fenetre2' in D:
+    F2 = D['fenetre2']; y2 = F2['y'] + F2['h'] / 2
+    c2 = lampe('ciel2', 'AREA', (F2['x'] - .16, -F2['z'], y2), src[DEHORS[0]]['couleur'], src[DEHORS[0]]['force'] * .55, jour, shape='RECTANGLE', size=F2['w'] + .4, size_y=F2['h'] + .4); viser(c2, (F2['x'] + 3, -F2['z'], y2 - 1.1))
 for f in D['flammes']:
-    x, y, z = f['p']; s = src[f['src']]; lampe(f['id'], 'POINT', (x, -z, y), s['couleur'], s['force'], feux, shadow_soft_size=s['rayon'])
+    x, y, z = f['p']; s = src[f['src']]; lampe(f['id'], 'POINT', (x, -z, y), s['couleur'], s['force'], feux, shadow_soft_size=s.get('rayon', .05))
 S.render.bake.use_pass_direct = S.render.bake.use_pass_indirect = True; S.render.bake.use_pass_color = False; S.render.bake.margin = 3
 def allumer(g):
     for o in jour + feux: o.hide_render = o not in g
@@ -82,10 +91,10 @@ def cuire_meubles(g):
         for e in l: R[e['p']] = a[k:k + e['n']].copy(); k += e['n']
     return [R[e['p']] for e in D['objets']]
 if os.environ.get('ECRIRE'):      # reprend le dernier calcul : utile pour régler la suite sans tout recuire
-    z = np.load(ici + '/tmp/brut.npz'); MJ, MF, oj, of = z['MJ'], z['MF'], z['OJ'].copy(), z['OF'].copy(); co = np.cumsum([e['n'] for e in D['objets']])[:-1]; OJ, OF = np.split(oj, co), np.split(of, co)
+    z = np.load(ici + f'/tmp/brut-{SCENE}.npz'); MJ, MF, oj, of = z['MJ'], z['MF'], z['OJ'].copy(), z['OF'].copy(); co = np.cumsum([e['n'] for e in D['objets']])[:-1]; OJ, OF = np.split(oj, co), np.split(of, co)
 else:
     dire(len(D['coque']), 'murs,', sum(e['n'] for e in D['objets']), 'sommets'); MJ = cuire_murs(jour); dire('murs, jour'); MF = cuire_murs(feux); dire('murs, flammes'); OJ = cuire_meubles(jour); dire('meubles, jour'); OF = cuire_meubles(feux); dire('meubles, flammes')
-    np.savez(ici + '/tmp/brut.npz', MJ=MJ, MF=MF, OJ=np.concatenate(OJ), OF=np.concatenate(OF))
+    np.savez(ici + f'/tmp/brut-{SCENE}.npz', MJ=MJ, MF=MF, OJ=np.concatenate(OJ), OF=np.concatenate(OF))
 # GAIN : la lumière se règle aussi après coup, sans recuire
 MJ, MF = MJ * GAIN[0], MF * GAIN[1]; OJ = [a * GAIN[0] for a in OJ]; OF = [a * GAIN[1] for a in OF]
 # ------------------------------------------------------------ débruitage des murs, mur par mur, pour ne pas mélanger deux surfaces
@@ -126,7 +135,7 @@ lum = np.array([.2126, .7152, .0722])
 def coder(j, f): t = np.maximum(j + f, 0); return np.clip(np.sqrt(t / LMAX), 0, 1), np.clip((np.maximum(f, 0) @ lum) / np.maximum(t @ lum, 1e-5), 0, 1)
 from PIL import Image
 c, p = coder(MJ, MF); im = np.concatenate([c, np.repeat(p[:, :, None], 3, 2)], 0) if False else np.concatenate([np.repeat(p[:, :, None], 3, 2), c], 0)
-im = np.flipud(im); im = (im * 255 + np.random.default_rng(1).random(im.shape)).clip(0, 255).astype(np.uint8); Image.fromarray(im).save(ici + '/../client/cuit/murs.webp', quality=88, method=6)
-c, p = coder(np.concatenate(OJ), np.concatenate(OF)); a = np.round(np.concatenate([c, p[:, None]], 1) * 255).astype(np.uint8); open(ici + '/../client/cuit/meubles.bin', 'wb').write(gzip.compress(a.tobytes(), 9, mtime=0))
+im = np.flipud(im); im = (im * 255 + np.random.default_rng(1).random(im.shape)).clip(0, 255).astype(np.uint8); Image.fromarray(im).save(SORTIE + '/murs.webp', quality=88, method=6)
+c, p = coder(np.concatenate(OJ), np.concatenate(OF)); a = np.round(np.concatenate([c, p[:, None]], 1) * 255).astype(np.uint8); open(SORTIE + '/meubles.bin', 'wb').write(gzip.compress(a.tobytes(), 9, mtime=0))
 t = np.concatenate(OJ) @ lum + np.concatenate(OF) @ lum; dire('lumière des meubles : médiane %.3f, 95e centile %.3f, max %.2f' % (np.median(t), np.percentile(t, 95), t.max()))
-for f in ('murs.webp', 'meubles.bin'): dire(f, os.path.getsize(ici + '/../client/cuit/' + f) // 1024, 'Ko')
+for f in ('murs.webp', 'meubles.bin'): dire(f, os.path.getsize(SORTIE + '/' + f) // 1024, 'Ko')

@@ -3,7 +3,7 @@
 
 import * as THREE from 'three'
 import FAB from './fabrique.js'
-import { eclairer } from './lumiere.js'
+import { eclairer, LUMIERE } from './lumiere.js'
 import { recipient, tubeGelose, imageSuivante } from './verrerie.js'
 import { mergeGeometries as fusionner } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { feu, braises, etincelles, flamme, bougie, avancerFlammes } from './flammes.js'
@@ -52,6 +52,7 @@ export function construireAppartement(renderer, { qualite = 'haute', vr = false 
   const fab = FAB.creer(THREE, basse ? { qualite: 'basse' } : {})
   let cuite = null
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
+  LUMIERE.flamme = .05; LUMIERE.foyer = .20
   const colliders = [], boites = [], reperes = {}, anims = []   // boites : l'emprise au sol de chaque meuble, pour vérifier le plan
 
   const M = (n, o) => fab.mat(n, { espace: 'monde', ...o })
@@ -390,7 +391,14 @@ export function construireAppartement(renderer, { qualite = 'haute', vr = false 
   if (biblio) biblio.pied = V3(-.75, 0, P.z)
 
   return {
-    scene, fab, colliders, boites, reperes, points, flammes, fenetre: F, get cuite() { return cuite },
+    scene, fab, colliders, boites, reperes, points, flammes, fenetre: F, PLAN, SOURCES, get cuite() { return cuite },
+    depart: { x: -2.2, z: 1.6, lacet: -2.5 },
+    /** Dans quelle pièce on se tient : la cloison est en x = 0. */
+    pieceDe: x => x > .03 ? 'arriere' : 'salon',
+    /** L'arrière-pièce n'existe pas tant que la bibliothèque n'a pas pivoté. */
+    cachee: (o, passage) => o.piece === 'arriere' && passage < .9,
+    /** La bibliothèque ne se signale que vue de face, avant d'être ouverte. */
+    devantPassage: (pos, passage) => passage < .05 && pos.z > PLAN.passage.z - 1.3,
     /** Pose la lumière cuite. À attendre avant la première image. */
     async eclairer() {
       const lp = (id, k) => { const f = flammes.find(x => x.id === id), c = SOURCES[f.src]; return { p: f.p, c: c.couleur, i: c.force * k } }

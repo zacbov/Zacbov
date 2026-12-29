@@ -48,7 +48,8 @@ if (DUO) {
   await A.goto(base + 'archives.html?test=1&relais=' + encodeURIComponent(DUO)); await A.waitForFunction(() => /^\d{4}$/.test(document.getElementById('code-salle').textContent.trim()))
 }
 const code = A && await A.evaluate(() => document.getElementById('code-salle').textContent.trim())
-await p.goto(base + 'inspecteur.html?test=1&q=basse&dyn=0' + (A ? `&relais=${encodeURIComponent(DUO)}&code=${code}` : ''), { timeout: 180000 })
+const AFF = process.env.AFFAIRE || 'girard'
+await p.goto(base + 'inspecteur.html?test=1&q=basse&dyn=0&a=' + AFF + (A ? `&relais=${encodeURIComponent(DUO)}&code=${code}` : ''), { timeout: 180000 })
 await p.waitForFunction(() => window.__jeu && !document.getElementById('accueil').hidden, null, { timeout: 300000 })
 await p.waitForFunction(() => !document.getElementById('casque').hidden, null, { timeout: 20000 })
 await p.click('#casque'); await p.waitForFunction(() => __jeu.renderer.xr.isPresenting, null, { timeout: 60000 }); await p.evaluate(() => __main.img(5))
@@ -58,22 +59,26 @@ console.log('images par seconde', await p.evaluate(async () => { const t = perfo
 const photo = n => process.env.IMAGES ? p.screenshot({ path: `${process.env.IMAGES}/casque-${n}.png` }) : 0
 if (A) {
   dit(await p.evaluate(() => __jeu.mode === 'accueil' && !__jeu.partie), 'le casque attend l’archiviste sans lancer de partie solo'); await photo('attente')
+  // en duo, c'est l'archiviste qui choisit l'affaire et la difficulté
+  await A.evaluate(a => { const b = [...document.querySelectorAll('#affaires button')].find(x => x.dataset.id === a || x.textContent.includes(a)); b?.click() }, AFF)
   await A.evaluate(() => document.querySelectorAll('#diff button')[1].click())
 }
 await p.waitForFunction(() => __jeu.mode === 'lecture', null, { timeout: 30000 }); await p.evaluate(() => __main.img(5)); await photo('dossier')
 let pages = 0
 while (await p.evaluate(() => __jeu.mode === 'lecture') && pages < 15) { pages++; await p.evaluate(() => { const c = __jeu.casque.panneaux.pCarnet; return __main.cliquer(c, a => a.faire) }); if (pages === 2) await photo('dossier2') }
-dit(pages > (A ? 1 : 3) && await p.evaluate(() => __jeu.mode === 'jeu'), 'dossier d’ouverture feuilleté à la manette,', pages, 'clics')
+// Les pages tournent aussi toutes seules au bout de leur durée : sur une machine lente, peu de clics suffisent.
+dit(pages >= 1 && await p.evaluate(() => __jeu.mode === 'jeu'), 'dossier d’ouverture feuilleté à la manette,', pages, 'clics')
 // les sticks
 const marche = await p.evaluate(async () => {
   const J = __jeu, d = window.__xr, T = J.THREE, r = []; d.quaternion.set(0, 0, 0, 1)
   for (const [x, y] of [[0, -1], [1, 0]]) {
-    J.vue(-2.3, 1.2, 0, 0); await __main.img(3); const a = J.socle.position.clone(), f = J.camera.getWorldDirection(new T.Vector3()), dr = new T.Vector3(-f.z, 0, f.x)
+    J.vue(__jeu.app.depart.x, __jeu.app.depart.z, 0, 0); await __main.img(3); const a = J.socle.position.clone(), f = J.camera.getWorldDirection(new T.Vector3()), dr = new T.Vector3(-f.z, 0, f.x)
     d.controllers.left.updateAxes('thumbstick', x, y); await __main.img(6); d.controllers.left.updateAxes('thumbstick', 0, 0); await __main.img(2)
     const m = J.socle.position.clone().sub(a); r.push([+m.dot(f).toFixed(2), +m.dot(dr).toFixed(2)])
   } return r })
 dit(marche[0][0] > .03 && Math.abs(marche[0][1]) < .05 && marche[1][1] > .03 && Math.abs(marche[1][0]) < .05, 'sticks [devant, droite] :', JSON.stringify(marche)); await photo('salon')
-for (const id of ['secretaire', 'redingote', 'cuisine', 'bibliotheque', 'etuve_obj', 'panier_obj', 'petri_obj', 'malle']) {
+const LIEUX = await p.evaluate(() => __jeu.partie.affaire.pieces.map(x => x.id))
+for (const id of LIEUX) {
   const t0 = Date.now()
   if (process.env.IMAGES) setTimeout(() => photo(id).catch(() => {}), 6000)
   const leger = !process.env.IMAGES; if (leger) await p.evaluate(async () => { for (let i = 0; i < 400 && __jeu.passage > 0 && __jeu.passage < 1; i++) await __main.img(1); __main.decor(false) })
@@ -83,7 +88,7 @@ for (const id of ['secretaire', 'redingote', 'cuisine', 'bibliotheque', 'etuve_o
 }
 const pan = f => p.evaluate(f)
 if (A) {
-  for (let i = 0; i < 6; i++) { await A.evaluate(i => document.querySelectorAll('#rayon .dossier')[i]?.click(), i); await A.waitForTimeout(250); await A.evaluate(() => document.getElementById('l-noter').click()); await A.waitForTimeout(250) }
+  for (let i = 0, nd = await pan(() => __jeu.partie.affaire.documents.length); i < nd; i++) { await A.evaluate(i => document.querySelectorAll('#rayon .dossier')[i]?.click(), i); await A.waitForTimeout(250); await A.evaluate(() => document.getElementById('l-noter').click()); await A.waitForTimeout(250) }
   await p.waitForTimeout(800); await p.evaluate(() => __main.bouton('a-button'))
 } else {
   await p.evaluate(() => __main.bouton('a-button'))

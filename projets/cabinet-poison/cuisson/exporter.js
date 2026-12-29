@@ -1,9 +1,10 @@
 // Page d'export : bâtit l'appartement comme dans le jeu, puis livre sa géométrie, ses couleurs moyennes et ses lumières à Blender.
 import * as THREE from 'three'
-import { construireAppartement, matieres, SOURCES, PLAN } from '../client/appartement.js'
+import { sceneDe } from '../client/scenes.js'
 import { decouper, DECOUPE, LMAX } from '../client/lumiere.js'
-(async () => { await matieres()
-const app = construireAppartement(new THREE.WebGLRenderer(), { qualite: 'haute' }), { coque, objets, places } = decouper(app.scene)
+const QUELLE = new URLSearchParams(location.search).get('scene') || 'girard'
+;(async () => { const S = sceneDe(QUELLE); await S.matieres()
+const app = S.construire(new THREE.WebGLRenderer(), { qualite: 'haute' }), { coque, objets, places } = decouper(app.scene)
 const morceaux = []; let taille = 0
 const mettre = a => { const o = taille; morceaux.push(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)); taille += a.byteLength; return o }
 const toile = document.createElement('canvas'); toile.width = toile.height = 8; const g2 = toile.getContext('2d', { willReadFrequently: true })
@@ -19,7 +20,8 @@ const sortir = o => {
   let r = o; while (r.parent && r.parent !== app.scene) r = r.parent
   return { nom: r.name || 'mur', n, p: mettre(P), nr: mettre(N), i: mettre(Uint32Array.from(g.index.array)), t: g.index.count / 3, couleur: moyenne(o.material), ombre: !o.material.transparent, metal: o.material.metalness, fab: o.material.defines?.FAB_F ?? -1 }
 }
-const j = { coque: coque.map((o, k) => ({ ...sortir(o), uv: mettre(new Float32Array(o.geometry.attributes.uv.array)), place: places[k] })), objets: objets.map(sortir), DECOUPE, LMAX, SOURCES, PLAN, fenetre: app.fenetre, flammes: app.flammes.map(f => ({ ...f, p: f.p.toArray() })) }
+const { SOURCES, PLAN } = app
+const j = { scene: QUELLE, coque: coque.map((o, k) => ({ ...sortir(o), uv: mettre(new Float32Array(o.geometry.attributes.uv.array)), place: places[k] })), objets: objets.map(sortir), DECOUPE, LMAX, SOURCES, PLAN, fenetre: app.fenetre, ...(app.fenetre2 ? { fenetre2: app.fenetre2 } : {}), flammes: app.flammes.map(f => ({ ...f, p: f.p.toArray() })) }
 const tout = new Uint8Array(taille); let q = 0; for (const m of morceaux) { tout.set(m, q); q += m.length }
 window.__export = { j: JSON.stringify(j), async b64() { return new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(new Blob([tout])) }) } }
 })()

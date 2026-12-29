@@ -2,15 +2,18 @@
 // Aucun constat n'est forcé : si une étape est infranchissable en solo, cette épreuve échoue.
 import { ouvrir, err } from './essai.mjs'
 import { solveur } from './solveur.mjs'
-const { b, p } = await ouvrir('inspecteur.html', '&q=basse&dyn=0', { w: +process.env.L || 640, h: +process.env.H || 400 })
+const AFF = process.env.AFFAIRE || 'girard'
+const { b, p } = await ouvrir('inspecteur.html', '&q=basse&dyn=0&a=' + AFF, { w: +process.env.L || 640, h: +process.env.H || 400 })
 await p.waitForFunction(() => window.__jeu && !document.getElementById('accueil').hidden, null, { timeout: 240000 })
 await p.evaluate(() => { window.touchable = e => { if (!e) return false; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, h = document.elementFromPoint(x, y); if (!h || !(e === h || e.contains(h))) { (window.__caches ||= []).push((e.textContent || '').slice(0, 40)); return false } return true } })
-await p.evaluate(() => document.getElementById('seul').click()); await p.waitForTimeout(800)
+await p.evaluate(() => document.getElementById('seul').click())
+await p.waitForFunction(() => __jeu.partie, null, { timeout: 180000 }); await p.waitForTimeout(600)
 // le dossier d'ouverture : on le feuillette page à page, comme un joueur pressé
 for (let i = 0; i < 12 && await p.evaluate(() => __jeu.mode === 'lecture'); i++) { await p.evaluate(() => { const b = document.querySelector('#lecture .btn'); if (touchable(b)) b.click() }); await p.waitForTimeout(260) }
 await p.waitForFunction(() => __jeu.mode === 'jeu', null, { timeout: 60000 })
 
-for (const id of ['secretaire', 'redingote', 'cuisine', 'bibliotheque', 'etuve_obj', 'panier_obj', 'petri_obj', 'malle']) {
+const LIEUX = await p.evaluate(() => __jeu.partie.affaire.pieces.map(x => x.id))
+for (const id of LIEUX) {
   const t0 = Date.now(), j = await p.evaluate(`(${solveur})(${JSON.stringify(id)})`)
   console.log(j.includes('terminé') ? 'OK   ' : 'ÉCHEC', id, ((Date.now() - t0) / 1000).toFixed(0) + ' s', j.includes('terminé') ? '' : j)
   if (process.env.IMAGES) await p.screenshot({ path: `captures/partie-${id}.png` })
@@ -18,7 +21,8 @@ for (const id of ['secretaire', 'redingote', 'cuisine', 'bibliotheque', 'etuve_o
 }
 console.log('constats de la scène :', await p.evaluate(() => __jeu.partie.constats.length))
 await p.evaluate(() => { const b = document.getElementById('b-carnet'); if (touchable(b)) b.click() }); await p.waitForTimeout(300)
-for (let i = 0; i < 6; i++) {
+const NA = await p.evaluate(() => __jeu.partie.affaire.documents.length)
+for (let i = 0; i < NA; i++) {
   const n = await p.evaluate(async i => {
     const frame = () => new Promise(r => setTimeout(r, 60)); [...document.querySelectorAll('.onglet')].find(b => b.textContent === 'Archives').click(); await frame()
     const d = document.querySelectorAll('.dos')[i]; if (!d || !touchable(d)) return 'dossier absent ou caché'; const nom = d.textContent; d.click(); await frame()
@@ -69,7 +73,8 @@ console.log('questions ouvertes :', ouvertQ)
 // une mauvaise réponse d'abord
 const faux = await p.evaluate(() => {
   const q = __jeu.partie.affaire.requisitoire[0], o = q.options.find(x => !x.juste)
-  const e = [...document.querySelectorAll('.option')].find(b => b.textContent === o.texte)
+  const nx = t => t.replace(/\u00a0/g, ' ')
+    const e = [...document.querySelectorAll('.option')].find(b => nx(b.textContent) === nx(o.texte))
   if (!e) return 'option introuvable'; e.click(); return o.texte
 })
 await p.waitForTimeout(350)
@@ -79,7 +84,8 @@ for (let i = 0; i < 5; i++) {
   const r = await p.evaluate(() => {
     const q = __jeu.partie.affaire.requisitoire.find(q => !__jeu.partie.reponses[q.id]); if (!q) return 'fini'
     const o = q.options.find(x => x.juste)
-    const e = [...document.querySelectorAll('.option')].find(b => b.textContent === o.texte)
+    const nx = t => t.replace(/\u00a0/g, ' ')
+    const e = [...document.querySelectorAll('.option')].find(b => nx(b.textContent) === nx(o.texte))
     if (!e || !touchable(e)) return 'option introuvable ou cachée : ' + o.texte
     e.click(); return q.id
   })

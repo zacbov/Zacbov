@@ -90,7 +90,7 @@ export function creerCarnet(partie, sur = {}) {
 
   /** Les dossiers de la préfecture : on en ouvre un, on le lit, et l'on note ce qu'on y a trouvé. */
   function dessinerArchives() {
-    const l = el('div', 'colonne large'), image = d => images[d.id] || (images[d.id] = pieceArchive(d.type).toDataURL())
+    const l = el('div', 'colonne large'), image = d => images[d.id] || (images[d.id] = pieceArchive(d.type, partie.affaire.id).toDataURL())
     const lu = d => (d.donne || []).every(c => partie.constats.includes(c))
     if (dossier) {
       const d = dossier, f = el('div', 'dossier-ouvert'), i = new Image(); i.src = image(d); i.alt = d.nom; f.append(i)

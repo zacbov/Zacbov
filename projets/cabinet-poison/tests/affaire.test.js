@@ -4,7 +4,7 @@ import { creerPartie, relever, presenter, ouvertes, repondre, requisitoireOuvert
 import { AFFAIRES, TOUTES } from '../client/affaires/index.js'
 
 /* Les examens que la scène sait jouer. Une affaire qui en demande un autre n'est pas jouable. */
-const EXAMENS = ['tiroir', 'poches', 'marmite', 'porte_derobee', 'etuve', 'champignons', 'reactifs', 'liasse', 'verres', 'robinet', 'cendres']
+const EXAMENS = ['tiroir', 'poches', 'marmite', 'porte_derobee', 'etuve', 'champignons', 'reactifs', 'liasse', 'verres', 'robinet', 'cendres', 'coiffeuse', 'livret']
 
 /** Relève tout ce qui est relevable, dans l'ordre du dossier. */
 const toutRelever = p => { for (const c of p.affaire.constats) relever(p, c.id) }

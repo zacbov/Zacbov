@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { AFFAIRES, affaireParId } from './affaires/index.js'
 import { creerPartie, relever, conseil, rang, constat, DIFFICULTES } from './affaire.js'
-import { construireAppartement, matieres, PLAN, RENDU } from './appartement.js'
+import { sceneDe } from './scenes.js'
 import { creerExamen } from './examen.js'
 import { creerCarnet, inse } from './carnet.js'
 import { creerImage, qualiteConseillee, QUALITES } from './image.js'
@@ -34,12 +34,48 @@ renderer.shadowMap.enabled = false; renderer.xr.enabled = true
 renderer.xr.setReferenceSpaceType('local-floor')
 let qualite = url.get('q') || lire('qualite', ''); if (!QUALITES[qualite]) qualite = qualiteConseillee(renderer)
 const surCasque = /OculusBrowser|Quest/i.test(navigator.userAgent)
-await matieres()
-const app = construireAppartement(renderer, { qualite: surCasque ? 'basse' : qualite, vr: surCasque })
-const { scene, fab } = app
 const camera = new THREE.PerspectiveCamera(JOUEUR.champ, innerWidth / innerHeight, .04, 40); camera.rotation.order = 'YXZ'
-const socle = new THREE.Group(); socle.add(camera); scene.add(socle)
-const image = creerImage(renderer, scene, camera, qualite, RENDU.exposition)
+const socle = new THREE.Group(); socle.add(camera)
+
+/* ============ la scène de l'affaire ============
+   Chaque affaire a sa pièce et sa lumière cuite : on ne garde que celle qu'on joue. */
+let app = null, scene = null, fab = null, image = null, LIEUX = [], sceneEnCours = ''
+const marque = new THREE.CanvasTexture((() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')
+  g.strokeStyle = '#ffd98a'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 42, 0, 7); g.stroke()
+  g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(64, 64, 11, 0, 7); g.fill(); return c
+})())
+async function chargerScene(id) {
+  if (sceneEnCours === id) return
+  const S = sceneDe(id)
+  if (app) { socle.removeFromParent(); vider(scene); app = null }
+  await S.matieres()
+  app = S.construire(renderer, { qualite: surCasque ? 'basse' : qualite, vr: surCasque })
+  sceneEnCours = id; scene = app.scene; fab = app.fab; scene.add(socle); casque.rattacher(scene)
+  LIEUX = app.points
+  for (const l of LIEUX) {
+    l.s = new THREE.Sprite(new THREE.SpriteMaterial({ map: marque, transparent: true, opacity: 0, depthTest: false, toneMapped: false }))
+    l.s.position.copy(l.p); l.s.scale.setScalar(.1); scene.add(l.s)
+  }
+  if (image) image.changerScene(scene, S.rendu.exposition); else image = creerImage(renderer, scene, camera, qualite, S.rendu.exposition)
+  examen?.detruire(); creerLesExamens()
+  await app.eclairer()
+  if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => {})
+}
+/** Rend la mémoire d'une scène qu'on quitte : géométries, textures et matières. */
+function vider(s) {
+  const vus = new Set()
+  s.traverse(o => {
+    o.geometry?.dispose?.()
+    for (const m of [].concat(o.material || [])) {
+      if (!m || vus.has(m)) continue
+      vus.add(m)
+      for (const k of Object.keys(m)) { const v = m[k]; if (v && v.isTexture) v.dispose() }
+      m.dispose()
+    }
+  })
+  s.clear(); s.environment?.dispose?.()
+}
 
 /* ============ état ============ */
 let partie = null, mode = 'accueil', duo = false, liaison = null, carnet = null, debut = 0
@@ -54,7 +90,8 @@ function dire(qui, texte, duree) {
   casque?.dire(qui ? `${qui} — ${texte}` : texte, duree || 2800 + texte.length * 48)
 }
 
-const examen = creerExamen(renderer, fab, {
+let examen = null
+const creerLesExamens = () => examen = creerExamen(renderer, fab, {
   consigne: t => { $('consigne').textContent = inse(t); casque?.consigne(inse(t)) },
   dire: t => dire('', t, 5200),
   jauge: k => { casque?.jauge(k); $('jauge').style.opacity = k ? 1 : 0; $('jauge').firstElementChild.style.transform = `scaleX(${k})` },
@@ -68,22 +105,11 @@ const examen = creerExamen(renderer, fab, {
     casque?.choix(l)
   },
 }, { basse: qualite === 'basse' })
-/* ============ les lieux de l'appartement ============ */
-const R = app.reperes, LIEUX = app.points   // les lieux viennent du plan de l'appartement, pour qu'ils suivent les meubles
-const marque = new THREE.CanvasTexture((() => {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')
-  g.strokeStyle = '#ffd98a'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 42, 0, 7); g.stroke()
-  g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(64, 64, 11, 0, 7); g.fill(); return c
-})())
-for (const l of LIEUX) {
-  l.s = new THREE.Sprite(new THREE.SpriteMaterial({ map: marque, transparent: true, opacity: 0, depthTest: false, toneMapped: false }))
-  l.s.position.copy(l.p); l.s.scale.setScalar(.1); scene.add(l.s)
-}
 const objetDe = id => partie?.affaire.pieces.find(x => x.id === id)
 /* ============ le casque ============
    Le casque rejoue la même partie : il lui faut seulement de quoi lire l'état et agir dessus. */
-const casque = creerCasque(renderer, scene, socle, camera, {
-  partie: () => partie, mode: () => mode, lieux: () => LIEUX, visible: l => visible(l), examen, pieceArchive,
+const casque = creerCasque(renderer, null, socle, camera, {
+  partie: () => partie, mode: () => mode, lieux: () => LIEUX, visible: l => visible(l), get examen() { return examen }, pieceArchive,
   solo: () => !duo,
   avancer: (dx, dz) => avancer(dx, dz),
   allerA(l) { const o = objetDe(l.id); if (!o) return; pos.copy(l.pied); agir(l) },
@@ -95,12 +121,12 @@ const casque = creerCasque(renderer, scene, socle, camera, {
   fin: g => terminer(g),
 })
 const visible = l => {
-  if (!partie || partie.fini) return false
+  if (!partie || partie.fini || !app) return false
   const o = objetDe(l.id); if (!o) return false
   // Une pastille ne se montre que si l'on est dans la même pièce qu'elle : sinon elle traverserait la cloison.
-  if ((o.piece === 'arriere') !== (pos.x > .03)) return false
-  if (o.piece === 'arriere' && passage < .9) return false
-  if (o.ouvre) return passage < .05 && pos.z > PLAN.passage.z - 1.3   // la bibliothèque : seulement vue de face
+  if (app.pieceDe(pos.x, pos.z) !== o.piece) return false
+  if (app.cachee?.(o, passage)) return false
+  if (o.ouvre) return app.devantPassage ? app.devantPassage(pos, passage) : true
   return !(o.donne || []).every(c => partie.constats.includes(c))
 }
 
@@ -115,8 +141,10 @@ function donnerConseil() {
 }
 
 /* ============ déroulé ============ */
-function commencer(id, d, enDuo) {
-  partie = creerPartie(affaireParId(id), d); duo = enDuo; passage = 0; debut = performance.now()
+async function commencer(id, d, enDuo) {
+  const aff = affaireParId(id)
+  if (sceneEnCours !== aff.id) { mode = 'chargement'; $('fondu').classList.remove('parti'); $('fondu').textContent = 'L’affaire s’ouvre…'; await chargerScene(aff.id); $('fondu').classList.add('parti') }
+  partie = creerPartie(aff, d); duo = enDuo; passage = 0; debut = performance.now()
   app.ouvrirPassage(0)
   carnet = creerCarnet(partie, {
     dossiers: !enDuo,
@@ -130,7 +158,7 @@ function commencer(id, d, enDuo) {
   $('accueil').hidden = $('fin').hidden = $('lecture').hidden = true
   $('carnet').hidden = true; $('hud').hidden = false; examen.fermer(); $('examen').hidden = true
   mode = 'jeu'; pastilles()
-  pos.set(-2.2, 0, 1.6); lacet = -2.5; tangage = -.05; cible = null; glisse = null
+  const dep = app.depart; pos.set(dep.x, 0, dep.z); lacet = dep.lacet; tangage = -.05; cible = null; glisse = null
   casque.neuf(); prologue()
 }
 
@@ -147,7 +175,7 @@ clearTimeout(minuterie)
   const montrer = () => {
     const p = pages[i]
     if (!p) return fin()
-    if (casque.actif) casque.page({ titre: p.titre, texte: inse(p.texte), image: p.page === 'lieu' ? null : pieceArchive(p.page), actions: [[i === pages.length - 1 ? 'Entrer' : 'Suivant', () => { clearTimeout(minuterie); i++; montrer() }], ['Passer', saut]] })
+    if (casque.actif) casque.page({ titre: p.titre, texte: inse(p.texte), image: p.page === 'lieu' ? null : pieceArchive(p.page, partie.affaire.id), actions: [[i === pages.length - 1 ? 'Entrer' : 'Suivant', () => { clearTimeout(minuterie); i++; montrer() }], ['Passer', saut]] })
     f.innerHTML = ''
     const t = document.createElement('div'); t.className = 'avance'; for (let k = 0; k < pages.length; k++) { const e = document.createElement('i'); e.className = k <= i ? 'vu' : ''; t.append(e) }
     const h = document.createElement('h2'); h.textContent = p.titre
@@ -157,7 +185,7 @@ clearTimeout(minuterie)
     const s = document.createElement('button'); s.className = 'btn creux'; s.textContent = 'Passer'
     b.onclick = () => { clearTimeout(minuterie); i++; montrer() }; s.onclick = saut; r.append(b, s)
     if (p.page === 'lieu') f.append(t, h, q, r)
-    else { const img = new Image(); img.src = pieceArchive(p.page).toDataURL(); img.alt = ''; f.append(t, h, q, img, r) }
+    else { const img = new Image(); img.src = pieceArchive(p.page, partie.affaire.id).toDataURL(); img.alt = ''; f.append(t, h, q, img, r) }
     sons.page(); b.focus()
     minuterie = setTimeout(() => { i++; montrer() }, Math.min(10, p.duree || 8) * 1000)
   }
@@ -223,15 +251,18 @@ function terminer(gagne) {
 }
 
 /* ============ accueil ============ */
+let i0 = 0
 {
   const aff = $('affaires')
   for (const a of AFFAIRES) {
     const b = document.createElement('button'); b.className = 'affaire'
     b.innerHTML = `<b>${a.titre}</b><span>${a.date}</span><small>${a.sous_titre}</small>`
-    b.onclick = () => { for (const x of aff.children) x.setAttribute('aria-pressed', x === b); choix = a.id }
+    b.onclick = () => { for (const x of aff.children) x.setAttribute('aria-pressed', x === b); choix = a.id; ecrire('affaire', a.id) }
     aff.append(b)
   }
-  aff.firstElementChild?.setAttribute('aria-pressed', 'true')
+  const prefere = url.get('a') || lire('affaire', '')
+  i0 = Math.max(0, AFFAIRES.findIndex(a => a.id === prefere))
+  aff.children[i0]?.setAttribute('aria-pressed', 'true')
   for (const [k, d] of Object.entries(DIFFICULTES)) {
     const b = document.createElement('button'); b.innerHTML = `<b>${d.nom}</b><span>${d.texte}</span>`
     b.setAttribute('aria-pressed', k === difficulte)
@@ -239,7 +270,7 @@ function terminer(gagne) {
     $('diff').append(b)
   }
 }
-let choix = AFFAIRES[0].id
+let choix = AFFAIRES[i0]?.id || AFFAIRES[0].id
 const demarrer = () => { try { reveiller(); ambiance() } catch { /* son indisponible */ } commencer(choix, difficulte, false) }
 $('seul').onclick = demarrer
 $('duo').onclick = () => {
@@ -302,7 +333,7 @@ const sol = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tmp = new THREE.Vect
 let lacet = -1.1, tangage = -.05, cible = null, glisse = null, tenu = false, course = 0, px = 0, py = 0
 let sousMain = null, pas = 0, ptype = 'mouse'
 const souffle = { l: null, fin: 0 }   // la pastille que le conseil fait briller, et jusqu'à quand
-const libre = (x, z) => app.libre(x, z, passage > .5)
+const libre = (x, z) => app && app.libre(x, z, passage > .5)
 function avancer(dx, dz) {
   let b = false
   if (libre(pos.x + dx, pos.z)) { pos.x += dx; b = true }
@@ -324,7 +355,7 @@ c.addEventListener('pointermove', e => {
 })
 const relache = () => { if (!tenu) return; tenu = false; if (mode === 'examen') return examen.haut(); if (mode === 'jeu' && course < 9) cliquer() }
 c.addEventListener('pointerup', relache)
-c.addEventListener('pointercancel', () => { tenu = false; course = 99; examen.haut() })
+c.addEventListener('pointercancel', () => { tenu = false; course = 99; examen?.haut() })
 const viserSouris = e => {
   souris.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2)
   $('nom').style.transform = `translate(${Math.min(innerWidth - 240, e.clientX + 18)}px,${e.clientY - 14}px)`
@@ -359,7 +390,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => touches.delete(e.code)); addEventListener('blur', () => touches.clear())
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 76 : JOUEUR.champ
-  camera.updateProjectionMatrix(); image.taille(); examen.redimensionner()
+  camera.updateProjectionMatrix(); image?.taille(); examen?.redimensionner()
 }); dispatchEvent(new Event('resize'))
 const T = (...k) => k.some(x => touches.has(x)) ? 1 : 0
 let padA = false, padY = false, manetteOk = true
@@ -408,14 +439,14 @@ function bouger(dt) {
 /* ============ boucle ============ */
 let avant = performance.now(), t = 0, tJeu = 0, pret = false
 renderer.setAnimationLoop(() => {
-  if (!pret) return
+  if (!pret || !app || !examen) return
   const n = performance.now(), ms = n - avant, dt = Math.min(.05, ms / 1000); avant = n; t += dt; tJeu = t
   if (!examen.plein || renderer.xr.isPresenting) app.maj(t, dt)
   if (ouvrir && passage < 1) { passage = Math.min(1, passage + dt * .55); app.ouvrirPassage(passage) }
   if (mode === 'accueil') {
-    const a = .6 + Math.sin(t * .06) * .3
-    camera.position.set(-2.6 + Math.sin(a) * 1.4, 1.6, 1.2 + Math.cos(a) * 1.3)
-    camera.lookAt(-3.6, 1.1, -2.2)
+    const a = .6 + Math.sin(t * .06) * .3, v = app.accueil || [-2.6, 1.6, 1.2, 1.4, 1.3, -3.6, 1.1, -2.2]
+    camera.position.set(v[0] + Math.sin(a) * v[3], v[1], v[2] + Math.cos(a) * v[4])
+    camera.lookAt(v[5], v[6], v[7])
   } else if (mode === 'jeu' && !renderer.xr.isPresenting) bouger(dt)
   const xr = renderer.xr.isPresenting
   if (xr) { socle.position.set(pos.x, 0, pos.z); casque.maj(dt) }
@@ -447,10 +478,10 @@ const init = () => {
 }
 // Les écritures se dessinent au canevas : il leur faut les polices avant la première page.
 const polices = Promise.all(['Homemade Apple', 'Pinyon Script', 'Reenie Beanie', 'IM Fell English', 'IM Fell English SC', 'Courier Prime'].map(f => document.fonts.load(`20px "${f}"`))).catch(() => {})
-Promise.all([app.eclairer(), polices]).then(() => renderer.compileAsync ? renderer.compileAsync(scene, camera).catch(() => {}) : 0).then(init)
+Promise.all([chargerScene(url.get('a') || AFFAIRES[0].id), polices]).then(init)
 
 if (url.has('test')) window.__jeu = {
-  THREE, cam: camera, scene,
+  THREE, cam: camera,
   // Contrôle de plan : les meubles se chevauchent-ils ?
   chevauchements() {
     const b = app.boites || []
@@ -464,8 +495,8 @@ if (url.has('test')) window.__jeu = {
     }
     return out
   },
-  get partie() { return partie }, get mode() { return mode }, LIEUX, agir, examen, carnet,
-  get passage() { return passage }, pieceArchive, app, renderer, camera, scene, image, casque, socle, entrerCasque,
+  get partie() { return partie }, get mode() { return mode }, get LIEUX() { return LIEUX }, agir, get examen() { return examen }, get carnet() { return carnet },
+  get passage() { return passage }, pieceArchive, get app() { return app }, renderer, camera, get scene() { return app.scene }, get image() { return image }, casque, socle, entrerCasque, chargerScene,
   vue(x, z, l, tg) { pos.set(x, 0, z); lacet = l; tangage = tg },
   forcer(ids) { trouver(ids) }, ouvrirCarnet() { $('b-carnet').click() }, fermerExamen,
 }

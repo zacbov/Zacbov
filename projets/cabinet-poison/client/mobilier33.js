@@ -236,7 +236,10 @@ export function tableToile({ L = 1.05, P = .78, H = .745 } = {}) {
   for (let i = 0; i <= 256; i += 42) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.moveTo(0, i); x.lineTo(256, i); x.stroke() }
   for (let i = 0; i < 1800; i++) { x.fillStyle = `rgba(70,60,40,${Math.random() * .08})`; x.fillRect(Math.random() * 256, Math.random() * 256, 3, 2) }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1.6)
-  const toile = new THREE.Mesh(bte(L + .10, .004, P + .10, 0, H + .003, 0, null, .002), new THREE.MeshStandardMaterial({ map: t, color: '#c2bba6', roughness: .55 })   // la teinte assombrit la toile cirée sans la recuire)
+  const toile = new THREE.Mesh(
+    bte(L + .10, .004, P + .10, 0, H + .003, 0, null, .002),
+    new THREE.MeshStandardMaterial({ map: t, color: '#c2bba6', roughness: .55 }) // la teinte assombrit la toile cirée sans la recuire
+  )
   const jupe = []
   for (const [w, d, rx] of [[L + .10, (P + .10) / 2, 0], [P + .10, (L + .10) / 2, Math.PI / 2]]) for (const s of [-1, 1]) {
     const q = new THREE.PlaneGeometry(w, .085); q.translate(0, -.0425, 0); q.rotateX(-.06)

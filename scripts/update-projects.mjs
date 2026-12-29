@@ -53,7 +53,10 @@ if (fs.existsSync(PROJETS_DIR)) {
   for (const slug of folders) {
     const dirPath = path.join(PROJETS_DIR, slug);
     const indexPath = path.join(dirPath, 'index.html');
-    if (!fs.existsSync(indexPath)) continue;
+    const metaPath = path.join(dirPath, 'meta.json');
+    const hasIndex = fs.existsSync(indexPath);
+    const hasMeta = fs.existsSync(metaPath);
+    if (!hasIndex && !hasMeta) continue;
 
     // Date du dernier commit sur ce sous-dossier précis
     let updatedAt = new Date().toISOString();
@@ -62,17 +65,16 @@ if (fs.existsSync(PROJETS_DIR)) {
       if (gitDate) updatedAt = gitDate;
     } catch {}
 
-    // Lecture optionnelle d'un meta.json local au projet
+    // Lecture optionnelle d'un meta.json local au projet (suffisant sans index.html)
     let localMeta = {};
-    const metaPath = path.join(dirPath, 'meta.json');
-    if (fs.existsSync(metaPath)) {
+    if (hasMeta) {
       try { localMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8')); } catch {}
     }
 
     const link = localMeta.link || slug;
     const prev = bySlug.get(link) || bySlug.get(slug);
     let title = localMeta.name || prev?.name || slug;
-    if (!localMeta.name && !prev?.name) {
+    if (!localMeta.name && !prev?.name && hasIndex) {
       const html = fs.readFileSync(indexPath, 'utf8');
       const m = html.match(/<title[^>]*>([^<]+)<\/title>/i);
       if (m) title = m[1].trim();

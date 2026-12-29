@@ -1,0 +1,2 @@
+host = ""
+def settime(): pass

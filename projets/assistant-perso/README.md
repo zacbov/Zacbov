@@ -1,16 +1,36 @@
-# Assistant e-ink, version 3.0
+# Assistant e-ink, version 3.1
 
 Pour le kit **Seeed TRMNL 7.5" (OG) DIY** : XIAO ESP32-S3 Plus, écran 800x480 noir et blanc, 3 boutons, batterie 2000 mAh. Rien à câbler.
 
-## Passer à la version 3 (Windows)
+## Installer
 
-1. **Publier** : envoie ce dossier dans ton dépôt `Zacbov`, à la place de `projets/assistant-perso`. La carte y lit les plantes, les affiches et les mises à jour.
-2. **Mémoire et installation** : ferme Thonny, branche la carte, double-clique sur `installation/0-MEMOIRE.bat` et suis les consignes. Il sauvegarde tes réglages, installe le MicroPython à mémoire étendue, puis la version 3, et remet tes réglages.
+- **Déjà en 3.0** : publie ce dossier sur GitHub (`projets/assistant-perso` du dépôt `Zacbov`), attends 10 minutes, appuie sur KEY1. La carte se met à jour seule.
+- **Première fois, ou carte bloquée** : `installation/1-INSTALLER.bat`. Mémoire étendue : `installation/0-MEMOIRE.bat`.
 
-Sans toucher à la mémoire : `1-INSTALLER.bat` suffit, ou la page de réglages (« Mise à jour du programme », fichier `installation/main.py`).
-Si l'étape 2 est interrompue : `3-SUITE-MEMOIRE.bat`. La carte ne peut pas être « cassée » : le mode BOOT est dans la puce.
+La sauvegarde `assistant-eink-sauvegarde` (dossier utilisateur) contient ton mot de passe Wi-Fi : ne la mets pas sur GitHub.
 
-La sauvegarde est dans `assistant-eink-sauvegarde`, dans ton dossier utilisateur. Elle contient ton mot de passe Wi-Fi : ne la mets pas sur GitHub.
+## Ajouter des affiches
+
+1. Mets tes images sur GitHub dans `projets/pharma-annecdote/images/<plante>/` (format affiche, 1 à 3 images).
+2. Double-clique sur `CONVERTIR-AFFICHES.bat`. Il lit les images sur GitHub et fabrique le dossier `contenu`.
+3. Envoie le dossier `contenu` sur GitHub. La carte le lit chaque jour, ou avec KEY1.
+
+Sans rien lancer : copie `outils/action-github/planches.yml` dans `.github/workflows/` du dépôt. GitHub fait alors les étapes 2 et 3.
+
+## Rythmes (réglages rapides sur le téléphone, ou KEY3 appuyé 2 secondes pour la veille)
+
+| Mode | Mise à jour |
+|---|---|
+| Normal | toutes les 30 min, et au début et à la fin de chaque événement |
+| Éco | toutes les 2 h |
+| Veille | une fois par jour, à 4 h (heure réglable). Les boutons marchent toujours |
+
+La carte dort : pour la régler, il faut d'abord la réveiller avec KEY1 appuyé 2 secondes. Après un premier scan, garde la page en favori : le code n'est plus demandé.
+
+## Designs de l'accueil
+
+`editorial`, `mission`, `suisse`, `bento` : au choix dans les réglages. Le code est dans `assistant/themes.py`.
+Animation : `assistant/pixel.py` (`IMAGES` = durée).
 
 ## Mises à jour sans câble
 
@@ -27,10 +47,8 @@ Limite : le certificat HTTPS n'est pas vérifié. Quelqu'un qui contrôlerait to
 | PLANTE, + | Une des 805 histoires, sur deux pages | chaque jour |
 | AFFICHE | Tes planches en noir et blanc, plein écran. Aussi la nuit | chaque jour |
 | ATELIERS | Dernières exécutions de Workplace et Anecdotes, avancement | 3 h |
+| PIXEL | Un chat à la fenêtre, animé. Le ciel suit l'heure et la météo | à l'ouverture |
 | ÉTAT | Batterie, mémoire, erreurs, boutons | |
-
-Ajouter une affiche : mets l'image dans `pharma-annecdote/images/<plante>/`, puis relance
-`python outils/faire_planches.py <dossier images> <plants.json>`. Les fiches : `python outils/faire_plantes.py <plants.json>`.
 
 ## Boutons
 
@@ -38,7 +56,7 @@ Ajouter une affiche : mets l'image dans `pharma-annecdote/images/<plante>/`, pui
 |---|---|---|
 | KEY1 (GPIO2) | actualiser maintenant | réglages sur le téléphone (QR code) |
 | KEY2 (GPIO3) | page suivante | dans les réglages : passer par le Wi-Fi de la carte |
-| KEY3 (GPIO5) | page précédente | |
+| KEY3 (GPIO5) | page précédente | veille oui / non |
 
 La carte dort presque tout le temps. Un appui la réveille, l'image suit après quelques secondes.
 Secours : garde KEY1 appuyé et fais RESET pour ouvrir les réglages.
@@ -87,6 +105,8 @@ flowchart LR
 | La page de réglages ne s'ouvre pas | Sur l'écran des réglages, KEY2 appuyé 2 secondes ; ou `2-REGLAGES.bat` |
 | Écran figé | Nappe bien enfoncée, cavalier sur 24 broches, puis RESET |
 | Le programme s'arrête | Lire `erreur.txt` sur la carte |
+| Traces grises | Normal en mode fluide ; un nettoyage passe régulièrement. Sinon décoche « sans clignotement » |
+| Lignes parasites | `VITESSE_SPI = 4000000` dans `assistant/ecran.py` |
 | Boutons sans effet | Page de réglages : les compteurs disent si la carte les voit |
 | Réveil lent | Ton `boot.py` se connecte peut-être au Wi-Fi à chaque réveil. Une fois la 2.0 en place, tu peux le vider |
 

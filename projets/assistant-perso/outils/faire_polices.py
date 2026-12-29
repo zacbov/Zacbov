@@ -4,8 +4,9 @@ import math, os, struct
 from PIL import Image, ImageDraw, ImageFont
 ICI = os.path.dirname(os.path.abspath(__file__))
 DEST = os.path.join(ICI, "..", "appareil", "assistant", "polices")
-LORA = os.environ.get("LORA", "/usr/share/fonts/truetype/google-fonts/Lora-Variable.ttf")
-LORAI = os.environ.get("LORAI", "/usr/share/fonts/truetype/google-fonts/Lora-Italic-Variable.ttf")
+LORA, LORAI = ICI + "/Lora-Variable.ttf", ICI + "/Lora-Italic-Variable.ttf"
+SANS, HAUT = ICI + "/InstrumentSans-Bold.ttf", ICI + "/BigShoulders-Bold.ttf"
+FR = "".join(map(chr, range(32, 127))) + "àâäçéèêëîïôöùûüœÀÂÇÉÈÊËÎÔÙÛŒ°·–—…→«»•"
 MONO, MONOB = ICI + "/JetBrainsMono-Regular.ttf", ICI + "/JetBrainsMono-Bold.ttf"
 LATIN = "".join(map(chr, list(range(32, 127)) + list(range(0xA1, 0x100)))) + "ŒœŸ–—…€•→←↑↓"
 
@@ -13,6 +14,7 @@ def ecrire(nom, h, glyphes):
     tab, data = b"", b""
     for cp, im, av in glyphes:
         w = im.width if im else 0
+        assert w < 256 and av < 256, nom
         tab += struct.pack("<HBBI", cp, w, av, len(data))
         if im:
             im = im.point(lambda v: 255 if v >= 118 else 0).convert("1")
@@ -20,7 +22,8 @@ def ecrire(nom, h, glyphes):
     open(os.path.join(DEST, nom + ".pf"), "wb").write(struct.pack("<3sBH", b"PF1", h, len(glyphes)) + tab + data)
     print(nom, h, len(glyphes), len(tab) + len(data))
 
-def police(nom, ttf, taille, car, graisse=None):
+def police(nom, ttf, taille, car, graisse=None, inter=0, espace=0):
+    """inter : pixels ajoutés entre les lettres ; espace : pixels ajoutés aux espaces"""
     f = ImageFont.truetype(ttf, taille)
     if graisse: f.set_variation_by_axes([graisse])
     boites = [f.getbbox(c) for c in car if c != " "]
@@ -30,7 +33,7 @@ def police(nom, ttf, taille, car, graisse=None):
     for c in sorted(set(car)):
         m = f.getmask(c)
         if c != " " and (m.getbbox(), bytes(m)) == manque: continue
-        av, b = round(f.getlength(c)), f.getbbox(c)
+        av, b = round(f.getlength(c)) + inter + (espace if c == " " else 0), f.getbbox(c)
         g = max(0, -b[0]); w = max(av, b[2]) + g
         if c == " ": out.append((32, None, av)); continue
         im = Image.new("L", (w, h)); ImageDraw.Draw(im).text((g, -haut), c, font=f, fill=255)
@@ -73,5 +76,11 @@ police("titre", LORA, 30, LATIN, 600)
 police("ital", LORAI, 24, LATIN, 500)
 police("corps", LORA, 21, LATIN, 500)
 police("mono", MONOB, 15, LATIN)
+police("s_grand", SANS, 50, "0123456789:°-–% hj")
+police("s_geant", SANS, 132, "0123456789")
+police("s_titre", SANS, 34, FR, espace=2)
+police("s_corps", SANS, 18, FR, inter=1, espace=2)
+police("h_geant", HAUT, 300, "0123456789")
+police("h_titre", HAUT, 46, FR)
 for nom, n in (("ico_g", 84), ("ico_p", 46)):
     ecrire(nom, n, [(ord(k), icone(k, n), n) for k in "slnpgob"])

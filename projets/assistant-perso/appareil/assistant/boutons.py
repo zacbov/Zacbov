@@ -9,6 +9,7 @@ REBOND_MS = 180          # ignore les rebonds mécaniques
 _pins = []
 _file = []
 _dernier = [0, 0, 0]
+sans_long = (carte.SUIV,)     # ces boutons réagissent dès l'appui, sans attendre le relâchement
 compteur = [0, 0, 0]     # pour le test des boutons
 
 
@@ -47,6 +48,8 @@ def lire():
 
 
 def _long(i):
+    if i in sans_long:
+        return False
     t = time.ticks_ms()
     while enfonce(i):
         if time.ticks_diff(time.ticks_ms(), t) > APPUI_LONG_MS:
@@ -72,6 +75,10 @@ def _masque_reveil():
         return machine.mem32[0x600080E4] & 0x3FFFFF
     except Exception:
         return 0
+
+
+def en_attente():
+    return bool(_file)
 
 
 def au_reveil():

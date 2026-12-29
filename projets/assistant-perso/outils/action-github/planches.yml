@@ -1,0 +1,34 @@
+# À placer dans .github/workflows/planches.yml du dépôt Zacbov.
+# Dès qu'une image de pharma-annecdote change, et chaque nuit, refabrique les affiches et les fiches de l'écran.
+name: Affiches de l'écran e-ink
+on:
+  push:
+    branches: [main]
+    paths: ['projets/pharma-annecdote/images/**']
+  schedule:
+    - cron: '20 1 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: affiches-eink
+jobs:
+  affiches:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow numpy
+      - name: Conversion
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/zacbov/Anecdotes/main/plants.json -o /tmp/plants.json
+          cd projets/assistant-perso
+          python outils/faire_planches.py ../pharma-annecdote/images /tmp/plants.json
+          python outils/faire_plantes.py /tmp/plants.json
+      - name: Publication si changement
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add projets/assistant-perso/contenu projets/assistant-perso/apercus
+          git diff --staged --quiet && exit 0
+          git commit -m "Affiches e-ink : mise à jour automatique"
+          git pull --rebase
+          git push

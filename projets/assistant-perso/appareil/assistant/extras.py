@@ -22,6 +22,8 @@ def plante(r, jour):
     finally:
         f.fermer()
     p["jour"] = jour
+    from . import pages_plus
+    p["s"] = pages_plus.a_une_suite(p)      # calculé une fois : c'est long
     return p
 
 

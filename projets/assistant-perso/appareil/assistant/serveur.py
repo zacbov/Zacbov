@@ -64,6 +64,13 @@ def _erreurs():
         return {}
 
 
+def _telephone():
+    """Clé gardée par le téléphone après un premier code correct : il n'aura plus à le retaper."""
+    if len(reglages.valeurs["TEL"]) != 24:
+        reglages.enregistrer({"TEL": "".join("%02x" % b for b in os.urandom(12))})
+    return reglages.valeurs["TEL"]
+
+
 def _lire_corps(f, n, vers):
     while n > 0:
         d = f.read(min(n, 1024))
@@ -103,7 +110,7 @@ class Serveur:
         if not chemin.startswith("/api/"):
             _repondre(f, 404, {"erreur": "inconnu"})
             return
-        if p.get("c") != self.code:
+        if p.get("c") not in (self.code, reglages.valeurs["TEL"] or self.code):
             self.faux += 1
             self.fini = self.faux >= ESSAIS_MAX
             _repondre(f, 403, {"erreur": "Code incorrect : regarde l'écran."})
@@ -112,7 +119,7 @@ class Serveur:
             from . import VERSION
             _repondre(f, 200, {"reglages": reglages.publics(), "boutons": boutons.compteur,
                                "batterie": self.bat, "erreurs": _erreurs(),
-                               "version": VERSION})
+                               "version": VERSION, "tel": _telephone()})
         elif methode != "POST":
             _repondre(f, 405, {"erreur": "méthode"})
         elif chemin == "/api/reglages":
@@ -120,7 +127,9 @@ class Serveur:
                 raise ValueError("trop long")
             b = bytearray()
             _lire_corps(f, n, b.extend)
-            reglages.enregistrer(json.loads(bytes(b)))
+            j = json.loads(bytes(b))
+            j.pop("TEL", None)
+            reglages.enregistrer(j)
             _repondre(f, 200, {"ok": True})
         elif chemin == "/api/fichier":
             nom = p.get("nom", "")
@@ -188,6 +197,7 @@ def lancer(r, bat):
         while boutons.lire():                   # oublie les appuis faits pendant l'affichage
             pass
         srv = Serveur(code, bat)
+        boutons.sans_long = ()                  # ici, KEY2 long a un rôle
         suite = _servir(s, srv)
         s.close()
         if suite != "perso" or perso:

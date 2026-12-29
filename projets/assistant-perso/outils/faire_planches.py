@@ -1,18 +1,40 @@
 """Transforme les planches de pharma-annecdote en images 800x480 noir et blanc pour l'écran.
-   python faire_planches.py <dossier images> <plants.json>
+   Le plus simple : double-clic sur CONVERTIR-AFFICHES.bat, il lit les images directement sur ton GitHub.
+   python faire_planches.py                               (idem : télécharge depuis GitHub)
+   python faire_planches.py <dossier images> <plants.json> (images déjà sur le PC)
    Chaque sous-dossier d'images (une plante) devient une planche : jusqu'à 3 panneaux côte à côte."""
-import json, os, re, sys, textwrap
+import json, os, re, sys, tempfile, urllib.parse, urllib.request
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 Image.MAX_IMAGE_PIXELS = None
 ICI = os.path.dirname(os.path.abspath(__file__))
 SORTIE = os.path.join(ICI, "..", "contenu", "planches")
-LORA, LORAI = "/usr/share/fonts/truetype/google-fonts/Lora-Variable.ttf", "/usr/share/fonts/truetype/google-fonts/Lora-Italic-Variable.ttf"
+LORA, LORAI = ICI + "/Lora-Variable.ttf", ICI + "/Lora-Italic-Variable.ttf"
 MONO = ICI + "/JetBrainsMono-Bold.ttf"
 CADRE = (.2925, .1940, .6935, .9500)     # zone illustrée de tes affiches (gauche, haut, droite, bas)
-NOMS = {"monnaie": "Monnaie-du-pape", "peyotl": "Peyotl", "lys": "Iris de Florence", "genet": "Genêt"}
+NOMS = {"monnaie": "Monnaie-du-pape", "quinine": "Quinquina", "peyotl": "Peyotl", "lys": "Iris de Florence", "genet": "Genêt"}
 
-FORCE = {"lys": ("Iris florentina", "Du blason de Florence à la poudre de racine")}   # le dossier « lys » contient l'iris
+FORCE = {"lys": ("Iris florentina", "Du blason de Florence à la poudre de racine"),
+         "quinine": ("Cinchona officinalis", "L'écorce qui a fait reculer les fièvres")}   # le dossier « lys » contient l'iris
+
+DEPOT, DOSSIER = "zacbov/Zacbov", "projets/pharma-annecdote/images/"       # où sont tes images
+PLANTES = "https://raw.githubusercontent.com/zacbov/Anecdotes/main/plants.json"
+EXT = (".jpg", ".png", ".webp", ".jpeg")
+
+def lire(url):
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "assistant-eink"}), timeout=120).read()
+
+def depuis_github():
+    """Copie les images du dépôt dans un dossier temporaire. Retourne (dossier, plants.json)."""
+    d = tempfile.mkdtemp(prefix="planches-")
+    arbre = json.loads(lire("https://api.github.com/repos/%s/git/trees/HEAD?recursive=1" % DEPOT))["tree"]
+    fs = [f["path"] for f in arbre if f["path"].startswith(DOSSIER) and f["path"].lower().endswith(EXT) and f["path"][len(DOSSIER):].count("/") == 1]
+    for i, f in enumerate(fs):
+        print("\rTéléchargement %d / %d" % (i + 1, len(fs)), end="", flush=True)
+        v = os.path.join(d, *f[len(DOSSIER):].split("/")); os.makedirs(os.path.dirname(v), exist_ok=True)
+        open(v, "wb").write(lire("https://raw.githubusercontent.com/%s/HEAD/%s" % (DEPOT, urllib.parse.quote(f))))
+    print(); p = os.path.join(d, "plants.json"); open(p, "wb").write(lire(PLANTES))
+    return d, p
 
 def atkinson(g):
     a = np.pad(g.astype(float), ((0, 2), (1, 2))); h, w = g.shape
@@ -75,13 +97,14 @@ def planche(fs, nom, latin, accroche, texte=""):
     return im
 
 if __name__ == "__main__":
-    src, plantes = sys.argv[1], {p["slug"]: p for p in json.load(open(sys.argv[2], encoding="utf-8"))}
+    src, pj = sys.argv[1:3] if len(sys.argv) > 2 else depuis_github()
+    plantes = {p["slug"]: p for p in json.load(open(pj, encoding="utf-8"))}
     os.makedirs(SORTIE, exist_ok=True); index = []
     for slug in sorted(os.listdir(src)):
         fs = []
         for f in sorted(os.listdir(os.path.join(src, slug)) if os.path.isdir(os.path.join(src, slug)) else []):
             f = os.path.join(src, slug, f)
-            if os.path.isfile(f) and f.lower().endswith((".jpg", ".png", ".webp", ".jpeg")):
+            if os.path.isfile(f) and f.lower().endswith(EXT):
                 try: t = Image.open(f).size
                 except Exception: print("ILLISIBLE :", f); continue
                 if .69 < t[0] / t[1] < .72: fs.append(f)          # format affiche seulement
@@ -90,5 +113,5 @@ if __name__ == "__main__":
         la, ac = FORCE.get(slug, (p.get("latin", ""), p.get("hook", "")))
         im = planche(fs[:3], NOMS.get(slug) or p.get("name") or slug.capitalize(), la, ac, p.get("anecdote_3_axes", "").split("\n")[0])
         open(os.path.join(SORTIE, slug + ".bin"), "wb").write(im.tobytes()); index.append(slug)
-        im.save(os.path.join(ICI, "..", "apercus", "planche-" + slug + ".png"))
-    json.dump(index, open(os.path.join(SORTIE, "index.json"), "w")); print(len(index), "planches")
+        os.makedirs(os.path.join(ICI, "..", "apercus"), exist_ok=True); im.save(os.path.join(ICI, "..", "apercus", "planche-" + slug + ".png"))
+    json.dump(index, open(os.path.join(SORTIE, "index.json"), "w")); print(len(index), "planches prêtes dans contenu/planches, aperçus dans apercus/")

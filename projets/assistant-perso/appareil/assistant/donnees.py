@@ -175,7 +175,7 @@ def synchroniser(r, forcer=False):
     for cle, nom, f in (("pl", "Plante", lambda: extras.plante(r, premier)), ("af", "Affiche", lambda: extras.affiche(r, premier))):
         if not r["PLANTES"]:
             d.pop(cle, None)
-        elif d.get(cle, {}).get("jour") != premier:       # une seule fois par jour
+        elif d.get(cle, {}).get("jour") != premier or (forcer and cle == "af"):   # une fois par jour, ou avec KEY1
             _essayer(d, erreurs, nom, cle, f)
     if not r["ATELIERS"]:
         d.pop("at", None)

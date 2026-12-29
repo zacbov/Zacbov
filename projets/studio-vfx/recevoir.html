@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Écran de diffusion</title>
+<style>
+/* --fond : couleur autour de l'image (#000 conseillé pour l'ATEM) */
+:root{--fond:#000;--texte:#fff}
+html,body{margin:0;height:100%;background:var(--fond);color:var(--texte);font:1.3rem system-ui;overflow:hidden}
+#attente{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;text-align:center}
+#qr{background:#fff;padding:16px}
+/* object-fit : contain (image entière) ou cover (remplit l'écran en rognant) */
+video{width:100%;height:100%;object-fit:contain}
+[hidden]{display:none!important}
+</style>
+<div id="attente"><div id="qr"></div><div id="etat">Préparation…</div></div>
+<video autoplay muted playsinline hidden></video>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const STUDIO='index.html'; // nom du fichier du studio, placé à côté de celui-ci
+const etat=document.getElementById('etat'),v=document.querySelector('video'),att=document.getElementById('attente');
+if(location.protocol!=='https:')etat.textContent='Mets cette page et le studio en ligne en HTTPS pour que le téléphone puisse les ouvrir.';
+else if(!window.Peer||!window.QRCode)etat.textContent='Modules non chargés : vérifie la connexion.';
+else{const p=new Peer();let actif;
+  p.on('open',id=>{new QRCode(document.getElementById('qr'),{text:new URL(STUDIO+'#r='+id,location.href).href,width:320,height:320});etat.textContent='Scanne ce code avec ton téléphone.'});
+  p.on('call',c=>{actif?.close();actif=c;c.answer();c.on('stream',s=>{v.srcObject=s;v.hidden=false;att.hidden=true});
+    c.on('close',()=>{if(actif===c){v.hidden=true;att.hidden=false}})});
+  p.on('disconnected',()=>p.reconnect());
+  p.on('error',()=>etat.textContent='Connexion impossible. Recharge la page.')}
+// F ou clic : plein écran
+const plein=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+addEventListener('click',plein);addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f')plein()});
+</script>

@@ -40,19 +40,9 @@ body.net #app{grid-template-columns:minmax(0,1fr)}body.net #panneau{display:none
   <div id="scene"><canvas id="c" width="1280" height="720" aria-label="Image finale. En mode cadre à la souris, glisser pour tracer le cadre."></canvas>
     <div id="accueil"><h1>Studio détourage</h1><p id="msg">Ta webcam, ton flux NDI ou ta carte d'acquisition, détourés en direct. Rien ne quitte cet ordinateur.</p><button id="go">Allumer la caméra</button></div></div>
   <div id="panneau">
-    <h1>Studio</h1><p id="etat" role="status">Prêt.</p>
+    <h1>Studio</h1><p id="etat" role="status">Prêt.</p><div class="g"><button id="partage">Photo sur mobile</button><button id="partagev" hidden>Vidéo sur mobile</button></div>
     <div class="g" id="compos"></div>
-    <details open><summary>Source</summary><div>
-      <select id="cam" aria-label="Caméra"><option>Caméras : allumer d'abord</option></select>
-      <div class="g" style="margin-top:6px"><button id="ecran">Écran ou fenêtre</button><label class="fichier">Fichier vidéo<input type="file" id="fvid" accept="video/*"></label></div>
-      <div class="g" id="methode"></div><div id="z-source"></div>
-      <div class="c" id="cle"><label><input type="color" id="vert" value="#19b24b">Couleur du fond à enlever</label></div></div></details>
-    <details open><summary>Décor</summary><div><div class="g" id="decors"></div>
-      <label class="fichier" style="margin-bottom:10px">Mon image de fond<input type="file" id="fimg" accept="image/*"></label><div id="z-decor"></div></div></details>
-    <details><summary>Personne</summary><div><p class="n">Style appliqué à la personne</p><div class="g" id="stP"></div><div id="z-personne"></div></div></details>
-    <details><summary>Échos</summary><div><div class="g" id="echos"></div><div id="z-echo"></div></div></details>
-    <details><summary>Cadre des doigts</summary><div><p class="n">Pouces et index des deux mains en « L », face à la caméra.</p><div class="g" id="cadre"></div><p class="n">Effet dans le cadre</p><div class="g" id="stC"></div></div></details>
-    <details open><summary>Tableau</summary><div>
+    <details id="s-tableau"><summary>Tableau</summary><div>
       <select id="biblio" aria-label="Bibliothèque"></select>
       <input id="tq" type="search" placeholder="Mona Lisa, Vermeer…" aria-label="Chercher un tableau" style="width:100%;min-height:44px;margin:6px 0;font:inherit">
       <div class="g"><button id="tcherche">Chercher</button><label class="fichier">Mon fichier<input type="file" id="tfile" accept="image/*"></label></div>
@@ -60,11 +50,21 @@ body.net #app{grid-template-columns:minmax(0,1fr)}body.net #panneau{display:none
       <div class="g"><button id="talign">1. Aligner</button><button id="tfen">2. Ouvrir la fenêtre</button><button id="tfin">Quitter le tableau</button></div>
       <div class="g"><button id="tauto" aria-pressed="true">Alignement auto</button><label class="fichier">Modèle de visage<input type="file" id="tmodele" accept=".task"></label></div>
       <p class="n">Zone remplacée</p><div class="g" id="zones"></div>
-      <div class="g"><button id="trid" aria-pressed="false">Mode ridicule</button><button id="plein">Plein écran (F)</button></div>
+      <div class="g"><button id="trid" aria-pressed="false">Mode ridicule</button><button id="tpantin">Marionnette</button><button id="tneutre">Refaire le visage neutre</button><button id="plein">Plein écran (F)</button></div>
       <div id="z-tableau"></div></div></details>
+    <details><summary>Source</summary><div>
+      <select id="cam" aria-label="Caméra"><option>Caméras : allumer d'abord</option></select>
+      <div class="g" style="margin-top:6px"><button id="ecran">Écran ou fenêtre</button><label class="fichier">Fichier vidéo<input type="file" id="fvid" accept="video/*"></label></div>
+      <div class="g" id="methode"></div><div id="z-source"></div>
+      <div class="c" id="cle"><label><input type="color" id="vert" value="#19b24b">Couleur du fond à enlever</label></div></div></details>
+    <details><summary>Décor</summary><div><div class="g" id="decors"></div>
+      <label class="fichier" style="margin-bottom:10px">Mon image de fond<input type="file" id="fimg" accept="image/*"></label><div id="z-decor"></div></div></details>
+    <details><summary>Personne</summary><div><p class="n">Style appliqué à la personne</p><div class="g" id="stP"></div><div id="z-personne"></div></div></details>
+    <details><summary>Échos</summary><div><div class="g" id="echos"></div><div id="z-echo"></div></div></details>
+    <details><summary>Cadre des doigts</summary><div><p class="n">Pouces et index des deux mains en « L », face à la caméra.</p><div class="g" id="cadre"></div><p class="n">Effet dans le cadre</p><div class="g" id="stC"></div></div></details>
     <details><summary>Ambiance</summary><div><div class="g" id="amb"></div><div id="z-ambiance"></div></div></details>
     <details><summary>Encres et trames</summary><div><div class="c"><label><input type="color" id="encreA">Sombre</label><label><input type="color" id="encreB">Claire</label></div><div id="z-style"></div></div></details>
-    <details open><summary>Sortie</summary><div><div class="g"><button id="rec">Enregistrer</button><button id="photo">Photo PNG</button><button id="partage">Partager la photo</button><button id="net">Image seule (H)</button><button id="fen">Fenêtre pour OBS</button></div>
+    <details open><summary>Sortie</summary><div><div class="g"><button id="rec">Enregistrer</button><button id="photo">Photo PNG</button><button id="net">Image seule (H)</button><button id="fen">Fenêtre pour OBS</button></div>
       <p class="n">Garde cette page visible pendant la diffusion : un onglet caché ralentit.</p></div></details>
   </div>
 </div>
@@ -103,22 +103,24 @@ const REGLAGES={
   ],
   base:{methode:"IA",decor:"Officine",stP:"Aucun",stC:"Bichromie",cadre:"Éteint",inverse:false,palette:"Pop",miroir:true,bordBas:.55,bordDoux:.3,stable:.5,flou:1.5,lumiere:.25,
     taille:1,px:0,py:0,contour:0,nEcho:0,delai:3,teinte:1,fondu:.85,dx:0,dy:0,zoomE:0,trame:6,contraste:1.15,encreA:"#17120f",encreB:"#ffd9df",
-    amb:"Aucune", // Aucune, Gélules, Bulles, Neige, Vieux film ou Glitch
+    exemple:false,duo:false,marionnette:false,zone:'Yeux et bouche',amb:"Aucune", // Aucune, Gélules, Bulles, Neige, Vieux film ou Glitch
     force:.5,
     tFusion:.6,tZoom:1,tTaille:1,tAngle:0,tX:0,tY:0,tAccord:.45},   // intensité de l'ambiance, 0 à 1
   // Compositions : seules les valeurs différentes de "base" sont écrites
   compositions:{
+    // Visage sur tableau : charge TABLEAU.exemple, aligne et remplace le visage
+    "Tableau fondu":{exemple:true,zone:"Yeux et bouche",tFusion:.7,tAccord:.55},
+    // découpage : rectangle fixe sur le tableau, couleurs de la webcam (zone "Bande yeux" ou "Bande bouche")
+    "Tableau découpage":{exemple:true,zone:"Bande yeux",tFusion:0,tAccord:0},
+    // Marionnette : le tableau imite ta bouche, tes yeux, tes sourcils et ta tête
+    "Tableau marionnette":{exemple:true,marionnette:true},
+    // Échange à deux : zone "visage" ou "bouche"
+    "Échange visages":{duo:true,zone:"visage",decor:"Original"},
+    "Échange bouches":{duo:true,zone:"bouche",decor:"Original"},
     "Officine":{},
-    "Apothicaire":{decor:"Apothicaire",lumiere:.4,flou:1.8},
-    "Écho coloré":{decor:"Uni sombre",nEcho:6,delai:4,teinte:1,fondu:.92,palette:"Pop",lumiere:0},
-    "Fantômes":{decor:"Original",nEcho:8,delai:2,teinte:.15,fondu:.72,palette:"Encre",lumiere:0,dx:.012},
-    "Bichromie":{decor:"Original",stC:"Bichromie",cadre:"Doigts",encreA:"#1330c4",encreB:"#ffe9d6"},
     "Planche BD":{decor:"Uni clair",stP:"BD",contour:8,nEcho:2,delai:4,dx:.05,palette:"Pop",lumiere:0,encreB:"#ffd21f"},
-    "Gravure op-art":{decor:"Uni sombre",stP:"Trame op-art",lumiere:0,encreA:"#0b0b0d",encreB:"#ffffff",trame:7},
     "Passage secret":{decor:"Original",cadre:"Doigts",stC:"Autre décor",lumiere:0},
     "Pluie de gélules":{amb:"Gélules",force:.55},
-    "Herbier bleu":{decor:"Apothicaire",stP:"Cyanotype",contour:6,lumiere:0},
-    "Radiographie":{decor:"Original",cadre:"Doigts",stC:"Rayons X"},
     "Cinéma 1920":{decor:"Apothicaire",amb:"Vieux film",force:.8}
   }
 };
@@ -241,7 +243,7 @@ void main(){vec3 c=fond(p,uFlou);
  o=vec4(c,1);}`;
 const ECHO=TETE+`void main(){vec2 q=cam(p);o=vec4(texture(uV,clamp(q,0.,1.)).rgb,texture(uM,q).r*dans(q));}`;
 // Cadre : l'effet ne s'applique qu'à l'intérieur des quatre doigts
-const CADRE=TETE+`uniform int uSt;uniform vec2 uQ[4];uniform float uPres,uInv,uForce,uTrait,uAccord,uAngle,uEch;uniform int uTab;uniform vec2 uVis;uniform sampler2D uTabT,uMq;uniform float uFusion,uRid,uZone;uniform vec2 uOa,uOb,uBo;uniform int uAmb;
+const CADRE=TETE+`uniform int uSt;uniform vec2 uQ[4];uniform float uPres,uInv,uForce,uTrait,uAccord,uAngle,uEch;uniform int uTab;uniform vec2 uVis;uniform sampler2D uTabT,uMq;uniform float uFusion,uRid,uZone,uEc;uniform vec4 uRect,uAB,uSim,uYeux,uSourcils,uExp;uniform vec2 uPm,uAxe;uniform float uPe,uMh,uRoll;uniform vec2 uOa,uOb,uBo;uniform int uAmb;
 `+STYLES+`
 vec3 src(vec2 q){return texture(uC,clamp(q,0.,1.)).rgb;}
 // Ambiances : couche posée sur toute l'image finale
@@ -266,16 +268,36 @@ vec3 ambiance(vec3 c){
 vec2 loupe(vec2 q,vec2 c,float r,float f){vec2 d=q-c;float l=length(d*vec2(1,1./uVa));return c+d*mix(1.-f,1.,smoothstep(0.,r,l));}
 float voile=1.; // découpe au contour, calculée par visage()
 vec3 visage(){vec2 f=vec2(uR.x/uR.y,1),d=(p-.5-uVis)*f;float a=cos(uAngle),b=sin(uAngle);d=mat2(a,-b,b,a)*d/uEch;vec2 q=cam(d/f+.5);
- if(uRid>.5){q=loupe(q,uOa,.09,.55);q=loupe(q,uOb,.09,.55);q=loupe(q,uBo,.13,.5);}
+ if(uRid>.5){q+=loupe(q,uOa,uEc*.36,.6)+loupe(q,uOb,uEc*.36,.6)+loupe(q,uBo,uEc*.45,.55)-3.*q;}
  voile=texture(uMq,q).r*dans(q);
  vec3 v=texture(uV,clamp(q,0.,1.)).rgb,m=textureLod(uTabT,p,6.).rgb;v=mix(v,v*m/max(lu(m),.08),uAccord);
  // Fusion : ton relief, avec les couleurs locales, les ombres et le grain de la peinture
  vec3 loc=textureLod(uTabT,p,4.5).rgb;float moy=0.;for(int i=0;i<8;i++){float t=float(i)*.785;moy+=lu(texture(uV,q+vec2(cos(t),sin(t))*.06).rgb)/8.;}
  vec3 peint=loc*clamp(lu(texture(uV,clamp(q,0.,1.)).rgb)/max(moy,.08),.35,1.7)+(lu(texture(uTabT,p).rgb)-lu(textureLod(uTabT,p,1.6).rgb));
  return mix(v,peint,uFusion);}
-void main(){if(uTab>0){vec3 c=texture(uTabT,p).rgb;
+// Échange à deux : chaque zone reçoit le visage de l'autre, recalé et remis à la teinte locale
+vec3 teinte(vec2 q){vec3 m=vec3(0);for(int i=0;i<8;i++){float t=float(i)*.785;m+=texture(uV,q+vec2(cos(t),sin(t)*uVa)*.045).rgb/8.;}return m;}
+vec3 echange(){vec2 q=cam(p),f=vec2(uVa,1);vec2 k=texture(uMq,q).rg;vec3 c=texture(uV,clamp(q,0.,1.)).rgb;
+ for(int n=0;n<2;n++){float w=n==0?k.r:k.g;if(w<.01)continue;vec2 ici=(n==0?uAB.xy:uAB.zw)*f,la=(n==0?uAB.zw:uAB.xy)*f,d=q*f-ici;vec2 r=n==0?uSim.xy:uSim.zw;
+  vec2 src2=(la+mat2(r.x,r.y,-r.y,r.x)*d)/f;vec3 v=texture(uV,src2).rgb*clamp(teinte(q)/max(teinte(src2),vec3(.05)),.6,1.6);c=mix(c,v,w);}
+ return c;}
+// Marionnette : déforme le tableau. uExp = bouche ouverte, sourire, sourcils, paupières
+vec3 pantin(){vec2 f=vec2(uR.x/uR.y,1),x=p*f;mat2 R=mat2(uAxe.x,uAxe.y,-uAxe.y,uAxe.x);
+ vec2 h=x-(uPm+R*vec2(0,.5*uPe));float a=-uRoll*(1.-smoothstep(1.1*uPe,2.3*uPe,length(h)));x+=mat2(cos(a),sin(a),-sin(a),cos(a))*h-h;
+ vec2 l=transpose(R)*(x-uPm)/uPe,s=l;float mh=uMh/uPe,w=max(0.,1.-l.x*l.x/(mh*mh)),o=uExp.x*w;
+ for(int i=0;i<2;i++){float c=i==0?-mh:mh;vec2 d=(l-vec2(c,0))/.3;s.y-=uExp.y*exp(-dot(d,d));}
+ for(int i=0;i<2;i++){vec2 b=transpose(R)*(x-(i==0?uSourcils.xy:uSourcils.zw))/uPe;s.y-=uExp.z*exp(-dot(b/vec2(.4,.22),b/vec2(.4,.22)));
+   vec2 e=transpose(R)*(x-(i==0?uYeux.xy:uYeux.zw))/uPe/vec2(.27,.13);
+   if(dot(e,e)<1.&&e.y>1.-2.*uExp.w){s.y-=.3;}}
+ bool trou=l.y<0.&&l.y>-o;if(l.y<=-o)s.y+=o*smoothstep(-1.4,-.55,l.y+o);
+ vec3 c=texture(uTabT,(uPm+R*s*uPe)/f).rgb;
+ if(trou&&uExp.x>.02){vec3 n=vec3(.13,.03,.03);if(l.y>-min(.07,o*.35)&&abs(l.x)<mh*.7)n=vec3(.72,.66,.52);c=mix(c,n,smoothstep(0.,.03,min(-l.y,l.y+o)));}
+ return c;}
+void main(){if(uTab==4){o=vec4(ambiance(pantin()),1);return;}
+ if(uTab==3){o=vec4(ambiance(dans(cam(p))>0.?echange():vec3(0)),1);return;}
+ if(uTab>0){vec3 c=texture(uTabT,p).rgb;
   if(uTab==1)c=mix(c,visage(),.45);
-  else if(uZone>.5){vec3 v=visage();c=mix(c,v,voile);}
+  else if(uZone>.5){vec3 v=visage();if(uZone>1.5){vec2 i=step(uRect.xy,p)*step(p,uRect.zw);voile=i.x*i.y;}c=mix(c,v,voile);}
   else if(uPres>.01){vec2 f=vec2(uR.x/uR.y,1);float d=1e3,m=1e3;for(int i=0;i<4;i++){vec2 a=uQ[i]*f,e=uQ[(i+1)%4]*f-a,w=p*f-a;d=min(d,(e.x*w.y-e.y*w.x)/max(length(e),1e-4));m=min(m,length(w-e*clamp(dot(w,e)/max(dot(e,e),1e-6),0.,1.)));}
    c=mix(c,visage(),smoothstep(-.006,.012,d)*uPres);c=mix(c,vec3(1),(1.-smoothstep(.002,.004,m))*uTrait);}
   o=vec4(ambiance(c),1);return;}
@@ -302,7 +324,7 @@ function passe(Q,dst,w,h,v,layer){
   for(const k in Q.u){const u=Q.u[k],x=v[k];
     if(u.t===gl.SAMPLER_2D||u.t===gl.SAMPLER_2D_ARRAY){gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(u.t===gl.SAMPLER_2D?gl.TEXTURE_2D:gl.TEXTURE_2D_ARRAY,x||tM);gl.uniform1i(u.l,n++);continue}
     if(x==null)continue;
-    if(u.t===gl.INT)gl.uniform1i(u.l,x);else if(u.t===gl.FLOAT)gl.uniform1f(u.l,x);else if(u.t===gl.FLOAT_VEC2)gl.uniform2fv(u.l,x);else gl.uniform3fv(u.l,x)}
+    if(u.t===gl.INT)gl.uniform1i(u.l,x);else if(u.t===gl.FLOAT)gl.uniform1f(u.l,x);else if(u.t===gl.FLOAT_VEC2)gl.uniform2fv(u.l,x);else if(u.t===gl.FLOAT_VEC4)gl.uniform4fv(u.l,x);else gl.uniform3fv(u.l,x)}
   gl.drawArrays(gl.TRIANGLES,0,3)}
 
 /* ---------- Décors dessinés (aucune photo) ---------- */
@@ -396,6 +418,8 @@ const TABLEAU={resultats:12,  // vignettes par recherche (1 à 50)
   largeur:1920,               // largeur demandée en pixels : 960, 1280, 1920 ou 2560
   seuil:.02,                  // mouvement toléré avant verrouillage : .01 strict, .04 souple
   images:20,
+  // tableau de l'exemple : nom exact d'un fichier Wikimedia Commons, et zone remplacée (Visage, Yeux, Bouche, Mains)
+  exemple:'File:Mona Lisa, by Leonardo da Vinci, from C2RMF retouched.jpg',zone:'Visage',
   buste:3.2,        // hauteur visible = buste × hauteur du visage peint : 2.5 serré, 4.5 large
   douceur:.35,      // vitesse de l'alignement automatique : .1 lent et stable, 1 immédiat
   // modèle de visage, téléchargé une fois à l'ouverture d'un tableau
@@ -404,16 +428,16 @@ const TABLEAU={resultats:12,  // vignettes par recherche (1 à 50)
 const CONTOURS={oeilG:[70,63,105,66,107,133,153,145,144,33],oeilD:[336,296,334,293,300,263,373,374,380,362],
   bouche:[61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146],
   visage:[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109]};
-const ZONES={"Mains":[],"Visage":['visage'],"Yeux":['oeilG','oeilD'],"Bouche":['bouche']};
+const ZONES={"Mains":[],"Visage":['visage'],"Yeux":['oeilG','oeilD'],"Bouche":['bouche'],"Yeux et bouche":['oeilG','oeilD','bouche'],"Bande yeux":[],"Bande bouche":[]};
 const MQ=document.createElement('canvas');MQ.width=640;MQ.height=360;
 function masque(m){const x=MQ.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,640,360);x.filter='blur(4px)'; // douceur du bord
   x.fillStyle=x.strokeStyle='#fff';x.lineJoin='round';
   for(const n of ZONES[T.zone]){x.lineWidth=n==='visage'?0.1:10;x.beginPath();CONTOURS[n].forEach(i=>x.lineTo(m[i].x*640,m[i].y*360));x.closePath();x.fill();if(n!=='visage')x.stroke()}
   gl.bindTexture(gl.TEXTURE_2D,T.mq);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,MQ);
-  const c=(...n)=>[n.reduce((s,i)=>s+m[i].x,0)/n.length,1-n.reduce((s,i)=>s+m[i].y,0)/n.length];T.pts=[c(33,133),c(362,263),c(13,14)]}
-const T={mq:tex(2,2),zone:'Mains',rid:false,pts:[[0,0],[0,0],[0,0]],tex:null,mode:0,fige:false,calme:0,auto:true,img:null,visP:null,faceP:null,faceV:null,charge:null};
+  const c=(...n)=>[n.reduce((s,i)=>s+m[i].x,0)/n.length,1-n.reduce((s,i)=>s+m[i].y,0)/n.length];T.ech=Math.hypot(m[263].x-m[33].x,(m[263].y-m[33].y)*.5625);T.pts=[c(33,133),c(362,263),c(13,14)]}
+const T={vuA:-1e9,pp:null,exp:[0,0,0,0],roll:0,neutre:null,ab:[0,0,0,0],sim:[1,0,1,0],zoneDuo:'visage',rects:{},ech:.06,mq:tex(2,2),zone:'Mains',rid:false,pts:[[0,0],[0,0],[0,0]],tex:null,mode:0,fige:false,calme:0,auto:true,img:null,visP:null,faceP:null,faceV:null,charge:null};
 function chargerVisage(octets){if(octets)T.charge=null;return T.charge??=(async()=>{const m=octets||new Uint8Array(await(await fetch(TABLEAU.modele).then(r=>{if(!r.ok)throw Error(r.status);return r})).arrayBuffer());
-  const o=mode=>creer(FaceLandmarker,{runningMode:mode,numFaces:1,baseOptions:{modelAssetBuffer:m.slice()}});T.faceP=await o('IMAGE');T.faceV=await o('VIDEO')})().catch(e=>{console.error(e);T.charge=null})}
+  const o=mode=>creer(FaceLandmarker,{runningMode:mode,numFaces:mode==='VIDEO'?2:1,baseOptions:{modelAssetBuffer:m.slice()}});T.faceP=await o('IMAGE');T.faceV=await o('VIDEO')})().catch(e=>{console.error(e);T.charge=null})}
 // yeux, bouche et nez d'un visage, convertis par la fonction v(x,y) en coordonnées d'écran
 function reperes(m,v){const pt=(...n)=>{const p=n.map(i=>v(m[i].x,m[i].y));return[p.reduce((s,q)=>s+q[0],0)/n.length*W/H,p.reduce((s,q)=>s+q[1],0)/n.length]};
   let a=pt(33,133),b=pt(362,263);if(a[0]>b[0])[a,b]=[b,a];const bo=pt(13,14),n=pt(1),y=[(a[0]+b[0])/2,(a[1]+b[1])/2];
@@ -427,6 +451,13 @@ function recadrer(){const b=T.img;if(!b)return;const r=T.faceP?.detect(b).faceLa
   if(r){cx=(r[10].x+r[152].x)/2*b.width;cy=(r[10].y+r[152].y)/2*b.height;k=Math.max(k,1080/(TABLEAU.buste*Math.abs(r[152].y-r[10].y)*b.height))}
   k*=S.tZoom;const w=b.width*k,h=b.height*k,borne=(o,d,D)=>d<D?(D-d)/2:Math.min(0,Math.max(D-d,o)),ox=borne(960-cx*k,w,1920),oy=borne(432-cy*k,h,1080);
   const c=toile(x=>x.drawImage(b,ox,oy,w,h));if(T.tex)gl.deleteTexture(T.tex);T.tex=charger(c);
+  if(r){const X=i=>(ox+r[i].x*w)/1920,Y=i=>1-(oy+r[i].y*h)/1080;
+    // bande : marge = débord sur les côtés, haut = demi-hauteur, en fraction de la largeur du visage
+    const bande=(g,d,marge,haut)=>{const l=Math.abs(X(454)-X(234)),y=(Y(g)+Y(d))/2;return[X(g)-marge*l,y-haut*l*W/H,X(d)+marge*l,y+haut*l*W/H]};
+    T.rects={"Bande yeux":bande(33,263,.12,.11),"Bande bouche":bande(61,291,.14,.14)}}
+  T.pp=null;if(r){const v=i=>[(ox+r[i].x*w)/1920*W/H,1-(oy+r[i].y*h)/1080],mi=(i,j)=>{const a=v(i),b=v(j);return[(a[0]+b[0])/2,(a[1]+b[1])/2]};
+    const oeil=[[33,133,105],[362,263,334]].map(([i,j,k])=>({c:mi(i,j),s:v(k)})).sort((a,b)=>a.c[0]-b.c[0]),[g,d]=oeil,e=Math.hypot(d.c[0]-g.c[0],d.c[1]-g.c[1]),a=Math.atan2(d.c[1]-g.c[1],d.c[0]-g.c[0]),c=v(61),f=v(291);
+    T.pp={m:mi(13,14),e,axe:[Math.cos(a),Math.sin(a)],mh:Math.hypot(f[0]-c[0],f[1]-c[1])/2,yeux:[...g.c,...d.c],sourcils:[...g.s,...d.s]}}
   T.visP=r?reperes(r,(x,y)=>[(ox+x*w)/1920,1-(oy+y*h)/1080]):null}
 function mode(m){T.mode=m;T.fige=false;T.calme=0;coins=null;pres=0;S.cadre=m===2&&T.zone==='Mains'?'Doigts':'Éteint';if(m){S.decor='Original';S.stC='Bichromie'}if(S.cadre==='Doigts'){chargerMains();dire('Cadre la zone avec tes mains, puis ne bouge plus.')}maj()}
 async function accrocher(src){dire('Chargement du tableau…');try{const r=await fetch(src);if(!r.ok)throw 0;const b=await createImageBitmap(await r.blob());
@@ -452,6 +483,50 @@ $('tauto').onclick=()=>{T.auto=!T.auto;$('tauto').setAttribute('aria-pressed',T.
 $('tmodele').onchange=async e=>{const f=e.target.files[0];if(!f)return;await chargerVisage(new Uint8Array(await f.arrayBuffer()));recadrer();dire(T.faceV?'Modèle de visage chargé.':'Ce fichier de modèle ne fonctionne pas.')};
 
 
+// Exemple prêt à jouer : caméra, tableau, alignement puis remplacement
+async function exemple(){const sec=$('s-tableau');sec.open=true;
+  if(vid.readyState<2)await camera();if(vid.readyState<2)return;
+  dire('Chargement de la Joconde…');
+  const voulu=compo;
+  try{if(!T.tex||!T.visP){const j=await json('https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url&iiurlwidth='+TABLEAU.largeur+'&titles='+encodeURIComponent(TABLEAU.exemple));
+      await accrocher(Object.values(j.query.pages)[0].imageinfo[0].thumburl);$('credit').textContent='Léonard de Vinci, La Joconde. Domaine public, Wikimedia Commons.'}
+    else mode(1);
+    if(compo!==voulu||!T.tex)return; // l'utilisateur a changé entre-temps
+    if(T.faceV&&T.visP){if(S.marionnette){marionnette();return}T.zone=S.zone;zones();mode(2);dire('Regarde la caméra : te voilà dans le tableau.')}
+  }catch(e){console.error(e);dire("L'exemple n'a pas pu être chargé. Vérifie la connexion ou choisis « Mon fichier ».")}}
+// Échange à deux : masque rouge = visage de gauche, vert = visage de droite
+function duo(f){const x=MQ.getContext('2d');x.filter='none';x.globalCompositeOperation='source-over';x.fillStyle='#000';x.fillRect(0,0,640,360);
+  if(f.length>1){const va=vid.videoWidth/vid.videoHeight,[A,B]=f.slice(0,2).sort((a,b)=>a[1].x-b[1].x).map(m=>{const pt=i=>[m[i].x*va,1-m[i].y],a=pt(33),b=pt(263),h=pt(13),y=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+      return{m,c:[(a[0]+b[0]+h[0])/3,(a[1]+b[1]+h[1])/3],ang:Math.atan2(b[1]-a[1],b[0]-a[0]),t:Math.hypot(b[0]-a[0],b[1]-a[1])+Math.hypot(h[0]-y[0],h[1]-y[1]),bo:[h[0],h[1]]}});
+    const bouche=T.zoneDuo==='bouche',cA=bouche?A.bo:A.c,cB=bouche?B.bo:B.c,sim=(d,l)=>[l.t/d.t*Math.cos(l.ang-d.ang),l.t/d.t*Math.sin(l.ang-d.ang)];
+    T.ab=[cA[0]/va,cA[1],cB[0]/va,cB[1]];T.sim=[...sim(A,B),...sim(B,A)];
+    x.globalCompositeOperation='lighter';x.filter='blur(5px)';
+    [A,B].forEach((v,n)=>{x.fillStyle=x.strokeStyle=n?'#0f0':'#f00';x.lineWidth=bouche?10:1;x.beginPath();CONTOURS[T.zoneDuo].forEach(i=>x.lineTo(v.m[i].x*640,v.m[i].y*360));x.closePath();x.fill();x.stroke()});
+    x.globalCompositeOperation='source-over';x.filter='none';dire('Échange en cours.')}
+  else dire('Placez-vous à deux, côte à côte, face à la caméra.');
+  gl.bindTexture(gl.TEXTURE_2D,T.mq);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,MQ)}
+async function demarrerDuo(){const voulu=compo;if(vid.readyState<2)await camera();if(vid.readyState<2)return;dire('Chargement du modèle de visage…');await chargerVisage();
+  if(compo!==voulu)return;if(!T.faceV)return dire('Modèle de visage indisponible : ajoute-le avec « Modèle de visage ».');
+  T.zoneDuo=S.zone;duo([]);T.mode=3;S.decor='Original';S.cadre='Éteint';maj()}
+// Marionnette : amplitudes réglables. 0 = immobile, 2 = deux fois plus fort (le mode ridicule double tout)
+const PANTIN={bouche:.8,sourire:.7,sourcils:.9,paupieres:1,tete:1};
+function mimer(m){const va=vid.videoWidth/vid.videoHeight,D=(i,j)=>Math.hypot((m[i].x-m[j].x)*va,m[i].y-m[j].y),e=D(33,263);
+  const a=versEcran(m[33].x,m[33].y),b=versEcran(m[263].x,m[263].y),[g,d]=a[0]<b[0]?[a,b]:[b,a];
+  const v=[D(13,14)/e,D(61,291)/e,(D(105,159)+D(334,386))/2/e,(D(159,145)/D(33,133)+D(386,374)/D(362,263))/2,Math.atan2(d[1]-g[1],(d[0]-g[0])*W/H)];
+  if(!T.neutre){T.neutre=v;dire('Visage neutre enregistré. Ouvre la bouche, souris, lève les sourcils.')}
+  const n=T.neutre,k=T.rid?2:1,borne=(x,h)=>Math.max(0,Math.min(h,x));
+  const vise=[borne((v[0]-n[0])*PANTIN.bouche*k,.8),borne((v[1]-n[1])*PANTIN.sourire*k,.25),borne((v[2]-n[2])*PANTIN.sourcils*k,.25),borne((1-v[3]/n[3]-.2)*1.8*PANTIN.paupieres,1)];
+  T.exp=T.exp.map((x,i)=>x+(vise[i]-x)*.5);T.roll+=(Math.max(-.35,Math.min(.35,(v[4]-n[4])*PANTIN.tete))-T.roll)*.4}
+// Tableau vivant : ce que fait le portrait quand personne n'est devant la caméra
+const VIVANT={attente:1500,  // millisecondes sans visage avant que le tableau s'anime seul
+  clignement:4.3,            // secondes entre deux clignements : 2 nerveux, 7 calme
+  tete:.04,                  // balancement de la tête en radians : 0 immobile, .1 marqué
+  sourire:.07,               // sourire en coin : 0 aucun, .15 franc
+  oubli:3000};               // millisecondes d'absence avant de reprendre un visage neutre
+function repos(ts){const t=ts/1000,vise=[0,VIVANT.sourire*Math.max(0,Math.sin(t*.45)),.08*Math.max(0,Math.sin(t*.23)-.8)*5,t%VIVANT.clignement<.25?1:0];
+  T.exp=T.exp.map((x,i)=>i===3?vise[3]:x+(vise[i]-x)*.15);T.roll+=(VIVANT.tete*Math.sin(t*.6)-T.roll)*.15;
+  if(ts-T.vuA>VIVANT.oubli&&T.neutre){T.neutre=null;dire('Le tableau attend. Approche-toi.')}}
+function marionnette(){if(!T.pp||!T.faceV)return dire("Choisis un tableau avec un visage de face ; le modèle de visage doit être chargé.");mode(4);T.neutre=null;T.exp=[0,0,0,0];T.roll=0;dire('Regarde la caméra, bouche fermée.')}
 /* ---------- Boucle ---------- */
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const STY=["Aucun","Bichromie","BD","Trame op-art","Néon","Thermique","Pixel","VHS","Gouache","Négatif","Cyanotype","Rayons X","Hachures","Vitrail","Kaléidoscope","Code vert","Sous l'eau"];
@@ -465,7 +540,9 @@ function rendre(t){
     if(seg&&S.methode==='IA')seg.segmentForVideo(vid,ts,r=>{const m=r.confidenceMasks[0],f=m.getAsFloat32Array(),n=f.length;if(lu8?.length!==n)lu8=new Uint8Array(n);for(let i=0;i<n;i++)lu8[i]=f[i]*255;
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.bindTexture(gl.TEXTURE_2D,tM);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,m.width,m.height,0,gl.RED,gl.UNSIGNED_BYTE,lu8);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)});
     if(mains&&S.cadre==='Doigts'&&im%2===0)suivre(lireMains(mains.detectForVideo(vid,ts)));
-    if(T.mode&&T.faceV&&im%2===0){const m=T.faceV.detectForVideo(vid,ts).faceLandmarks[0];if(m){masque(m);if(T.auto&&T.visP)aligner(m)}}
+    if(T.mode===3&&T.faceV&&im%2===0)duo(T.faceV.detectForVideo(vid,ts).faceLandmarks);
+    else if(T.mode===4&&T.faceV&&im%2===0){const m=T.faceV.detectForVideo(vid,ts).faceLandmarks[0];if(m){T.vuA=ts;mimer(m)}else if(ts-T.vuA>VIVANT.attente)repos(ts)}
+    else if(T.mode&&T.mode<3&&T.faceV&&im%2===0){const m=T.faceV.detectForVideo(vid,ts).faceLandmarks[0];if(m){masque(m);if(T.auto&&T.visP)aligner(m)}}
     im++}
   const actif=S.cadre==='Souris'?!!coins:S.cadre==='Doigts'&&coins&&(T.fige||vu<8);pres+=((actif?1:0)-pres)*.22;
   const va=vid.videoWidth/vid.videoHeight,oa=W/H,o=S.decor.startsWith('Original'),D=pret(S.decor),pal=R.palettes[S.palette].flatMap(hex),uni=d=>d.c?hex(d.c):hex(d.u==='B'?S.encreB:S.encreA);
@@ -479,7 +556,7 @@ function rendre(t){
   passe(PC,C.f,W,H,{...U,...plan(D)});
   if(S.stC==='Autre décor'&&pres>.01)passe(PC,A.f,W,H,{...U,...plan(pret(o?'Apothicaire':'Original'))});
   if(coins)coins.forEach((c,i)=>{Q[i*2]=c[0];Q[i*2+1]=c[1]});
-  passe(PF,null,W,H,{...U,uC:C.t,uAlt:A.t,uQ:Q,uPres:coins?pres:0,uInv:S.inverse?1:0,uSt:S.stC==='Autre décor'?99:STY.indexOf(S.stC),uAmb:AMB.indexOf(S.amb),uForce:S.force,uTab:T.tex?T.mode:0,uTabT:T.tex,uVis:[S.tX,S.tY],uEch:S.tTaille,uAngle:S.tAngle*Math.PI/180,uAccord:S.tAccord,uTrait:T.fige?0:1,uFusion:S.tFusion,uRid:T.rid?1:0,uZone:T.zone==='Mains'?0:1,uMq:T.mq,uOa:T.pts[0],uOb:T.pts[1],uBo:T.pts[2],uTaille:T.tex&&T.mode?1:U.uTaille,uPos:T.tex&&T.mode?[0,0]:U.uPos});
+  passe(PF,null,W,H,{...U,uC:C.t,uAlt:A.t,uQ:Q,uPres:coins?pres:0,uInv:S.inverse?1:0,uSt:S.stC==='Autre décor'?99:STY.indexOf(S.stC),uAmb:AMB.indexOf(S.amb),uForce:S.force,uPm:T.pp?.m||[0,0],uAxe:T.pp?.axe||[1,0],uPe:T.pp?.e||1,uMh:T.pp?.mh||0,uYeux:T.pp?.yeux||[0,0,0,0],uSourcils:T.pp?.sourcils||[0,0,0,0],uExp:T.exp,uRoll:T.roll,uTab:T.mode===3?3:T.tex?T.mode:0,uAB:T.ab,uSim:T.sim,uTabT:T.tex,uVis:[S.tX,S.tY],uEch:S.tTaille,uAngle:S.tAngle*Math.PI/180,uAccord:S.tAccord,uTrait:T.fige?0:1,uFusion:S.tFusion,uRid:T.rid?1:0,uZone:T.zone==='Mains'?0:T.zone.startsWith('Bande')?2:1,uRect:T.rects[T.zone]||[0,0,0,0],uEc:T.ech,uMq:T.mq,uOa:T.pts[0],uOb:T.pts[1],uBo:T.pts[2],uTaille:T.mode?1:U.uTaille,uPos:T.mode?[0,0]:U.uPos});
 }
 
 /* ---------- Interface ---------- */
@@ -487,7 +564,7 @@ let compo=R.depart;
 function rang(id,noms,actif,f){const z=$(id);if(z.children.length!==noms.length)z.replaceChildren(...noms.map(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{f(n);maj()};return b}));[...z.children].forEach((b,i)=>b.setAttribute('aria-pressed',!!actif(noms[i])))}
 for(const[k,t,a,b,p,z]of R.curseurs){const l=document.createElement('label');l.className='r';l.innerHTML=`${t}<output id="v-${k}"></output><input type="range" id="r-${k}" min="${a}" max="${b}" step="${p}">`;$('z-'+z).append(l);l.querySelector('input').oninput=e=>{S[k]=+e.target.value;$('v-'+k).textContent=S[k].toLocaleString('fr-FR')}}
 function maj(){
-  rang('compos',Object.keys(R.compositions),n=>n===compo,n=>{compo=n;const g={methode:S.methode,miroir:S.miroir,bordBas:S.bordBas,bordDoux:S.bordDoux,stable:S.stable,cle:S.cle};Object.assign(S,R.base,R.compositions[n],g);if(S.cadre==='Doigts'){coins=null;if(vid.readyState>1)chargerMains()}});
+  rang('compos',Object.keys(R.compositions),n=>n===compo,n=>{if(T.mode)mode(0);compo=n;const g={methode:S.methode,miroir:S.miroir,bordBas:S.bordBas,bordDoux:S.bordDoux,stable:S.stable,cle:S.cle};Object.assign(S,R.base,R.compositions[n],g);if(S.cadre==='Doigts'){coins=null;if(vid.readyState>1)chargerMains()}if(S.exemple)exemple();if(S.duo)demarrerDuo()});
   rang('methode',['IA','Fond vert','Miroir'],n=>n==='Miroir'?S.miroir:S.methode===n,n=>{if(n==='Miroir')S.miroir=!S.miroir;else S.methode=n});$('cle').hidden=S.methode!=='Fond vert';$('cle').style.display=S.methode!=='Fond vert'?'none':'';
   rang('decors',Object.keys(DEC),n=>n===S.decor,n=>{S.decor=n;compo=''});
   rang('stP',STY,n=>n===S.stP,n=>{S.stP=n;compo=''});rang('stC',[...STY.slice(1),'Autre décor'],n=>n===S.stC,n=>{S.stC=n;compo=''});
@@ -500,21 +577,83 @@ const tele=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectUR
 $('photo').onclick=()=>cv.toBlob(b=>{tele(b,'studio.png');dire('studio.png enregistré.')});
 const net=()=>document.body.classList.toggle('net');$('net').onclick=net;addEventListener('keydown',e=>{if(e.key.toLowerCase()==='h'&&!/INPUT|SELECT/.test(e.target.tagName))net()});
 let mr=null;$('rec').onclick=()=>{if(mr){mr.stop();return}const t=['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'].find(x=>MediaRecorder.isTypeSupported(x)),b=[];mr=new MediaRecorder(cv.captureStream(30),{mimeType:t,videoBitsPerSecond:12e6});
-  mr.ondataavailable=e=>b.push(e.data);mr.onstop=()=>{const n='studio.'+(t.includes('mp4')?'mp4':'webm');tele(new Blob(b,{type:t}),n);mr=null;$('rec').classList.remove('on');$('rec').textContent='Enregistrer';dire(n+' enregistré, sans le son.')};mr.start(1000);$('rec').classList.add('on');$('rec').textContent='Arrêter';dire('Enregistrement en cours…')};
+  mr.ondataavailable=e=>b.push(e.data);mr.onstop=()=>{const n='studio.'+(t.includes('mp4')?'mp4':'webm');video=new File(b,n,{type:t.split(';')[0]});$('partagev').hidden=false;tele(video,n);mr=null;$('rec').classList.remove('on');$('rec').textContent='Enregistrer';dire(n+' enregistré, sans le son.')};mr.start(1000);$('rec').classList.add('on');$('rec').textContent='Arrêter';dire('Enregistrement en cours…')};
 $('fen').onclick=()=>{const w=open('','sortie','width=1280,height=720');if(!w){dire('Le navigateur a bloqué la fenêtre. Autorise les pop-ups pour cette page.');return}w.document.title='Sortie studio';w.document.body.style.cssText='margin:0;background:#000;overflow:hidden';const v=w.document.createElement('video');v.muted=v.autoplay=true;v.style.cssText='width:100vw;height:100vh;object-fit:contain';v.srcObject=cv.captureStream(30);w.document.body.replaceChildren(v);v.play()};
 for(const k of['tTaille','tAngle','tX','tY'])$('r-'+k).addEventListener('input',()=>{T.auto=false;$('tauto').setAttribute('aria-pressed',false)});
 $('r-tZoom').addEventListener('input',recadrer);
 function zones(){$('zones').replaceChildren(...Object.keys(ZONES).map(n=>{const b=document.createElement('button');b.textContent=n==='Mains'?'Cadre des mains':n;b.setAttribute('aria-pressed',n===T.zone);
   b.onclick=()=>{T.zone=n;zones();if(!T.tex)return dire("Choisis d'abord un tableau.");if(n!=='Mains'&&!T.faceV)return dire('Cette zone demande le modèle de visage.');mode(2)};return b}))}
 zones();
+$('tpantin').onclick=marionnette;$('tneutre').onclick=()=>{T.neutre=null};
 $('trid').onclick=()=>{T.rid=!T.rid;$('trid').setAttribute('aria-pressed',T.rid)};
 const plein=()=>document.fullscreenElement?document.exitFullscreen():$('scene').requestFullscreen().catch(()=>dire('Plein écran refusé.'));
 $('plein').onclick=plein;addEventListener('keydown',e=>{if(e.key.toLowerCase()==='f'&&!/INPUT|SELECT/.test(e.target.tagName))plein()});
-// Partage : ouvre le menu de l'appareil. Sans ce menu, la photo est téléchargée.
-$('partage').onclick=()=>cv.toBlob(async b=>{const d={files:[new File([b],'studio.png',{type:'image/png'})]};
-  if(navigator.canShare?.(d)){try{await navigator.share(d)}catch(e){if(e.name!=='AbortError'){tele(b,'studio.png');dire('Partage impossible, photo téléchargée.')}}}
-  else{tele(b,'studio.png');dire('Ce navigateur ne sait pas partager un fichier. Photo téléchargée : envoie-la sur ton téléphone.')}});
+// Envoi vers un téléphone par le menu de partage de l'appareil (AirDrop, Quick Share…)
+const AIDE=/Mac|iPhone|iPad/.test(navigator.userAgent)?'Choisis AirDrop.':/Android/.test(navigator.userAgent)?'Choisis Quick Share.':'Choisis Quick Share ou « Partage à proximité ».';
+async function envoyer(f){const d={files:[f]};
+  if(navigator.canShare?.(d)){dire(AIDE);try{await navigator.share(d);return}catch(e){if(e.name==='AbortError')return}}
+  tele(f,f.name);dire(f.name+' téléchargé, car le partage direct est indisponible ici.')}
+// conversion immédiate : Safari n'autorise le partage que juste après le clic
+$('partage').onclick=()=>{const o=atob(cv.toDataURL('image/jpeg',.92).split(',')[1]),u=Uint8Array.from(o,c=>c.charCodeAt(0));envoyer(new File([u],'studio.jpg',{type:'image/jpeg'}))};
+let video=null;$('partagev').onclick=()=>video&&envoyer(video);
+try{const m=JSON.parse(localStorage.getItem('studio-tableau'));if(m){R.base.tFusion=S.tFusion=m.f;R.base.tAccord=S.tAccord=m.a;for(const[k,v]of[['tFusion',m.f],['tAccord',m.a]]){$('r-'+k).value=v;$('v-'+k).textContent=v}}}catch{}
+for(const k of['tFusion','tAccord'])$('r-'+k).addEventListener('input',()=>{R.base.tFusion=S.tFusion;R.base.tAccord=S.tAccord;try{localStorage.setItem('studio-tableau',JSON.stringify({f:S.tFusion,a:S.tAccord}))}catch{}});
+/* ---------- Diffusion depuis un téléphone (ouvert par le QR code de recevoir.html) ---------- */
+const DIFFUSION={images:30,      // images par seconde envoyées : 15 économe, 30 fluide
+  miroir:false,                  // true : image inversée comme un miroir
+  peerjs:'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'};
+const recepteur=new URLSearchParams(location.hash.slice(1)).get('r');
+if(recepteur){const b=document.createElement('button');b.textContent='Démarrer et diffuser';
+  b.style.cssText='position:fixed;z-index:20;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));min-height:64px;font:inherit;font-size:1.2rem';
+  document.body.append(b);
+  b.onclick=async()=>{b.hidden=true;const rate=m=>{dire(m);b.hidden=false};
+    await camera();if(vid.readyState<2)return rate('La caméra n\'a pas démarré. Autorise-la puis réessaie.');
+    S.miroir=DIFFUSION.miroir;maj();navigator.wakeLock?.request('screen').catch(()=>{});
+    try{window.Peer||await new Promise((ok,non)=>{const x=document.createElement('script');x.src=DIFFUSION.peerjs;x.onload=ok;x.onerror=non;document.head.append(x)});
+      const p=new Peer();p.on('error',()=>rate('Connexion impossible. Vérifie le réseau et rescanne le QR code.'));
+      p.on('open',()=>{const appel=p.call(recepteur,cv.captureStream(DIFFUSION.images));appel.on('close',()=>rate('Diffusion interrompue.'));
+        appel.peerConnection.onconnectionstatechange=()=>{const e=appel.peerConnection.connectionState;if(e==='connected')dire('Diffusion en cours. Tiens le téléphone à l\'horizontale.');if(e==='failed')rate('Le réseau bloque la liaison. Essaie un autre Wi-Fi.')}})}
+    catch{rate('Le module de diffusion n\'a pas pu être chargé.')}}}
+
+/* ---------- Menu simple ---------- */
+// MENU : textes des grands boutons. [nom de la composition, titre affiché, explication courte]
+// Retire une ligne pour masquer un choix ; l'ordre des lignes est l'ordre à l'écran.
+const MENU={
+  "Décors":[["Officine","Officine","Toi dans la pharmacie"],["Planche BD","Bande dessinée","Couleurs et échos"],["Passage secret","Passage secret","Un cadre avec les mains"],["Pluie de gélules","Pluie de gélules","Des gélules tombent"],["Cinéma 1920","Cinéma 1920","Vieux film"]],
+  "Tableaux":[["Tableau fondu","Visage fondu","Yeux et bouche peints"],["Tableau découpage","Découpage","Ton regard collé"],["Tableau marionnette","Marionnette","Le portrait t'imite"]],
+  "À deux":[["Échange visages","Visages","Échangez-les"],["Échange bouches","Bouches","Échangez-les"]]};
+{const st=document.createElement('style');st.textContent=`
+#compos,#partage,#partagev{display:none}
+#menu h2{font-size:1rem;margin:14px 0 6px}
+#menu button{min-height:60px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+#menu small{font-size:.75rem;opacity:.75}
+#menu button[aria-pressed=true]{background:#17120f;color:#ffd9df}
+#actions{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:14px 0}
+#plus{width:100%;min-height:44px;margin-bottom:8px}
+#panneau:not(.avance) details{display:none}
+#panneau.tab:not(.avance) #s-tableau{display:block}
+#panneau:not(.avance) :is(#talign,#tfen,#tfin,#tauto,#z-tableau,#tpantin,label:has(#tmodele)){display:none}
+#panneau.pantin:not(.avance) :is(#zones,#zones+*,p:has(+#zones)) {display:none}
+#panneau:not(.pantin):not(.avance) #tneutre{display:none}
+#panneau.tel :is(.groupe:not(:first-child),#actions,#plus){display:none}`;document.head.append(st);
+  const menu=document.createElement('div');menu.id='menu';const liens=[];
+  for(const[titre,l]of Object.entries(MENU)){const g=document.createElement('div');g.className='groupe';g.innerHTML='<h2>'+titre+'</h2><div class="g"></div>';menu.append(g);
+    for(const[nom,t,d]of l){const b=document.createElement('button');b.append(t,Object.assign(document.createElement('small'),{textContent:d}));g.lastChild.append(b);liens.push([nom,b]);
+      b.onclick=()=>{const i=Object.keys(R.compositions).indexOf(nom);$('compos').children[i]?.click();if(titre==='Décors'&&vid.readyState<2)camera()}}}
+  const barre=document.createElement('div');barre.id='actions';
+  const action=(texte,id)=>{const b=document.createElement('button');b.textContent=texte;b.onclick=()=>$(id).click();barre.append(b);return b};
+  action('Photo','photo');const video=action('Filmer','rec');action('Plein écran (F)','plein');action('Envoyer','partage');const envoi=action('Envoyer la vidéo','partagev');
+  const plus=document.createElement('button');plus.id='plus';
+  const avance=v=>{$('panneau').classList.toggle('avance',v);plus.textContent=v?'Masquer les réglages':'Tous les réglages';plus.setAttribute('aria-expanded',v);try{localStorage.setItem('studio-avance',v?'1':'')}catch{}};
+  plus.onclick=()=>avance(!$('panneau').classList.contains('avance'));
+  $('compos').before(menu,barre,plus);let memo='';try{memo=localStorage.getItem('studio-avance')}catch{}avance(!!memo);
+  const suivi=()=>{for(const[nom,b]of liens)b.setAttribute('aria-pressed',nom===compo);
+    $('panneau').classList.toggle('tab',compo.startsWith('Tableau'));$('panneau').classList.toggle('pantin',compo==='Tableau marionnette');
+    video.textContent=$('rec').textContent==='Enregistrer'?'Filmer':$('rec').textContent;envoi.hidden=$('partagev').hidden};
+  new MutationObserver(suivi).observe($('compos'),{subtree:true,childList:true,attributeFilter:['aria-pressed']});setInterval(suivi,400);
+  if(recepteur)$('panneau').classList.add('tel')}
+
 maj();requestAnimationFrame(rendre);
-window.STUDIO={masque,mode,T,S,aligner,recadrer,lire:lireMains,maj,vid,allume,get seg(){return seg},get mains(){return mains},get coins(){return coins}};
+window.STUDIO={repos,recadrer,mimer,marionnette,duo,masque,mode,T,S,aligner,recadrer,lire:lireMains,maj,vid,allume,get seg(){return seg},get mains(){return mains},get coins(){return coins}};
 </script>
 </body></html>

@@ -64,8 +64,8 @@ else:
     machine.reset()
 
 
-#@ assistant/__init__.py 16 1231114139
-#=VkVSU0lPTiA9ICIzLjEiCg==
+#@ assistant/__init__.py 16 1260908994
+#=VkVSU0lPTiA9ICIzLjIiCg==
 #;
 #@ assistant/batterie.py 1004 2744201103
 #=IyBiYXR0ZXJpZS5weSA6IHRlbnNpb24gZXQgcG91cmNlbnRhZ2UgZGUgbGEgYmF0dGVyaWUgTGlQby4KaW1wb3J0IHRpbWUKZnJvbSBtYWNoaW5lIGltcG9y

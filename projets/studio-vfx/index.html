@@ -103,7 +103,7 @@ const REGLAGES={
   ],
   base:{methode:"IA",decor:"Officine",stP:"Aucun",stC:"Bichromie",cadre:"Éteint",inverse:false,palette:"Pop",miroir:true,bordBas:.55,bordDoux:.3,stable:.5,flou:1.5,lumiere:.25,
     taille:1,px:0,py:0,contour:0,nEcho:0,delai:3,teinte:1,fondu:.85,dx:0,dy:0,zoomE:0,trame:6,contraste:1.15,encreA:"#17120f",encreB:"#ffd9df",
-    exemple:false,duo:false,marionnette:false,zone:'Yeux et bouche',amb:"Aucune", // Aucune, Gélules, Bulles, Neige, Vieux film ou Glitch
+    seule:false,exemple:false,duo:false,marionnette:false,zone:'Yeux et bouche',amb:"Aucune", // Aucune, Gélules, Bulles, Neige, Vieux film ou Glitch
     force:.5,
     tFusion:.6,tZoom:1,tTaille:1,tAngle:0,tX:0,tY:0,tAccord:.45},   // intensité de l'ambiance, 0 à 1
   // Compositions : seules les valeurs différentes de "base" sont écrites
@@ -117,6 +117,8 @@ const REGLAGES={
     // Échange à deux : zone "visage" ou "bouche"
     "Échange visages":{duo:true,zone:"visage",decor:"Original"},
     "Échange bouches":{duo:true,zone:"bouche",decor:"Original"},
+    // Dispensation : officine, image non inversée, seule la personne au premier plan
+    "Dispensation":{seule:true},
     "Officine":{},
     "Planche BD":{decor:"Uni clair",stP:"BD",contour:8,nEcho:2,delai:4,dx:.05,palette:"Pop",lumiere:0,encreB:"#ffd21f"},
     "Passage secret":{decor:"Original",cadre:"Doigts",stC:"Autre décor",lumiere:0},
@@ -243,11 +245,11 @@ void main(){vec3 c=fond(p,uFlou);
  o=vec4(c,1);}`;
 const ECHO=TETE+`void main(){vec2 q=cam(p);o=vec4(texture(uV,clamp(q,0.,1.)).rgb,texture(uM,q).r*dans(q));}`;
 // Cadre : l'effet ne s'applique qu'à l'intérieur des quatre doigts
-const CADRE=TETE+`uniform int uSt;uniform vec2 uQ[4];uniform float uPres,uInv,uForce,uTrait,uAccord,uAngle,uEch;uniform int uTab;uniform vec2 uVis;uniform sampler2D uTabT,uMq;uniform float uFusion,uRid,uZone,uEc;uniform vec4 uRect,uAB,uSim,uYeux,uSourcils,uExp;uniform vec2 uPm,uAxe;uniform float uPe,uMh,uRoll;uniform vec2 uOa,uOb,uBo;uniform int uAmb;
+const CADRE=TETE+`uniform int uSt;uniform vec2 uQ[4];uniform float uPres,uInv,uForce,uTrait,uAccord,uAngle,uEch;uniform int uTab;uniform vec2 uVis;uniform sampler2D uTabT,uMq;uniform float uFusion,uRid,uZone,uEc;uniform vec4 uRect,uAB,uSim,uYeux,uSourcils,uExp;uniform vec2 uPm,uAxe;uniform float uPe,uMh,uRoll,uOrig,uCq;uniform vec2 uCil;uniform vec3 uPlus;uniform sampler2D uCalque;uniform vec2 uOa,uOb,uBo;uniform int uAmb;
 `+STYLES+`
 vec3 src(vec2 q){return texture(uC,clamp(q,0.,1.)).rgb;}
 // Ambiances : couche posée sur toute l'image finale
-vec3 ambiance(vec3 c){
+vec3 ambiance0(vec3 c){
  if(uAmb==0)return c;float ar=uR.x/uR.y;
  if(uAmb<=3){for(int n=0;n<3;n++){float z=float(n),ech=7.+z*4.;vec2 x=p*vec2(ar,1)*ech;
    x.y+=uT*(uAmb==2?-.7:uAmb==3?.6:1.1)*(1.+z*.3);x.x+=sin(uT*.7+x.y+z)*.15+z*5.3;
@@ -281,6 +283,7 @@ vec3 echange(){vec2 q=cam(p),f=vec2(uVa,1);vec2 k=texture(uMq,q).rg;vec3 c=textu
  for(int n=0;n<2;n++){float w=n==0?k.r:k.g;if(w<.01)continue;vec2 ici=(n==0?uAB.xy:uAB.zw)*f,la=(n==0?uAB.zw:uAB.xy)*f,d=q*f-ici;vec2 r=n==0?uSim.xy:uSim.zw;
   vec2 src2=(la+mat2(r.x,r.y,-r.y,r.x)*d)/f;vec3 v=texture(uV,src2).rgb*clamp(teinte(q)/max(teinte(src2),vec3(.05)),.6,1.6);c=mix(c,v,w);}
  return c;}
+vec3 ambiance(vec3 c){c=ambiance0(c);vec4 k=texture(uCalque,p);return mix(c,k.rgb,k.a*uCq);}
 // Marionnette : déforme le tableau. uExp = bouche ouverte, sourire, sourcils, paupières
 vec3 pantin(){vec2 f=vec2(uR.x/uR.y,1),x=p*f;mat2 R=mat2(uAxe.x,uAxe.y,-uAxe.y,uAxe.x);
  vec2 h=x-(uPm+R*vec2(0,.5*uPe));float a=-uRoll*(1.-smoothstep(1.1*uPe,2.3*uPe,length(h)));x+=mat2(cos(a),sin(a),-sin(a),cos(a))*h-h;
@@ -288,12 +291,16 @@ vec3 pantin(){vec2 f=vec2(uR.x/uR.y,1),x=p*f;mat2 R=mat2(uAxe.x,uAxe.y,-uAxe.y,u
  for(int i=0;i<2;i++){float c=i==0?-mh:mh;vec2 d=(l-vec2(c,0))/.3;s.y-=uExp.y*exp(-dot(d,d));}
  for(int i=0;i<2;i++){vec2 b=transpose(R)*(x-(i==0?uSourcils.xy:uSourcils.zw))/uPe;s.y-=uExp.z*exp(-dot(b/vec2(.4,.22),b/vec2(.4,.22)));
    vec2 e=transpose(R)*(x-(i==0?uYeux.xy:uYeux.zw))/uPe/vec2(.27,.13);
-   if(dot(e,e)<1.&&e.y>1.-2.*uExp.w){s.y-=.3;}}
+   if(dot(e,e)<1.&&e.y>1.-2.*(i==0?uCil.x:uCil.y)){s.y-=.3;}else s.x-=uPlus.z*.09*max(0.,1.-dot(e,e));}
+ // moue (uPlus.x) et joues gonflées (uPlus.y)
+ vec2 bo=vec2(l.x,l.y+uExp.x*.5)/vec2(mh*1.3,.45);s.x+=l.x*uPlus.x*.7*exp(-dot(bo,bo));
+ for(int i=0;i<2;i++){vec2 d=l-vec2((i==0?-1.5:1.5)*mh,.15);s-=d*uPlus.y*.4*exp(-dot(d,d)/.18);}
  bool trou=l.y<0.&&l.y>-o;if(l.y<=-o)s.y+=o*smoothstep(-1.4,-.55,l.y+o);
  vec3 c=texture(uTabT,(uPm+R*s*uPe)/f).rgb;
  if(trou&&uExp.x>.02){vec3 n=vec3(.13,.03,.03);if(l.y>-min(.07,o*.35)&&abs(l.x)<mh*.7)n=vec3(.72,.66,.52);c=mix(c,n,smoothstep(0.,.03,min(-l.y,l.y+o)));}
  return c;}
-void main(){if(uTab==4){o=vec4(ambiance(pantin()),1);return;}
+void main(){if(uOrig>.5){o=vec4(texture(uTabT,p).rgb,1);return;}
+ if(uTab==4){o=vec4(ambiance(pantin()),1);return;}
  if(uTab==3){o=vec4(ambiance(dans(cam(p))>0.?echange():vec3(0)),1);return;}
  if(uTab>0){vec3 c=texture(uTabT,p).rgb;
   if(uTab==1)c=mix(c,visage(),.45);
@@ -435,9 +442,9 @@ function masque(m){const x=MQ.getContext('2d');x.fillStyle='#000';x.fillRect(0,0
   for(const n of ZONES[T.zone]){x.lineWidth=n==='visage'?0.1:10;x.beginPath();CONTOURS[n].forEach(i=>x.lineTo(m[i].x*640,m[i].y*360));x.closePath();x.fill();if(n!=='visage')x.stroke()}
   gl.bindTexture(gl.TEXTURE_2D,T.mq);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,MQ);
   const c=(...n)=>[n.reduce((s,i)=>s+m[i].x,0)/n.length,1-n.reduce((s,i)=>s+m[i].y,0)/n.length];T.ech=Math.hypot(m[263].x-m[33].x,(m[263].y-m[33].y)*.5625);T.pts=[c(33,133),c(362,263),c(13,14)]}
-const T={vuA:-1e9,pp:null,exp:[0,0,0,0],roll:0,neutre:null,ab:[0,0,0,0],sim:[1,0,1,0],zoneDuo:'visage',rects:{},ech:.06,mq:tex(2,2),zone:'Mains',rid:false,pts:[[0,0],[0,0],[0,0]],tex:null,mode:0,fige:false,calme:0,auto:true,img:null,visP:null,faceP:null,faceV:null,charge:null};
+const T={cil:[0,0],plus:[0,0,0],acc:new Set(),calque:tex(2,2),orig:false,vuA:-1e9,pp:null,exp:[0,0,0,0],roll:0,neutre:null,ab:[0,0,0,0],sim:[1,0,1,0],zoneDuo:'visage',rects:{},ech:.06,mq:tex(2,2),zone:'Mains',rid:false,pts:[[0,0],[0,0],[0,0]],tex:null,mode:0,fige:false,calme:0,auto:true,img:null,visP:null,faceP:null,faceV:null,charge:null};
 function chargerVisage(octets){if(octets)T.charge=null;return T.charge??=(async()=>{const m=octets||new Uint8Array(await(await fetch(TABLEAU.modele).then(r=>{if(!r.ok)throw Error(r.status);return r})).arrayBuffer());
-  const o=mode=>creer(FaceLandmarker,{runningMode:mode,numFaces:mode==='VIDEO'?2:1,baseOptions:{modelAssetBuffer:m.slice()}});T.faceP=await o('IMAGE');T.faceV=await o('VIDEO')})().catch(e=>{console.error(e);T.charge=null})}
+  const o=mode=>creer(FaceLandmarker,{runningMode:mode,numFaces:mode==='VIDEO'?2:1,outputFaceBlendshapes:mode==='VIDEO',baseOptions:{modelAssetBuffer:m.slice()}});T.faceP=await o('IMAGE');T.faceV=await o('VIDEO')})().catch(e=>{console.error(e);T.charge=null})}
 // yeux, bouche et nez d'un visage, convertis par la fonction v(x,y) en coordonnées d'écran
 function reperes(m,v){const pt=(...n)=>{const p=n.map(i=>v(m[i].x,m[i].y));return[p.reduce((s,q)=>s+q[0],0)/n.length*W/H,p.reduce((s,q)=>s+q[1],0)/n.length]};
   let a=pt(33,133),b=pt(362,263);if(a[0]>b[0])[a,b]=[b,a];const bo=pt(13,14),n=pt(1),y=[(a[0]+b[0])/2,(a[1]+b[1])/2];
@@ -510,12 +517,42 @@ async function demarrerDuo(){const voulu=compo;if(vid.readyState<2)await camera(
   T.zoneDuo=S.zone;duo([]);T.mode=3;S.decor='Original';S.cadre='Éteint';maj()}
 // Marionnette : amplitudes réglables. 0 = immobile, 2 = deux fois plus fort (le mode ridicule double tout)
 const PANTIN={bouche:.8,sourire:.7,sourcils:.9,paupieres:1,tete:1};
-function mimer(m){const va=vid.videoWidth/vid.videoHeight,D=(i,j)=>Math.hypot((m[i].x-m[j].x)*va,m[i].y-m[j].y),e=D(33,263);
+// Accessoires et effets de gestes, dessinés sur un calque (visible sur les photos, vidéos et diffusions)
+const FUN={particules:14,   // objets lancés par geste : 6 discret, 30 festif
+  gravite:.6,               // vitesse de chute ajoutée à chaque image : 0 ils flottent, 1.5 ils tombent vite
+  delai:900};               // millisecondes entre deux salves
+const CQ=document.createElement('canvas');CQ.width=1280;CQ.height=720;let parts=[],salve=0,visages=[];
+function calque(ts){const x=CQ.getContext('2d');x.clearRect(0,0,1280,720);
+  const pt=p=>{const[a,b]=versEcran(p.x,p.y);return[a*1280,(1-b)*720]};
+  if(T.faceV&&['Lunettes','Moustache','Calot'].some(n=>T.acc.has(n))){visages=T.faceV.detectForVideo(vid,ts).faceLandmarks;
+    for(const m of visages){let g=pt(m[33]),d=pt(m[263]);if(g[0]>d[0])[g,d]=[d,g];const e=Math.hypot(d[0]-g[0],d[1]-g[1]),a=Math.atan2(d[1]-g[1],d[0]-g[0]);
+      const pose=(i,f)=>{x.save();x.translate(...pt(m[i]));x.rotate(a);f();x.restore()};x.strokeStyle=x.fillStyle='#17120f';x.lineCap='round';
+      if(T.acc.has('Lunettes'))pose(168,()=>{x.lineWidth=e*.06;for(const c of[-.36,.36]){x.beginPath();x.arc(c*e,0,e*.3,0,7);x.fillStyle='rgba(180,225,255,.25)';x.fill();x.stroke()}x.beginPath();x.moveTo(-e*.07,0);x.lineTo(e*.07,0);x.stroke()});
+      if(T.acc.has('Moustache'))pose(164,()=>{x.fillStyle='#3a2418';for(const c of[-1,1]){x.beginPath();x.moveTo(0,-e*.06);x.bezierCurveTo(c*e*.25,-e*.2,c*e*.4,e*.15,c*e*.66,-e*.12);x.bezierCurveTo(c*e*.5,e*.3,c*e*.18,e*.14,0,e*.06);x.fill()}});
+      if(T.acc.has('Calot'))pose(10,()=>{x.fillStyle='#fff';x.lineWidth=e*.03;x.beginPath();x.moveTo(-e*.75,0);x.quadraticCurveTo(-e*.6,-e*.75,0,-e*.7);x.quadraticCurveTo(e*.6,-e*.75,e*.75,0);x.closePath();x.fill();x.stroke();x.fillStyle='#00a66c';x.fillRect(-e*.06,-e*.5,e*.12,e*.36);x.fillRect(-e*.18,-e*.38,e*.36,e*.12)})}}
+  if(T.acc.has('Effets de gestes')){const H=T.mainsStub||mains;
+    if(H&&S.cadre!=='Doigts'&&ts-salve>FUN.delai){const l=H.detectForVideo(vid,ts).landmarks||[],D=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y),leve=(m,i)=>D(m[i],m[0])>D(m[i-2],m[0])*1.15;
+      let quoi,ou;
+      if(l.length>1&&D(l[0][8],l[1][8])<.07&&D(l[0][4],l[1][4])<.07){quoi='❤️';ou=l[0][8]}
+      else for(const m of l){const n=[8,12,16,20].filter(i=>leve(m,i));if(n.length===4){quoi='💊';ou=m[9]}else if(n.length===2&&n[0]===8&&n[1]===12){quoi='✨';ou=m[12]}}
+      if(quoi){salve=ts;const[a,b]=pt(ou);for(let i=0;i<FUN.particules;i++)parts.push({q:quoi,x:a,y:b,vx:(Math.random()-.5)*26,vy:-Math.random()*20-4,v:40})}}
+    x.font='48px sans-serif';x.textAlign='center';parts=parts.filter(p=>p.v-->0);for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=FUN.gravite*2;x.fillText(p.q,p.x,p.y)}}
+  gl.bindTexture(gl.TEXTURE_2D,T.calque);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,CQ)}
+function mimer(m,formes){const va=vid.videoWidth/vid.videoHeight,D=(i,j)=>Math.hypot((m[i].x-m[j].x)*va,m[i].y-m[j].y),e=D(33,263);
   const a=versEcran(m[33].x,m[33].y),b=versEcran(m[263].x,m[263].y),[g,d]=a[0]<b[0]?[a,b]:[b,a];
   const v=[D(13,14)/e,D(61,291)/e,(D(105,159)+D(334,386))/2/e,(D(159,145)/D(33,133)+D(386,374)/D(362,263))/2,Math.atan2(d[1]-g[1],(d[0]-g[0])*W/H)];
-  if(!T.neutre){T.neutre=v;dire('Visage neutre enregistré. Ouvre la bouche, souris, lève les sourcils.')}
+  const E=Object.fromEntries((formes||[]).map(c=>[c.categoryName,c.score]));if(!T.neutre){T.neutre=v;T.neutreE=E;dire('Visage neutre enregistré. Ouvre la bouche, souris, lève les sourcils.')}
   const n=T.neutre,k=T.rid?2:1,borne=(x,h)=>Math.max(0,Math.min(h,x));
   const vise=[borne((v[0]-n[0])*PANTIN.bouche*k,.8),borne((v[1]-n[1])*PANTIN.sourire*k,.25),borne((v[2]-n[2])*PANTIN.sourcils*k,.25),borne((1-v[3]/n[3]-.2)*1.8*PANTIN.paupieres,1)];
+  const g_=n2=>Math.max(0,(E[n2]||0)-(T.neutreE[n2]||0)),duo_=n2=>(g_(n2+'Left')+g_(n2+'Right'))/2;
+  let cil=[vise[3],vise[3]],plus=[0,0,0];
+  if(formes){ // expressions détaillées : remplacent les mesures approximatives
+    vise[0]=borne(g_('jawOpen')*PANTIN.bouche*k,.8);vise[1]=borne(duo_('mouthSmile')*.25*PANTIN.sourire*k,.25);
+    vise[2]=borne(Math.max(g_('browInnerUp'),duo_('browOuterUp'))*.25*PANTIN.sourcils*k,.25);
+    const cl=c=>borne((g_('eyeBlink'+c)-.15)*2*PANTIN.paupieres,1),gauche=S.miroir?'Left':'Right';cil=[cl(gauche),cl(S.miroir?'Right':'Left')];
+    const reg=(g_('eyeLookOutLeft')+g_('eyeLookInRight')-g_('eyeLookInLeft')-g_('eyeLookOutRight'))/2;
+    plus=[borne(g_('mouthPucker')*k,1),borne(g_('cheekPuff')*1.5*k,1),(S.miroir?-1:1)*reg*k]}
+  T.cil=cil;T.plus=T.plus.map((x,i)=>x+(plus[i]-x)*.5);
   T.exp=T.exp.map((x,i)=>x+(vise[i]-x)*.5);T.roll+=(Math.max(-.35,Math.min(.35,(v[4]-n[4])*PANTIN.tete))-T.roll)*.4}
 // Tableau vivant : ce que fait le portrait quand personne n'est devant la caméra
 const VIVANT={attente:1500,  // millisecondes sans visage avant que le tableau s'anime seul
@@ -524,7 +561,7 @@ const VIVANT={attente:1500,  // millisecondes sans visage avant que le tableau s
   sourire:.07,               // sourire en coin : 0 aucun, .15 franc
   oubli:3000};               // millisecondes d'absence avant de reprendre un visage neutre
 function repos(ts){const t=ts/1000,vise=[0,VIVANT.sourire*Math.max(0,Math.sin(t*.45)),.08*Math.max(0,Math.sin(t*.23)-.8)*5,t%VIVANT.clignement<.25?1:0];
-  T.exp=T.exp.map((x,i)=>i===3?vise[3]:x+(vise[i]-x)*.15);T.roll+=(VIVANT.tete*Math.sin(t*.6)-T.roll)*.15;
+  T.cil=[vise[3],vise[3]];T.plus=[0,0,0];T.exp=T.exp.map((x,i)=>i===3?vise[3]:x+(vise[i]-x)*.15);T.roll+=(VIVANT.tete*Math.sin(t*.6)-T.roll)*.15;
   if(ts-T.vuA>VIVANT.oubli&&T.neutre){T.neutre=null;dire('Le tableau attend. Approche-toi.')}}
 function marionnette(){if(!T.pp||!T.faceV)return dire("Choisis un tableau avec un visage de face ; le modèle de visage doit être chargé.");mode(4);T.neutre=null;T.exp=[0,0,0,0];T.roll=0;dire('Regarde la caméra, bouche fermée.')}
 /* ---------- Boucle ---------- */
@@ -532,17 +569,27 @@ const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const STY=["Aucun","Bichromie","BD","Trame op-art","Néon","Thermique","Pixel","VHS","Gouache","Négatif","Cyanotype","Rayons X","Hachures","Vitrail","Kaléidoscope","Code vert","Sous l'eau"];
 const AMB=["Aucune","Gélules","Bulles","Neige","Vieux film","Glitch"];
 let im=0,idx=0,lu8=null,dernier=-1,ts=0,ips=0,tp=0;
+// Garde la plus grande zone détectée (la personne la plus proche) et efface les autres.
+// SEUIL_PRESENCE : 0 à 255. Plus haut = sépare mieux deux silhouettes proches, mais rogne les bords.
+const SEUIL_PRESENCE=110;
+function premierPlan(a,w){const n=a.length,lab=new Int32Array(n),pile=new Int32Array(n);let k=0,best=0,max=0;
+  for(let i=0;i<n;i++){if(a[i]<SEUIL_PRESENCE||lab[i])continue;k++;let h=0,t=0;pile[h++]=i;lab[i]=k;
+    while(h){const j=pile[--h];t++;for(const v of[j%w?j-1:-1,j%w<w-1?j+1:-1,j-w,j+w])if(v>=0&&v<n&&!lab[v]&&a[v]>=SEUIL_PRESENCE){lab[v]=k;pile[h++]=v}}
+    if(t>max){max=t;best=k}}
+  for(let i=0;i<n;i++)if(lab[i]&&lab[i]!==best)a[i]=0}
 function rendre(t){
   requestAnimationFrame(rendre);
   if(vid.readyState<2)return;const neuf=vid.currentTime!==dernier;dernier=vid.currentTime;
   if(neuf){ts=Math.max(ts+1,performance.now());
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.bindTexture(gl.TEXTURE_2D,tV);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,vid);
     if(seg&&S.methode==='IA')seg.segmentForVideo(vid,ts,r=>{const m=r.confidenceMasks[0],f=m.getAsFloat32Array(),n=f.length;if(lu8?.length!==n)lu8=new Uint8Array(n);for(let i=0;i<n;i++)lu8[i]=f[i]*255;
+      if(S.seule)premierPlan(lu8,m.width);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.bindTexture(gl.TEXTURE_2D,tM);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,m.width,m.height,0,gl.RED,gl.UNSIGNED_BYTE,lu8);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4)});
     if(mains&&S.cadre==='Doigts'&&im%2===0)suivre(lireMains(mains.detectForVideo(vid,ts)));
+    if(!T.mode&&T.acc.size&&im%2===0)calque(ts);
     if(T.mode===3&&T.faceV&&im%2===0)duo(T.faceV.detectForVideo(vid,ts).faceLandmarks);
-    else if(T.mode===4&&T.faceV&&im%2===0){const m=T.faceV.detectForVideo(vid,ts).faceLandmarks[0];if(m){T.vuA=ts;mimer(m)}else if(ts-T.vuA>VIVANT.attente)repos(ts)}
-    else if(T.mode&&T.mode<3&&T.faceV&&im%2===0){const m=T.faceV.detectForVideo(vid,ts).faceLandmarks[0];if(m){masque(m);if(T.auto&&T.visP)aligner(m)}}
+    else if(T.mode===4&&T.faceV&&im%2===0){const m=(T.dernier=T.faceV.detectForVideo(vid,ts)).faceLandmarks[0];if(m){T.vuA=ts;mimer(m,T.dernier.faceBlendshapes?.[0]?.categories)}else if(ts-T.vuA>VIVANT.attente)repos(ts)}
+    else if(T.mode&&T.mode<3&&T.faceV&&im%2===0){const m=T.faceV.detectForVideo(vid,ts).faceLandmarks[0];conseil(m);if(m){masque(m);if(T.auto&&T.visP)aligner(m)}}
     im++}
   const actif=S.cadre==='Souris'?!!coins:S.cadre==='Doigts'&&coins&&(T.fige||vu<8);pres+=((actif?1:0)-pres)*.22;
   const va=vid.videoWidth/vid.videoHeight,oa=W/H,o=S.decor.startsWith('Original'),D=pret(S.decor),pal=R.palettes[S.palette].flatMap(hex),uni=d=>d.c?hex(d.c):hex(d.u==='B'?S.encreB:S.encreA);
@@ -556,7 +603,7 @@ function rendre(t){
   passe(PC,C.f,W,H,{...U,...plan(D)});
   if(S.stC==='Autre décor'&&pres>.01)passe(PC,A.f,W,H,{...U,...plan(pret(o?'Apothicaire':'Original'))});
   if(coins)coins.forEach((c,i)=>{Q[i*2]=c[0];Q[i*2+1]=c[1]});
-  passe(PF,null,W,H,{...U,uC:C.t,uAlt:A.t,uQ:Q,uPres:coins?pres:0,uInv:S.inverse?1:0,uSt:S.stC==='Autre décor'?99:STY.indexOf(S.stC),uAmb:AMB.indexOf(S.amb),uForce:S.force,uPm:T.pp?.m||[0,0],uAxe:T.pp?.axe||[1,0],uPe:T.pp?.e||1,uMh:T.pp?.mh||0,uYeux:T.pp?.yeux||[0,0,0,0],uSourcils:T.pp?.sourcils||[0,0,0,0],uExp:T.exp,uRoll:T.roll,uTab:T.mode===3?3:T.tex?T.mode:0,uAB:T.ab,uSim:T.sim,uTabT:T.tex,uVis:[S.tX,S.tY],uEch:S.tTaille,uAngle:S.tAngle*Math.PI/180,uAccord:S.tAccord,uTrait:T.fige?0:1,uFusion:S.tFusion,uRid:T.rid?1:0,uZone:T.zone==='Mains'?0:T.zone.startsWith('Bande')?2:1,uRect:T.rects[T.zone]||[0,0,0,0],uEc:T.ech,uMq:T.mq,uOa:T.pts[0],uOb:T.pts[1],uBo:T.pts[2],uTaille:T.mode?1:U.uTaille,uPos:T.mode?[0,0]:U.uPos});
+  passe(PF,null,W,H,{...U,uC:C.t,uAlt:A.t,uQ:Q,uPres:coins?pres:0,uInv:S.inverse?1:0,uSt:S.stC==='Autre décor'?99:STY.indexOf(S.stC),uAmb:AMB.indexOf(S.amb),uForce:S.force,uPm:T.pp?.m||[0,0],uAxe:T.pp?.axe||[1,0],uPe:T.pp?.e||1,uMh:T.pp?.mh||0,uYeux:T.pp?.yeux||[0,0,0,0],uSourcils:T.pp?.sourcils||[0,0,0,0],uExp:T.exp,uCil:T.cil,uPlus:T.plus,uCalque:T.calque,uCq:!T.mode&&T.acc.size?1:0,uRoll:T.roll,uOrig:T.orig&&T.tex&&T.mode&&T.mode!==3?1:0,uTab:T.mode===3?3:T.tex?T.mode:0,uAB:T.ab,uSim:T.sim,uTabT:T.tex,uVis:[S.tX,S.tY],uEch:S.tTaille,uAngle:S.tAngle*Math.PI/180,uAccord:S.tAccord,uTrait:T.fige?0:1,uFusion:S.tFusion,uRid:T.rid?1:0,uZone:T.zone==='Mains'?0:T.zone.startsWith('Bande')?2:1,uRect:T.rects[T.zone]||[0,0,0,0],uEc:T.ech,uMq:T.mq,uOa:T.pts[0],uOb:T.pts[1],uBo:T.pts[2],uTaille:T.mode?1:U.uTaille,uPos:T.mode?[0,0]:U.uPos});
 }
 
 /* ---------- Interface ---------- */
@@ -619,7 +666,7 @@ if(recepteur){const b=document.createElement('button');b.textContent='Démarrer 
 // MENU : textes des grands boutons. [nom de la composition, titre affiché, explication courte]
 // Retire une ligne pour masquer un choix ; l'ordre des lignes est l'ordre à l'écran.
 const MENU={
-  "Décors":[["Officine","Officine","Toi dans la pharmacie"],["Planche BD","Bande dessinée","Couleurs et échos"],["Passage secret","Passage secret","Un cadre avec les mains"],["Pluie de gélules","Pluie de gélules","Des gélules tombent"],["Cinéma 1920","Cinéma 1920","Vieux film"]],
+  "Décors":[["Dispensation","Dispensation","Toi seul au comptoir"],["Officine","Officine","Toi dans la pharmacie"],["Planche BD","Bande dessinée","Couleurs et échos"],["Passage secret","Passage secret","Un cadre avec les mains"],["Pluie de gélules","Pluie de gélules","Des gélules tombent"],["Cinéma 1920","Cinéma 1920","Vieux film"]],
   "Tableaux":[["Tableau fondu","Visage fondu","Yeux et bouche peints"],["Tableau découpage","Découpage","Ton regard collé"],["Tableau marionnette","Marionnette","Le portrait t'imite"]],
   "À deux":[["Échange visages","Visages","Échangez-les"],["Échange bouches","Bouches","Échangez-les"]]};
 {const st=document.createElement('style');st.textContent=`
@@ -636,10 +683,10 @@ const MENU={
 #panneau.pantin:not(.avance) :is(#zones,#zones+*,p:has(+#zones)) {display:none}
 #panneau:not(.pantin):not(.avance) #tneutre{display:none}
 #panneau.tel :is(.groupe:not(:first-child),#actions,#plus){display:none}`;document.head.append(st);
-  const menu=document.createElement('div');menu.id='menu';const liens=[];
+  let memoSeule=false;const menu=document.createElement('div');menu.id='menu';const liens=[];
   for(const[titre,l]of Object.entries(MENU)){const g=document.createElement('div');g.className='groupe';g.innerHTML='<h2>'+titre+'</h2><div class="g"></div>';menu.append(g);
     for(const[nom,t,d]of l){const b=document.createElement('button');b.append(t,Object.assign(document.createElement('small'),{textContent:d}));g.lastChild.append(b);liens.push([nom,b]);
-      b.onclick=()=>{const i=Object.keys(R.compositions).indexOf(nom);$('compos').children[i]?.click();if(titre==='Décors'&&vid.readyState<2)camera()}}}
+      b.onclick=()=>{const i=Object.keys(R.compositions).indexOf(nom);$('compos').children[i]?.click();if(nom==='Dispensation')S.miroir=false;else if(memoSeule)S.miroir=true;memoSeule=nom==='Dispensation';maj();if(titre==='Décors'&&vid.readyState<2)camera().then(()=>{if(memoSeule){S.miroir=false;maj()}})}}}
   const barre=document.createElement('div');barre.id='actions';
   const action=(texte,id)=>{const b=document.createElement('button');b.textContent=texte;b.onclick=()=>$(id).click();barre.append(b);return b};
   action('Photo','photo');const video=action('Filmer','rec');action('Plein écran (F)','plein');action('Envoyer','partage');const envoi=action('Envoyer la vidéo','partagev');
@@ -653,7 +700,33 @@ const MENU={
   new MutationObserver(suivi).observe($('compos'),{subtree:true,childList:true,attributeFilter:['aria-pressed']});setInterval(suivi,400);
   if(recepteur)$('panneau').classList.add('tel')}
 
+// Avant / après : maintenir le bouton ou la barre d'espace montre le tableau d'origine
+{const b=document.createElement('button');b.textContent='Maintenir : tableau original';b.style.cssText='grid-column:1/-1';b.id='avant';
+  $('actions').append(b);const voir=v=>T.orig=v;
+  b.onpointerdown=()=>voir(true);for(const e of['pointerup','pointerleave','pointercancel'])b.addEventListener(e,()=>voir(false));
+  const touche=v=>e=>{if(e.code==='Space'&&T.mode&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();voir(v)}};
+  addEventListener('keydown',touche(true));addEventListener('keyup',touche(false))}
+// 3. conseils de cadrage, affichés sur la scène mais absents des photos et vidéos
+const CONSEILS={petit:.11,   // largeur minimale du visage (fraction de l'image) avant « Approche-toi »
+  profil:.28,                // décalage maximal du nez avant « de face »
+  absent:2500};              // millisecondes sans visage avant l'alerte
+const bulle=document.createElement('div');bulle.setAttribute('role','status');bulle.hidden=true;
+bulle.style.cssText='position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#17120f;color:#fff;padding:10px 16px;z-index:5;text-align:center';
+$('scene').style.position||='relative';$('scene').append(bulle);let vuVisage=0;
+function conseil(m){const t=performance.now();let c='';
+  if(m){vuVisage=t;const g=m[234].x,d=m[454].x,l=Math.abs(d-g);
+    if(l<CONSEILS.petit)c='Approche-toi de la caméra.';else if(Math.abs((m[1].x-(g+d)/2)/l)>CONSEILS.profil)c='Regarde la caméra de face.'}
+  else if(t-vuVisage>CONSEILS.absent)c='Aucun visage : place-toi face à la caméra, avec plus de lumière.';
+  bulle.textContent=c;bulle.hidden=!c}
+setInterval(()=>{if(!T.mode||T.mode>2)bulle.hidden=true;$('avant').hidden=!T.mode||T.mode===3},400);
+// Groupe « Pour rire » du menu : interrupteurs cumulables, hors tableaux
+{const g=document.createElement('div');g.className='groupe';g.innerHTML='<h2>Pour rire</h2><div class="g"></div>';$('menu').append(g);
+  for(const n of['Lunettes','Moustache','Calot','Effets de gestes']){const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',false);g.lastChild.append(b);
+    b.onclick=async()=>{const on=!T.acc.has(n);on?T.acc.add(n):T.acc.delete(n);b.setAttribute('aria-pressed',on);if(!on)return;
+      if(T.mode)mode(0);if(vid.readyState<2)await camera();
+      if(n==='Effets de gestes'){chargerMains();dire('Paume ouverte : gélules. V : étincelles. Cœur à deux mains : cœurs.')}
+      else{await chargerVisage();if(!T.faceV)dire('Modèle de visage indisponible.')}}}}
 maj();requestAnimationFrame(rendre);
-window.STUDIO={repos,recadrer,mimer,marionnette,duo,masque,mode,T,S,aligner,recadrer,lire:lireMains,maj,vid,allume,get seg(){return seg},get mains(){return mains},get coins(){return coins}};
+window.STUDIO={calque,premierPlan,repos,recadrer,mimer,marionnette,duo,masque,mode,T,S,aligner,recadrer,lire:lireMains,maj,vid,allume,get seg(){return seg},get mains(){return mains},get coins(){return coins}};
 </script>
 </body></html>

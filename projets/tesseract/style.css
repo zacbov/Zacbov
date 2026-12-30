@@ -1,0 +1,94 @@
+:root {
+  --encre: #f0ead6;
+  --accent: #3fb98f;
+} /* couleurs de l'interface : à changer librement */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: #05070c;
+  color: var(--encre);
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+#c {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+[hidden] {
+  display: none !important;
+}
+#hud {
+  position: fixed;
+  inset: 16px 20px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+  font-size: 28px;
+}
+#hVie {
+  width: 180px;
+  height: 10px;
+  background: #0008;
+  border-radius: 5px;
+  overflow: hidden;
+}
+#hVie u {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 0;
+}
+#ecran {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  background: #05070caa;
+}
+#ecran button {
+  padding: 12px 32px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #04140e;
+  font: 700 18px system-ui;
+  cursor: pointer;
+}
+#perf {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  padding: 8px;
+  background: #000a;
+  color: #8f8;
+  font: 12px/1.5 monospace;
+}
+#hud { inset: 0; display: block; font: 16px ui-monospace, monospace; text-align: center; text-shadow: 0 1px 3px #000; }
+#hud > * { position: absolute; left: 0; right: 0; font-style: normal; }
+#hSalle { top: 14px; font-size: 24px; }
+#hInfo { top: 48px; }
+#hud i { top: 50%; left: calc(50% - 3px); width: 6px; height: 6px; background: #fff; border-radius: 3px; }
+#hVise { bottom: 56px; }
+#hMsg { bottom: 24px; }
+#hA, #hB, #hIndice { left: 50%; transform: translateX(-50%); width: 150px; }
+#hA { top: 10px; } #hInfo { top: 64px; } #hIndice { top: 88px; width: min(300px, 90vw); }
+#hB { bottom: 88px; }
+#carnet { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; background: #05070cee; padding: 12px; }
+#carnet canvas, #carnet textarea { width: min(560px, 100%); min-height: 0; }
+#carnet textarea { background: #14181c; color: var(--encre); border: 1px solid #555; padding: 8px; }

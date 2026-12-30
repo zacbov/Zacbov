@@ -169,14 +169,22 @@ def synchroniser(r, forcer=False):
         sources.append(("Garde-manger", "gm", lambda: garde_manger(r)))
     else:
         d.pop("gm", None)
+    if r["TRAFIC_URL"]:
+        sources.append(("Trafic", "tr", lambda: reseau.lire_json(r["TRAFIC_URL"])["l"]))
+    else:
+        d.pop("tr", None)
     for nom, cle, f in sources:
         _essayer(d, erreurs, nom, cle, f)
     from . import extras
     for cle, nom, f in (("pl", "Plante", lambda: extras.plante(r, premier)), ("af", "Affiche", lambda: extras.affiche(r, premier))):
         if not r["PLANTES"]:
             d.pop(cle, None)
-        elif d.get(cle, {}).get("jour") != premier or (forcer and cle == "af"):   # une fois par jour, ou avec KEY1
+        elif d.get(cle, {}).get("jour") != premier:       # une seule fois par jour
             _essayer(d, erreurs, nom, cle, f)
+    # citation et photo : une fois par jour (la photo aussi sur appui KEY1) ; facultatives, sans erreur affichée
+    for cle, f in (("ci", extras.citation), ("ph", extras.photo)):
+        if d.get(cle, {}).get("jour") != premier or (forcer and cle == "ph"):
+            _essayer(d, {}, cle, cle, lambda: f(r, premier))
     if not r["ATELIERS"]:
         d.pop("at", None)
     elif not 0 <= heure.utc() - d.get("at", {}).get("t", 0) < extras.RYTHME_ATELIERS_S:

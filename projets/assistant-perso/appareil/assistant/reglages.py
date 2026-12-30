@@ -18,21 +18,17 @@ DEFAUTS = {
     "HORLOGE": False,          # True : heure à la minute, mais batterie bien plus courte
     "NUIT_DEBUT": 23,          # pas de Wi-Fi entre ces deux heures ; égales = pas de nuit
     "NUIT_FIN": 6,
+    "TRAFIC_URL": "",          # Apps Script du trafic (.../exec) ; vide = pas de page
+    "TOUR": False,             # True : une fois par heure (hors nuit), fait défiler quelques écrans
     "PLANTES": True,           # pages « Plante » et « Affiche »
     "AFFICHE_NUIT": True,      # l'affiche s'installe seule pendant la nuit
     "ATELIERS": "zacbov/workplace,zacbov/Anecdotes",   # dépôts publics suivis ; vide = pas de page
     "MAJ_AUTO": True,          # installe seul les nouvelles versions publiées sur SITE
     "SITE": "https://zacbov.github.io/Zacbov/projets/assistant-perso/",
-    "MODE": "normal",          # normal, eco (toutes les 2 h) ou veille (une fois par jour)
-    "VEILLE_HEURE": 4,         # heure de la mise à jour quotidienne en mode veille
-    "THEME": "editorial",      # editorial, mission, suisse ou bento
-    "FLUIDE": True,            # changement de page sans clignotement (parfois de légères traces)
-    "TEL": "",                 # clé du téléphone déjà associé, créée toute seule
     "RETOURNER": False,        # True : image tournée de 180 degrés
     "INVERSER": False,         # True : échange le noir et le blanc
 }
-CHOIX = {"MODE": ("normal", "eco", "veille"), "THEME": ("editorial", "mission", "suisse", "bento")}
-SECRETS = ("TEL", "WIFI_PASSWORD", "CERVEAU_JETON", "CERVEAU_URL", "GCAL_ICS_URL", "GARDE_MANGER_URL")
+SECRETS = ("WIFI_PASSWORD", "CERVEAU_JETON", "CERVEAU_URL", "GCAL_ICS_URL", "GARDE_MANGER_URL", "TRAFIC_URL")
 
 valeurs = {}
 
@@ -51,8 +47,6 @@ def _convertir(cle, v):
             if cle == "REFRESH_MINUTES":
                 return max(10, min(240, v))
             return max(0, min(23, v))
-        if cle in CHOIX:
-            return v if v in CHOIX[cle] else None
         return str(v).strip() if cle != "WIFI_PASSWORD" else str(v)
     except (ValueError, TypeError):
         return None

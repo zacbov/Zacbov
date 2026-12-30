@@ -22,8 +22,6 @@ def plante(r, jour):
     finally:
         f.fermer()
     p["jour"] = jour
-    from . import pages_plus
-    p["s"] = pages_plus.a_une_suite(p)      # calculé une fois : c'est long
     return p
 
 
@@ -111,3 +109,20 @@ def _entiers(f, cles):
             return None
         out.append(int(b[i + len(k):].split(b",")[0].strip(b" }\n")))
     return out
+
+
+def citation(r, jour):
+    l = reseau.lire_json(r["SITE"] + "contenu/citations.json")
+    q = l[jour % len(l)]
+    return {"jour": jour, "t": q[0], "a": q[1]}
+
+
+def photo(r, jour):
+    if reseau.telecharger(r["SITE"] + "contenu/photo.bin", "photo.tmp")[0] != 48000:
+        raise ValueError("photo incomplète")
+    try:
+        os.remove("photo.bin")
+    except OSError:
+        pass
+    os.rename("photo.tmp", "photo.bin")
+    return {"jour": jour}

@@ -51,6 +51,8 @@ ul{padding-left:20px}
 <label for="REFRESH_MINUTES">Mise à jour des données</label>
 <select id="REFRESH_MINUTES"><option value="15">Toutes les 15 min</option><option value="30">Toutes les 30 min (conseillé)</option><option value="60">Toutes les heures</option><option value="120">Toutes les 2 heures</option></select>
 <div class="duo"><div><label for="NUIT_DEBUT">Pause la nuit dès</label><input id="NUIT_DEBUT" type="number" min="0" max="23"></div><div><label for="NUIT_FIN">jusqu'à</label><input id="NUIT_FIN" type="number" min="0" max="23"></div></div>
+<label for="TRAFIC_URL">Adresse du script trafic</label><input id="TRAFIC_URL" type="password" autocomplete="off">
+<label class="case"><input type="checkbox" id="TOUR">Tour des écrans toutes les heures (consomme plus de batterie)</label>
 <label class="case"><input type="checkbox" id="HORLOGE">Afficher l'heure, à la minute (la batterie dure nettement moins longtemps)</label>
 <label class="case"><input type="checkbox" id="PLANTES">Plante du jour et affiche du jour</label>
 <label class="case"><input type="checkbox" id="AFFICHE_NUIT">Laisser l'affiche en plein écran pendant la nuit</label>
@@ -68,7 +70,7 @@ ul{padding-left:20px}
 // ===== RÉGLAGE À AJUSTER =====
 const RYTHME_MS = 1500;   // fréquence du test des boutons, en ms (1000 = plus vif, 5000 = plus calme)
 const $=i=>document.getElementById(i);
-const SECRETS=["WIFI_PASSWORD","CERVEAU_JETON","CERVEAU_URL","GCAL_ICS_URL","GARDE_MANGER_URL"];
+const SECRETS=["WIFI_PASSWORD","CERVEAU_JETON","CERVEAU_URL","GCAL_ICS_URL","GARDE_MANGER_URL","TRAFIC_URL"];
 let CODE=new URLSearchParams(location.search).get("c")||"",lieu=null,R={},minuteur;
 const api=async(p,o)=>{const r=await fetch("/api/"+p+(p.includes("?")?"&":"?")+"c="+encodeURIComponent(CODE),o);const j=await r.json();if(!r.ok)throw Error(j.erreur);return j};
 const dire=(t,c)=>{$("info").textContent=t;$("info").className=c||""};

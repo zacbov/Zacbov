@@ -9,7 +9,7 @@ time.ticks_ms = lambda: int(time.monotonic() * 1000); time.ticks_diff = lambda a
 time.sleep_ms = lambda m: None if m < 400 else time.sleep(m / 1000)
 import machine, network, esp32, framebuf, gc; gc.mem_free = lambda: 0
 from assistant import heure, ics, qr, reseau, reglages, donnees, ecran, pages, page_reglages, boutons, principal, serveur, carte, batterie
-from assistant import extras, maj, pages_plus, themes, pixel
+from assistant import extras, maj, pages_plus
 principal._oublier = lambda *n: None   # les tests gardent les modules pour les observer
 SORTIE = os.environ.get("APERCUS", D); n_ok = 0
 def ok(c, m):
@@ -93,7 +93,7 @@ for t in ("http://192.168.1.42/?c=482913", "WIFI:T:WPA;S:Assistant-eink;P:839201
 iso = lambda j, h, m=0: "2026-12-%02dT%02d:%02d:00.000Z" % (j, h, m)
 EV = [("TP Chimie analytique", iso(28, 8), iso(28, 11), False, "Labo 33, Paris"), ("Déjeuner avec Élodie", iso(28, 11, 30), iso(28, 12, 30), False, ""), ("Réunion de labo : préparation du rapport annuel", iso(28, 13, 30), iso(28, 14, 30), False, "Salle Houël"),
  ("Course à pied", iso(28, 17, 30), iso(28, 18, 30), False, "Luxembourg"), ("Vaccin Shiva", iso(29, 9), iso(29, 9, 30), False, "Clinique du Parc"), ("Congés", iso(29, 23), "2027-01-01T23:00:00.000Z", True, ""), ("Réveillon", iso(31, 19), "2027-01-01T01:00:00.000Z", False, "")]
-VER = {"version": "3.1", "taille": 0, "crc": 0}; NEUF = b"# nouvelle version" * 500
+VER = {"version": "3.0", "taille": 0, "crc": 0}; NEUF = b"# nouvelle version" * 500
 def brut(ch):
     """Fichiers du site, avec prise en charge de Range."""
     if "version.json" in ch: return json.dumps(VER).encode()
@@ -102,7 +102,9 @@ def brut(ch):
     if "/actions/runs" in ch:
         mal = "Anecdotes" in ch
         return json.dumps({"total_count": 9, "workflow_runs": [{"id": i, "name": "N", "path": "p", "run_number": i, "event": "schedule", "display_title": ["Planificateur autonome", 'Dit "bonjour", oui', "Génération des storyboards", "D", "E"][i], "status": "completed" if i else "in_progress", "conclusion": None if not i else "failure" if mal and i == 2 else "success", "workflow_id": 1, "pull_requests": [], "created_at": "2026-12-%02dT0%d:12:00Z" % (28 - i // 2, 8 - i), "actor": {"login": "z" * 3000}} for i in range(5)]}, separators=(",", ":"), ensure_ascii=False).encode()
-    if "/contenu/" in ch: return open(R + "/contenu/" + ch.split("/contenu/")[1], "rb").read()
+    if "/contenu/" in ch:
+        p = R + "/contenu/" + ch.split("/contenu/")[1]
+        return open(p, "rb").read() if os.path.exists(p) else b""   # fichier absent
 def rep(ch):
     if "cal_list" in ch: return {"ok": "token=je%26ton" in ch, "error": "Jeton invalide", "events": [dict(id="x", title=a, start=b, end=c, allDay=d, location=l, description="é" * 300) for a, b, c, d, l in EV]}
     if "todo_list" in ch: return {"ok": True, "rows": [{"ID": "1", "Tâche": "Rendre le rapport de stage", "Statut": "À faire", "Échéance": "2026-12-28", "Priorité": "Haute"}, {"Tâche": "Appeler la banque", "Statut": "À faire", "Échéance": "", "Priorité": "Normale"}, {"Tâche": "Fini", "Statut": "Fait"}, {"Tâche": "Imprimer un support pour l'écran", "Statut": "À faire", "Échéance": "2027-01-03", "Priorité": "Basse"}, {"Tâche": "Acheter du café", "Statut": "À faire", "Échéance": "2026-12-20", "Priorité": "Normale"}]}
@@ -145,7 +147,7 @@ def photo(nom):
 principal.EVEIL_DEMARRAGE_S = principal.EVEIL_BOUTON_S = 0
 def vie(cause=machine.DEEPSLEEP_RESET, reveil=()):
     """Un réveil complet, jusqu'au sommeil ; retourne (secondes de sommeil, commandes envoyées à l'écran)."""
-    machine.cause, machine.reveil = cause, reveil; machine.journal.clear(); boutons._pins.clear(); principal.etat.update(p=0, n=0, s=0, m=0, g=0, v=-1, c=0, t=0, np=0, pa=-1, px=-1, q=0, im=None)
+    machine.cause, machine.reveil = cause, reveil; machine.journal.clear(); boutons._pins.clear(); principal.etat.update(p=0, n=0, s=0, m=0, g=0, v=-1)
     try: principal.demarrer()
     except machine.Dodo as e: return e.args[0] / 1000, [c[0] for c in machine.journal]
     except machine.Reset: return "reset", None
@@ -155,34 +157,13 @@ ok(cmds.count(0x12) == 1 and cmds[-1] == 7 and [len(c[1]) for c in machine.journ
 a, b = [c[1] for c in machine.journal if c[0] in (0x10, 0x13)]; ok(bytes(a) == bytes(x ^ 255 for x in b), "polarité")
 ok(esp32.arme == [2, 3, 5], esp32.arme); ok(dodo == 1800, dodo)
 principal.est_nuit(r, 0)
-for br, nom, p in ((3, "2-semaine", 1), (3, "3-listes", 2), (3, "10-plante", 3), (3, "11-suite", 4), (3, "12-affiche", 5), (3, "13-ateliers", 6), (3, None, 7), (3, "4-appareil", 8), (3, None, 0), (5, None, 8)):
+for br, nom, p in ((3, "2-semaine", 1), (3, "3-listes", 2), (3, "14-citation", 3), (3, "10-plante", 4), (3, "11-suite", 5), (3, "12-affiche", 6), (3, "13-ateliers", 7), (3, "4-appareil", 8), (3, None, 0), (5, None, 8)):
     x, cmds = vie(reveil=(br,)); ok(json.loads(machine.mem)["p"] == p, (nom, machine.mem)); ok(0x12 in cmds, "affiché")
     if nom: photo(nom)
 vie(reveil=(3,)); ok(json.loads(machine.mem)["p"] == 0, "retour")
 # réveil sans synchro à la fin d'un événement
 T0[0] += 1200; x, _ = vie(); ok(abs(x - 600) <= 5, x)
 T0[0] += 600; x, _ = vie(); ok(json.loads(machine.mem)["s"] == heure.utc(), "synchro")
-# changement de page : la page préparée d'avance part sans dessin, en mode fluide
-def suivre(reveil):
-    machine.cause, machine.reveil = machine.DEEPSLEEP_RESET, reveil; machine.journal.clear(); boutons._pins.clear()
-    try: principal.demarrer()
-    except machine.Dodo as e: return [q[0] for q in machine.journal]
-vie(); e0 = dict(principal.etat); ok(e0["c"] == 1 | 2 | 1 << e0["np"] - 1, bin(e0["c"]))
-dess = []; vrai_ds = pages.dessiner; pages.dessiner = lambda *a: (dess.append(a[1]), vrai_ds(*a)); avant = open("page0.bin", "rb").read(); page1 = open("page1.bin", "rb").read()
-cm = suivre((3,)); im = [bytes(q[1]) for q in machine.journal if q[0] in (0x10, 0x13)]
-ok(not dess and 0x91 in cm and im == [avant, page1], (dess, cm)); ok(principal.etat["im"] == "page1.bin", "im")
-for k in range(12): cm = suivre((3,))
-ok(principal.etat["q"] < 12, principal.etat); principal.etat["p"] = principal.etat["px"] - 1; machine.mem = json.dumps(principal.etat).encode()
-cm = suivre((3,)); ok(cm.count(0x12) == 1 + pixel.IMAGES, cm.count(0x12)); pages.dessiner = vrai_ds; photo("14-pixel")
-# une page préparée est identique à une page dessinée sur le moment
-vie(); g1 = open("page1.bin", "rb").read(); principal.etat["c"] = 0; machine.mem = json.dumps(principal.etat).encode(); suivre((3,)); ok(open("page1.bin", "rb").read() == g1, "identique")
-# veille : une fois par jour, sans doublon si l'horloge dérive
-reglages.enregistrer({"MODE": "veille", "VEILLE_HEURE": 4}); t_ = T0[0]
-x, _ = vie(); ok(abs(x - (24 + 4 - heure.local() % 86400 / 3600) * 3600) < 20, x)
-T0[0] += x - 200; x, _ = vie(); ok(86400 < x < 86800, x); T0[0] = t_
-principal.etat["s"] = heure.utc() - 90000; ok(principal.synchro_due(r, heure.utc(), 240) and principal.synchro_due(r, heure.utc(), 900), "veille")
-vrai_long = boutons._long; boutons._long = lambda i: i == 2; time.sleep = lambda q: None; vie(reveil=(5,)); ok(r["MODE"] == "normal", r["MODE"]); boutons._long = vrai_long
-reglages.enregistrer({"MODE": "eco"}); x, _ = vie(); ok(x == 7200, x); reglages.enregistrer({"MODE": "n'importe quoi"}); ok(r["MODE"] == "eco", r["MODE"]); reglages.enregistrer({"MODE": "normal"})
 # horloge : rafraîchissement partiel, ancienne image puis nouvelle
 reglages.enregistrer({"HORLOGE": True}); vie(machine.PWRON_RESET); avant = bytes(ecran.tampon); T0[0] += 60; x, cmds = vie(); photo("5-horloge")
 im = [bytes(c[1]) for c in machine.journal if c[0] in (0x10, 0x13)]; ok(0x91 in cmds and im[0] == avant and im[1] == bytes(ecran.tampon) and im[0] != im[1], cmds); ok(x <= 60, x)
@@ -201,9 +182,9 @@ lance = []; vrai_l = serveur.lancer; serveur.lancer = lambda r, b: lance.append(
 x, _ = vie(reveil=(2,)); ok(x == 0.1 and json.loads(machine.mem)["g"] == 1 and not lance, x); boutons._long = vrai_long
 x, _ = vie(); ok(x == "reset" and lance == [1], x); serveur.lancer = vrai_l; vie(machine.PWRON_RESET)
 # polices : seul l'index reste en mémoire, et chaque dessin tient dans le petit tampon
-ids = [ecran.Police(f[:-3]) for f in os.listdir("assistant/polices")]; ok(sum(len(p.index) for p in ids) < 14000, "index")
+ids = [ecran.Police(f[:-3]) for f in os.listdir("assistant/polices")]; ok(sum(len(p.index) for p in ids) < 8000, "index")
 import struct
-for p in ids: ok(max((struct.unpack_from("<HBBI", p.index, i * 8)[1] + 7) // 8 * p.h for i in range(p.n)) <= 8192, "glyphe")
+for p in ids: ok(max((struct.unpack_from("<HBBI", p.index, i * 8)[1] + 7) // 8 * p.h for i in range(p.n)) <= 2048, "glyphe")
 # nuit, passage de minuit, Wi-Fi coupé, bouton coincé, batterie vide
 L = heure.local(); m0 = L - L % 86400; principal.etat["s"] = heure.utc()
 ok(principal.sommeil_s(r, {}, 0, m0 + 23 * 3600 + 1800) == 1805 and principal.sommeil_s(r, {}, 0, m0 + 3600) == 5 * 3600, "nuit")
@@ -220,18 +201,10 @@ machine.niveaux[4] = 1; time.ticks_ms = mono
 # rotation
 ecran.fb.fill(1); ecran.fb.pixel(3, 5, 0); ecran.retourner = True; ecran._orienter(); q = ecran.fb.arr(); ok(q[474, 796] == 0 and (q == 0).sum() == 1, "rotation"); ecran.retourner = False
 # sans rien de configuré + texte difficile
-c = {"d": {"t": 0, "err": {}}, "r": r, "jour": J, "mn": 600, "ok": True, "bat": (0, None), "fige": False}
+c = {"d": {"t": 0, "err": {}}, "r": r, "jour": J, "mn": 600, "ok": True, "bat": (0, None)}
 pages.dessiner(c, 0); photo("7-premier-jour")
 c["d"] = {"t": heure.utc(), "ev": [[J, 600, 700, "🎉 " + "Très long titre d'événement œuvre " * 3, "Bâtiment extrêmement éloigné"]] * 12, "todo": [[1, J, "x" * 80]] * 20, "gm": ["Truc"] * 20, "err": {"Agenda": "e" * 90}}
-for p in range(5): pages.dessiner(c, p)
-# les designs supportent le vide, l'excès et la veille
-for th in ("mission", "suisse", "bento"):
-    for dd in ({"t": 0, "err": {}}, c["d"], dict(c["d"], ev=[[J, -1, 1440, "Congés", ""]], meteo=donnees.charger().get("meteo"))):
-        for fg in (False, True): pages.dessiner(dict(c, d=dd, fige=fg, r=dict(r, THEME=th)), 0)
-for tps in (0, 2, 3, 48, 61, 71, 95):
-    for mn in (600, 1300):
-        pixel.preparer(dict(c, mn=mn, d={"meteo": dict(donnees.charger()["meteo"], code=tps)}))
-        for i in range(pixel.IMAGES): pixel.dessiner(i)
+for p in range(4): pages.dessiner(c, p)
 # les 805 plantes tiennent dans leurs deux pages
 b = open(R + "/contenu/plantes.bin", "rb").read(); nb, tl = map(int, b[:32].split()); court = 0
 ok(nb == 805 and len(b) == 32 + nb * tl, "plantes")
@@ -258,14 +231,14 @@ ecran.texte = vraies; ecran.largeur = _l; pages_plus._colonnes = vraic
 print("plantes sur une page :", court); ok(not perdu, perdu[:9])
 # affiche de nuit
 reglages.enregistrer({"HORLOGE": False}); t_ = T0[0]; T0[0] = dt.datetime(2026, 12, 28, 22, 30, tzinfo=dt.timezone.utc).timestamp(); vie()
-ok(open(principal.etat["im"], "rb").read() == open("planche.bin", "rb").read() and not principal.etat["c"] & 1, "nuit"); T0[0] = t_
+ok(bytes(ecran.tampon) == open("planche.bin", "rb").read(), "nuit"); T0[0] = t_
 # mises à jour : rien si même version, installation si plus récente, refus si abîmée
 os.chdir(D); garde = open("main.py", "rb").read(); ok(maj.verifier(r) is False, "même version")
 VER.update(version="3.10", taille=len(NEUF), crc=1)
 try: maj.verifier(r); ok(False, "crc")
 except ValueError: ok(open("main.py", "rb").read() == garde and not os.path.exists("envoi.tmp"), "crc")
 VER["crc"] = zlib.crc32(NEUF); x, _ = vie(reveil=(2,)); ok(x == "reset" and open("main.py", "rb").read() == NEUF, x); open("main.py", "wb").write(garde)
-VER["version"] = "2.9"; ok(maj.verifier(r) is False, "ancienne"); ok(maj.verifier(r, True) is True, "secours"); open("main.py", "wb").write(garde); VER["version"] = "3.1"
+VER["version"] = "2.9"; ok(maj.verifier(r) is False, "ancienne"); ok(maj.verifier(r, True) is True, "secours"); open("main.py", "wb").write(garde); VER["version"] = "3.0"
 page_reglages.dessiner("http://192.168.4.1/", "482913", ("Assistant-eink", "83920174"), "Wi-Fi « SFR » introuvable (2,4 GHz requis)"); photo("8-reglages-wifi-perso")
 page_reglages.dessiner("http://192.168.1.42/", "482913", wifi="Maison"); photo("9-reglages")
 g = cv2.imread(os.path.join(SORTIE, "9-reglages.png"), 0); ok(cv2.QRCodeDetector().detectAndDecode(g)[0] == "http://192.168.1.42/?c=482913", "QR sur l'écran")
@@ -279,8 +252,6 @@ def req(srv, m, ch, corps=b""):
     class X: readline = staticmethod(e.readline); read = staticmethod(e.read); write = staticmethod(s2.write)
     srv.traiter(X); return int(s2.getvalue().split()[1]), s2.getvalue().split(b"\r\n\r\n", 1)[1]
 srv = serveur.Serveur("123456", (4.0, 82))
-j = json.loads(req(srv, "GET", "/api/etat?c=123456")[1])["tel"]; ok(len(j) == 24 and req(srv, "GET", "/api/etat?c=" + j)[0] == 200 and req(srv, "GET", "/api/etat?c=")[0] == 403, "téléphone"); srv.faux = 0
-req(srv, "POST", "/api/reglages?c=123456", b'{"TEL":"pirate"}'); ok(reglages.valeurs["TEL"] == j, "clé protégée")
 ok(req(srv, "GET", "/")[1].startswith(b"<!DOCTYPE"), "page"); ok(req(srv, "GET", "/api/etat?c=0")[0] == 403, "code")
 st, b = req(srv, "GET", "/api/etat?c=123456"); ok(st == 200 and b"secret" not in b and b"je&ton" not in b, b)
 ok(req(srv, "POST", "/api/reglages?c=123456", b'{"WIFI_PASSWORD":"","CERVEAU_JETON":"-","NUIT_FIN":"7","PIRATE":1}')[0] == 200, "post")

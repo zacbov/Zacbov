@@ -11,10 +11,6 @@ def wifi(ssid, mdp, delai_s=20):
     import network
     if not ssid:
         return "Wi-Fi non réglé"
-    try:
-        network.hostname("assistant")         # page aussi joignable par http://assistant.local
-    except Exception:
-        pass
     w = network.WLAN(network.STA_IF)
     w.active(True)
     if w.isconnected():

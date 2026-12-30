@@ -17,17 +17,10 @@ class FrameBuffer:
         assert all(isinstance(v, int) for v in (x, y, w, h)), (x, y, w, h); s._r(x, y, w, h, c)
     def rect(s, x, y, w, h, c): s._r(x,y,w,1,c); s._r(x,y+h-1,w,1,c); s._r(x,y,1,h,c); s._r(x+w-1,y,1,h,c)
     def pixel(s, x, y, c): s._r(x, y, 1, 1, c)
-    def _pil(s, f):
-        from PIL import Image, ImageDraw
-        im = Image.frombuffer("1", (s.p * 8, s.h), s.b[:s.p * s.h].tobytes(), "raw", "1", 0, 1).copy(); f(ImageDraw.Draw(im)); s.b[:s.p * s.h] = np.frombuffer(im.tobytes(), np.uint8)
-    def line(s, a, b, c, d, k):
-        assert all(isinstance(v, int) for v in (a, b, c, d)), (a, b, c, d); s._pil(lambda g: g.line((a, b, c, d), fill=k))
-    def ellipse(s, x, y, rx, ry, k, plein=False, m=15):
-        assert all(isinstance(v, int) for v in (x, y, rx, ry)); s._pil(lambda g: g.ellipse((x - rx, y - ry, x + rx, y + ry), fill=k if plein else None, outline=k))
     hors = []
     def blit(s, g, x, y, key=-1, pal=None):
         assert isinstance(x, int) and isinstance(y, int)
-        if (s.h == 480) and (x < 0 or y < 0 or x + g.w > s.w + 8 or y + g.h > s.h + 8): s.hors.append((x, y, g.w, g.h))
+        if x < 0 or y < 0 or x + g.w > s.w + 8 or y + g.h > s.h + 8: s.hors.append((x, y, g.w, g.h))
         a, q = s.arr(), g.arr()[:, :g.w]
         if pal is not None: q = pal.arr()[0][q]
         x0, y0, x1, y1 = max(0, x), max(0, y), min(s.w, x + g.w), min(s.h, y + g.h)

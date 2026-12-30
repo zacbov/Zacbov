@@ -153,3 +153,41 @@ def _quand(v, jour):
         return "HIER"
     _, m, j = heure.date(v[2])
     return "%02d/%02d" % (j, m)
+
+
+def _paragraphe(t, x, y, largeur, style, n):
+    """Écrit t sur n lignes au plus ; retourne le y suivant."""
+    ligne = ""
+    for m in t.split():
+        essai = ligne + " " + m if ligne else m
+        if ligne and e.largeur(essai, style) > largeur and n > 1:
+            e.texte(x, y, ligne, style, maxi=largeur)
+            ligne, y, n = m, y + 32, n - 1
+        else:
+            ligne = essai
+    e.texte(x, y, ligne, style, maxi=largeur)
+    return y + 32
+
+
+def trafic(c):
+    e.texte(20, 12, "Vers le travail", "titre")
+    y = 70
+    for nom, trajet, ok, msg in c["d"]["tr"][:3]:
+        e.fb.fill_rect(20, y, 760, 2, e.NOIR)
+        e.texte(20, y + 10, nom, "titre")
+        e.texte(150, y + 14, trajet, "corps")
+        e.texte(780, y + 16, "NORMAL" if ok else "PERTURBÉ", "mono", aligne="d")
+        if not ok:
+            _paragraphe(msg, 150, y + 48, 630, "corps", 2)
+        y += 122
+
+
+def citation(c):
+    q = c["d"]["ci"]
+    y = _paragraphe(q["t"], 60, 110, 680, "titre", 6)
+    e.texte(740, y + 24, q["a"], "ital", aligne="d")
+
+
+def photo(c):
+    with open("photo.bin", "rb") as f:
+        f.readinto(e.tampon)

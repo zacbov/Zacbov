@@ -64,8 +64,11 @@ def viser(o, vers): o.rotation_euler = (Vector(vers) - o.location).to_track_quat
 yc = F['y'] + F['h'] / 2
 # le jour : une nappe devant la fenêtre, et un trait de lumière rasant (soleil bas, ou bec de gaz de la rue)
 DEHORS = ('ciel', 'rayon') if 'ciel' in src else ('aube', 'reverbere')
-ciel = lampe('ciel', 'AREA', (sal['x0'] - .16, -F['z'], yc), src[DEHORS[0]]['couleur'], src[DEHORS[0]]['force'], jour, shape='RECTANGLE', size=F['w'] + .5, size_y=F['h'] + .5); viser(ciel, (sal['x0'] + 3, -F['z'], yc - 1.3))
-r = lampe('rayon', 'AREA', (sal['x0'] - 3.6, -F['z'] + 1.15, 4.25), src[DEHORS[1]]['couleur'], src[DEHORS[1]]['force'], jour, shape='DISK', size=.34, spread=math.radians(34)); viser(r, (sal['x0'], -F['z'], yc))
+# (px, py) : le milieu de la fenêtre ; (nx, ny) : vers l'intérieur ; (tx, ty) : le long du mur. Mur ouest par défaut, ou mur nord.
+if F.get('mur') == 'nord': px, py, nx, ny, tx, ty = F['x'], -sal['z0'], 0, -1, 1, 0
+else: px, py, nx, ny, tx, ty = sal['x0'], -F['z'], 1, 0, 0, 1
+ciel = lampe('ciel', 'AREA', (px - .16 * nx, py - .16 * ny, yc), src[DEHORS[0]]['couleur'], src[DEHORS[0]]['force'], jour, shape='RECTANGLE', size=F['w'] + .5, size_y=F['h'] + .5); viser(ciel, (px + 3 * nx, py + 3 * ny, yc - 1.3))
+r = lampe('rayon', 'AREA', (px - 3.6 * nx + 1.15 * tx, py - 3.6 * ny + 1.15 * ty, 4.25), src[DEHORS[1]]['couleur'], src[DEHORS[1]]['force'], jour, shape='DISK', size=.34, spread=math.radians(34)); viser(r, (px, py, yc))
 # une seconde fenêtre, s'il y en a une (la cuisine des Nozière)
 if 'fenetre2' in D:
     F2 = D['fenetre2']; y2 = F2['y'] + F2['h'] / 2

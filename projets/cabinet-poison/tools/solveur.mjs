@@ -28,6 +28,7 @@ export const solveur = `async (id) => {
   const journal = []
   const l = J.LIEUX.find(x => x.id === id); if (!l) return ['absent']
   for (let i = 0; i < 180 && J.passage > .02 && J.passage < .98; i++) await frame()   // laisser la bibliothèque finir de pivoter
+  if (J.partie.affaire.pieces.find(x => x.id === id)?.piece === 'arriere') for (let i = 0; i < 900 && J.passage < .98; i++) await frame()
   // On s'approche et on clique sur l'objet, comme un joueur : rien n'est ouvert de l'intérieur.
   const dx = l.p.x - l.pied.x, dz = l.p.z - l.pied.z
   J.vue(l.pied.x, l.pied.z, Math.atan2(-dx, -dz), Math.atan2(l.p.y - 1.64, Math.hypot(dx, dz))); await frame(); await frame()
@@ -36,7 +37,16 @@ export const solveur = `async (id) => {
   for (let i = 0; i < 90 && J.mode === 'jeu'; i++) await frame()
   if (J.mode !== 'examen') return ['inaccessible:' + J.mode]
   let e0 = etape(), tours = 0, garde = 0
-  while (J.mode === 'examen' && garde++ < 40) {
+  while (J.mode === 'examen' && !J.revue && garde++ < 40) {
+    // le morse : on frappe le signe attendu, court ou long
+    if (J.examen.attendu) {
+      const pause = ms => new Promise(r => setTimeout(r, ms)), lent = !!window.__main; if (lent) J.examen.MORSE.seuil = 1.6
+      for (let k = 0; k < 60 && J.examen.attendu; k++) { const s = J.examen.attendu; await ev('pointerdown', W * .5, H * .6); await pause(s === '.' ? 20 : lent ? 2400 : 420); await ev('pointerup', W * .5, H * .6); await pause(60) }
+      const t = performance.now(); while (performance.now() - t < 5000 && etape() === e0) await frame()
+    }
+    // les feuillets à ranger : on touche celui qui vient
+    for (let k = 0; k < 9 && J.examen.prochain; k++) { const v = J.examen.prochain.getWorldPosition(new J.examen.camera.position.constructor()).project(J.examen.camera); await clic((v.x + 1) / 2 * W, (1 - v.y) / 2 * H) }
+    if (/dans l’ordre/.test(document.getElementById('consigne').textContent)) { const t = performance.now(); while (performance.now() - t < 6000 && etape() === e0) await frame() }
     const bs = [...document.querySelectorAll('#choix button')]
     if (bs.length && /Tournez chacune/.test(document.getElementById('consigne').textContent)) {
       for (let k = 0; k < bs.length && etape() === e0; k++) { await choisir(k); const t = performance.now(); while (performance.now() - t < 2600) await frame(); await trainer(W * .3, H * .6, W * .3, H * .6 - 130, 8) }
@@ -58,7 +68,9 @@ export const solveur = `async (id) => {
         for (let y = .34; y < .72 && etape() === e0; y += .045) await trainer(W*.3, H*y, W*.7, H*y, 16)
       }
     }
-    if (J.mode !== 'examen') { journal.push('terminé'); break }
+    // la note arrive un instant après le dernier geste
+    for (let i = 0; i < 400 && etape() >= J.examen.etapes && J.mode === 'examen' && !J.revue; i++) await frame()
+    if (J.mode !== 'examen' || J.revue) { journal.push('terminé'); break }
     const e1 = etape()
     if (e1 !== e0) { journal.push('étape ' + e1 + ' : ' + (document.getElementById('consigne').textContent || '').slice(0, 54)); e0 = e1; tours = 0 }
     else if (++tours > 2) { journal.push('BLOQUÉ : ' + (document.getElementById('consigne').textContent || '').slice(0, 60)); break }

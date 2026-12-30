@@ -33,6 +33,21 @@ export function facade() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 820; const h = c.getContext('2d'); h.filter = 'blur(5px)'; h.drawImage(f, 0, 0); return texture(c)
 }
 
+/** La campagne de Corrèze au petit matin : collines étagées dans la brume, haies, et la cheminée froide des forges. */
+export function campagne(l = 2048, h = 1024) {
+  const c = document.createElement('canvas'); c.width = l; c.height = h; const g = c.getContext('2d'), R = alea(41)
+  const d = g.createLinearGradient(0, 0, 0, h * .72); d.addColorStop(0, '#8fa6c2'); d.addColorStop(.55, '#d9d3c4'); d.addColorStop(1, '#f3dfbb'); g.fillStyle = d; g.fillRect(0, 0, l, h)
+  g.filter = 'blur(16px)'; for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(255,248,232,${.10 + R() * .16})`; g.beginPath(); g.ellipse(R() * l, R() * h * .46, 90 + R() * 240, 9 + R() * 22, 0, 0, 7); g.fill() } g.filter = 'none'
+  const P = [['#a9b3b4', .56, 34, 5], ['#8b9a90', .62, 40, 7], ['#6d8068', .69, 34, 11], ['#4f6446', .78, 26, 16], ['#394a30', .90, 18, 23]]
+  P.forEach(([k, y, a, f], n) => {
+    g.fillStyle = k; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= l; x += 6) { const u = x / l; let v = y * h - a * Math.sin(u * f + n * 2.1) - a * .5 * Math.sin(u * f * 2.3 + n) - (n > 1 ? (R() * 5 + 5 * Math.abs(Math.sin(u * 90 + n * 3))) : 0); g.lineTo(x, v) } g.lineTo(l, h); g.fill()
+    if (n > 1) for (let i = 0; i < 46; i++) { const x = R() * l, u = x / l, v = y * h - a * Math.sin(u * f + n * 2.1) - a * .5 * Math.sin(u * f * 2.3 + n), r = 7 + n * 5 + R() * 10; g.beginPath(); for (let j = 0; j < 7; j++) g.ellipse(x + (R() - .5) * r * 1.6, v - r * .4 + (R() - .5) * r, r * .6, r * .7, 0, 0, 7); g.fill() }
+    const b = g.createLinearGradient(0, y * h - 30, 0, y * h + 90); b.addColorStop(0, 'rgba(240,226,198,0)'); b.addColorStop(1, `rgba(240,226,198,${.42 - n * .07})`); g.fillStyle = b; g.fillRect(0, y * h - 30, l, 120)
+  })
+  g.fillStyle = '#5a5048'; g.fillRect(l * .64, h * .60, 26, 150); g.fillRect(l * .64 - 90, h * .70, 170, 60); g.fillStyle = '#6e4a3a'; g.beginPath(); g.moveTo(l * .64 - 100, h * .70); g.lineTo(l * .64 - 5, h * .66); g.lineTo(l * .64 + 90, h * .70); g.fill()
+  const o = document.createElement('canvas'); o.width = l; o.height = h; const q = o.getContext('2d'); q.filter = 'blur(3px)'; q.drawImage(c, 0, 0); return texture(o)
+}
+
 /** Un tapis d'Orient : champ rouge garance, médaillon, trois bordures. Dessiné par quarts, comme on les noue. */
 export function tapisPersan(l = 768, h = 1024) {
   const c = document.createElement('canvas'); c.width = l; c.height = h; const g = c.getContext('2d'), R = alea(17), L = l / 2, H = h / 2

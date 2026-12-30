@@ -49,7 +49,7 @@ if (DUO) {
 }
 const code = A && await A.evaluate(() => document.getElementById('code-salle').textContent.trim())
 const AFF = process.env.AFFAIRE || 'girard'
-await p.goto(base + 'inspecteur.html?test=1&q=basse&dyn=0&a=' + AFF + (A ? `&relais=${encodeURIComponent(DUO)}&code=${code}` : ''), { timeout: 180000 })
+await p.goto(base + 'inspecteur.html?test=1&chauffe=0&q=basse&dyn=0&a=' + AFF + (A ? `&relais=${encodeURIComponent(DUO)}&code=${code}` : ''), { timeout: 180000 })
 await p.waitForFunction(() => window.__jeu && !document.getElementById('accueil').hidden, null, { timeout: 300000 })
 await p.waitForFunction(() => !document.getElementById('casque').hidden, null, { timeout: 20000 })
 await p.click('#casque'); await p.waitForFunction(() => __jeu.renderer.xr.isPresenting, null, { timeout: 60000 }); await p.evaluate(() => __main.img(5))
@@ -83,7 +83,7 @@ for (const id of LIEUX) {
   if (process.env.IMAGES) setTimeout(() => photo(id).catch(() => {}), 6000)
   const leger = !process.env.IMAGES; if (leger) await p.evaluate(async () => { for (let i = 0; i < 400 && __jeu.passage > 0 && __jeu.passage < 1; i++) await __main.img(1); __main.decor(false) })
   const j = await p.evaluate(`(${solveur})(${JSON.stringify(id)})`)
-  dit(j.includes('terminé'), id, ((Date.now() - t0) / 1000).toFixed(0) + ' s', j.includes('terminé') ? '' : JSON.stringify(j)); await p.waitForTimeout(400)
+  dit(j.includes('terminé'), id, ((Date.now() - t0) / 1000).toFixed(0) + ' s', j.includes('terminé') ? '' : JSON.stringify(j)); await p.evaluate(() => __jeu.revue && __main.bouton('b-button')); await p.waitForTimeout(400)
   if (leger) await p.evaluate(() => __main.decor(true))
 }
 const pan = f => p.evaluate(f)
@@ -106,9 +106,16 @@ await p.evaluate(() => __main.cliquer(__jeu.casque.panneaux.pCarnet, a => a.ongl
 await p.evaluate(() => __main.cliquer(__jeu.casque.panneaux.pCarnet, a => a.onglet === 'deductions')); await photo('deductions')
 if (A) { await A.waitForTimeout(500); dit(await A.evaluate(() => __arch.partie.deductions.length) === await pan(() => __jeu.partie.deductions.length), 'le téléphone a reçu les déductions') }
 await p.evaluate(() => __main.cliquer(__jeu.casque.panneaux.pCarnet, a => a.onglet === 'requisitoire')); await photo('requisitoire')
-for (let i = 0; i < 6; i++) await p.evaluate(() => { const P = __jeu.partie, q = P.affaire.requisitoire.find(q => !P.reponses[q.id]); return q && !P.fini && __main.cliquer(__jeu.casque.panneaux.pCarnet, a => a.repondre?.[1] === q.options.find(o => o.juste).id) })
-await p.evaluate(() => __main.img(4)); await photo('fin')
+for (let i = 0; i < 9; i++) await p.evaluate(() => { const P = __jeu.partie, q = P.affaire.requisitoire.find(q => !P.reponses[q.id]); return q && !P.fini && __main.cliquer(__jeu.casque.panneaux.pCarnet, a => a.repondre?.[1] === q.options.find(o => o.juste).id) })
+await p.evaluate(() => __main.img(4))
 dit(await pan(() => __jeu.partie.gagne && __jeu.mode === 'fin'), 'partie gagnée au casque')
+// le verdict, quand l'affaire en demande un : trois boutons sur la page, aucun n'est faux
+if (await pan(() => !!__jeu.partie.affaire.verdict)) {
+  await photo('verdict')
+  dit(await p.evaluate(() => __main.cliquer(__jeu.casque.panneaux.pCarnet, a => a.faire)), 'verdict donné à la manette')
+  await p.evaluate(() => __main.img(4))
+}
+await photo('fin')
 if (A) { await A.waitForTimeout(800); dit(await A.evaluate(() => !document.getElementById('fin').hidden), 'le téléphone affiche la fin'); if (process.env.IMAGES) await A.screenshot({ path: `${process.env.IMAGES}/casque-telephone.png` }) }
 console.log('erreurs', JSON.stringify([...new Set(er)].slice(0, 6))); if (er.length || echecs) process.exitCode = 1
 await b.close()

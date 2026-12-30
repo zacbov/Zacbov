@@ -39,7 +39,7 @@ Aux archives, votre collègue a sorti tout ce que la préfecture garde sur lui.`
     { id: 'signatures', titre: 'Un cahier d’écolier plein de signatures',
       texte: 'Trente fois le même nom, « Louis Delpierre », tracé de plus en plus assuré. Les premières lignes tremblent, les dernières non.',
       ou: 'Le secrétaire du salon n’est pas rangé comme le reste. Ouvrez-le.' },
-    { id: 'etuve', titre: 'Une étuve réglée à 37 °C',
+    { id: 'etuve', titre: 'Une étuve réglée à 37 °C',
       texte: 'Une caisse doublée de feutre, une lampe à pétrole dessous, un thermomètre calé à 37,5. Dedans, six tubes de gélose inclinée, striés d’un trait laiteux.',
       ou: 'La bibliothèque de l’arrière-pièce ne tient pas au mur. Il y a quelque chose derrière.' },
     { id: 'panier', titre: 'Un panier de champignons mêlés',

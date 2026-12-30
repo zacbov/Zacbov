@@ -18,15 +18,29 @@ export function reveiller() {
   } catch { c = null }
   return c
 }
+/** Branche un lecteur (la musique) sur la table de mixage. Rend de quoi régler son niveau en douceur. */
+export function brancher(lecteur) {
+  if (!reveiller()) return null
+  const s = c.createMediaElementSource(lecteur), g = c.createGain(); g.gain.value = 0; s.connect(g); g.connect(bus)
+  return { regler: (v, secondes) => g.gain.setTargetAtTime(v, c.currentTime, secondes / 3) }
+}
+let _m = null
+/** La note du poste de TSF : elle dure tant que le manipulateur est baissé. */
+export function tonMorse(oui) {
+  if (!c) return
+  if (!_m) { const o = c.createOscillator(), f = c.createBiquadFilter(); _m = c.createGain(); o.type = 'square'; o.frequency.value = 620; f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 3; _m.gain.value = 0; o.connect(f).connect(_m); _m.connect(bus); o.start() }
+  _m.gain.setTargetAtTime(oui ? .22 * VOLUMES.bruitages : 0, c.currentTime, .004)
+}
 function bruit(duree, f) { const b = c.createBuffer(1, c.sampleRate * duree | 0, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = f(i / c.sampleRate, i); return b }
 function boucle(tampon, type, freq, vol) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = tampon; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = vol; s.connect(f).connect(g).connect(bus); s.start(); return g }
-export function ambiance() {
+/** violon : les phrases synthétisées ; à couper quand une vraie musique joue. */
+export function ambiance({ violon: avecViolon = true } = {}) {
   if (parti || !reveiller()) return
   parti = true
   let p = 0; boucle(bruit(5, () => (p = p * .6 + (Math.random() * 2 - 1) * .4)), 'highpass', 900, VOLUMES.pluie)
   let k = 0; boucle(bruit(6, () => { if (Math.random() < .00016) k = 1; k *= .9965; return (Math.random() * 2 - 1) * (.1 + k * .9) }), 'lowpass', 2400, VOLUMES.feu)
   boucle(bruit(2, t => { const u = t % 1; return u < .012 ? (Math.random() * 2 - 1) * (1 - u / .012) : 0 }), 'bandpass', t2(), VOLUMES.horloge * 6)
-  setTimeout(violon, 4000)
+  if (avecViolon) setTimeout(violon, 4000)
 }
 const t2 = () => 2100
 export function note(freq, duree, type = 'sine', retard = 0, vol = .25, glisse = 1) {

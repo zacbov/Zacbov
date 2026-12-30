@@ -55,7 +55,7 @@ export function cuisiniere({ L = .58, H = .82, P = .52 } = {}) {
   // les deux brûleurs : couronne de fonte et chapeau
   for (const x of [-L * .24, L * .24]) {
     const grille = []
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; grille.push(bte(.105, .008, .016, x + Math.cos(a) * .052, H + .040, Math.sin(a) * .052, null).rotateY?.(0) || bte(.105, .008, .016, 0, 0, 0, null).translate(x + Math.cos(a) * .052, H + .040, Math.sin(a) * .052)) }
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, q = bte(.105, .008, .016, .056, 0, 0, null); q.rotateY(-a); q.translate(x, H + .040, 0); grille.push(q) }   // quatre branches en croix
     N.push(...grille)
     g.add(placer(tour([[0, 0], [.042, 0], [.044, .012], [.030, .018], [.030, .026], [.038, .030], [.036, .036], [0, .036]], fo, 24), x, H + .035, 0))
   }
@@ -67,6 +67,7 @@ export function cuisiniere({ L = .58, H = .82, P = .52 } = {}) {
     m.add(placer(new THREE.Mesh(bte(.058, .013, .013, 0, 0, 0, null, .005), laiton()), 0, 0, .033))
     manettes.push(m); g.add(m)
   }
+  manettes[0].rotation.z = Math.PI / 2   // la seule qui soit ouverte
   g.add(new THREE.Mesh(fusionner(B), em), new THREE.Mesh(fusionner(N), fo))
   g.userData = { taille: [L, H + .22, P], parties: { porte, manettes, manette: manettes[0] } }
   return g
@@ -85,10 +86,10 @@ export function poele({ H = .74 } = {}) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.push(bte(.05, .10, .05, sx * .19, .05, sz * .17, null, .008))
   B.push(bte(.38, .09, .34, 0, .145, 0, null, .01))                      // le cendrier
   g.add(new THREE.Mesh(fusionner(B), fo))
-  // le tuyau, qui monte et part dans le mur
+  // le tuyau, qui monte, fait un coude et part dans le mur, derrière
   g.add(placer(new THREE.Mesh(new THREE.CylinderGeometry(.058, .058, .52, 18), fo), 0, .79, -.02))
-  g.add(placer(new THREE.Mesh(new THREE.TorusGeometry(.10, .058, 10, 16, Math.PI / 2), fo), 0, 1.05, .08, 0, 0, 0))
-  g.add(placer(new THREE.Mesh(new THREE.CylinderGeometry(.058, .058, .22, 18), fo), 0, 1.15, .19, Math.PI / 2, 0, 0))
+  g.add(placer(new THREE.Mesh(new THREE.SphereGeometry(.0585, 18, 12), fo), 0, 1.05, -.02))
+  g.add(placer(new THREE.Mesh(new THREE.CylinderGeometry(.058, .058, .30, 18), fo), 0, 1.05, -.17, Math.PI / 2, 0, 0))
   // la porte du foyer : fonte moulée, loquet de laiton
   const porte = new THREE.Group(); porte.position.set(-.18, .30, .18)
   porte.add(new THREE.Mesh(bte(.34, .30, .016, .17, 0, .008, null, .006), fo))
@@ -179,6 +180,7 @@ export function evier({ L = .70, P = .44, H = .80 } = {}) {
   creux.rotation.x = -Math.PI / 2; creux.position.y = H - .02
   // l'égouttoir : des tasseaux, où sèche un verre propre
   const T = []; for (let i = 0; i < 7; i++) T.push(bois(.022, .012, P - .12, -.09 + i * .030, H + .012, 0, 'z'))
+  for (const z of [-1, 1]) T.push(bois(.26, .026, .020, 0, H - .007, z * (P / 2 - .08), 'x')); T.push(bois(.026, H - .02, .026, .117, (H - .02) / 2, P / 2 - .08, 'y'), bois(.026, H - .02, .026, .117, (H - .02) / 2, -P / 2 + .08, 'y'))   // le cadre et ses deux pieds
   const eg = new THREE.Mesh(fusionner(T), boisClair()); eg.position.x = L / 2 + .14
   g.add(e, creux, eg)
   // le robinet de cuivre, au mur
@@ -219,7 +221,7 @@ export function rideau({ l = 1.0, h = 2.0, brule = false } = {}) {
   if (brule) { const d = x.createLinearGradient(0, 150, 0, 256); d.addColorStop(0, 'rgba(40,30,22,0)'); d.addColorStop(.55, 'rgba(40,30,22,.8)'); d.addColorStop(1, '#17150f'); x.fillStyle = d; x.fillRect(0, 150, 128, 106) }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
   const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: .95, side: THREE.DoubleSide }))
-  o.name = 'rideau'; o.position.y = h / 2
+  o.name = 'rideau'   // l'origine est au centre : le poser à h / 2 du sol
   return o
 }
 
@@ -299,5 +301,17 @@ export function chaisePaille({ H = .46 } = {}) {
   const a = new THREE.Mesh(bte(L - .03, .022, P - .03, 0, H + .011, 0, null, .008), new THREE.MeshStandardMaterial({ map: t, roughness: .88 }))
   g.add(a)
   g.userData = { taille: [L, H + .48, P], dessus: H + .022 }
+  return g
+}
+
+/** L'étagère de cuisine, en bois peint, posée au sol : le dos au mur, quatre rayons. userData.rayons = hauteur de chaque tablette. */
+export function etagereBois({ L = .80, H = 1.72, P = .26 } = {}) {
+  const g = new THREE.Group(); g.name = 'etagere_bois'
+  const m = new THREE.MeshStandardMaterial({ color: '#8f8a74', roughness: .7 }), B = [], rayons = [.42, .82, 1.22]
+  for (const sx of [-1, 1]) B.push(bois(.024, H, P, sx * (L / 2 - .012), H / 2, 0, 'y'))
+  for (const y of [.10, ...rayons, H - .012]) B.push(bois(L - .048, .022, P - .01, 0, y - .011, 0, 'x'))
+  B.push(bois(L, .06, .014, 0, .05, P / 2 - .012, 'x'), bois(L - .04, .05, .012, 0, H - .06, -P / 2 + .008, 'x'))
+  g.add(new THREE.Mesh(fusionner(B), m))
+  g.userData = { taille: [L, H, P], rayons }
   return g
 }

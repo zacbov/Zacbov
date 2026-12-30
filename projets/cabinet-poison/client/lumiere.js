@@ -96,7 +96,7 @@ export function ranger(coque) {
 }
 
 /** Les grandes pièces de menuiserie se contentent d'un découpage plus large (m). */
-const ARETES = { boiseries: .2, fenetre: .17, armoire_bois: .14, etagere_bocaux: .12, tapis: .1, bibliotheque: .3 }
+const ARETES = { boiseries: .2, charpente: .30, lit_baldaquin: .16, fenetre: .17, armoire_bois: .14, etagere_bocaux: .12, tapis: .1, bibliotheque: .3 }
 const racine = (o, scene) => { let r = o; while (r.parent && r.parent !== scene) r = r.parent; return r }
 
 /** Prépare la scène : découpage des meubles et place des murs. Commun à l'export et au jeu. */
@@ -192,6 +192,8 @@ export async function eclairer(renderer, scene, { carte, sommets, salles, boites
 
   for (const s of salles) {
     s.env = null
+    // le programme lit deux lampes par pièce : on complète par une lampe éteinte s'il en manque
+    s.lampes = [...s.lampes, { p: s.centre, c: '#000', i: 0 }, { p: s.centre, c: '#000', i: 0 }].slice(0, 2)
     s.u = { uLp: { value: s.lampes.map(l => l.p) }, uLc: { value: s.lampes.map(l => new THREE.Color(l.c).multiplyScalar(l.i)) }, uBa: { value: s.min }, uBb: { value: s.max }, uBc: { value: s.centre } }
   }
   const boite = new THREE.Box3(), milieu = new THREE.Vector3(), cache = new Map(), cuites = []

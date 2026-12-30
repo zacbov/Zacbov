@@ -99,7 +99,7 @@ export function creerCarnet(partie, sur = {}) {
       v.onclick = () => { dossier = null; dessiner() }; r.append(n, v)
       l.append(el('h3', null, d.nom), r, f); page.append(l); racine.scrollTop = page.scrollTop = 0; return
     }
-    l.append(el('h3', null, 'Les dossiers prêtés par la préfecture'), el('p', 'vide', 'Ouvrez-en un, lisez-le, et notez ce qui servira.'))
+    l.append(el('h3', null, 'Les dossiers de l’enquête'), el('p', 'vide', 'Ouvrez-en un, lisez-le, et notez ce qui servira.'))
     const g = el('div', 'rayonnage')
     for (const d of partie.affaire.documents) {
       const b = el('button', 'dos' + (lu(d) ? ' lu' : '')), i = new Image(); i.src = image(d); i.alt = ''; b.append(i, el('b', null, d.nom + (lu(d) ? ' · lu' : ''))); b.onclick = () => { dossier = d; dessiner() }; g.append(b)

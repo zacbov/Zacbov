@@ -5,6 +5,7 @@ import { creerPartie, relever, conseil, constat, rang, DIFFICULTES } from './aff
 import { creerCarnet, inse } from './carnet.js'
 import { piece as pieceArchive } from './planches.js'
 import { relier } from './reseau.js'
+import { adresse, dessinerQR } from './qr.js'
 import { sons, reveiller, basculerSon, estMuet } from './son.js'
 
 const $ = id => document.getElementById(id), url = new URLSearchParams(location.search)
@@ -15,6 +16,7 @@ addEventListener('error', e => {
 
 const code = /^\d{4}$/.test(url.get('code') || '') ? url.get('code') : String(1000 + Math.floor(Math.random() * 9000))
 $('code-salle').textContent = code
+dessinerQR($('qr-salle'), adresse('inspecteur.html', code))
 
 let partie = null, carnet = null, choix = AFFAIRES[0].id, difficulte = 'normal', images = {}, ouvert = null, debut = 0
 const dire = t => { $('soustitre').textContent = inse(t); $('soustitre').classList.add('on') }
@@ -26,6 +28,7 @@ const liaison = relier('archiviste', code, {
   },
   surEvenement: m => {
     if (m.type === 'peer') {
+      $('qr-salle').hidden = !!m.present   // une fois reliés, le dessin ne sert plus
       $('liaison').textContent = m.present ? 'L’inspecteur est là. Choisissez l’affaire.' : 'Relié. En attente de l’inspecteur.'
       if (partie) dire(m.present ? 'L’inspecteur est en ligne.' : 'L’inspecteur s’est déconnecté.')
     } else if (m.type === 'session_seed') {
@@ -37,7 +40,7 @@ const liaison = relier('archiviste', code, {
     } else if (m.type === 'deduction' && partie && !partie.deductions.includes(m.id)) {
       partie.deductions.push(m.id); carnet?.ouvert && carnet.dessiner()
       if (!m.rejoue) dire('Une déduction s’est inscrite au carnet.')
-    } else if (m.type === 'fin' && partie) terminer(!!m.gagne)
+    } else if (m.type === 'fin' && partie) terminer(!!m.gagne, m.verdict)
   },
 })
 
@@ -116,11 +119,14 @@ $('b-son').onclick = () => { $('b-son').style.opacity = basculerSon() ? .45 : 1 
 $('b-son').style.opacity = estMuet() ? .45 : 1
 addEventListener('keydown', e => { if (e.code === 'Escape') { if (!$('loupe').hidden) $('l-fermer').click(); else if (carnet?.ouvert) carnet.masquer() } })
 
-function terminer(gagne) {
+/** `verdict` : l'avis que l'inspecteur a donné au jury, quand l'affaire en demande un. */
+function terminer(gagne, verdict = null) {
   if (!partie) return
   const t = Math.round((performance.now() - debut) / 1000), g = rang({ secondes: t, erreurs: partie.erreurs, aides: partie.aides })
+  const v = verdict && partie.affaire.verdict?.options.find(o => o.id === verdict)
   const f = $('fin').firstElementChild
   f.innerHTML = `<h2>${gagne ? 'Réquisitoire retenu' : 'Non-lieu'}</h2>`
+    + (v ? `<p class="rang">${inse(v.suite)}</p>` : '')
     + `<p>${inse(gagne ? partie.affaire.epilogue : partie.affaire.echec).replace(/\n/g, '<br>')}</p>`
     + `<p class="rang">${gagne ? g.titre : 'Affaire classée'} · ${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')}</p>`
     + `<p><button class="btn" id="f-re">Nouvelle affaire</button></p>`

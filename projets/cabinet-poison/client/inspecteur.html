@@ -1,15 +1,17 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Le Cabinet des poisons — Inspecteur</title><style>/*STYLE*/</style></head>
 <body>
-<div id="fondu">On monte l’escalier…</div>
+<div id="fondu"><div class="charge"><b>Le Cabinet <em>des poisons</em></b><div class="barre" role="progressbar" aria-label="Chargement"><i></i></div><span>On monte l’escalier…</span></div></div>
 <main id="accueil" class="couche" hidden>
   <h1>Le Cabinet <em>des poisons</em></h1>
   <p class="date">Enquêtes d’après des affaires réelles. Fouillez, rapprochez, prouvez.<br>Deviner ne sert à rien : chaque point de l’accusation doit tenir sur une pièce de la scène <em>et</em> une pièce d’archive.</p>
   <div class="affaires" id="affaires" role="group" aria-label="Affaire"></div>
+  <div class="barre" id="barre-decor"><i></i></div>
   <div class="choix-diff" id="diff" role="group" aria-label="Difficulté"></div>
   <div class="rangee"><button class="btn" id="seul">Enquêter seul</button><button class="btn creux" id="casque" hidden>Dans le casque</button></div>
-  <div class="rangee"><label for="code">À deux : code affiché chez l’archiviste</label><input id="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"><button class="btn creux" id="duo">Rejoindre</button></div>
+  <div class="rangee"><label for="code">À deux : code affiché chez l’archiviste</label><input id="code" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"><button class="btn creux" id="duo">Rejoindre</button><button class="btn creux" id="b-qr">Afficher un QR code</button></div>
 </main>
+<aside id="qr" hidden><div class="feuille"><h2>Relier l’archiviste</h2><div class="dessin"></div><p>Scannez ce code avec le téléphone de l’archiviste : ses dossiers s’ouvrent, déjà reliés à cette salle.</p><p class="etat" role="status">Connexion au relais…</p><p><button class="btn">Fermer</button></p></div></aside>
 <section id="hud" class="couche" hidden>
   <div id="pieces" aria-label="Déductions établies"></div>
   <div id="outils"><span id="compteur"></span><button id="b-qual" title="Qualité de l’image">Image</button><button id="b-son" title="Couper ou rétablir le son">Son</button><button id="b-vr" title="Passer dans le casque" hidden>Casque</button><button id="b-carnet">Carnet</button></div>

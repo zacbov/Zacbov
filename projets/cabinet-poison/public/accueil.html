@@ -11,8 +11,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button
 .btn{min-height:44px;padding:10px 20px;background:var(--or);color:#1d1206;font:400 18px/1.2 var(--fellsc);letter-spacing:.03em;border-radius:2px;box-shadow:0 2px 0 #7a5620;transition:transform .12s,filter .12s}.btn:hover{filter:brightness(1.1)}.btn:active{transform:translateY(2px);box-shadow:none}.btn:disabled{filter:grayscale(1) brightness(.7);cursor:default}
 .btn.creux{background:rgba(12,10,16,.62);color:var(--papier);box-shadow:inset 0 0 0 1px rgba(216,168,78,.55)}
 /* accueil */
-#accueil{display:flex;flex-direction:column;justify-content:flex-end;gap:clamp(12px,2.4vh,26px);background:linear-gradient(90deg,rgba(8,6,10,.86),rgba(8,6,10,.5) 45%,transparent 75%),linear-gradient(0deg,rgba(8,6,10,.7),transparent 50%);overflow:auto;pointer-events:auto;padding-left:max(6vw,20px);padding-bottom:max(6vh,20px)}
-#accueil h1{font:400 clamp(44px,8.4vw,116px)/.86 var(--fell);margin:auto 0 0;letter-spacing:-.02em;text-wrap:balance;text-shadow:0 4px 40px #000}#accueil h1 em{color:var(--or);display:block}
+#accueil{display:flex;flex-direction:column;justify-content:flex-start;gap:clamp(12px,2.4vh,26px);background:linear-gradient(90deg,rgba(8,6,10,.86),rgba(8,6,10,.5) 45%,transparent 75%),linear-gradient(0deg,rgba(8,6,10,.7),transparent 50%);overflow:auto;pointer-events:auto;padding-left:max(6vw,20px);padding-bottom:max(6vh,20px)}
+#accueil h1{font:400 clamp(44px,min(8.4vw,14.5vh),116px)/.86 var(--fell);margin:auto 0 0;letter-spacing:-.02em;text-wrap:balance;text-shadow:0 4px 40px #000}#accueil h1 em{color:var(--or);display:block}
 #accueil .date{font:400 14px/1.6 var(--mono);margin:0;max-width:52ch;color:#dccfae}
 .choix-diff{display:flex;gap:10px;flex-wrap:wrap}.choix-diff button{width:210px;text-align:left;padding:12px 14px;background:rgba(12,10,16,.66);border-left:3px solid #6b5630;transition:.15s}.choix-diff button:hover{background:rgba(60,36,18,.8)}.choix-diff button[aria-pressed=true]{border-color:var(--or);background:rgba(88,52,20,.82)}.choix-diff b{display:block;font:400 22px/1.1 var(--fellsc)}.choix-diff span{font:13px/1.35 var(--mono);color:#d2c39d}
 .rangee{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.rangee input{width:128px;height:46px;font:22px var(--mono);letter-spacing:.24em;text-align:center;background:var(--page);color:var(--noir);border:0;border-radius:2px}.rangee label{font:14px var(--mono)}
@@ -46,7 +46,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button
 .fiche ul{grid-column:1/-1;list-style:none;margin:10px 0;padding:0;font:14.5px/1.4 var(--mono)}.fiche li{padding:3px 0;border-top:1px dotted rgba(42,28,18,.3)}.fiche .rangee{grid-column:1/-1;margin-top:auto}.fiche .btn{font-size:16px;min-height:40px;padding:6px 14px}.fiche.raye{opacity:.5}.fiche.raye h3{text-decoration:line-through}.fiche .fui{color:var(--sang);font:400 17px var(--fellsc)}
 #fin{position:fixed;inset:0;z-index:16;display:grid;place-items:center;background:rgba(6,4,8,.78);padding:16px}#fin .feuille{width:min(680px,100%)}#fin img{float:right;width:132px;margin:0 0 10px 16px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .rang{font:400 15px/1.7 var(--mono);border-top:1px solid rgba(42,28,18,.35);margin-top:16px;padding-top:12px}
-#fondu{position:fixed;inset:0;z-index:30;background:var(--encre);transition:opacity .8s;display:grid;place-items:center;font:16px var(--mono)}#fondu.parti{opacity:0;pointer-events:none}
+#fondu{position:fixed;inset:0;z-index:30;background:var(--encre);transition:opacity .8s;display:grid;place-items:center;font:16px var(--mono);padding:20px;text-align:center}#fondu.parti{opacity:0;pointer-events:none}
 #XRHide{display:none}
 @media (max-width:700px){#constats{grid-template-columns:repeat(2,1fr)}#outils button{padding:0 11px;font-size:16px}#pieces i{width:32px;height:42px;font-size:18px}#pieces{gap:5px}.choix-diff button{width:100%;padding:9px 12px}#choix button{width:78px}#choix img{height:70px}#accueil{justify-content:flex-start}#accueil h1{margin-top:12vh}}
 @media (max-height:480px){#accueil h1{font-size:44px;margin-top:0}#accueil h1 em{display:inline}#accueil .date{font-size:12.5px;max-width:80ch}.choix-diff button{width:31%;padding:7px 10px}#choix img{height:52px}#choix button{width:72px;font-size:12px}#consigne{font-size:15px}}
@@ -110,7 +110,32 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button
 /* pendant un examen, le commentaire se tient au-dessus de la consigne */
 #soustitre{pointer-events:none;z-index:4}#examen:not([hidden])~#soustitre{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 62px)}
 @media (max-aspect-ratio:1/1){#examen:not([hidden]):has(#choix>*)~#soustitre{bottom:calc(max(92px,env(safe-area-inset-bottom) + 84px) + 150px)}}
-#examen:not([hidden])~#soustitre.on{background:radial-gradient(closest-side,rgba(8,6,10,.62),rgba(8,6,10,.35) 70%,transparent)}
+#consigne:not(:empty){padding:9px 34px;background:radial-gradient(closest-side,rgba(8,6,10,.74),rgba(8,6,10,.5) 72%,transparent)}
+#examen:not([hidden])~#soustitre.on{background:radial-gradient(closest-side,rgba(8,6,10,.78),rgba(8,6,10,.55) 72%,transparent)}
+
+/* chargement : la barre avance avec le vrai travail (décor, lumière, examens) */
+.charge{width:min(460px,86vw);display:flex;flex-direction:column;gap:18px}.charge b{font:400 clamp(34px,6vw,56px)/.9 var(--fell)}.charge b em{color:var(--or);display:block}.charge span{color:#cbbd9a;min-height:1.4em}
+.barre{height:4px;background:rgba(216,168,78,.2);overflow:hidden}.barre i{display:block;height:100%;background:var(--or);transform:scaleX(0);transform-origin:left;transition:transform .3s ease-out}
+#barre-decor{width:min(550px,100%);opacity:0;transition:opacity .3s;margin-top:-6px}#barre-decor.on{opacity:1}
+/* on change d'affaire à l'accueil : le décor s'efface, le nouveau paraît */
+canvas#jeu{transition:opacity .45s}body.decor-change canvas#jeu{opacity:0}
+/* la note, à côté de l'objet qu'on peut encore tourner */
+#lecture.cote{background:none;pointer-events:none;place-items:center end;padding-right:max(24px,3vw)}
+#lecture.cote .feuille{pointer-events:auto;width:min(400px,38vw);max-height:80vh;animation:note .35s ease-out}@keyframes note{from{opacity:0;transform:translateX(26px)}}
+body.revue #fermer{display:none}body.revue #consigne{left:max(24px,3vw);right:calc(min(400px,38vw) + 6vw);width:auto;transform:none}
+body.revue #soustitre{opacity:0}
+@media (max-aspect-ratio:1/1){#lecture.cote{place-items:end center;padding:12px}#lecture.cote .feuille{width:100%;max-height:44vh;padding:18px 20px}#lecture.cote .feuille h2{font-size:25px}#lecture.cote .feuille p{font-size:17px}body.revue #consigne{top:18px;bottom:auto;left:16px;right:16px}}
+/* QR code */
+.dessin svg{display:block;width:100%;height:auto}
+#qr{position:fixed;inset:0;z-index:13;display:grid;place-items:center;background:rgba(6,4,8,.72);padding:16px}#qr .feuille{width:min(400px,100%)}#qr .dessin{width:min(260px,64vw);margin:0 auto 6px}#qr .etat{font:14px/1.4 var(--mono);color:#64502f}
+.relier{display:flex;flex-wrap:wrap;align-items:center;gap:14px 30px}#qr-salle{width:min(190px,44vw)}
+
+/* deux constats sur la même note : plus serrée, et le bouton reste toujours sous le doigt */
+#lecture.cote.deux h2{font-size:23px;margin:10px 0 4px}#lecture.cote.deux h2:first-child{margin-top:0}#lecture.cote.deux p{font-size:16px;line-height:1.32;margin:.25em 0}#lecture.cote p:last-child{position:sticky;bottom:-14px}
+/* accueil : quatre affaires et plus. Les fiches se rangent en grille, le titre laisse la place. */
+#accueil h1{font-size:clamp(40px,min(7.2vw,11.5vh),104px)}
+.affaires{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));width:min(1140px,100%)}.affaires .affaire{width:auto;padding:10px 13px}.affaires b{font-size:21px}
+@media (max-width:700px){#accueil h1{margin-top:5vh}.affaires{grid-template-columns:1fr 1fr;gap:7px}.affaires .affaire{padding:9px 10px}.affaires b{font-size:18px}.affaires span,.affaires small{font-size:11.5px}}
 
 #accueil{position:static;height:100%;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:6vh max(6vw,20px)}
 .portes{display:flex;gap:16px;flex-wrap:wrap}
@@ -124,7 +149,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button
 <p class="date">Enquêtes d’après des affaires réelles d’empoisonnement. À deux, chacun sur son appareil : l’un fouille, l’autre lit les archives. Aucun des deux ne peut conclure seul.</p>
 <div class="portes">
 <a class="porte" href="./inspecteur.html"><b>Inspecteur</b><p>L’appartement, à fouiller. Sur ordinateur ou téléphone. C’est lui qui saisit le code.</p></a>
-<a class="porte" href="./archives.html"><b>Archives</b><p>Les dossiers de la préfecture. Sur téléphone de préférence. C’est lui qui donne le code et choisit l’affaire.</p></a>
+<a class="porte" href="./archives.html"><b>Archives</b><p>Les dossiers de l’enquête. Sur téléphone de préférence. C’est lui qui donne le code et choisit l’affaire.</p></a>
 </div>
 <p class="date">Pour jouer seul, entrez par <em>Inspecteur</em> : les archives sont alors dans votre carnet.</p>
 </main></body></html>

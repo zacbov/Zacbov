@@ -4,7 +4,7 @@ import { creerPartie, relever, presenter, ouvertes, repondre, requisitoireOuvert
 import { AFFAIRES, TOUTES } from '../client/affaires/index.js'
 
 /* Les examens que la scène sait jouer. Une affaire qui en demande un autre n'est pas jouable. */
-const EXAMENS = ['tiroir', 'poches', 'marmite', 'porte_derobee', 'etuve', 'champignons', 'reactifs', 'liasse', 'verres', 'robinet', 'cendres', 'coiffeuse', 'livret']
+const EXAMENS = ['tiroir', 'poches', 'marmite', 'porte_derobee', 'etuve', 'champignons', 'reactifs', 'liasse', 'verres', 'robinet', 'cendres', 'coiffeuse', 'livret', 'pate', 'lait', 'malachite', 'testament', 'marsh', 'cave', 'commode', 'buvard', 'cicatrice', 'willcox', 'tsf', 'crise', 'valise', 'trajet', 'polices', 'bocal', 'cuivre']
 
 /** Relève tout ce qui est relevable, dans l'ordre du dossier. */
 const toutRelever = p => { for (const c of p.affaire.constats) relever(p, c.id) }
@@ -85,6 +85,18 @@ for (const a of TOUTES) {
     for (const c of a.constats) assert.ok(c.titre && c.texte && c.ou, `constat incomplet : ${c.id}`)
     for (const d of a.deductions) assert.ok(d.titre && d.texte && d.indice, `déduction incomplète : ${d.id}`)
     for (const q of a.requisitoire) { assert.ok(q.question); for (const o of q.options) assert.ok(o.texte && (o.juste ? o.suite : o.refus), `option incomplète : ${q.id}/${o.id}`) }
+  })
+
+  test(`${a.id} : le verdict, s’il existe, n’a ni bonne ni mauvaise réponse`, () => {
+    const v = a.verdict
+    if (!v) return
+    assert.ok(v.question && v.options.length >= 2, 'un verdict a une question et au moins deux avis')
+    const ids = new Set()
+    for (const o of v.options) {
+      assert.ok(o.id && o.texte && o.suite && o.suite.length > 40, `avis incomplet : ${o.id}`)
+      assert.ok(!('juste' in o) && !('refus' in o) && !('exige' in o), `${o.id} : le verdict ne se corrige pas`)
+      assert.ok(!ids.has(o.id), `avis en double : ${o.id}`); ids.add(o.id)
+    }
   })
 }
 

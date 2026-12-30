@@ -3,7 +3,7 @@
 import { ouvrir, err } from './essai.mjs'
 import { solveur } from './solveur.mjs'
 const AFF = process.env.AFFAIRE || 'girard'
-const { b, p } = await ouvrir('inspecteur.html', '&q=basse&dyn=0&a=' + AFF, { w: +process.env.L || 640, h: +process.env.H || 400 })
+const { b, p } = await ouvrir('inspecteur.html', '&chauffe=0&q=basse&dyn=0&a=' + AFF, { w: +process.env.L || 640, h: +process.env.H || 400 })
 await p.waitForFunction(() => window.__jeu && !document.getElementById('accueil').hidden, null, { timeout: 240000 })
 await p.evaluate(() => { window.touchable = e => { if (!e) return false; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, h = document.elementFromPoint(x, y); if (!h || !(e === h || e.contains(h))) { (window.__caches ||= []).push((e.textContent || '').slice(0, 40)); return false } return true } })
 await p.evaluate(() => document.getElementById('seul').click())
@@ -80,7 +80,7 @@ const faux = await p.evaluate(() => {
 await p.waitForTimeout(350)
 console.log('réponse fausse :', faux, '→ erreurs =', await p.evaluate(() => __jeu.partie.erreurs))
 // puis les bonnes
-for (let i = 0; i < 5; i++) {
+for (let i = 0; i < 8; i++) {
   const r = await p.evaluate(() => {
     const q = __jeu.partie.affaire.requisitoire.find(q => !__jeu.partie.reponses[q.id]); if (!q) return 'fini'
     const o = q.options.find(x => x.juste)
@@ -94,6 +94,18 @@ for (let i = 0; i < 5; i++) {
 }
 console.log('fin :', await p.evaluate(() => ({ fini: __jeu.partie.fini, gagne: __jeu.partie.gagne, erreurs: __jeu.partie.erreurs, mode: __jeu.mode })))
 await p.waitForTimeout(600)
+// 4. le verdict, quand l'affaire en demande un : aucune réponse n'est fausse, mais le bouton doit être atteignable
+if (await p.evaluate(() => !!__jeu.partie.affaire.verdict)) {
+  if (process.env.IMAGES) await p.screenshot({ path: 'captures/partie-verdict.png' })
+  console.log('verdict :', await p.evaluate(() => {
+    const b = [...document.querySelectorAll('#fin button')]
+    if (!b.length) return 'aucun bouton de verdict'
+    if (!touchable(b[0])) return 'bouton de verdict caché'
+    const t = b[0].textContent; b[0].click(); return t
+  }))
+  await p.waitForTimeout(600)
+  console.log('épilogue affiché :', await p.evaluate(() => /Rejouer/.test(document.getElementById('fin').textContent)))
+}
 await p.screenshot({ path: 'captures/partie-fin.png' })
 console.log('boutons cachés :', await p.evaluate(() => window.__caches || []), '| erreurs', err(p))
 if (!await p.evaluate(() => __jeu.partie.gagne)) process.exitCode = 1

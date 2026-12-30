@@ -8,9 +8,11 @@ import { creerCarnet, inse } from './carnet.js'
 import { creerImage, qualiteConseillee, QUALITES } from './image.js'
 import { piece as pieceArchive } from './planches.js'
 import { relier } from './reseau.js'
+import { adresse, dessinerQR } from './qr.js'
 import { FOND } from './verrerie.js'
 import { creerCasque } from './casque.js'
 import { sons, ambiance, reveiller, basculerSon, estMuet } from './son.js'
+import { lancerMusique, basculerMusique, baisserMusique, musiqueCoupee, etatMusique, MUSIQUE } from './musique.js'
 
 /* RÉGLAGES DU JOUEUR
    yeux : hauteur du regard (m) ; marche : vitesse (m/s) ; regard : sensibilité (0,002 lent à 0,006 vif) */
@@ -24,7 +26,7 @@ const ecrire = (k, v) => { try { localStorage.setItem('poisons.' + k, v) } catch
 let lance = false
 addEventListener('error', e => {
   if (lance) { dire('', 'Incident technique : ' + e.message, 7000); return }
-  const f = $('fondu'); f.classList.remove('parti'); f.textContent = 'Le jeu a rencontré une erreur : ' + e.message
+  const f = $('fondu'); f.className = ''; f.textContent = 'Le jeu a rencontré une erreur : ' + e.message
 })
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
@@ -37,6 +39,9 @@ const surCasque = /OculusBrowser|Quest/i.test(navigator.userAgent)
 const camera = new THREE.PerspectiveCamera(JOUEUR.champ, innerWidth / innerHeight, .04, 40); camera.rotation.order = 'YXZ'
 const socle = new THREE.Group(); socle.add(camera)
 
+// Les écritures se dessinent au canevas : il leur faut les polices avant la première page.
+const polices = Promise.all(['Homemade Apple', 'Pinyon Script', 'Reenie Beanie', 'IM Fell English', 'IM Fell English SC', 'Courier Prime'].map(f => document.fonts.load(`20px "${f}"`))).catch(() => {})
+
 /* ============ la scène de l'affaire ============
    Chaque affaire a sa pièce et sa lumière cuite : on ne garde que celle qu'on joue. */
 let app = null, scene = null, fab = null, image = null, LIEUX = [], sceneEnCours = ''
@@ -45,22 +50,52 @@ const marque = new THREE.CanvasTexture((() => {
   g.strokeStyle = '#ffd98a'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 42, 0, 7); g.stroke()
   g.fillStyle = '#ffd98a'; g.beginPath(); g.arc(64, 64, 11, 0, 7); g.fill(); return c
 })())
-async function chargerScene(id) {
+/* RÉGLAGE : CHAUFFE — true prépare tout avant d'entrer (examens, images, reflets) : chargement plus long, jeu fluide. */
+const CHAUFFE = url.get('chauffe') !== '0'
+let chargement = false, file = Promise.resolve()
+/** Laisse l'écran se redessiner entre deux gros travaux, pour que la barre avance (même dans un onglet caché). */
+const souffler = () => new Promise(r => { const k = setTimeout(r, 80); requestAnimationFrame(() => { clearTimeout(k); setTimeout(r) }) })
+const PHRASES = [[0, 'On monte l’escalier…'], [.22, 'On ouvre l’appartement…'], [.45, 'On allume les lampes…'], [.62, 'On fait le tour des pièces…'], [.76, 'On prépare les pièces à conviction…'], [.99, 'Entrez.']]
+/** La barre du grand écran de chargement. */
+const progres = k => { const f = $('fondu'); f.querySelector('.barre i')?.style.setProperty('transform', `scaleX(${k})`); const s = f.querySelector('.charge span'); if (s) s.textContent = PHRASES.filter(p => k >= p[0]).at(-1)[1]; return souffler() }
+/** Les chargements passent l'un après l'autre : deux décors ne se bâtissent jamais en même temps. */
+const chargerScene = (id, pas = () => {}) => file = file.catch(() => {}).then(async () => {
   if (sceneEnCours === id) return
-  const S = sceneDe(id)
+  chargement = true; try { await batir(id, pas) } catch (e) { sceneEnCours = ''; throw e } finally { chargement = false }
+})
+/** À l'accueil, le décor choisi vient derrière le titre. */
+async function decor(id) {
+  if (partie) return
+  if (sceneEnCours === id && !chargement) { document.body.classList.remove('decor-change'); $('barre-decor').classList.remove('on'); return }
+  document.body.classList.add('decor-change'); $('barre-decor').classList.add('on')
+  const b = $('barre-decor').firstElementChild; b.style.transform = 'scaleX(0)'; await new Promise(r => setTimeout(r, 460))
+  if (choix === id) await chargerScene(id, k => { b.style.transform = `scaleX(${k})`; return souffler() })
+  if (choix === id && !chargement) { document.body.classList.remove('decor-change'); $('barre-decor').classList.remove('on') }
+}
+async function batir(id, pas) {
+  const S = sceneDe(id); await pas(.02)
   if (app) { socle.removeFromParent(); vider(scene); app = null }
-  await S.matieres()
+  await S.matieres(); await polices; await pas(.22)
   app = S.construire(renderer, { qualite: surCasque ? 'basse' : qualite, vr: surCasque })
   sceneEnCours = id; scene = app.scene; fab = app.fab; scene.add(socle); casque.rattacher(scene)
-  LIEUX = app.points
+  LIEUX = app.points; await pas(.45)
   for (const l of LIEUX) {
     l.s = new THREE.Sprite(new THREE.SpriteMaterial({ map: marque, transparent: true, opacity: 0, depthTest: false, toneMapped: false }))
-    l.s.position.copy(l.p); l.s.scale.setScalar(.1); scene.add(l.s)
+    l.s.position.copy(l.p); l.s.scale.setScalar(.1); l.s.visible = false; scene.add(l.s)
   }
   if (image) image.changerScene(scene, S.rendu.exposition); else image = creerImage(renderer, scene, camera, qualite, S.rendu.exposition)
   examen?.detruire(); creerLesExamens()
-  await app.eclairer()
+  await app.eclairer(); await pas(.62)
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera).catch(() => {})
+  if (!CHAUFFE) return
+  // Un tour de chaque pièce, derrière l'écran de chargement : les images et les programmes montent dans la carte graphique maintenant.
+  const D = app.depart, vues = [[D.x, D.z], ...LIEUX.map(l => [l.pied.x, l.pied.z])]; app.ouvrirPassage(1)
+  for (const [i, [x, z]] of vues.entries()) {
+    for (const a of [0, 2.1, 4.2]) { camera.position.set(x, JOUEUR.yeux, z); camera.rotation.set(-.15, a, 0); camera.updateMatrixWorld(true); app.maj(0, .016); image.dessiner(.016) }
+    await pas(.62 + .14 * (i + 1) / vues.length)
+  }
+  app.ouvrirPassage(0)
+  await examen.prechauffer(affaireParId(id).pieces.map(o => o.examen), k => pas(.76 + .23 * k))
 }
 /** Rend la mémoire d'une scène qu'on quitte : géométries, textures et matières. */
 function vider(s) {
@@ -141,10 +176,16 @@ function donnerConseil() {
 }
 
 /* ============ déroulé ============ */
+let ouverture = ''
 async function commencer(id, d, enDuo) {
   const aff = affaireParId(id)
-  if (sceneEnCours !== aff.id) { mode = 'chargement'; $('fondu').classList.remove('parti'); $('fondu').textContent = 'L’affaire s’ouvre…'; await chargerScene(aff.id); $('fondu').classList.add('parti') }
-  partie = creerPartie(aff, d); duo = enDuo; passage = 0; debut = performance.now()
+  if (ouverture === aff.id) return   // déjà en train de s'ouvrir
+  ouverture = aff.id; choix = aff.id; $('qr').hidden = true
+  try {
+    if (sceneEnCours !== aff.id || chargement) { mode = 'chargement'; $('fondu').classList.remove('parti'); progres(0); await chargerScene(aff.id, progres); $('fondu').classList.add('parti') }
+  } finally { ouverture = '' }
+  document.body.classList.remove('decor-change')
+  partie = creerPartie(aff, d); duo = enDuo; passage = 0; debut = performance.now(); verdictDonne = null
   app.ouvrirPassage(0)
   carnet = creerCarnet(partie, {
     dossiers: !enDuo,
@@ -171,7 +212,7 @@ clearTimeout(minuterie)
   let i = 0
   const fin = () => { $('lecture').hidden = true; $('lecture').classList.remove('dossier'); mode = 'jeu'; casque.page(null)
     dire('', casque.actif ? 'Stick gauche : marcher. Stick droit : pivoter. Gâchette : examiner. A ou X : le carnet. B ou Y : reposer.' : partie.affaire.ouverture.split('\n')[0], 9000)
-    setTimeout(() => { if (mode === 'jeu') dire(duo ? '' : 'Vous', duo ? 'Votre collègue tient les archives. Rien ne se prouve sans lui.' : 'Les dossiers de la préfecture sont dans votre carnet, onglet « Archives ».', 8000) }, 9500) }
+    setTimeout(() => { if (mode === 'jeu') dire(duo ? '' : 'Vous', duo ? 'Votre collègue tient les archives. Rien ne se prouve sans lui.' : 'Les dossiers de l’enquête sont dans votre carnet, onglet « Archives ».', 8000) }, 9500) }
   const montrer = () => {
     const p = pages[i]
     if (!p) return fin()
@@ -190,34 +231,35 @@ clearTimeout(minuterie)
     minuterie = setTimeout(() => { i++; montrer() }, Math.min(10, p.duree || 8) * 1000)
   }
   if (!pages.length) return fin()
-  $('lecture').hidden = false; $('lecture').classList.add('dossier'); mode = 'lecture'; montrer()
+  $('lecture').hidden = false; $('lecture').classList.remove('cote'); $('lecture').classList.add('dossier'); mode = 'lecture'; montrer()
 }
 
 function pastilles() {
   const n = partie ? partie.deductions.filter(d => !partie.affaire.deductions.find(x => x.id === d)?.estSynthese).length : 0
   const t = partie ? partie.affaire.deductions.filter(d => !d.estSynthese).length : 4
   $('pieces').innerHTML = ''
-  for (let i = 0; i < t; i++) { const e = document.createElement('i'); e.textContent = ['i', 'ii', 'iii', 'iv', 'v'][i] || '•'; e.className = i < n ? 'vu' : ''; $('pieces').append(e) }
+  for (let i = 0; i < t; i++) { const e = document.createElement('i'); e.textContent = ['i', 'ii', 'iii', 'iv', 'v', 'vi'][i] || '•'; e.className = i < n ? 'vu' : ''; $('pieces').append(e) }
   $('compteur').textContent = partie ? `${partie.constats.length} constats` : ''
 }
 
 function trouver(ids) {
-  for (const c of ids) {
-    const neuf = relever(partie, c)
-    if (!neuf) continue
-    sons.indice(); liaison?.envoyer({ type: 'constat', id: c })
-    montrerConstat(neuf)
-  }
+  const neufs = ids.map(c => relever(partie, c)).filter(Boolean)
+  for (const c of neufs) liaison?.envoyer({ type: 'constat', id: c.id })
+  if (neufs.length) { sons.indice(); montrerConstat(neufs) }
   pastilles()
 }
 
-function montrerConstat(c) {
-  if (renderer.xr.isPresenting) { dire('', `${c.titre} — ${c.texte}`, 11000); fermerExamen(); casque.rafraichir(); return }
+/** Un examen peut livrer plusieurs constats : une seule note les porte tous. */
+function montrerConstat(l) {
+  revue = true
+  if (renderer.xr.isPresenting) { dire('', l.map(c => `${c.titre} — ${c.texte}`).join(' '), 11000); casque.consigne('Noté au carnet. Tournez-le encore, ou reposez-le.'); casque.rafraichir(); return }
   const f = $('lecture').firstElementChild
-  f.innerHTML = `<h2>${c.titre}</h2><p>${inse(c.texte)}</p><p><button class="btn">Noter au carnet</button></p>`
-  $('lecture').hidden = false; mode = 'lecture'
-  const b = f.querySelector('button'); b.focus()
-  b.onclick = () => { $('lecture').hidden = true; fermerExamen(); sons.page() }
+  f.innerHTML = l.map(c => `<h2>${inse(c.titre)}</h2><p>${inse(c.texte)}</p>`).join('') + `<p><button class="btn">Noter au carnet</button></p>`
+  // La note se pose à côté de l'objet, qui reste en main : on lit, on tourne, on compare, puis on note.
+  $('lecture').classList.add('cote'); $('lecture').classList.toggle('deux', l.length > 1); $('lecture').hidden = false; mode = 'lecture'; document.body.classList.add('revue')
+  $('consigne').textContent = 'Vous l’avez encore en main : tournez-le à loisir.'; placerRevue()
+  const b = f.querySelector('button'); b.focus({ preventScroll: true })
+  b.onclick = () => { fermerExamen(); sons.page() }
 }
 
 function agir(l) {
@@ -230,22 +272,55 @@ function agir(l) {
   mode = 'examen'; $('examen').hidden = false; $('hud').hidden = true; sons.bois()
   examen.ouvrir(o.examen, () => trouver(o.donne))
 }
-let ouvrir = 0
-function fermerExamen() { examen.fermer(); $('examen').hidden = true; $('hud').hidden = false; mode = 'jeu' }
+let ouvrir = 0, revue = false   // revue : la note est affichée et l'objet encore manipulable
+/** Décale l'objet pour qu'il ne passe pas sous la note. */
+function placerRevue() {
+  if (!revue || renderer.xr.isPresenting) return
+  const r = $('lecture').firstElementChild.getBoundingClientRect(); innerWidth > innerHeight ? examen.decaler((innerWidth - r.left) / 2, 0) : examen.decaler(0, (innerHeight - r.top) / 2)
+}
+const enMain = () => mode === 'examen' || revue && mode === 'lecture'
+function fermerExamen() {
+  if (revue) { revue = false; $('lecture').hidden = true; $('lecture').classList.remove('cote', 'deux'); document.body.classList.remove('revue') }
+  examen.fermer(); $('examen').hidden = true; $('hud').hidden = false; mode = 'jeu' }
 $('fermer').onclick = () => { fermerExamen(); sons.prendre() }
 
+/**
+ * Le verdict : posé entre le réquisitoire et l'épilogue, quand l'affaire en prévoit un.
+ * Aucune réponse n'est fausse et rien n'est compté : c'est un avis, pas une épreuve.
+ */
+let verdictDonne = null
+function demanderVerdict(v) {
+  const f = $('fin').firstElementChild
+  f.innerHTML = `<h2>${inse(v.question)}</h2>` + (v.sous_titre ? `<p>${inse(v.sous_titre)}</p>` : '')
+  const r = document.createElement('p'); r.className = 'rangee'
+  for (const o of v.options) {
+    const b = document.createElement('button'); b.className = 'btn creux'; b.textContent = inse(o.texte)
+    b.onclick = () => { verdictDonne = o; sons.page(); terminer(true) }
+    r.append(b)
+  }
+  f.append(r)
+  $('fin').hidden = false; mode = 'fin'
+  // Au casque, les boutons sont étroits : ils portent le mot, et la page porte les trois phrases en entier.
+  if (casque.actif) casque.page({ titre: inse(v.question), texte: [v.sous_titre, ...v.options.map(o => `• ${o.texte}`)].filter(Boolean).map(inse).join('\n'),
+    actions: v.options.map(o => [inse(o.court || o.texte), () => { verdictDonne = o; terminer(true) }]) })
+  r.firstElementChild.focus({ preventScroll: true })
+}
+
 function terminer(gagne) {
+  const v = partie.affaire.verdict
+  if (gagne && v && !verdictDonne) return demanderVerdict(v)
   const t = Math.round((performance.now() - debut) / 1000), g = rang({ secondes: t, erreurs: partie.erreurs, aides: partie.aides })
   const f = $('fin').firstElementChild
   f.innerHTML = `<h2>${gagne ? 'Réquisitoire retenu' : 'Non-lieu'}</h2>`
+    + (verdictDonne ? `<p class="rang">${inse(verdictDonne.suite)}</p>` : '')
     + `<p>${inse(gagne ? partie.affaire.epilogue : partie.affaire.echec).replace(/\n/g, '<br>')}</p>`
     + `<p class="rang">${gagne ? g.titre : 'Affaire classée'}<br>Durée : ${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')}`
     + ` · Erreurs : ${partie.erreurs} · Conseils : ${partie.aides}${gagne ? `<br>Note : ${g.points} sur 100` : ''}</p>`
     + `<p class="rangee"><button class="btn" id="f-re">Rejouer</button><button class="btn creux" id="f-ac">Accueil</button></p>`
   gagne ? sons.victoire() : sons.erreur()
-  liaison?.envoyer({ type: 'fin', gagne })
+  liaison?.envoyer({ type: 'fin', gagne, verdict: verdictDonne?.id })
   $('fin').hidden = false; mode = 'fin'
-  if (casque.actif) casque.page({ titre: gagne ? `Réquisitoire retenu — ${g.titre}` : 'Non-lieu', texte: inse(gagne ? partie.affaire.epilogue : partie.affaire.echec) + `\nDurée : ${Math.floor(t / 60)} min. Erreurs : ${partie.erreurs}. Conseils : ${partie.aides}.`, actions: [['Rejouer', () => commencer(partie.affaire.id, partie.difficulte, duo)]] })
+  if (casque.actif) casque.page({ titre: gagne ? `Réquisitoire retenu — ${g.titre}` : 'Non-lieu', texte: (verdictDonne ? inse(verdictDonne.suite) + '\n\n' : '') + inse(gagne ? partie.affaire.epilogue : partie.affaire.echec) + `\nDurée : ${Math.floor(t / 60)} min. Erreurs : ${partie.erreurs}. Conseils : ${partie.aides}.`, actions: [['Rejouer', () => commencer(partie.affaire.id, partie.difficulte, duo)]] })
   $('f-re').onclick = () => commencer(partie.affaire.id, partie.difficulte, duo)
   $('f-ac').onclick = () => location.reload()
 }
@@ -257,7 +332,7 @@ let i0 = 0
   for (const a of AFFAIRES) {
     const b = document.createElement('button'); b.className = 'affaire'
     b.innerHTML = `<b>${a.titre}</b><span>${a.date}</span><small>${a.sous_titre}</small>`
-    b.onclick = () => { for (const x of aff.children) x.setAttribute('aria-pressed', x === b); choix = a.id; ecrire('affaire', a.id) }
+    b.onclick = () => { for (const x of aff.children) x.setAttribute('aria-pressed', x === b); choix = a.id; ecrire('affaire', a.id); decor(a.id).catch(() => {}) }
     aff.append(b)
   }
   const prefere = url.get('a') || lire('affaire', '')
@@ -271,14 +346,18 @@ let i0 = 0
   }
 }
 let choix = AFFAIRES[i0]?.id || AFFAIRES[0].id
-const demarrer = () => { try { reveiller(); ambiance() } catch { /* son indisponible */ } commencer(choix, difficulte, false) }
+/** Tout ce qui s'entend part au premier geste du joueur : pluie, horloge, et la musique. */
+const sonner = () => { try { reveiller(); ambiance({ violon: false }); lancerMusique() } catch { /* son indisponible */ } }
+addEventListener('pointerdown', sonner, { once: true }); addEventListener('keydown', sonner, { once: true })
+const demarrer = () => { sonner(); commencer(choix, difficulte, false) }
 $('seul').onclick = demarrer
 $('duo').onclick = () => {
   const c = $('code').value.trim()
   if (!/^\d{4}$/.test(c)) { $('code').style.outline = '3px solid var(--sang)'; $('code').focus(); return }
-  reveiller(); ambiance(); $('duo').textContent = 'Connexion…'; liaison?.fermer()
+  sonner(); $('duo').textContent = 'Connexion…'; liaison?.fermer()
   liaison = relier('inspecteur', c, {
     surEtat: e => {
+      $('qr').querySelector('.etat').textContent = e === 'lie' ? 'Salle prête. En attente du téléphone…' : e === 'perdu' ? 'Relais injoignable, nouvel essai…' : 'Cette salle est ouverte ailleurs.'
       if (e === 'lie') { $('duo').textContent = 'En attente de l’archiviste…'; if (mode !== 'accueil') dire('', 'Liaison rétablie.') }
       else if (e === 'perdu') { if (mode === 'accueil') $('duo').textContent = 'Relais injoignable, nouvel essai…'; else dire('', 'Liaison perdue, nouvel essai…') }
       else dire('', 'Un autre inspecteur a pris votre place dans cette salle.', 9000)
@@ -286,6 +365,12 @@ $('duo').onclick = () => {
     surEvenement,
   })
 }
+/** L'inspecteur ouvre lui-même la salle : un code au hasard, et le QR code qui amène l'archiviste dedans. */
+$('b-qr').onclick = () => {
+  if (!/^\d{4}$/.test($('code').value.trim())) $('code').value = 1000 + Math.floor(Math.random() * 9000)
+  dessinerQR($('qr').querySelector('.dessin'), adresse('archives.html', $('code').value.trim())); $('qr').hidden = false; $('duo').click()
+}
+$('qr').querySelector('button').onclick = () => { $('qr').hidden = true }
 $('code').onkeydown = e => { if (e.key === 'Enter') $('duo').click() }
 
 function surEvenement(m) {
@@ -298,7 +383,9 @@ function surEvenement(m) {
   } else if (m.type === 'deduction' && partie && !partie.deductions.includes(m.id)) {
     partie.deductions.push(m.id); pastilles(); casque.rafraichir(); carnet?.ouvert && carnet.dessiner()
     if (!m.rejoue) dire('Archives', 'Votre collègue a écrit une déduction au carnet.', 6000)
-  } else if (m.type === 'peer' && mode !== 'accueil') dire('', m.present ? 'L’archiviste est en ligne.' : 'L’archiviste s’est déconnecté.')
+  } else if (m.type === 'peer' && mode === 'accueil') {
+    $('qr').querySelector('.etat').textContent = m.present ? 'L’archiviste est là. Il choisit l’affaire et la difficulté.' : 'Salle prête. En attente du téléphone…'
+  } else if (m.type === 'peer') dire('', m.present ? 'L’archiviste est en ligne.' : 'L’archiviste s’est déconnecté.')
 }
 
 /* ============ entrer dans le casque ============ */
@@ -306,7 +393,7 @@ async function entrerCasque() {
   try {
     const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] })
     await renderer.xr.setSession(s)
-    reveiller(); ambiance()
+    sonner()
     socle.rotation.set(0, 0, 0); casque.entrer()
     FOND.gele = true   // pas de seconde photographie de la scène au milieu d'une image stéréo
     const attente = !partie && liaison
@@ -319,8 +406,16 @@ async function entrerCasque() {
 $('casque').onclick = $('b-vr').onclick = entrerCasque
 navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => { if (ok) $('casque').hidden = $('b-vr').hidden = false }).catch(() => {})
 
-$('b-son').onclick = () => { $('b-son').style.opacity = basculerSon() ? .45 : 1 }
-$('b-son').style.opacity = estMuet() ? .45 : 1
+/** Le bouton Son fait le tour : tout, sans la musique, muet. */
+const etatSon = () => estMuet() ? 2 : musiqueCoupee() ? 1 : 0
+const montrerSon = () => { const e = etatSon(); $('b-son').style.opacity = [1, .75, .45][e]; $('b-son').title = ['Son et musique', 'Bruitages seuls', 'Muet'][e] }
+$('b-son').onclick = () => {
+  const e = (etatSon() + 1) % 3
+  if ((e === 2) !== estMuet()) basculerSon()
+  basculerMusique(e === 0); if (e === 0) lancerMusique()
+  montrerSon(); dire('', $('b-son').title, 1500)
+}
+montrerSon()
 $('b-qual').onclick = () => {
   const l = Object.keys(QUALITES); qualite = l[(l.indexOf(qualite) + 1) % l.length]
   ecrire('qualite', qualite); image.regler(qualite); dire('', `Image : ${QUALITES[qualite].nom.toLowerCase()}`, 1500)
@@ -343,17 +438,17 @@ function avancer(dx, dz) {
 const c = renderer.domElement
 c.addEventListener('pointerdown', e => {
   try { c.setPointerCapture(e.pointerId) } catch { /* pointeur simulé */ } ptype = e.pointerType; px = e.clientX; py = e.clientY; course = 0; tenu = true
-  if (mode === 'examen') examen.bas(e); else viserSouris(e)
+  if (enMain()) examen.bas(e); else viserSouris(e)
 })
 c.addEventListener('pointermove', e => {
   ptype = e.pointerType
-  if (mode === 'examen') return examen.bouge(e)
+  if (enMain()) return examen.bouge(e)
   viserSouris(e); if (!tenu || mode !== 'jeu') return
   const dx = e.clientX - px, dy = e.clientY - py; course += Math.abs(dx) + Math.abs(dy); px = e.clientX; py = e.clientY
   const k = JOUEUR.regard * (e.pointerType === 'touch' ? 1.5 : 1)
   lacet += dx * k; tangage = Math.max(-1.15, Math.min(1, tangage + dy * k)); if (course > 9) glisse = null
 })
-const relache = () => { if (!tenu) return; tenu = false; if (mode === 'examen') return examen.haut(); if (mode === 'jeu' && course < 9) cliquer() }
+const relache = () => { if (!tenu) return; tenu = false; if (enMain()) return examen.haut(); if (mode === 'jeu' && course < 9) cliquer() }
 c.addEventListener('pointerup', relache)
 c.addEventListener('pointercancel', () => { tenu = false; course = 99; examen?.haut() })
 const viserSouris = e => {
@@ -385,12 +480,12 @@ addEventListener('keydown', e => {
   if (/^(Arrow|Space)/.test(e.code) && mode === 'jeu') e.preventDefault()
   touches.add(e.code)
   if (e.code === 'Tab' && partie && mode === 'jeu') { e.preventDefault(); $('b-carnet').click() }
-  if (e.code === 'Escape') { if (mode === 'examen') $('fermer').click(); else if (mode === 'carnet') carnet.masquer() }
+  if (e.code === 'Escape') { if (!$('qr').hidden) $('qr').hidden = true; else if (revue) $('lecture').querySelector('.btn').click(); else if (mode === 'examen') $('fermer').click(); else if (mode === 'carnet') carnet.masquer() }
 })
 addEventListener('keyup', e => touches.delete(e.code)); addEventListener('blur', () => touches.clear())
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 76 : JOUEUR.champ
-  camera.updateProjectionMatrix(); image?.taille(); examen?.redimensionner()
+  camera.updateProjectionMatrix(); image?.taille(); examen?.redimensionner(); placerRevue()
 }); dispatchEvent(new Event('resize'))
 const T = (...k) => k.some(x => touches.has(x)) ? 1 : 0
 let padA = false, padY = false, manetteOk = true
@@ -439,8 +534,9 @@ function bouger(dt) {
 /* ============ boucle ============ */
 let avant = performance.now(), t = 0, tJeu = 0, pret = false
 renderer.setAnimationLoop(() => {
-  if (!pret || !app || !examen) return
+  if (!pret || chargement || !app || !examen) return
   const n = performance.now(), ms = n - avant, dt = Math.min(.05, ms / 1000); avant = n; t += dt; tJeu = t
+  baisserMusique(mode === 'examen' || mode === 'carnet' || mode === 'lecture')
   if (!examen.plein || renderer.xr.isPresenting) app.maj(t, dt)
   if (ouvrir && passage < 1) { passage = Math.min(1, passage + dt * .55); app.ouvrirPassage(passage) }
   if (mode === 'accueil') {
@@ -457,13 +553,13 @@ renderer.setAnimationLoop(() => {
     $('nom').classList.toggle('on', !!h && ptype !== 'touch')
     if (h) sons.survol()
   }
-  c.style.cursor = mode === 'examen' ? (examen.survol() ? 'pointer' : 'grab') : h ? 'pointer' : 'default'
+  c.style.cursor = enMain() ? (examen.survol() ? 'pointer' : 'grab') : h ? 'pointer' : 'default'
   for (const l of LIEUX) {
     const d = l.p.distanceTo(xr ? tmp.setFromMatrixPosition(camera.matrixWorld) : camera.position)
     // Rien ne se signale tout seul : la pastille n'apparaît que sous le pointeur, ou si l'on a demandé un conseil.
     const montre = l === sousMain || (souffle.l === l && t < souffle.fin)
     const v = mode === 'jeu' && visible(l) && montre ? 1 : 0
-    l.s.material.opacity += (v - l.s.material.opacity) * (1 - Math.exp(-9 * dt))
+    l.s.material.opacity += (v - l.s.material.opacity) * (1 - Math.exp(-9 * dt)); l.s.visible = l.s.material.opacity > .02
     l.s.scale.setScalar((l === sousMain ? .15 : .12 + Math.sin(t * 4 + l.p.x) * .015) * Math.max(.6, d * .42))
   }
   if (xr) { casque.dessinerExamen(dt); renderer.render(scene, camera) }
@@ -476,12 +572,10 @@ const init = () => {
   if (url.get('code')) { $('code').value = url.get('code'); $('duo').click() }
   else if (url.get('direct') === '1') demarrer()
 }
-// Les écritures se dessinent au canevas : il leur faut les polices avant la première page.
-const polices = Promise.all(['Homemade Apple', 'Pinyon Script', 'Reenie Beanie', 'IM Fell English', 'IM Fell English SC', 'Courier Prime'].map(f => document.fonts.load(`20px "${f}"`))).catch(() => {})
-Promise.all([chargerScene(url.get('a') || AFFAIRES[0].id), polices]).then(init)
+chargerScene(choix, progres).then(() => progres(1)).then(init)
 
 if (url.has('test')) window.__jeu = {
-  THREE, cam: camera,
+  THREE, cam: camera, musique: etatMusique, MUSIQUE,
   // Contrôle de plan : les meubles se chevauchent-ils ?
   chevauchements() {
     const b = app.boites || []
@@ -495,7 +589,21 @@ if (url.has('test')) window.__jeu = {
     }
     return out
   },
-  get partie() { return partie }, get mode() { return mode }, get LIEUX() { return LIEUX }, agir, get examen() { return examen }, get carnet() { return carnet },
+  // Contrôle de circulation : depuis le point de départ, à pied, peut-on rejoindre chaque pièce et chaque objet ?
+  circulation(ouvert = true) {
+    const pas = .05, cle = (i, j) => i + ',' + j, d = app.depart, vus = new Set(), l = (i, j) => app.libre(d.x + i * pas, d.z + j * pas, ouvert)
+    const file = l(0, 0) ? [[0, 0]] : []; if (file.length) vus.add('0,0')
+    while (file.length) { const [i, j] = file.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = cle(i + a, j + b); if (!vus.has(k) && l(i + a, j + b)) { vus.add(k); file.push([i + a, j + b]) } } }
+    const inaccessibles = LIEUX.filter(q => ![0, 1, -1, 2, -2].some(a => [0, 1, -1, 2, -2].some(b => vus.has(cle(Math.round((q.pied.x - d.x) / pas) + a, Math.round((q.pied.z - d.z) / pas) + b))))).map(q => q.id)
+    const m2 = {}; for (const k of vus) { const [i, j] = k.split(',').map(Number), n = app.pieceDe(d.x + i * pas, d.z + j * pas); m2[n] = +((m2[n] || 0) + pas * pas).toFixed(3) }
+    return { depart: l(0, 0), inaccessibles, 'm² où marcher': m2 }
+  },
+  // Un meuble dépasse-t-il d'un mur ?
+  debords() {
+    const P = Object.values(app.PLAN).filter(p => p?.x0 !== undefined)
+    return (app.boites || []).filter(({ b }) => !P.some(p => b.min.x > p.x0 - .04 && b.max.x < p.x1 + .04 && b.min.z > p.z0 - .04 && b.max.z < p.z1 + .04)).map(({ nom, b }) => [nom, ...[b.min.x, b.max.x, b.min.z, b.max.z].map(v => +v.toFixed(2))])
+  },
+  get partie() { return partie }, get mode() { return mode }, get revue() { return revue }, get chargement() { return chargement }, get sceneEnCours() { return sceneEnCours }, get LIEUX() { return LIEUX }, agir, get examen() { return examen }, get carnet() { return carnet },
   get passage() { return passage }, pieceArchive, get app() { return app }, renderer, camera, get scene() { return app.scene }, get image() { return image }, casque, socle, entrerCasque, chargerScene,
   vue(x, z, l, tg) { pos.set(x, 0, z); lacet = l; tangage = tg },
   forcer(ids) { trouver(ids) }, ouvrirCarnet() { $('b-carnet').click() }, fermerExamen,

@@ -201,7 +201,7 @@ export function creerCasque(renderer, scene, socle, camera, jeu) {
       bouton(x, Z, 'Remettre au rayon', 60 + L, by, w - 100 - L, { dossier: null }, { creux: true })
       return
     }
-    fell(x, 34); x.fillStyle = NOIR; x.fillText('Les dossiers prêtés par la préfecture', 40, 130)
+    fell(x, 34); x.fillStyle = NOIR; x.fillText('Les dossiers de l’enquête', 40, 130)
     let y = 158
     for (const d of p.affaire.documents) {
       const lu = (d.donne || []).every(c => p.constats.includes(c))

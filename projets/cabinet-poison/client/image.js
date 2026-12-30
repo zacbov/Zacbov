@@ -37,7 +37,10 @@ export function creerImage(renderer, scene, camera, qualite, exposition) {
     cp?.dispose(); cp = null; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = exposition * (q.chaine ? 1 : .78)
     if (q.chaine) try {
       cp = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 })); cp.addPass(new RenderPass(sc, camera))
-      if (q.ao) { const g = new GTAOPass(sc, camera, innerWidth, innerHeight); g.updateGtaoMaterial({ radius: .28, distanceExponent: 1.6, thickness: 1, scale: 1.1 }); g.blendIntensity = .85; cp.addPass(g) }
+      if (q.ao) { const g = new GTAOPass(sc, camera, innerWidth, innerHeight); g.updateGtaoMaterial({ radius: .28, distanceExponent: 1.6, thickness: 1, scale: 1.1 }); g.blendIntensity = .85; cp.addPass(g)
+        g.normalMaterial.side = THREE.DoubleSide   // un rideau ou une feuille vus de dos comptent aussi : sinon l'ombre de ce qui est derrière les traverse
+        // Pastilles, flammes et halos ne sont pas des objets : sans cette ligne, l'ombre de contact dessine leur carré.
+        const cacher = g._overrideVisibility.bind(g); g._overrideVisibility = () => { cacher(); g.scene.traverse(o => { if (o.visible && (o.isSprite || o.isMesh && o.material?.blending === THREE.AdditiveBlending)) { o.visible = false; g._visibilityCache.push(o) } }) } }
       cp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), IMAGE.halo, .6, .95)); fin = new ShaderPass(FINITION); fin.uniforms.expo.value = exposition; cp.addPass(fin)
     } catch (e) { console.warn('Chaîne d’image indisponible, rendu direct', e); cp = null }
     taille()

@@ -13,7 +13,7 @@ for (const [src, js, sortie, polices] of [['inspecteur.html', 'inspecteur.js', '
   if (!h.includes('/*STYLE*/')) throw new Error(`${src} : repère STYLE manquant`)
   h = h.replace('/*STYLE*/', () => polices.join('\n') + '\n' + css)
   if (js) {
-    const r = await build({ entryPoints: [`client/${js}`], bundle: true, minify: true, format: 'esm', target: 'es2022', write: false, logLevel: 'error', charset: 'utf8', loader: { '.bin': 'binary', '.webp': 'dataurl' } }), code = r.outputFiles[0].text.replaceAll('</script', '<\\/script')
+    const r = await build({ entryPoints: [`client/${js}`], bundle: true, minify: true, format: 'esm', target: 'es2022', write: false, logLevel: 'error', charset: 'utf8', loader: { '.bin': 'binary', '.mp3': 'binary', '.webp': 'dataurl' } }), code = r.outputFiles[0].text.replaceAll('</script', '<\\/script')
     if (!h.includes('/*SCRIPT*/')) throw new Error(`${src} : repère SCRIPT manquant`)
     const tmp = path.join(os.tmpdir(), 'poisons-verif.mjs'); fs.writeFileSync(tmp, code); execFileSync(process.execPath, ['--check', tmp]); h = h.replace('/*SCRIPT*/', () => code)
   }

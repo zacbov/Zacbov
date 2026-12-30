@@ -3,7 +3,7 @@
 
 import * as THREE from 'three'
 import FAB from './fabrique.js'
-import { eclairer, LUMIERE } from './lumiere.js'
+import { eclairer, LUMIERE, DECOUPE } from './lumiere.js'
 import { recipient, tubeGelose, imageSuivante } from './verrerie.js'
 import { mergeGeometries as fusionner } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { feu, braises, etincelles, flamme, bougie, avancerFlammes } from './flammes.js'
@@ -52,7 +52,7 @@ export function construireAppartement(renderer, { qualite = 'haute', vr = false 
   const fab = FAB.creer(THREE, basse ? { qualite: 'basse' } : {})
   let cuite = null
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
-  LUMIERE.flamme = .05; LUMIERE.foyer = .20
+  LUMIERE.flamme = .05; LUMIERE.foyer = .20; DECOUPE.carte = 1280
   const colliders = [], boites = [], reperes = {}, anims = []   // boites : l'emprise au sol de chaque meuble, pour vérifier le plan
 
   const M = (n, o) => fab.mat(n, { espace: 'monde', ...o })

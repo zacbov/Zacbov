@@ -143,6 +143,7 @@ progress{width:100%;height:10px;accent-color:var(--cobalt)}
     <label class="groupe">Ordre <select id="ordre"><option value="compose">Par forme</option><option value="theme">Par thème</option><option value="couleur">Par couleur</option><option value="hasard">Au hasard</option></select></label>
   </div>
   <div class="rang">
+    <button class="bt" id="nouveau">Nouveau</button>
     <label class="groupe">Titre <input type="text" id="titre" maxlength="60"></label>
     <button class="bt" id="etiq">Étiquettes</button>
     <div class="groupe long pousse">
@@ -211,7 +212,8 @@ const borne = (v, a, b) => Math.min(b, Math.max(a, v));
 const balise = $("#collection"), depart = JSON.parse(balise.textContent);
 balise.textContent = "";
 const SOURCE = "<!doctype html>\n" + document.documentElement.outerHTML; // page vierge, pour « Enregistrer ma version »
-const CLE = "matiere-medicale-2", CLE1 = "matiere-medicale-1", PX_MIN = 600; // PX_MIN : pixels d'original en dessous desquels un ancien calage est refait
+// chaque page enregistrée a sa propre mémoire, pour que les projets ne se mélangent pas
+const CLE = "matiere-medicale-2" + (depart.projet ? "-" + depart.projet : ""), CLEP = CLE + "-precedent", CLE1 = "matiere-medicale-1", PX_MIN = 600; // PX_MIN : pixels d'original en dessous desquels un ancien calage est refait
 const lis = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 // Images de la première version de la page : un seul calage, sur l'horizon
 function convertit(m) {
@@ -225,18 +227,23 @@ function ancienne(m) {
   for (const [id, a] of Object.entries(m.retouches || {})) { const b = depart.images.find(z => z.id === id); if (b) o.retouches[id] = a.cal && a.cal.h * b.H >= PX_MIN ? { f: "horizon", k: Object.assign({}, b.k, { horizon: a.cal }), t: a.t, d: a.d } : { t: a.t, d: a.d }; }
   return o;
 }
-const memo = lis(CLE) || ancienne(lis(CLE1));
-const R = Object.assign({}, REGLAGES, depart.reglages || {}, memo.reglages || {}); if (R.vue !== "planche") R.vue = "formes";
-let images = depart.images.concat((memo.ajouts || []).filter(a => !depart.images.some(b => b.id === a.id)).map(a => Object.assign(a, { _ajout: true })));
-for (const im of images) { const a = (memo.retouches || {})[im.id]; if (a) { Object.assign(im, a); im._modifiee = true; } }
-let retirees = new Set(memo.retirees || depart.retirees || []);
-let actifs = new Set(memo.themes || Object.keys(THEMES)), formes = new Set(memo.formes || Object.keys(FORMES));
-const memorise = () => { try {
+const R = {}; let images, retirees, actifs, formes, vierge;
+// Installe un projet : collection de départ + modifications, ou projet vierge (vierge : true) avec seulement les images ajoutées
+function installe(memo) {
+  vierge = !!memo.vierge; Object.assign(R, REGLAGES, vierge ? {} : depart.reglages, memo.reglages); if (R.vue !== "planche") R.vue = "formes";
+  images = (vierge ? [] : depart.images).map(m => Object.assign({}, m, { k: Object.assign({}, m.k) })); const base = new Set(images.map(m => m.id));
+  images = images.concat((memo.ajouts || []).filter(a => !base.has(a.id)).map(a => Object.assign({}, a, { _ajout: true })));
+  for (const im of images) { const a = (memo.retouches || {})[im.id]; if (a) { Object.assign(im, a); im._modifiee = true; } }
+  retirees = new Set(memo.retirees || (vierge ? [] : depart.retirees) || []); actifs = new Set(memo.themes || Object.keys(THEMES)); formes = new Set(memo.formes || Object.keys(FORMES));
+}
+installe(lis(CLE) || (depart.projet ? {} : ancienne(lis(CLE1))));
+const etatProjet = () => {
   const { titre, duree, vue, ordre, etiquettes } = R, retouches = {};
   for (const im of images) if (im._modifiee && !im._ajout) retouches[im.id] = { f: im.f, k: im.k, t: im.t, d: im.d, hd: im.hd };
   const ajouts = images.filter(i => i._ajout).map(i => { const p = propre(i); if (p.u && /^data/.test(p.P)) { p.P = IIIF + p.u + "/full/!1100,1100/0/default.jpg"; p.C = null; p.r = null; } return p; });
-  localStorage.setItem(CLE, JSON.stringify({ reglages: { titre, duree, vue, ordre, etiquettes }, retirees: [...retirees], themes: [...actifs], formes: [...formes], retouches, ajouts }));
-} catch (e) {} };
+  return { vierge, reglages: { titre, duree, vue, ordre, etiquettes }, retirees: [...retirees], themes: [...actifs], formes: [...formes], retouches, ajouts };
+};
+const memorise = () => { try { localStorage.setItem(CLE, JSON.stringify(etatProjet())); } catch (e) {} };
 const propre = im => Object.fromEntries(Object.entries(im).filter(([k]) => k[0] !== "_"));
 const forme = im => im._f || im.f, calDe = im => im.k[forme(im)];
 const pose = (im, c) => { im.k[forme(im)] = c; im._modifiee = true; sale = true; };
@@ -584,7 +591,7 @@ function boucle(t) {
   if (R.fondu && fige && t - tFondu < R.fondu) { ctx.globalAlpha = 1 - (t - tFondu) / R.fondu; ctx.drawImage(fige, 0, 0, toile.width, toile.height); ctx.globalAlpha = 1; }
   sale = false; if (Rendu && joue) { const s = seq[(i + 1) % seq.length]; if (s._img && s._pret !== s._img) { Rendu.prepare(s._img.P); Rendu.prepare(s._img.C); s._pret = s._img; } }
 }
-function vide() { const W = toile.width, H = toile.height, s = Math.min(H * .07, W * .05); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `400 ${s}px Fell, Georgia, serif`; ctx.fillText("Choisis au moins un thème et une forme", W / 2, H / 2); }
+function vide() { const W = toile.width, H = toile.height, s = Math.min(H * .07, W * .05); const T = $("#tiroir"), X = (T.hidden || T.offsetWidth > toile.clientWidth * .7 ? W : W * (1 - T.offsetWidth / toile.clientWidth)) / 2; ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `400 ${s}px Fell, Georgia, serif`; ctx.fillText(images.some(m => !retirees.has(m.id)) ? "Choisis au moins un thème et une forme" : "Projet vide", X, H / 2, X * 1.8); }
 
 /* ---- Établi ---- */
 const IC = { jeu: '<svg viewBox="0 0 16 16"><path d="M4 2v12l9-6z"/></svg>', pause: '<svg viewBox="0 0 16 16"><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg>' };
@@ -620,7 +627,7 @@ addEventListener("keydown", e => {
 const tir = $("#tiroir"), cont = $("#contenu"); let retour = null;
 const finAjuste = () => { ajuste = false; $("#guide").toggleAttribute("hidden", true); $("#scene").classList.remove("ajuste"); document.body.classList.remove("regle"); };
 function tiroir(bouton, html) { finAjuste(); cont.innerHTML = html; tir.hidden = false; tir.scrollTop = 0; retour = bouton; $("#fermer").focus({ preventScroll: true }); }
-function fermeTiroir() { if (film) return; tir.hidden = true; finAjuste(); if (retour) retour.focus({ preventScroll: true }); retour = null; }
+function fermeTiroir() { if (film) return; tir.hidden = true; finAjuste(); sale = true; if (retour) retour.focus({ preventScroll: true }); retour = null; }
 $("#fermer").onclick = fermeTiroir;
 
 /* Ajuster une image */
@@ -670,6 +677,23 @@ toile.addEventListener("pointermove", e => { if (!prise || !ajuste) return; cons
 toile.addEventListener("pointerup", () => { if (prise && ajuste) panneauAjuste.sync(); prise = null; $("#scene").classList.remove("tire"); });
 toile.addEventListener("wheel", e => { if (!ajuste) return; e.preventDefault(); const im = seq[i], c = calDe(im); pose(im, { ...c, h: borne(c.h * Math.exp(e.deltaY * .001), panneauAjuste.hMin, 8) }); panneauAjuste.sync(); }, { passive: false });
 
+/* Nouveau projet : le projet quitté est mis de côté, on peut y revenir */
+let precedent = lis(CLEP);
+function ouvreProjet(m) {
+  if (images.some(z => !retirees.has(z.id))) { precedent = JSON.parse(JSON.stringify(etatProjet())); try { localStorage.setItem(CLEP, JSON.stringify(precedent)); } catch (e) {} }
+  tour++; lecture(false); installe(m); vign.clear(); fileV = []; seq = []; i = 0; etats(); compose(); memorise(); sale = true;
+}
+$("#nouveau").onclick = () => {
+  tiroir($("#nouveau"), `<h2>Nouveau projet</h2><p>Tu pars d'un écran vide, sans aucune image. Le projet en cours est mis de côté : tu pourras y revenir depuis ce tiroir.</p>
+  <form id="nF"><label><span>Titre (facultatif)</span><input type="text" id="nT" maxlength="60"></label><div class="ligne"><button class="plein">Créer le projet vide</button></div></form>
+  <p>Un seul projet est gardé de côté. Pour en conserver plusieurs, enregistre chacun dans sa propre page.</p>
+  <div class="ligne"><button class="creux" id="rV">Enregistrer le projet en cours</button><button class="creux" id="nP">Reprendre le projet précédent</button><button class="creux" id="nD">Revenir à la collection de départ</button></div><p id="rVe" role="status"></p>`);
+  $("#nP").hidden = !precedent; $("#nD").hidden = !vierge; $("#rV").onclick = enregistre;
+  $("#nF").onsubmit = e => { e.preventDefault(); ouvreProjet({ vierge: true, reglages: { titre: $("#nT").value.trim() } }); $("#chercher").click(); };
+  $("#nP").onclick = () => { ouvreProjet(precedent); fermeTiroir(); }; $("#nD").onclick = () => { ouvreProjet({}); fermeTiroir(); };
+  $("#nT").focus({ preventScroll: true });
+};
+
 /* Chercher chez Wellcome */
 $("#chercher").onclick = () => {
   const th = seq[i] ? seq[i].th : "botanique";
@@ -715,9 +739,9 @@ async function reprend(fichier) {
 }
 async function enData(u) { if (!u || u.startsWith("data:")) return u; const b = await (await fetch(u)).blob(); return new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }); }
 async function enregistre() {
-  const e = $("#rVe"), g = images.filter(m => !retirees.has(m.id)), out = []; $("#rV").disabled = true;
+  const e = $("#rVe"), g = images.filter(m => !retirees.has(m.id)), out = []; if (!g.length) { e.textContent = "Ajoute au moins une image avant d'enregistrer."; return; } $("#rV").disabled = true;
   try { for (const m of g) { e.textContent = `Image ${out.length + 1} sur ${g.length}.`; if (m.hd || !m.C || m._modifiee) { await charge(m); await affine(m, 1920, 1080); } const p = propre(m); if (p.hd) { p.C = p.hd.src; p.r = p.hd.r; } delete p.hd; p.P = await enData(p.P); p.C = await enData(p.C); out.push(p); }
-    const { titre, duree, vue, ordre, etiquettes } = R, J = JSON.stringify({ reglages: { titre, duree, vue, ordre, etiquettes }, images: out }).replace(/</g, "\\u003c");
+    const { titre, duree, vue, ordre, etiquettes } = R, J = JSON.stringify({ projet: Date.now().toString(36), reglages: { titre, duree, vue, ordre, etiquettes }, images: out }).replace(/</g, "\\u003c");
     telecharge(new Blob([SOURCE.replace(/(<script type="application\/json" id="collection">)(<\/script>)/, (_, a, b) => a + J + b)], { type: "text/html" }), "matiere-medicale-ma-version.html"); e.textContent = `Page enregistrée avec ${g.length} images.`;
   } catch (z) { e.textContent = "Une image n'a pas pu être téléchargée. Vérifie ta connexion internet, puis recommence."; } $("#rV").disabled = false;
 }

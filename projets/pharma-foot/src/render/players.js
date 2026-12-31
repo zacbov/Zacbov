@@ -1,27 +1,25 @@
-/* Vues des joueurs : squelette articulé, poses calculées par poses.js.
-   Le module lit l'état du jeu et ne le modifie jamais. */
+/* Vues des joueurs : corps, animation, photo. Lit l'état du jeu et ne le
+   modifie jamais. */
 
 import * as THREE from 'three';
-import { jerseyTexture, backTexture, faceTexture, softCircle, labelSprite } from './materials.js';
-import { basePose, actPose, windPose, holdPose, N } from './poses.js';
+import { softCircle, labelSprite } from './materials.js';
+import { B, makePose, createBody, solve, apply, turnWorld, reach, mix } from './modele.js';
+import { createKit, setFace, disposeKit } from './tenue.js';
+import { runPose, actPose, windPose, carriage } from './poses.js';
 import { stylizeFace } from './face.js';
+import { BALL } from '../game/config.js';
+import { ACT, ACT_DUR } from '../game/acts.js';
 
-const HIP = 0.9;      // hauteur du bassin
-const STD = (o) => new THREE.MeshStandardMaterial(o);
+/* ---- Réglages ---- */
+const SIZE = 2.9;              // taille d'un joueur (unités de terrain)
+const HEAD = { cpu: 1.16, human: 1.34 };   // tête grossie : on doit reconnaître les amis de loin
+const FOOT_ON_BALL = 0.8;       // force du pied qui vient chercher le ballon en conduite (0 à 1)
 
-function box(w, h, d, mat, x, y, z) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(x || 0, y || 0, z || 0); m.castShadow = true;
-  return m;
-}
-/* Une face d'une boîte avec son propre matériau : 2 ou 3 appels au lieu de 6. */
-function faceGroup(mesh, side) {
-  const g = mesh.geometry, i = side * 6;
-  g.clearGroups();
-  if (i > 0) g.addGroup(0, i, 0);
-  g.addGroup(i, 6, 1);
-  if (i < 30) g.addGroup(i + 6, 30 - i, 0);
-}
+const BR = BALL.R / SIZE;         // rayon du ballon, en taille de joueur
+const ANKLE = 0.041;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const s01 = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function createPlayers(ctx) {
   const { scene, quality } = ctx;
@@ -29,87 +27,46 @@ export function createPlayers(ctx) {
   const views = new Map();
 
   function build(p) {
-    const S = quality.t.tex >= 1024 ? 256 : 128, c = p.custom;
-    const root = new THREE.Group(), body = new THREE.Group();
-    body.position.y = HIP; root.add(body);
-    const skin = STD({ color: c.skin, roughness: 0.74 });
-    const sock = STD({ color: c.accent, roughness: 0.9 });
-    const shorts = STD({ color: c.shorts, roughness: 0.86 });
-    const shoe = STD({ color: c.shoes, roughness: 0.26, metalness: 0.18, envMapIntensity: 1.3 });
+    const c = p.custom, r = ((p.id * 7919) % 97) / 97;
+    const root = new THREE.Group();
     // le gardien porte une tenue à part, on le repère d'un coup d'œil
-    const col = p.isGK ? (p.team === 0 ? '#f0a02c' : '#8fd14a') : p.teamColor;
-    const shirt = STD({ map: jerseyTexture(col, c.accent, c.pattern, S), roughness: 0.88, envMapIntensity: 0.5 });
-    const back = STD({ map: backTexture(col, c.accent, p.num, p.name, S), roughness: 0.88, envMapIntensity: 0.5 });
-    const glove = p.isGK ? STD({ color: '#f4f4f0', roughness: 0.6 }) : skin;
-
-    // jambes : hanche > genou > pied. Indice 0 = droite (-x), 1 = gauche (+x)
-    const hip = [], knee = [], arm = [], elb = [];
-    for (const s of [-1, 1]) {
-      const h = new THREE.Group(); h.position.set(s * 0.2, 0, 0);
-      h.add(box(0.29, 0.46, 0.3, skin, 0, -0.2, 0));
-      const k = new THREE.Group(); k.position.y = -0.42;
-      k.add(box(0.25, 0.4, 0.26, sock, 0, -0.19, 0), box(0.28, 0.14, 0.46, shoe, 0, -0.41, 0.09));
-      h.add(k); body.add(h); hip.push(h); knee.push(k);
-    }
-    body.add(box(0.82, 0.4, 0.5, shorts, 0, 0.13, 0));
-
-    const spine = new THREE.Group(); spine.position.y = 0.3; body.add(spine);
-    const torso = box(0.9, 0.94, 0.5, [shirt, back], 0, 0.47, 0);
-    faceGroup(torso, 5); spine.add(torso);
-    for (const s of [-1, 1]) {
-      const a = new THREE.Group(); a.position.set(s * 0.55, 0.82, 0);
-      a.add(box(0.27, 0.42, 0.3, shirt, 0, -0.14, 0));
-      const e = new THREE.Group(); e.position.y = -0.34;
-      e.add(box(0.19, 0.4, 0.2, skin, 0, -0.17, 0), box(p.isGK ? 0.26 : 0.2, p.isGK ? 0.24 : 0.14, p.isGK ? 0.26 : 0.2, glove, 0, -0.42, 0));
-      a.add(e); spine.add(a); arm.push(a); elb.push(e);
-    }
-    spine.add(box(0.24, 0.16, 0.24, skin, 0, 0.99, 0));
-
-    // tête : un peu plus grosse pour les humains, on doit reconnaître les amis
-    const head = new THREE.Group(); head.position.y = 1.04; spine.add(head);
-    const k = p.isHuman ? 1.18 : 1;
-    const faceMat = STD({ map: faceTexture(c.skin, c.hair, S), roughness: 0.72 });
-    const skull = box(0.58 * k, 0.64 * k, 0.56 * k, [skin, faceMat], 0, 0.32 * k, 0);
-    faceGroup(skull, 4); head.add(skull);
-    const hair = STD({ color: c.hair, roughness: 0.68 });
-    head.add(box(0.62 * k, 0.16 * k, 0.6 * k, hair, 0, 0.66 * k, 0), box(0.62 * k, 0.4 * k, 0.12 * k, hair, 0, 0.46 * k, -0.26 * k));
+    const shirt = p.isGK ? (p.team === 0 ? '#f0a02c' : '#8fd14a') : p.teamColor;
+    const mat = createKit({ skin: c.skin, shirt, accent: c.accent, shorts: c.shorts, shoes: c.shoes, hair: c.hair, pattern: c.pattern,
+      num: p.num, name: p.name, gloves: p.isGK, size: quality.t.tex >= 1024 ? 512 : 256,
+      cut: p.isHuman ? 2 : [1, 2, 1, 0, 3, 1][(p.id * 5) % 6] });
+    const body = createBody(mat, SIZE * (p.isHuman ? 1 : 0.96 + r * 0.08));
+    root.add(body.group);
 
     // décalque, anneau et étiquette restent hors du corps : ils ne basculent pas
-    const flat = (geo, mat, y, o) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = o; root.add(m); return m; };
-    const contact = flat(new THREE.PlaneGeometry(2.3, 2.3), new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false, opacity: 0.8, toneMapped: false }), 0.012, 1);
+    const flat = (geo, m, y, o) => { const e = new THREE.Mesh(geo, m); e.rotation.x = -Math.PI / 2; e.position.y = y; e.renderOrder = o; root.add(e); return e; };
+    const contact = flat(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false, opacity: 0.7, toneMapped: false }), 0.012, 1);
     const ring = flat(new THREE.RingGeometry(0.78, 0.98, 32), new THREE.MeshBasicMaterial({
       color: p.isHuman ? c.accent : p.teamColor, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }), 0.02, 2);
     let label = null;
-    if (p.isHuman) { label = labelSprite(p.name, c.accent); label.position.y = 3.55; root.add(label); }
+    if (p.isHuman) { label = labelSprite(p.name, c.accent); label.position.y = 3.7; root.add(label); }
 
-    root.userData = {
-      body, spine, head, hip, knee, arm, elb, contact, ring, label, skin, faceMat,
-      pose: new Float32Array(N), out: new Float32Array(N), seed: (p.id * 1.7) % 6.28, face: p.face, turn: 0, vx: 0, vz: 0, lean: 0
-    };
+    root.userData = { mat, bones: body.bones, contact, ring, label, head: p.isHuman ? HEAD.human : HEAD.cpu,
+      cur: makePose(), want: makePose(), seed: (p.id * 0.37) % 1, face: p.face, turn: 0, vx: 0, vz: 0, lean: 0, yaw: 0, look: 0, tilt: 0, hold: 0, on: 0, fresh: true };
     scene.add(root);
     return root;
   }
 
   function dispose(v) {
     scene.remove(v);
-    v.traverse((o) => {
-      if (!o.material) return;
-      if (o.geometry && !o.isSprite) o.geometry.dispose();
-      for (const m of [].concat(o.material)) { if (m.map && m.map !== contactTex) m.map.dispose(); m.dispose(); }
-    });
+    const u = v.userData;
+    disposeKit(u.mat); u.bones[0].parent.skeleton.dispose();
+    for (const m of [u.contact, u.ring]) { m.geometry.dispose(); m.material.dispose(); }
+    if (u.label) { u.label.material.map.dispose(); u.label.material.dispose(); }
   }
 
-  /* Photo : visage stylisé, et la peau du corps prend la teinte du visage. */
+  /* Photo : projetée sur le visage, et la peau du corps en prend la teinte. */
   function setPhoto(p, dataUrl) {
     const img = new Image();
     img.onload = () => {
       const v = views.get(p.id);
       if (!v) return;
-      const u = v.userData, f = stylizeFace(img), t = new THREE.CanvasTexture(f.canvas);
-      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-      if (u.faceMat.map) u.faceMat.map.dispose();
-      u.faceMat.map = t; u.faceMat.needsUpdate = true;
-      u.skin.color.set(f.skin);
+      const f = stylizeFace(img);
+      setFace(v.userData.mat, f.canvas, f.skin, f.hair);
     };
     img.src = dataUrl;
   }
@@ -126,50 +83,95 @@ export function createPlayers(ctx) {
     views.set(p.id, build(p));
   }
 
+  /* Le pied (ou les mains) vient où est le ballon. bx, by, bz : ballon dans le
+     repère du joueur, taille = 1. */
+  function onBall(P, p, act, bx, by, bz, own, u) {
+    const t = act ? p.actT / ACT_DUR[act] : 0, S = p.actSide, R = B.thighR, L = B.thighL;
+    const foot = (s, x, y, z, k) => reach(P, s < 0 ? R : L, x, y + ANKLE, z, 0, 0, 0.35, k);
+    const near = Math.hypot(bx, bz) < 0.62 && by < 0.5;
+    if (p.isGK && own) {
+      // ballon en mains : une paume de chaque côté
+      const k = u.hold;
+      reach(P, B.armL, bx + BR * 0.95, by, bz - 0.03, 0.2, -0.3, -0.1, k); reach(P, B.armR, bx - BR * 0.95, by, bz - 0.03, -0.2, -0.3, -0.1, k);
+      return;
+    }
+    if (act === ACT.STEPOVER) {
+      // deux passements : droite puis gauche, le pied contourne le ballon par l'avant
+      const n = t < 0.5 ? -S : S, a = (t * 2) % 1, w = Math.sin(Math.PI * a), th = Math.PI * (0.15 + 1.1 * a);
+      foot(n, bx - n * 0.21 * Math.cos(th), 0.02 + 0.075 * w, bz + 0.02 + 0.17 * Math.sin(th), w);
+    } else if (act === ACT.CROQUETA || act === ACT.ELASTICO) {
+      // intérieur d'un pied puis de l'autre / extérieur puis intérieur du même pied
+      const cr = act === ACT.CROQUETA, one = t < 0.42, n = cr ? (one ? -S : S) : -S;
+      const q = cr ? n : one ? 1 : -1, w = near ? s01(one ? t / 0.12 : cr ? (t - 0.42) / 0.2 : 1) * s01((0.92 - t) / 0.2) : 0;
+      foot(n, bx + (cr ? n : -S * q) * (BR + 0.018), 0.012, bz - 0.03, w);
+    } else if (act === ACT.DRAGBACK) {
+      foot(-S, bx, BR * 2 - 0.012, bz - 0.035, near ? s01(t / 0.12) * s01((0.66 - t) / 0.16) : 0);
+    } else if (act === ACT.ROULETTE) {
+      const n = t < 0.5 ? -S : S;
+      foot(n, bx, BR * 2 - 0.012, bz, near ? s01(((t * 2) % 1) / 0.2) * s01((1 - (t * 2) % 1) / 0.3) * 0.9 : 0);
+    } else if (act === ACT.RAINBOW) {
+      // le ballon roule le long du mollet, puis le talon le projette
+      const w = s01(t / 0.12) * s01((0.62 - t) / 0.12);
+      foot(-S, -S * 0.03, t < 0.3 ? 0.03 : 0.03 + 0.3 * s01((t - 0.3) / 0.25), t < 0.3 ? 0.02 : -0.26, w);
+      foot(S, S * 0.02, 0, -0.06, w * 0.6);
+    } else if (own && near) {
+      // conduite : petite touche à chaque poussée de balle
+      const d = p.drib, w = s01((0.16 - Math.min(d, 1 - d)) / 0.12), i = p.footSide > 0 ? L : R, z = P.p[(i + 2) * 3 + 2];
+      const still = Math.hypot(p.vel.x, p.vel.z) < 0.8 ? 0 : 1;
+      u.on += (w * still - u.on) * 0.35;
+      foot(p.footSide, bx, 0.02, bz - BR * 0.9 - 0.045, u.on * FOOT_ON_BALL * s01((z + 0.1) / 0.16));
+    }
+  }
+
   function update(m, dt) {
     const b = m.ball, replay = m.phase === 'REPLAY', snap = replay && m.rec.cut;
     for (const p of m.players) {
       const v = views.get(p.id);
       if (!v) continue;
-      const u = v.userData, P = u.pose, O = u.out, sp = Math.hypot(p.vel.x, p.vel.z);
+      const u = v.userData, W = u.want, C = u.cur, sp = Math.hypot(p.vel.x, p.vel.z);
       v.position.set(p.pos.x, 0, p.pos.z);
       v.rotation.y = p.face;
 
       // le corps penche dans l'accélération et dans les virages
-      let df = p.face - u.face; if (df > Math.PI) df -= Math.PI * 2; if (df < -Math.PI) df += Math.PI * 2;
-      const fx = Math.sin(p.face), fz = Math.cos(p.face), k = 1 - Math.exp(-9 * dt), inv = 1 / Math.max(dt, 1e-3);
+      const df = wrap(p.face - u.face), fx = Math.sin(p.face), fz = Math.cos(p.face), k = 1 - Math.exp(-9 * dt), inv = 1 / Math.max(dt, 1e-3);
       const acc = ((p.vel.x - u.vx) * fx + (p.vel.z - u.vz) * fz) * inv;
-      u.lean += (Math.max(-0.22, Math.min(0.2, acc * 0.006)) - u.lean) * k;
-      u.turn += (Math.max(-0.28, Math.min(0.28, -df * inv * sp * 0.006)) - u.turn) * k;
+      u.lean += (clamp(acc * 0.006, -0.2, 0.2) - u.lean) * k;
+      u.turn += (clamp(-df * inv * sp * 0.006, -0.3, 0.3) - u.turn) * k;
       u.face = p.face; u.vx = p.vel.x; u.vz = p.vel.z;
+      // déplacement de côté ou à reculons : le bassin suit la course, le buste reste de face
+      let mv = sp > 0.6 ? wrap(Math.atan2(p.vel.x, p.vel.z) - p.face) : 0;
+      const back = Math.abs(mv) > 1.75;
+      if (back) mv = wrap(mv + Math.PI);
+      u.yaw += (mv * Math.min(1, sp / 2) - u.yaw) * k;
 
-      basePose(P, p.anim, sp, ctx.time, u.seed, u.lean, u.turn);
-      if (p.isGK && b.owner === p && !p.act) holdPose(P);
-      if (p.charging) windPose(P, 0.5 + 0.5 * p.charge, p.footSide);
+      runPose(W, p.anim, sp, ctx.time, u.seed, back);
+      if (p.charging) windPose(W, 0.4 + 0.6 * p.charge, p.footSide);
+      const act = p.act, aw = act ? actPose(W, act, p.actT, p.actSide) : 0;
+      carriage(W, u.lean * (1 - aw), u.yaw * (1 - aw), u.turn * (1 - aw));
+
+      if (snap || u.fresh) { mix(C, W, 1); u.fresh = false; } else mix(C, W, 1 - Math.exp(-(act ? 38 : 26) * dt));
+      solve(C);
+
+      // ballon dans le repère du joueur
+      const dx = b.p.x - p.pos.x, dz = b.p.z - p.pos.z, own = b.owner === p || (replay && Math.hypot(dx, dz) < 1.5);
+      const bx = (dx * fz - dz * fx) / SIZE, bz = (dx * fx + dz * fz) / SIZE, by = b.p.y / SIZE;
+      u.hold += ((p.isGK && own && b.p.y > 0.9 ? 1 : 0) - u.hold) * (1 - Math.exp(-14 * dt));
+      onBall(C, p, act, bx, by, bz, own, u);
+
       // regard vers le ballon
-      const dx = b.p.x - p.pos.x, dz = b.p.z - p.pos.z;
-      let yaw = Math.atan2(dx, dz) - p.face;
-      yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-      P[19] = Math.max(-1.1, Math.min(1.1, yaw)) * (Math.abs(yaw) > 2.6 ? 0.2 : 1);
-      P[18] = Math.max(-0.35, Math.min(0.4, -Math.atan2(b.p.y - 2.4, Math.hypot(dx, dz) + 0.5)));
-      if (p.act) actPose(P, p.act, p.actT, p.actSide);
+      const ly = clamp(Math.atan2(bx, bz), -0.95, 0.95) * (bz < -0.3 && Math.abs(bx) < 0.4 ? 0.2 : 1);
+      const lp = clamp(-Math.atan2(by - 0.93, Math.hypot(bx, bz) + 0.2), -0.35, 0.42);
+      const lk = act === ACT.FALL || act === ACT.SLIDE || act === ACT.ROULETTE || act === ACT.SAD || act === ACT.HEADER ? 0 : 1;
+      u.look += (ly * lk - u.look) * k; u.tilt += (lp * lk - u.tilt) * k;
+      turnWorld(C, B.neck, u.tilt * 0.25, 0, 0); turnWorld(C, B.neck, 0, u.look * 0.35, 0);
+      turnWorld(C, B.head, u.tilt * 0.8, 0, 0); turnWorld(C, B.head, 0, u.look * 0.9, 0);
+      apply(C, u.bones, u.head);
 
-      const q = snap ? 1 : 1 - Math.exp(-(p.act ? 34 : 24) * dt);
-      for (let i = 0; i < N; i++) O[i] += (P[i] - O[i]) * q;
-      u.body.position.y = HIP + O[0];
-      u.body.rotation.set(O[1], 0, O[2]);
-      u.spine.rotation.set(O[3], O[4], O[5]);
-      u.hip[0].rotation.set(O[6], 0, -O[7]); u.knee[0].rotation.x = O[8];
-      u.hip[1].rotation.set(O[9], 0, O[10]); u.knee[1].rotation.x = O[11];
-      u.arm[0].rotation.set(O[12], 0, -O[13]); u.elb[0].rotation.x = O[14];
-      u.arm[1].rotation.set(O[15], 0, O[16]); u.elb[1].rotation.x = O[17];
-      u.head.rotation.set(O[18], O[19], 0);
-
-      const own = b.owner === p;
-      u.contact.material.opacity = 0.8 - Math.min(0.4, Math.max(0, O[0]) * 0.6);
-      u.ring.visible = !replay && (p.isHuman || own);
-      u.ring.material.opacity = p.isHuman ? (own ? 1 : 0.7) : 0.3;
-      u.ring.scale.setScalar(own ? 1.14 : 1);
+      const mine = b.owner === p;
+      u.contact.material.opacity = 0.7 - Math.min(0.4, Math.max(0, C.hy - 0.54) * 2.5);
+      u.ring.visible = !replay && (p.isHuman || mine);
+      u.ring.material.opacity = p.isHuman ? (mine ? 1 : 0.7) : 0.3;
+      u.ring.scale.setScalar(mine ? 1.14 : 1);
       if (p.isHuman) u.ring.material.color.set(p.stam < 0.22 ? '#ff6161' : (p.custom.accent || '#ffffff'));
       if (u.label) u.label.visible = !replay;
     }

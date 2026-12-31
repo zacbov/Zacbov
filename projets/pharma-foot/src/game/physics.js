@@ -2,9 +2,10 @@
    Publie ses retours par m.hooks.event(type, payload) — jamais d'appel direct
    au rendu ni à l'audio. */
 
-import { FIELD as F, PLAYER as P, BALL as B, RULES, PASS, BUFFER, AIM, DRIBBLE as D } from './config.js';
+import { FIELD as F, PLAYER as P, BALL as B, RULES, PASS, BUFFER, AIM, DRIBBLE as D, SKILL } from './config.js';
 import { clamp, dist, dist2, angDelta, attackDir, goalX, clearIntent } from './state.js';
 import { ACT, setAct, tickAct } from './acts.js';
+import { pickSkill, startSkill, skillMove, skillBall, endSkill, shielded, watchSkill } from './skills.js';
 
 export const faceX = (p) => Math.sin(p.face);
 export const faceZ = (p) => Math.cos(p.face);
@@ -187,7 +188,7 @@ export function passBall(m, p, power, to) {
 
 export function startTackle(m, p) {
   if (p.tackleCd > 0 || p.stun > 0 || p.tackleT > 0) return;
-  p.tackleT = P.TACKLE_T; p.tackleCd = P.TACKLE_CD;
+  p.tackleT = P.TACKLE_T; p.tackleCd = P.TACKLE_CD; p.missed = false;
   clearIntent(p); setAct(p, ACT.SLIDE);
   ev(m, 'tackle', { player: p, x: p.pos.x, z: p.pos.z, dx: faceX(p), dz: faceZ(p) });
 }
@@ -197,6 +198,11 @@ function resolveTackle(m, p) {
   for (const o of m.players) {
     if (o.team === p.team || o.stun > 0) continue;
     if (dist(p.pos.x, p.pos.z, o.pos.x, o.pos.z) >= P.TACKLE_REACH) continue;
+    // le geste est au bon moment : le tacle passe à côté
+    if (b.owner === o && (p.missed || shielded(o))) {
+      if (!p.missed) { p.missed = true; o.skWin++; ev(m, 'skill:sold', { player: o, victim: p, tackle: true }); }
+      continue;
+    }
 
     if (m.settings.fouls && m.phase === 'PLAY' && m.foulCd <= 0) {
       const dx = o.pos.x - p.pos.x, dz = o.pos.z - p.pos.z;
@@ -268,6 +274,23 @@ function humanButtons(m, p, dt, carrying) {
   }
   p.passHeld = !!inp.pass;
 
+  // GESTE : même bouton que le tacle, quand le ballon est à nous. Le cap de
+  // course est figé pendant l'appui, le stick désigne alors le geste.
+  if (inp.skill && !p.skHeld && carrying) { p.skHoldT = 0; inp.tackle = 0; }
+  if (p.skHoldT >= 0) {
+    if (inp.skill) p.skHoldT += dt;
+    const hold = p.skHoldT >= SKILL.HOLD;
+    if (!carrying) p.skHoldT = -1;
+    else if (!inp.skill || hold) {
+      const mag = Math.hypot(inp.mx, inp.my), base = Math.hypot(p.headX, p.headZ) > 0.35 ? Math.atan2(p.headX, p.headZ) : p.face;
+      const rel = angDelta(Math.atan2(inp.mx, inp.my), base), id = pickSkill(mag, rel, hold);
+      p.face = base;
+      startSkill(m, p, id, mag > 0.3 && Math.abs(rel) > 0.2 && Math.abs(rel) < 2.9 ? Math.sign(rel) : 0);
+      p.skHoldT = -1;
+    }
+  }
+  p.skHeld = !!inp.skill;
+
   // exécution de l'ordre en attente
   if (p.bufType && m.time > p.bufUntil) p.bufType = 0;
   if (p.bufType && b.owner === p && p.kickCd <= 0) {
@@ -295,8 +318,10 @@ export function updatePlayer(m, p, dt) {
   p.tackleCd = Math.max(0, p.tackleCd - dt);
   p.call = Math.max(0, p.call - dt);
   tickAct(p, dt);
+  watchSkill(m, p, dt);
   const b = m.ball;
   p.sprinting = false;
+  if (p.skill && (p.stun > 0 || m.phase !== 'PLAY' || (b.owner !== p && p.skill !== ACT.RAINBOW))) endSkill(m, p);
 
   if (p.stun > 0) {
     p.stun -= dt;
@@ -308,6 +333,9 @@ export function updatePlayer(m, p, dt) {
     p.vel.x = faceX(p) * P.TACKLE_SPD; p.vel.z = faceZ(p) * P.TACKLE_SPD;
     if (resolveTackle(m, p)) p.tackleT = Math.min(p.tackleT, 0.1);
     if (p.tackleT <= 0) p.stun = P.RECOVER;
+  } else if (p.skill) {
+    p.input.tackle = 0; p.shootHeld = !!p.input.shoot; p.passHeld = !!p.input.pass; p.skHeld = !!p.input.skill;
+    skillMove(m, p, dt);
   } else if (p.diveT > 0) {
     // plongeon : piloté par keeper.js, la vitesse décroît après l'envol
     p.diveT -= dt;
@@ -315,10 +343,16 @@ export function updatePlayer(m, p, dt) {
     p.vel.z = p.diveDir * p.diveV * (p.diveT > 0.55 ? 1 : Math.max(0, p.diveT - 0.35) * 5);
   } else {
     const inp = p.input, play = m.phase === 'PLAY';
-    if (p.isHuman) { if (play) humanButtons(m, p, dt, b.owner === p); else { clearIntent(p); p.shootHeld = !!inp.shoot; p.passHeld = !!inp.pass; } }
+    if (p.isHuman) { if (play) humanButtons(m, p, dt, b.owner === p); else { clearIntent(p); p.shootHeld = !!inp.shoot; p.passHeld = !!inp.pass; p.skHeld = !!inp.skill; p.skHoldT = -1; } }
     const carrying = b.owner === p;
     let mx = inp.mx, my = inp.my, mag = Math.sqrt(mx * mx + my * my);
     if (mag > 1) { mx /= mag; my /= mag; mag = 1; }
+
+    // cap de course récent : sert à lire « devant / côté / arrière » pour les gestes
+    if (p.skHoldT < 0) { const k = 1 - Math.exp(-dt / 0.16); p.headX += (mx - p.headX) * k; p.headZ += (my - p.headZ) * k; }
+    else if (mag > 0.15 && p.headX * p.headX + p.headZ * p.headZ > 0.12) {
+      const l = Math.hypot(p.headX, p.headZ); mx = p.headX / l * mag; my = p.headZ / l * mag;
+    }
 
     // receveur désigné : il vient au ballon, sans confisquer le stick
     if (p.isHuman && b.target === p && !b.owner) {
@@ -346,6 +380,7 @@ export function updatePlayer(m, p, dt) {
     else if (p.stam < 0.08) spd *= P.TIRED;
     if (carrying) spd *= 0.93;
     if (p.charging) spd *= 0.5;
+    if (p.sold > 0) spd *= SKILL.SLOW;
     if (!play) spd *= m.phase === 'GOAL' ? 0.55 : 0.25;
 
     p.vel.x += clamp(mx * spd - p.vel.x, -P.ACC * dt, P.ACC * dt);
@@ -420,6 +455,7 @@ function dribble(m, o, dt) {
     b.v.x = o.vel.x; b.v.y = 0; b.v.z = o.vel.z; b.spin = 0;
     return;
   }
+  if (o.skill) { skillBall(m, o, dt); return; }
   const press = pressure(m, o);
   const before = o.drib;
   o.drib += sp * dt / (1.5 + 0.24 * sp);
@@ -443,7 +479,7 @@ function dribble(m, o, dt) {
   // touche trop longue : l'adversaire le plus proche du ballon s'en empare
   const mine = dist(o.pos.x, o.pos.z, b.p.x, b.p.z);
   for (const q of m.players) {
-    if (q.team === o.team || q.isGK || q.stun > 0 || q.tackleT > 0 || q.kickCd > 0) continue;
+    if (q.team === o.team || q.isGK || q.stun > 0 || q.sold > 0 || q.tackleT > 0 || q.kickCd > 0) continue;
     const d = dist(q.pos.x, q.pos.z, b.p.x, b.p.z);
     if (d < D.STEAL && mine > d + 0.3 && m.time - o.tookAt > 0.5 && Math.random() < 3 * dt * (q.isHuman ? 2 : m.aiCfg.press)) {
       o.kickCd = 0.45; clearIntent(o);
@@ -558,7 +594,7 @@ export function updateBall(m, dt) {
   const ballSp = Math.hypot(b.v.x, b.v.z);
   let best = null, bd = 1e9;
   for (const p of m.players) {
-    if (p.stun > 0 || p.kickCd > 0 || p.tackleT > 0 || p.diveT > 0) continue;
+    if (p.stun > 0 || p.sold > 0.25 || p.kickCd > 0 || p.tackleT > 0 || p.diveT > 0) continue;
     if (p.isGK && b.shot >= 0 && b.shot !== p.team) continue;      // arrêts : keeper.js
     let r = b.target === p ? PASS.CTRL : p.isGK ? 1.5 : P.CTRL - clamp((ballSp - 11) * 0.045, 0, 0.6);
     // une passe qui file vers son receveur ne se fait pas aspirer au passage

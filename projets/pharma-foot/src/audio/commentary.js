@@ -22,6 +22,8 @@ const LINES = {
   post: ['Le poteau !', 'Sur le montant ! Incroyable !'],
   tackle: ['Tacle parfait de {n} !', '{n} récupère proprement !', 'Quel retour de {n} !'],
   steal: ['{n} chipe le ballon !', 'Bien joué {n} !', 'Interception de {n} !'],
+  // {g} : nom du geste
+  skill: ['{g} de {n} !', 'Oh, {n} ! Quel geste !', '{n} efface son vis-à-vis !', 'Il l’a laissé sur place !'],
   foul: ['Faute de {n}.', 'L’arbitre siffle, coup franc.', 'Trop en retard, {n}.'],
   penalty: ['Penalty ! Pour {t} !', 'L’arbitre désigne le point de penalty !'],
   volley: ['De volée !', 'Il la reprend sans contrôle !'],
@@ -34,7 +36,7 @@ const LINES = {
   end: ['C’est terminé ! {s} !']
 };
 /* Importance : une phrase plus importante coupe la précédente. */
-const PRIO = { goal: 9, own: 9, end: 9, penalty: 8, post: 7, parry: 6, half: 8, smother: 5, miss: 5, foul: 5, volley: 5, header: 5, tackle: 4, kickoff: 6, last: 6, catch: 3, steal: 3, shot: 3, replay: 2, pass: 1 };
+const PRIO = { goal: 9, own: 9, end: 9, penalty: 8, post: 7, parry: 6, half: 8, smother: 5, miss: 5, foul: 5, volley: 5, header: 5, tackle: 4, skill: 4, kickoff: 6, last: 6, catch: 3, steal: 3, shot: 3, replay: 2, pass: 1 };
 
 export function createCommentary(ctx, audio, showCaption) {
   const synth = typeof window !== 'undefined' && window.speechSynthesis;
@@ -68,7 +70,7 @@ export function createCommentary(ctx, audio, showCaption) {
     let i = (Math.random() * L.length) | 0;
     if (L.length > 1 && i === lastPick[key]) i = (i + 1) % L.length;
     lastPick[key] = i;
-    let txt = L[i].replace('{n}', name(v.n)).replace('{o}', name(v.o)).replace('{t}', team(v.t)).replace('{s}', score());
+    let txt = L[i].replace('{n}', name(v.n)).replace('{o}', name(v.o)).replace('{t}', team(v.t)).replace('{s}', score()).replace('{g}', v.g || '');
     txt = txt.replace(/\bde le /g, 'du ').replace(/\bde les /g, 'des ').replace(/([.!?…] )(\S)/g, (a, b, c) => b + c.toUpperCase());
     txt = txt.charAt(0).toUpperCase() + txt.slice(1);
     prio = p; busy = 0.6 + txt.length * 0.062; quiet = busy + (p < 3 ? 3.5 : 1.2);
@@ -102,6 +104,7 @@ export function createCommentary(ctx, audio, showCaption) {
   on('miss', (e) => C.say(e.post ? 'post' : 'miss', { n: e.player }));
   on('tackle:hit', (e) => C.say('tackle', { n: e.tackler }));
   on('steal', (e) => C.say('steal', { n: e.player }));
+  on('skill:beat', (e) => C.say('skill', { n: e.player, g: e.name.charAt(0) + e.name.slice(1).toLowerCase() }));
   on('foul', (e) => C.say(e.penalty ? 'penalty' : 'foul', { n: e.fouler, t: e.victim.team }));
   on('ball:kick', (e) => { if (e.kind === 'volley' || e.kind === 'header') C.say(e.kind, { n: e.player }); else if (e.kind === 'shot' && e.aimed) C.say('shot', { n: e.player }); });
   on('ball:control', (e) => { if (e.pass && !e.player.isGK) C.say('pass', { n: e.player }); });

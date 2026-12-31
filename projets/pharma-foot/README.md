@@ -43,8 +43,9 @@ src/
   audio/    synthèse, bus, réverbération, spatialisation
   controller/  page manette
 build/      gabarits HTML + assemblage esbuild
-tools/      sim.mjs (headless), shot.py (captures), bench.py (mesures)
-public/     SORTIE : index.html (637 Ko) + controller.html (19 Ko)
+tools/      modele/ (fabrique le corps et les mouvements), gestes.py (planche),
+            sim.mjs (headless), shot.py (captures), bench.py (mesures)
+public/     SORTIE : index.html (985 Ko) + controller.html (19 Ko)
 worker/     relais Durable Object (inchangé)
 ```
 
@@ -95,7 +96,20 @@ Non fait, et assumé : brume volumétrique, reflets planaires, flou de mouvement
 | Stick | se déplacer, viser | se déplacer ; le receveur d'une passe est aidé vers le ballon |
 | **PASSE** | bref = court, long = loin ou en profondeur ; un losange montre le receveur | appelle le partenaire qui a le ballon |
 | **TIR** | maintenir pour charger, relâcher pour frapper ; la courbe affichée est la vraie | sprint ; volée ou tête si le ballon arrive en l'air |
-| **TACLE** | — | glissade ; par derrière = faute |
+| **GESTE / TACLE** | geste technique, voir ci-dessous (le bouton devient violet) | glissade ; par derrière = faute |
+
+### Gestes techniques
+
+| Stick, par rapport à la course | Appui bref | Appui long (0,22 s) |
+|---|---|---|
+| devant | passement de jambes | coup du sombrero |
+| côté | double contact | élastico |
+| arrière | râteau | roulette |
+| au repos | feinte de frappe | roulette |
+
+Au clavier : **Maj**. Pour « côté » et « arrière », pousser le stick en appuyant. Pendant
+le geste, le stick oriente la sortie. Au bon moment, un tacle passe à côté et le défenseur part du
+mauvais côté. Chaque geste coûte de l'endurance ; répété, il trompe de moins en moins.
 
 Un tir ou une passe demandé un peu trop tôt part tout seul au contrôle (0,9 s de mémoire).
 Pendant un ralenti, TIR ou PASSE saute au plan suivant.
@@ -108,7 +122,11 @@ Pendant un ralenti, TIR ou PASSE saute au plan suivant.
 | Difficulté de l'IA et du gardien | `src/game/config.js` | `AI` |
 | Rôles de l'IA | `src/game/ai.js` | `defend`, `attack` |
 | Gardien | `src/game/keeper.js` | |
-| Gestes (18) | `src/render/poses.js` | `CLIPS` : poses-clés par geste |
+| Gestes techniques : vitesse, sortie, chance de tromper | `src/game/skills.js` | `SKILLS`, `PATH` ; règles communes : `SKILL` dans `config.js` |
+| Captures : extrait, vitesse de lecture | `src/render/poses.js` | `TAKE`, `GAIT` ; poses faites main : `KEYS` |
+| Taille, grosseur de tête | `src/render/players.js` | `SIZE`, `HEAD` |
+| Maillot, peau, coiffure | `src/render/tenue.js` | |
+| Cadrage | `src/render/camera.js` | `ZOOM` |
 | Ralenti | `src/game/replay.js`, `src/render/camera.js` | `ANGLES`, `replayCam` |
 | Phrases du commentateur | `src/audio/commentary.js` | `LINES` |
 | Chants et clameurs | `src/audio/crowd.js` | `CROWD` |
@@ -131,6 +149,23 @@ flowchart LR
 
 ---
 
+## Modèle et mouvements
+
+```mermaid
+flowchart LR
+  M[Corps MakeHuman] --> H[corps.py : habiller, alléger]
+  C[Captures CMU] --> T[captures.py : transférer, découper]
+  H --> D[modele.data.js 319 Ko]
+  T --> D
+  D --> P[Jeu : mélange des captures + pied posé sur le ballon]
+```
+
+`modele.data.js` est livré : rien à relancer pour jouer. Pour le refaire :
+`python3 tools/modele/corps.py <données MakeHuman> corps.npz` puis
+`python3 tools/modele/captures.py <dossier bvh> corps.npz src/render/modele.data.js`.
+
+---
+
 ## Paramètres d'URL
 
 | Paramètre | Effet |
@@ -150,17 +185,18 @@ flowchart LR
 ## Validation
 
 - `npm run sim` : 9 matchs complets (dont un à 20 images/s) et un test par mécanique :
-  passes, mémoire des boutons, tir, conduite, IA, gardien, ralenti.
+  passes, mémoire des boutons, tir, conduite, IA, gardien, ralenti, gestes techniques.
 - `python3 tools/look.py portrait.jpg sortie/` : captures des gestes, de la photo et des trois angles.
+- `python3 tools/gestes.py planche.png 19,20,21,22,23,24,25` : déroulé des gestes techniques.
 - `python3 tools/bench.py` : coût relatif de chaque effet.
 
-Équilibre mesuré, IA contre IA, 3 contre 3, 4 minutes (12 matchs par niveau) :
+Équilibre mesuré, IA contre IA, 3 contre 3, 4 minutes (24 matchs par niveau) :
 
-| | Buts | Tirs | Tacles réussis |
-|---|---|---|---|
-| Facile | 7,8 | 16 | 13 |
-| Normal | 5,8 | 18 | 18 |
-| Difficile | 6,6 | 20 | 17 |
+| | Buts | Tirs | Tacles réussis | Gestes tentés | Dribbles réussis |
+|---|---|---|---|---|---|
+| Facile | 9,2 | 17 | 16 | 15 | 3 |
+| Normal | 7,0 | 18 | 15 | 30 | 6 |
+| Difficile | 5,0 | 20 | 14 | 42 | 4 |
 
 ## Non vérifié
 

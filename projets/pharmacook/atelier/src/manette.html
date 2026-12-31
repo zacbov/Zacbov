@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1F5BD8">
+<title>Pharma-Cook, manette</title>
+<style>
+/*POLICES*/
+  /* --------------------------------------------------------------------
+     --moi est la couleur du joueur, envoyée par l'écran de jeu.
+     --bt règle la taille des boutons : 1 = normale, 1.15 = plus gros
+     (grands pouces), 0.9 = plus petits (petits téléphones).
+     -------------------------------------------------------------------- */
+  :root{--moi:#1F5BD8;--encre:#16224A;--ciel:#CFE4FB;--rouge:#F0442E;--vert:#12A150;--jaune:#FFC42E;--doux:#5A6A94;--bt:1;
+    --titre:"Caprasimo",Georgia,serif;--chiffre:"Martian Mono",ui-monospace,Menlo,monospace}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{background:var(--moi);color:var(--encre);font:500 14px/1.4 var(--chiffre);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background .4s}
+  button,input{font:inherit;color:inherit}
+  h1{font:400 40px/1 var(--titre)}
+
+  /* Connexion */
+  #connexion{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--ciel);display:grid;align-content:center;justify-items:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom))}
+  #connexion form{width:min(400px,100%);background:#fff;border:4px solid var(--encre);border-radius:22px;box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 7px var(--moi),0 9px 0 rgba(22,34,74,.25);padding:26px 24px;display:grid;gap:15px}
+  #connexion h1{color:var(--moi);text-align:center}
+  label{display:grid;gap:5px;font-size:13px;color:var(--doux)}
+  input[type=text]{width:100%;background:#E6F1FE;border:3px solid var(--encre);border-radius:13px;padding:11px 14px;font-size:19px;font-weight:700;color:var(--encre);user-select:text;-webkit-user-select:text}
+  #salon{text-transform:uppercase;letter-spacing:.24em;font-size:25px;text-align:center}
+  input:focus-visible,button:focus-visible{outline:4px solid var(--jaune);outline-offset:2px}
+  .ligne{display:flex;align-items:center;gap:13px}
+  #apercu{width:62px;height:62px;border-radius:50%;flex:0 0 auto;border:4px solid var(--moi);background:#E6F1FE center/cover;display:grid;place-items:center;font:400 27px var(--titre);color:var(--moi)}
+  .second{background:#fff;border:3px solid var(--encre);border-radius:99px;padding:10px 16px;font-size:13px;font-weight:600}
+  .premier{font:400 25px/1 var(--titre);background:var(--rouge);color:#fff;border:4px solid var(--encre);border-radius:17px;padding:14px;box-shadow:0 6px 0 var(--encre)}
+  .premier:active{transform:translateY(4px);box-shadow:0 2px 0 var(--encre)}
+  #etat{min-height:1.4em;text-align:center;color:var(--rouge);font-size:13px}
+
+  /* Manette : toujours à l'horizontale. Si le téléphone affiche la page en hauteur
+     (rotation verrouillée), body.tourne la couche de 90 degrés ; .inverse la couche
+     dans l'autre sens. --L et --H sont la largeur et la hauteur de l'écran. */
+  #manette{position:fixed;left:0;top:0;width:var(--L);height:var(--H);display:none;touch-action:none;overflow:hidden;
+    padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .tourne #manette{width:var(--H);height:var(--L);transform-origin:0 0;transform:translateX(var(--L)) rotate(90deg);
+    padding:max(10px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-top))}
+  .tourne.inverse #manette{transform:translateY(var(--H)) rotate(-90deg);
+    padding:max(10px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom))}
+  body.joue #manette{display:grid;grid-template-columns:minmax(0,1fr) clamp(168px,29%,250px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:8px} body.joue #connexion{display:none}
+  #manette .premier{background:#fff;color:var(--encre)}      /* lisible quelle que soit la couleur du joueur */
+
+  #aire{position:relative;touch-action:none}
+  #socle{position:absolute;width:176px;height:176px;margin:-88px 0 0 -88px;left:47%;top:57%;border-radius:50%;background:rgba(255,255,255,.2);border:4px solid rgba(255,255,255,.75)}
+  #pouce{position:absolute;left:50%;top:50%;width:80px;height:80px;margin:-40px 0 0 -40px;border-radius:50%;background:#fff;border:4px solid var(--encre);box-shadow:0 5px 0 rgba(22,34,74,.3)}
+
+  #centre{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;color:#fff}
+  header{display:flex;align-items:center;gap:8px}
+  #pastille{width:38px;height:38px;border-radius:50%;border:3px solid #fff;background:rgba(255,255,255,.25) center/cover;flex:0 0 auto;display:grid;place-items:center;font:400 19px var(--titre)}
+  #nom{font:400 19px/1.1 var(--titre);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #porte{background:#fff;color:var(--encre);border:3px solid var(--encre);border-radius:13px;padding:7px 10px;font-size:13px;line-height:1.2;font-weight:700;text-align:center}
+  #porte.vide{background:transparent;border-color:rgba(255,255,255,.55);color:#fff;font-weight:500}
+  .rond{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.2);border:3px solid rgba(255,255,255,.75);color:#fff;font-weight:800;font-size:13px;letter-spacing:.06em;flex:0 0 auto;display:grid;place-items:center}
+  .rond svg{width:20px;height:20px} body:not(.tourne) #btTourner{display:none}
+  #info{flex:1;min-height:0;display:grid;place-items:center;text-align:center;font-size:12px;line-height:1.35;overflow:hidden}
+  body.alerte #info{background:var(--rouge);border-radius:12px;padding:6px;flex:0 0 auto}
+  #emotes{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  #emotes button{background:rgba(255,255,255,.18);border:2.5px solid rgba(255,255,255,.6);border-radius:13px;color:#fff;padding:9px 2px;font-size:12.5px;font-weight:700}
+  #emotes button:active{background:#fff;color:var(--encre)}
+  #ok2{font-size:20px;padding:11px 8px;display:none}
+
+  /* --auto : calculé d'après la place disponible, pour que les trois boutons tiennent toujours */
+  #boutons{position:relative;--b:calc(var(--bt)*var(--auto,1))}
+  .bt{position:absolute;border-radius:50%;border:4px solid var(--encre);background:#fff;color:var(--encre);display:grid;place-content:center;justify-items:center;text-align:center;touch-action:none;box-shadow:0 8px 0 var(--encre);padding:6px;line-height:1.12}
+  .bt b{font:400 calc(31px*var(--b))/1 var(--titre)} .bt span{font-size:calc(12px*var(--b));font-weight:700;max-width:94%;min-height:1.1em}
+  .bt.on{transform:translateY(6px);box-shadow:0 2px 0 var(--encre);filter:brightness(.92)}
+  .bt.mou{opacity:.62}
+  #btA{width:calc(136px*var(--b));height:calc(136px*var(--b));right:0;top:calc(52% - 20px*var(--b));background:var(--jaune)}
+  #btB{width:calc(106px*var(--b));height:calc(106px*var(--b));right:calc(130px*var(--b));top:calc(52% - 64px*var(--b))}
+  #btE{width:calc(90px*var(--b));height:calc(90px*var(--b));right:calc(12px*var(--b));top:calc(52% - 134px*var(--b));background:var(--ciel)}
+  #btE b{font-size:calc(21px*var(--b))}
+
+  /* Menus : un seul gros bouton sous le pouce droit, le stick reste actif */
+  #ok{position:absolute;right:0;top:50%;transform:translateY(-50%);width:min(230px,100%);font-size:27px;padding:38px 14px;display:none}
+  #ok:active{transform:translateY(calc(-50% + 4px))}
+  #autres{position:absolute;left:0;top:50%;transform:translateY(-50%);display:none;gap:14px;width:min(230px,100%)} #autres .second{padding:16px 10px;font-size:14px}
+  body[data-mode="lobby"] #ok2{display:block}
+  :is(body[data-mode="menu"],body[data-mode="bilan"],body[data-mode="pause"]) #ok{display:block}
+  :is(body[data-mode="menu"],body[data-mode="bilan"],body[data-mode="pause"]) .bt{display:none}
+  :is(body[data-mode="bilan"],body[data-mode="pause"]) #socle{display:none}
+  :is(body[data-mode="bilan"],body[data-mode="pause"]) #autres{display:grid}
+  body:not([data-mode="pause"]) #quitter{display:none}
+  .court #emotes button{padding:6px 2px} .court #info{font-size:11px}
+
+  /* Fiche de connexion sur un téléphone déjà couché : deux colonnes, elle tient au-dessus du clavier */
+  @media (orientation:landscape) and (max-height:500px){#connexion form{width:min(680px,100%);grid-template-columns:1fr 1fr;padding:16px 20px;gap:10px 18px} #connexion h1{grid-column:1/-1;font-size:28px} #etat,.conseil{grid-column:1/-1}}
+  .conseil{text-align:center;font-size:12.5px;color:var(--doux)}
+</style>
+</head>
+<body data-mode="lobby">
+
+<div id="connexion"><form id="form" novalidate>
+  <h1>Pharma-Cook</h1>
+  <label>Code affiché à l’écran<input type="text" id="salon" maxlength="8" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD"></label>
+  <label>Prénom<input type="text" id="prenom" maxlength="10" autocomplete="given-name" autocorrect="off" spellcheck="false"></label>
+  <div class="ligne"><div id="apercu">?</div><button type="button" class="second" id="btPhoto">Ajouter ma photo</button><button type="button" class="second" id="sansPhoto" hidden>Retirer</button></div>
+  <input id="fichier" type="file" accept="image/*" capture="user" hidden>
+  <button class="premier" id="rejoindre">Rejoindre</button>
+  <p class="conseil">La manette se tient à l’horizontale, à deux mains.</p>
+  <p id="etat" role="status"></p>
+</form></div>
+
+<div id="manette">
+  <div id="aire"><div id="socle"><div id="pouce"></div></div>
+    <div id="autres"><button class="second" id="rejouer">Recommencer</button><button class="second" id="quitter">Revenir à la carte</button></div></div>
+  <div id="centre">
+    <header><div id="pastille"></div><div id="nom"></div>
+      <button class="rond" id="btTourner" aria-label="Retourner l’affichage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8.500 8.500 0 0114.500-3L21 8.500M21 3v5.500h-5.500M20 15a8.500 8.500 0 01-14.500 3L3 15.500M3 21v-5.500h5.500"/></svg></button>
+      <button class="rond" id="btPause" aria-label="Pause">II</button></header>
+    <div id="porte" class="vide">Mains vides</div>
+    <p id="info"></p>
+    <button class="premier" id="ok2">Commencer</button>
+    <div id="emotes"><button data-e="salut">Ici !</button><button data-e="vite">Vite !</button><button data-e="merci">Merci</button><button data-e="aufeu">Au feu !</button></div>
+  </div>
+  <div id="boutons">
+    <div class="bt" id="btE"><b>Élan</b></div>
+    <div class="bt" id="btB"><b>B</b><span></span></div>
+    <div class="bt" id="btA"><b>A</b><span></span></div>
+    <button class="premier" id="ok">Commencer</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ------------------------------ Réglages ------------------------------ */
+const REGLAGES = {
+  relais: '',          // adresse du relais ('wss://…'). Vide = même adresse que la page. ?relay=... est prioritaire
+  zoneMorte: 0.14,     // part du stick ignorée au centre. Plus grand = moins de dérive, moins de finesse
+  course: 62,          // distance en pixels pour atteindre la vitesse maximale. Plus petit = plus nerveux
+  cadence: 40,         // millisecondes entre deux envois du stick (40 = 25 fois par seconde)
+  vibrer: true         // vibrations (Android ; les iPhone ne le permettent pas depuis une page web)
+};
+const params = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+const RELAIS = params.get('relay') || REGLAGES.relais || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+const memoire = { lire(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, ecrire(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* navigation privée */ } } };
+
+/* Le jeton permet de retrouver son personnage après une coupure */
+let jeton = memoire.lire('pc_jeton');
+if (!jeton) { jeton = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9); memoire.ecrire('pc_jeton', jeton); }
+
+let ws = null, salon = '', prenom = '', photo = null, essais = 0, actif = false, assigne = false;
+const E = { x: 0, z: 0, a: 0, b: 0, na: 0, nb: 0, ne: 0 };
+const vibrer = (m) => { if (REGLAGES.vibrer && navigator.vibrate) navigator.vibrate(m); };
+const envoyer = (o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+
+/* ------------------------------ Connexion ------------------------------ */
+$('salon').value = (params.get('room') || memoire.lire('pc_salon') || '').toUpperCase();
+$('prenom').value = memoire.lire('pc_nom') || '';
+function montrerPhoto(p) {
+  photo = p; $('apercu').style.backgroundImage = p ? 'url(' + p + ')' : ''; $('apercu').textContent = p ? '' : '?';
+  $('sansPhoto').hidden = !p; $('btPhoto').textContent = p ? 'Changer' : 'Ajouter ma photo'; memoire.ecrire('pc_photo', p);
+}
+montrerPhoto(memoire.lire('pc_photo'));
+$('btPhoto').onclick = () => $('fichier').click(); $('sansPhoto').onclick = () => montrerPhoto(null);
+$('fichier').onchange = () => {
+  const f = $('fichier').files[0]; if (!f) return;
+  const u = URL.createObjectURL(f), im = new Image();
+  im.onload = () => {      // carré centré de 128 pixels : environ 5 ko à envoyer
+    const c = document.createElement('canvas'); c.width = c.height = 128; const m = Math.min(im.width, im.height);
+    c.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 128, 128);
+    montrerPhoto(c.toDataURL('image/jpeg', 0.7)); URL.revokeObjectURL(u);
+  };
+  im.onerror = () => { $('etat').textContent = 'Cette image ne peut pas être lue. Essayez-en une autre.'; URL.revokeObjectURL(u); };
+  im.src = u;
+};
+$('form').onsubmit = (e) => {
+  e.preventDefault();
+  salon = $('salon').value.trim().toUpperCase(); prenom = $('prenom').value.trim() || 'Joueur';
+  if (!/^[A-Z0-9]{4,8}$/.test(salon)) { $('etat').textContent = 'Le code compte au moins 4 lettres ou chiffres.'; return; }
+  memoire.ecrire('pc_salon', salon); memoire.ecrire('pc_nom', prenom);
+  actif = true; essais = 0; connecter(); garderAllume(); coucher();
+};
+
+function connecter() {
+  if (ws) { ws.onclose = null; try { ws.close(); } catch (e) { /* déjà fermé */ } }
+  if (!document.body.classList.contains('joue')) $('etat').textContent = 'Connexion…';
+  try { ws = new WebSocket(RELAIS + '/ws?room=' + salon + '&role=pad'); } catch (e) { $('etat').textContent = 'Adresse du relais incorrecte.'; return; }
+  const moi = ws;
+  ws.onopen = () => { essais = 0; presenter(); };
+  ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } recevoir(m); };
+  ws.onclose = () => {
+    if (moi !== ws || !actif) return;
+    essais++; const txt = 'Connexion perdue, nouvel essai…';
+    $('etat').textContent = essais > 1 ? 'Relais injoignable. Vérifiez le Wi-Fi.' : ''; if (assigne) alerter(txt);
+    setTimeout(connecter, Math.min(6000, 700 * essais));
+  };
+}
+let place = 0;      // redemandée après un rechargement de l'écran : chacun garde sa couleur
+const presenter = () => envoyer({ t: 'join', nom: prenom, photo: photo, jeton: jeton, place: place });
+function alerter(t) { document.body.classList.toggle('alerte', !!t); if (t) $('info').textContent = t; }
+
+/* ------------------------------ Toujours à l'horizontale ------------------------------
+   Android : plein écran et paysage verrouillé. Ailleurs (iPhone, rotation bloquée), la page
+   reste en hauteur et c'est la manette qui se couche. Le bouton fléché la retourne si l'on
+   tient le téléphone dans l'autre sens ; ce choix est retenu.
+--------------------------------------------------------------------------------------- */
+let tourne = false, inverse = memoire.lire('pc_inverse') === '1', LE = 0, HE = 0;
+async function coucher() {
+  try { const d = document.documentElement; if (!document.fullscreenElement) await (d.requestFullscreen || d.webkitRequestFullscreen).call(d); await screen.orientation.lock('landscape'); } catch (e) { /* non proposé par ce navigateur : la page se couche toute seule */ }
+}
+function orienter() {
+  LE = innerWidth; HE = innerHeight; tourne = HE > LE;
+  const c = document.body.classList, r = document.documentElement.style;
+  r.setProperty('--L', LE + 'px'); r.setProperty('--H', HE + 'px');
+  c.toggle('tourne', tourne); c.toggle('inverse', inverse); c.toggle('court', Math.min(LE, HE) < 345 || Math.max(LE, HE) < 640);
+  const z = $('boutons'); if (z.clientWidth) r.setProperty('--auto', Math.max(0.6, Math.min(1.15, z.clientWidth / 238, z.clientHeight / 285)).toFixed(3));
+}
+/* Position d'un doigt dans le repère de la manette, quel que soit le sens de la page */
+const local = (e) => !tourne ? [e.clientX, e.clientY] : inverse ? [HE - e.clientY, e.clientX] : [e.clientY, LE - e.clientX];
+addEventListener('resize', orienter); orienter();
+$('btTourner').onclick = () => { inverse = !inverse; memoire.ecrire('pc_inverse', inverse ? '1' : '0'); orienter(); vibrer(12); };
+
+/* ------------------------------ Messages de l'écran ------------------------------ */
+function recevoir(m) {
+  if (m.t === 'welcome') { if (!m.screen && !assigne) $('etat').textContent = 'Salon trouvé, mais l’écran de jeu n’est pas ouvert.'; }
+  else if (m.t === 'qui') presenter();                     // l'écran a redémarré : on se présente de nouveau
+  else if (m.t === 'assigne') {
+    assigne = true; place = m.place; alerter(''); document.body.classList.add('joue'); orienter();
+    document.documentElement.style.setProperty('--moi', m.couleur); document.querySelector('meta[name=theme-color]').content = m.couleur;
+    $('nom').textContent = prenom; $('pastille').style.backgroundImage = photo ? 'url(' + photo + ')' : ''; $('pastille').textContent = photo ? '' : (prenom[0] || 'J').toUpperCase();
+    vibrer(30);
+  } else if (m.t === 'mode') {
+    if (m.m === 'plein') { actif = false; $('etat').textContent = m.info; return; }
+    document.body.dataset.mode = m.m; alerter(''); $('info').textContent = m.info || ''; if (m.ok) $('ok').textContent = $('ok2').textContent = m.ok; vibrer(12);
+  } else if (m.t === 'action') {
+    lib($('btA'), m.txt); lib($('btB'), m.b); $('porte').textContent = m.porte || 'Mains vides'; $('porte').classList.toggle('vide', !m.porte);
+  } else if (m.t === 'buzz') vibrer(m.fort ? [50, 40, 70] : 16);
+}
+function lib(b, t) { b.lastElementChild.textContent = t || ''; b.classList.toggle('mou', !t); }
+
+/* ------------------------------ Entrées ------------------------------
+   na, nb, ne comptent les appuis : même un appui très bref est vu par
+   l'écran, et un message perdu ne bloque jamais un bouton.
+--------------------------------------------------------------------- */
+let dernier = 0, change = false;
+function pousser() { dernier = performance.now(); change = false; envoyer({ t: 'in', x: Math.round(E.x * 100) / 100, z: Math.round(E.z * 100) / 100, b: E.b, na: E.na, nb: E.nb, ne: E.ne }); }
+setInterval(() => { if (!assigne) return; if (change || performance.now() - dernier > (E.x || E.z || E.b ? 200 : 700)) pousser(); }, REGLAGES.cadence);
+
+/* Stick flottant : il se place là où le pouce se pose */
+const aire = $('aire'), socle = $('socle'), pouce = $('pouce'); let doigt = null, cx = 0, cy = 0;
+aire.addEventListener('pointerdown', (e) => {
+  if (doigt !== null) return; doigt = e.pointerId; aire.setPointerCapture(doigt); [cx, cy] = local(e); placer(); bouger(e);
+});
+const placer = () => { socle.style.left = (cx - aire.offsetLeft) + 'px'; socle.style.top = (cy - aire.offsetTop) + 'px'; };
+function bouger(e) {
+  if (e.pointerId !== doigt) return;
+  const p = local(e); let dx = p[0] - cx, dy = p[1] - cy, d = Math.hypot(dx, dy); const R = REGLAGES.course;
+  if (d > R * 1.5) {            // le socle suit un pouce qui s'éloigne : on ne « perd » jamais le stick
+    const k = (d - R * 1.5) / d; cx += dx * k; cy += dy * k; placer(); dx = p[0] - cx; dy = p[1] - cy; d = Math.hypot(dx, dy);
+  }
+  const m = Math.min(d, R) / (d || 1), n = Math.min(1, d / R); pouce.style.transform = 'translate(' + dx * m + 'px,' + dy * m + 'px)';
+  if (n < REGLAGES.zoneMorte) { E.x = E.z = 0; } else { E.x = dx / d * n; E.z = dy / d * n; }
+  change = true;
+}
+function lacher(e) { if (e.pointerId !== doigt) return; doigt = null; E.x = E.z = 0; pouce.style.transform = ''; socle.style.left = socle.style.top = ''; pousser(); }
+aire.addEventListener('pointermove', bouger); aire.addEventListener('pointerup', lacher); aire.addEventListener('pointercancel', lacher);
+
+function bouton(b, bas, haut) {
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); bas(); pousser(); vibrer(9); });
+  const fin = () => { if (!b.classList.contains('on')) return; b.classList.remove('on'); if (haut) { haut(); pousser(); } };
+  b.addEventListener('pointerup', fin); b.addEventListener('pointercancel', fin);
+}
+bouton($('btA'), () => { E.na++; });
+bouton($('btB'), () => { E.nb++; E.b = 1; }, () => { E.b = 0; });
+bouton($('btE'), () => { E.ne++; });
+const cmd = (c, n) => envoyer({ t: 'cmd', c: c, n: n });
+$('ok').onclick = $('ok2').onclick = () => cmd('ok'); $('btPause').onclick = () => cmd('pause'); $('rejouer').onclick = () => cmd('rejouer'); $('quitter').onclick = () => cmd('quitter');
+document.querySelectorAll('#emotes button').forEach(b => { b.onclick = () => { cmd('emote', b.dataset.e); vibrer(12); }; });
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+/* L'écran du téléphone reste allumé, et la connexion reprend au retour dans la page */
+let verrou = null;
+async function garderAllume() { try { verrou = await navigator.wakeLock.request('screen'); } catch (e) { verrou = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' || !actif) return; orienter(); garderAllume(); if (!ws || ws.readyState > 1) connecter(); });
+</script>
+</body>
+</html>

@@ -3,8 +3,8 @@
    réduit en aplats comme le reste du décor. */
 
 /* ---- Réglages ---- */
-const GRID = 56;        // finesse des aplats : 32 = très cubique, 96 = presque photo
-const LEVELS = 9;       // nombre de tons par couleur : 4 = affiche, 16 = photo
+const GRID = 150;       // finesse : 32 = très cubique, 96 = aplats fins, 150+ = photo
+const LEVELS = 18;      // nombre de tons par couleur : 4 = affiche, 18+ = photo
 const SATURATION = 1.18;// 1 = couleurs d'origine
 const OVAL = { x: 0.5, y: 0.5, rx: 0.33, ry: 0.44 };  // même gabarit que la manette
 
@@ -27,12 +27,26 @@ function skinTone(d, n) {
   return c;
 }
 
+/* Teinte des cheveux : haut de l'ovale. Un front dégarni donne la peau, et
+   c'est voulu ; un vert ou un bleu trahit le décor, on garde alors le choix
+   fait sur la manette (null). */
+function hairTone(d, n) {
+  const px = [];
+  for (const cx of [0.4, 0.45, 0.5, 0.55, 0.6]) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+    const i = ((Math.round((OVAL.y - OVAL.ry * 0.9) * n) + y) * n + Math.round(cx * n) + x) * 4;
+    px.push([d[i], d[i + 1], d[i + 2]]);
+  }
+  px.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]);
+  const c = px[px.length >> 1];
+  return c[2] > c[0] + 14 || c[1] > c[0] + 10 ? null : c;
+}
+
 export function stylizeFace(img, size = 256) {
   const n = GRID, c = canvas(n), x = c.getContext('2d', { willReadFrequently: true });
   const side = Math.min(img.width, img.height);
   x.imageSmoothingQuality = 'high';
   x.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, n, n);
-  const im = x.getImageData(0, 0, n, n), d = im.data, s = skinTone(d, n);
+  const im = x.getImageData(0, 0, n, n), d = im.data, s = skinTone(d, n), hr = hairTone(d, n);
   // recadrage sur l'ovale : le visage remplit toute la face de la tête
   const src = new Uint8ClampedArray(d), w = OVAL.rx * 1.12, h = OVAL.ry * 1.06;
   const step = 255 / (LEVELS - 1);
@@ -50,7 +64,8 @@ export function stylizeFace(img, size = 256) {
   }
   x.putImageData(im, 0, 0);
   const out = canvas(size), y = out.getContext('2d');
-  y.imageSmoothingEnabled = false;
+  y.imageSmoothingQuality = 'high';
   y.drawImage(c, 0, 0, size, size);
-  return { canvas: out, skin: 'rgb(' + s.map((v) => Math.round(v)).join(',') + ')' };
+  const rgb = (c) => 'rgb(' + c.map((v) => Math.round(v)).join(',') + ')';
+  return { canvas: out, skin: rgb(s), hair: hr && rgb(hr) };
 }

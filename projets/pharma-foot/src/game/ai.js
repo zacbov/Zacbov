@@ -5,6 +5,7 @@
 
 import { FIELD as F } from './config.js';
 import { clamp, lerp, rnd, dist, attackDir, goalX, ownX } from './state.js';
+import { aiSkill } from './skills.js';
 import { faceX, faceZ, shoot, passBall, startTackle, pressure, laneGap, intercept } from './physics.js';
 
 export const ROLE = { HOLD: 0, PRESS: 1, COVER: 2, MARK: 3, RUN: 4, SUPPORT: 5, RECEIVE: 6 };
@@ -108,8 +109,8 @@ function moveTo(p, tx, tz, sprintFar) {
 
 export function updateAI(m, p, dt) {
   const b = m.ball, cfg = m.aiCfg, inp = p.input;
-  inp.shoot = 0; inp.pass = 0; inp.tackle = 0; inp.sprint = 0; inp.mx = 0; inp.my = 0;
-  if (p.stun > 0 || p.tackleT > 0) return;
+  inp.shoot = 0; inp.pass = 0; inp.tackle = 0; inp.skill = 0; inp.sprint = 0; inp.mx = 0; inp.my = 0;
+  if (p.stun > 0 || p.tackleT > 0 || p.skill) return;
 
   p.ai.t -= dt;
   const think = p.ai.t <= 0;
@@ -157,6 +158,7 @@ function carry(m, p, dt, think) {
     return;
   }
   p.ai.hold -= dt;
+  if (aiSkill(m, p, dt)) return;
   if (think && p.ai.hold <= 0) {
     const called = m.players.some((q) => q.team === p.team && q !== p && q.call > 0 &&
       laneGap(m, p.team, p.pos.x, p.pos.z, q.pos.x, q.pos.z) > 1.2);

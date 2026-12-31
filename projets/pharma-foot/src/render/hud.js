@@ -1,6 +1,7 @@
 /* HUD en DOM par-dessus le canvas. Chaque élément n'est touché que lorsque sa
    valeur change (méthode §4) : aucune écriture de style par image. */
 
+import { Vector3 } from 'three';
 import { QR } from '../engine/qr.js';
 import { KITS } from '../game/config.js';
 
@@ -32,6 +33,23 @@ export function createHUD(ctx) {
 
   function caption(txt, dur, big) {
     el.cap.textContent = txt; el.cap.className = 'on' + (big ? ' big' : ''); capT = dur;
+  }
+
+  /* Nom d'un geste, accroché au joueur. ok : le défenseur est éliminé. */
+  const tricks = [...document.querySelectorAll('.trick')].map((e) => ({ e, p: null, t: 0 }));
+  const V = new Vector3();
+  function trick(p, text, ok) {
+    const s = tricks.find((q) => q.p === p) || tricks.find((q) => !q.p) || tricks[0];
+    s.p = p; s.t = ok ? 1.2 : 0.95; s.e.textContent = text; s.e.className = 'trick on' + (ok ? ' ok' : '');
+  }
+  function placeTricks(dt, hide) {
+    for (const s of tricks) {
+      if (!s.p) continue;
+      s.t -= dt;
+      if (s.t <= 0 || hide) { s.p = null; s.e.className = 'trick'; continue; }
+      V.set(s.p.pos.x, 4.7, s.p.pos.z).project(ctx.camera);
+      s.e.style.transform = 'translate(' + ((V.x * 0.5 + 0.5) * innerWidth).toFixed(1) + 'px,' + ((0.5 - V.y * 0.5) * innerHeight).toFixed(1) + 'px) translate(-50%,-100%)';
+    }
   }
 
   function setKit(k) {
@@ -96,6 +114,8 @@ export function createHUD(ctx) {
 
     if (capT > 0) { capT -= dt; if (capT <= 0) el.cap.className = ''; }
 
+    placeTricks(dt, m.phase !== 'PLAY');
+
     const s = m.score[0] + ' – ' + m.score[1];
     if (s !== last.score) { el.score.textContent = s; last.score = s; }
     const t = Math.max(0, m.clock);
@@ -138,6 +158,7 @@ export function createHUD(ctx) {
       ['Possession', Math.round(st.poss[0] / poss * 100) + ' %', Math.round(st.poss[1] / poss * 100) + ' %'],
       ['Tirs', Math.max(st.shots[0], st.onTarget[0]), Math.max(st.shots[1], st.onTarget[1])],
       ['Cadrés', st.onTarget[0], st.onTarget[1]],
+      ['Dribbles', st.dribbles[0], st.dribbles[1]],
       ['Tacles', st.tackles[0], st.tackles[1]],
       ['Fautes', st.fouls[0], st.fouls[1]],
       ['Arrêts', st.saves[0], st.saves[1]],
@@ -156,7 +177,7 @@ export function createHUD(ctx) {
   function hideLoading() { if (el.load) el.load.classList.add('off'); }
 
   return {
-    el, banner, caption,
+    el, banner, caption, trick,
     setAngle(name) { el.tag.textContent = 'RALENTI · ' + name; }, setKit, showRoom, renderLobby, optRow, update, conn, showResult,
     progress, hideLoading,
     showLobby(v) { el.lobby.classList.toggle('off', !v); el.hud.classList.toggle('on', !v); },

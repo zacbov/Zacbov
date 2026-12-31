@@ -14,7 +14,7 @@ export function createLoop(ctx) {
       running = true; last = performance.now();
       const tick = (t) => {
         raf = requestAnimationFrame(tick);
-        const raw = t - last;
+        const raw = Math.max(0, t - last);   // la première image peut porter une date antérieure au départ
         const dtMs = Math.min(50, raw);
         last = t;
         if (ctx.perf) { ctx.perf[ctx.frame % ctx.perf.length] = raw; }

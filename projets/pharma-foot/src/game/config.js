@@ -35,7 +35,7 @@ export const PLAYER = {
 };
 
 export const BALL = {
-  R: 0.36,
+  R: 0.28,               // rayon
   G: -22,
   DRAG: 0.02,
   BOUNCE: 0.55,
@@ -49,10 +49,10 @@ export const BALL = {
 };
 
 export const AI = {
-  // gkReact : retard du gardien (s) · gkDive : vitesse de plongeon · gkSave : fiabilité des mains
-  easy:   { spd: 0.86, react: 0.42, err: 3.0, shoot: 0.55, press: 0.75, gkReact: 0.30, gkDive: 7.5, gkSave: 0.78 },
-  normal: { spd: 0.95, react: 0.26, err: 1.7, shoot: 0.75, press: 1.0, gkReact: 0.20, gkDive: 9.0, gkSave: 0.88 },
-  hard:   { spd: 1.02, react: 0.13, err: 0.9, shoot: 0.92, press: 1.25, gkReact: 0.13, gkDive: 10.5, gkSave: 0.95 }
+  // gkReact : retard du gardien (s) · gkDive : vitesse de plongeon · gkSave : fiabilité des mains · skill : gestes tentés par seconde de duel
+  easy:   { spd: 0.86, react: 0.42, err: 3.0, shoot: 0.55, press: 0.75, gkReact: 0.30, gkDive: 7.5, gkSave: 0.78, skill: 0.25 },
+  normal: { spd: 0.95, react: 0.26, err: 1.7, shoot: 0.75, press: 1.0, gkReact: 0.20, gkDive: 9.0, gkSave: 0.88, skill: 0.7 },
+  hard:   { spd: 1.02, react: 0.13, err: 0.9, shoot: 0.92, press: 1.25, gkReact: 0.13, gkDive: 10.5, gkSave: 0.95, skill: 1.3 }
 };
 
 /* Passes : la durée d'appui choisit la distance, donc le receveur. */
@@ -82,6 +82,18 @@ export const DRIBBLE = {
   PUSH: 0.07,            // longueur de touche par m/s
   SPRINT: 1.35,          // allongement en sprint
   STEAL: 0.85            // rayon d'interception adverse sur une touche trop longue
+};
+
+/* Gestes techniques. Le détail de chaque geste est dans skills.js. */
+export const SKILL = {
+  HOLD: 0.22,            // au-delà de cette durée d'appui : geste long
+  CD: 0.35,              // pause entre deux gestes (s)
+  RANGE: 3.4,            // distance à laquelle un défenseur peut être trompé (m)
+  SOLD: 0.75,            // durée du mauvais pied (s)
+  SLOW: 0.4,             // vitesse d'un joueur trompé (× normale)
+  HUMAN: 0.6,            // les humains trompés moins souvent, et moins longtemps
+  REPEAT: 0.55,          // efficacité d'un geste répété (× à chaque fois)
+  LOB_T: 0.98            // temps de vol du sombrero (s)
 };
 
 export const RULES = {

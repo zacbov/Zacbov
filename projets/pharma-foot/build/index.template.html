@@ -118,6 +118,10 @@ canvas{display:block;touch-action:none}
 @keyframes pop{from{transform:scale(.45) translateY(12px);opacity:0}to{transform:none;opacity:1}}
 
 /* ------------------------------------------------- sous-titres du commentateur */
+/* Nom du geste technique, au-dessus du joueur. Couleur : --ambre quand le défenseur est passé */
+.trick{position:fixed;left:0;top:0;z-index:8;font-family:var(--titre);font-size:clamp(17px,2.9vh,34px);letter-spacing:.04em;
+  color:var(--craie);text-shadow:0 2px 10px rgba(0,0,0,.75);opacity:0;white-space:nowrap;pointer-events:none;transition:opacity .16s}
+.trick.on{opacity:1}.trick.ok{color:var(--ambre)}
 #caption{position:fixed;left:50%;bottom:5vh;transform:translate(-50%,8px);z-index:9;opacity:0;
   transition:opacity .18s,transform .18s;pointer-events:none;max-width:80vw;text-align:center;
   padding:8px 20px;border-radius:10px;background:rgba(6,15,12,.74);
@@ -183,7 +187,7 @@ canvas{display:block;touch-action:none}
     <div class="url" id="joinUrl">…</div>
     <div class="lbl">JOUEURS</div>
     <div id="playerList"><div class="empty">En attente…</div></div>
-    <div class="hint">Touche <b>K</b> : joueur clavier. ZQSD, Espace = tir et sprint, E = passe (brève : court, longue : loin ; sans ballon : appel), Maj = tacle.</div>
+    <div class="hint">Touche <b>K</b> : joueur clavier. ZQSD, Espace = tir et sprint, E = passe (brève : court, longue : loin ; sans ballon : appel), Maj = tacle ; ballon au pied, Maj = geste technique (bref ou long, selon la direction).<br>Mouvements : mocap.cs.cmu.edu (NSF EIA-0196217). Corps : MakeHuman, CC0.</div>
   </div>
 
   <div class="card panel">
@@ -205,6 +209,7 @@ canvas{display:block;touch-action:none}
 <div id="banner"><div id="bigText"></div><div id="subText"></div></div>
 <div id="replayUI"><div class="bar top"></div><div class="bar bottom"></div><div id="replayTag">RALENTI</div><div id="skipHint">TIR ou PASSE : plan suivant</div></div>
 <div id="caption"></div>
+<div class="trick"></div><div class="trick"></div><div class="trick"></div>
 
 <div id="result">
   <div id="resTitle">FIN DU MATCH</div>

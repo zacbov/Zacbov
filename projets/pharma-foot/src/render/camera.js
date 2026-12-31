@@ -53,6 +53,17 @@ export function createCamera(ctx) {
     r.cut = false; inReplay = true;
   }
 
+  /* ZOOM.min : cadrage le plus serré · margin : air autour des joueurs · near :
+     rayon (m) autour du ballon où l'IA compte aussi. Aucun humain ne sort du cadre. */
+  const ZOOM = { min: 31, max: 46, margin: 1.22, near: 13 };
+  function tightFov(m) {
+    const b = m.ball.p; let t = 0;
+    const fit = (x, y, z) => { tmp.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); const d = Math.max(1, -tmp.z); t = Math.max(t, Math.abs(tmp.x) / d / cam.aspect, Math.abs(tmp.y) / d); };
+    fit(b.x, b.y, b.z);
+    for (const p of m.players) if (p.isHuman || (!p.isGK && Math.hypot(p.pos.x - b.x, p.pos.z - b.z) < ZOOM.near)) { fit(p.pos.x, 0, p.pos.z); fit(p.pos.x, 3.6, p.pos.z); }
+    return Math.max(ZOOM.min, Math.min(ZOOM.max, 2 * Math.atan(t * ZOOM.margin) * 57.2958));
+  }
+
   function update(m, dt) {
     const b = m.ball;
     let tx, tz, th, tback, tfov = 46;
@@ -83,7 +94,7 @@ export function createCamera(ctx) {
       let spread = 0;
       for (const p of m.players) spread = Math.max(spread, Math.abs(p.pos.x - b.p.x));
       tx = Math.max(-21, Math.min(21, b.p.x * 0.74));
-      tz = Math.max(-8, Math.min(8, b.p.z * 0.3));
+      tz = Math.max(-10, Math.min(9, b.p.z * 0.4));
       th = 19.5 + spread * 0.14 + Math.min(5, b.p.y * 0.45);
       tback = F.H / 2 + 9 + spread * 0.17;
       st.x = damp(st.x, tx, 2.6, dt);
@@ -91,6 +102,7 @@ export function createCamera(ctx) {
       st.h = damp(st.h, th, 1.8, dt);
       st.back = damp(st.back, tback, 1.4, dt);
       st.lookY = damp(st.lookY, 1.2 + Math.min(3, b.p.y * 0.35), 5, dt);
+      tfov = tightFov(m);
     }
 
     st.lookX = damp(st.lookX, st.x, 6, dt);
@@ -109,7 +121,7 @@ export function createCamera(ctx) {
     tmp.set(st.lookX, st.lookY, st.lookZ);
     cam.lookAt(tmp);
     const f = (ctx.params.fixedCam ? 46 : tfov) - st.kick * 2.2;
-    if (Math.abs(cam.fov - f) > 0.01) { cam.fov = damp(cam.fov, f, 6, dt); cam.updateProjectionMatrix(); }
+    if (Math.abs(cam.fov - f) > 0.01) { cam.fov = damp(cam.fov, f, f > cam.fov ? 5 : 1.6, dt); cam.updateProjectionMatrix(); }
 
     if (ctx.params.showcase) {
       cam.position.set(0, 3.4, 13.5);

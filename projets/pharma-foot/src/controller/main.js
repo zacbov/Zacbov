@@ -79,6 +79,12 @@ function onMsg(m) {
     else if (m.p === 'end') { show('s3'); $('waitTitle').textContent = 'FIN DU MATCH'; $('waitSub').textContent = m.a + ' – ' + m.b; }
     return;
   }
+  // ballon au pied : le bouton de tacle devient le bouton des gestes
+  if (m.t === 'own') {
+    $('bTackle').classList.toggle('own', !!m.o); $('tackleTxt').textContent = m.o ? 'GESTE' : 'TACLE';
+    if (!m.o) IN.g = 0;
+    return;
+  }
   if (m.t === 'buzz') { buzz(m.ms || 40); return; }
   if (m.t === 'goal') { buzz(m.me ? [60, 50, 60, 50, 180] : [30, 40, 30]); return; }
 }
@@ -239,9 +245,9 @@ $('startBtn').onclick = () => { send({ t: 'start' }); buzz(30); };
 $('swapTeam').onclick = () => { send({ t: 'team' }); buzz(20); };
 
 /* ------------------------------------------------------------- manette */
-const IN = { x: 0, y: 0, s: 0, k: 0, p: 0 };
+const IN = { x: 0, y: 0, s: 0, k: 0, g: 0, p: 0 };   // k : tacle (une fois) · g : geste (tant qu'on appuie)
 // un appui très bref entre deux envois est mémorisé pour ne jamais être perdu
-const HIT = { s: 0, p: 0 };
+const HIT = { s: 0, p: 0, g: 0 };
 let stickId = null, baseX = 0, baseY = 0;
 const RAD = 64;
 
@@ -293,7 +299,7 @@ bindBtn($('bShoot'), () => { IN.s = 1; HIT.s = 1; chargeStart = performance.now(
 let passStart = 0;
 bindBtn($('bPass'), () => { IN.p = 1; HIT.p = 1; passStart = performance.now(); buzz(14); },
   () => { IN.p = 0; passStart = 0; $('bPass').style.setProperty('--c', 0); });
-bindBtn($('bTackle'), () => { IN.k = 1; buzz(28); });
+bindBtn($('bTackle'), () => { IN.k = 1; IN.g = 1; HIT.g = 1; buzz(28); }, () => { IN.g = 0; });
 
 let lastSent = 0, lastKey = '';
 function loop() {
@@ -304,12 +310,12 @@ function loop() {
   }
   if (passStart) $('bPass').style.setProperty('--c', Math.min(1, (performance.now() - passStart) / 700));
   const t = performance.now();
-  const s = IN.s || HIT.s, p = IN.p || HIT.p;
-  const key = IN.x.toFixed(2) + ',' + IN.y.toFixed(2) + ',' + s + ',' + p;
+  const s = IN.s || HIT.s, p = IN.p || HIT.p, g = IN.g || HIT.g;
+  const key = IN.x.toFixed(2) + ',' + IN.y.toFixed(2) + ',' + s + ',' + p + ',' + g;
   if (t - lastSent > 33 && (key !== lastKey || IN.k || t - lastSent > 250)) {
     lastSent = t; lastKey = key;
-    send({ t: 'in', x: IN.x, y: IN.y, s, k: IN.k, p });
-    IN.k = 0; HIT.s = 0; HIT.p = 0;
+    send({ t: 'in', x: IN.x, y: IN.y, s, k: IN.k, g, p });
+    IN.k = 0; HIT.s = 0; HIT.p = 0; HIT.g = 0;
   }
 }
 resetStick();

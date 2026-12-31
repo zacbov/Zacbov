@@ -1,7 +1,7 @@
 /* Règles : phases, engagements, buts, fautes, coups francs, penalties,
    mi-temps et fin de match. Le module ne connaît ni le rendu ni l'audio. */
 
-import { FIELD as F, PLAYER as P, RULES as R } from './config.js';
+import { FIELD as F, PLAYER as P, RULES as R, BALL as B } from './config.js';
 import { clamp, dist2, attackDir, goalX, ownX, resetPositions, clearIntent } from './state.js';
 import { ACT, setAct } from './acts.js';
 
@@ -67,7 +67,7 @@ export function startSetPiece(m, team, sx, sz, pen) {
   setPhase(m, 'SET');
   if (pen) { b.p.x = goalX(m, team) - d * F.PEN; b.p.z = 0; }
   else { b.p.x = sx; b.p.z = sz; }
-  b.p.y = 0.36; b.v.x = 0; b.v.y = 0; b.v.z = 0;
+  b.p.y = B.R; b.v.x = 0; b.v.y = 0; b.v.z = 0;
   b.owner = null; b.spin = 0; b.lock = 99;
   b.target = null; b.shot = -1; b.shooter = null;
 

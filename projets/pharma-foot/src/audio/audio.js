@@ -290,6 +290,8 @@ export function createAudio(ctx) {
   bus.on('foul', () => { A.cheer(0.25); A.crowd('boo', 0.4); });
   bus.on('miss', () => { A.cheer(0.3); A.crowd('ooh', 0.6); });
   bus.on('block', (e) => A.play('save', { x: e.x, y: e.y, z: e.z, gain: 0.5 }));
+  bus.on('skill', (e) => { const p = e.player.pos; A.play('touch', { x: p.x, y: 0.3, z: p.z, gain: 0.35, rate: 1.3 }); });
+  bus.on('skill:beat', () => { A.crowd('ooh', 0.45); A.cheer(0.25); });
   bus.on('dribble', (e) => A.play('touch', { x: e.x, y: 0.3, z: e.z, gain: 0.1 + e.strength * 0.35, rate: 1.15 }));
 
   return A;

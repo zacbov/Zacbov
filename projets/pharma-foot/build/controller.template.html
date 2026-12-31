@@ -88,6 +88,10 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,2
   -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 0);mask:radial-gradient(closest-side,transparent calc(100% - 5px),#000 0)}
 #bTackle{width:var(--secondaire);height:var(--secondaire);right:calc(var(--marge) + var(--tir) + 14px);bottom:24px;
   font-size:13px;background:radial-gradient(circle at 38% 32%, #ffa8a8, #d63447)}
+#bTackle.own{background:radial-gradient(circle at 38% 32%, #d9b8ff, #8a4fe0)}   /* GESTE : ballon au pied */
+/* Aide-mémoire des gestes, écran d'attente */
+#aide{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 12px;margin:16px auto 0;max-width:460px;font-size:11px;line-height:1.35}
+#aide b{color:var(--ambre);font-weight:700}#aide i{font-style:normal;opacity:.5}
 .abtn.down{transform:scale(.93);filter:brightness(1.2)}
 #chargeBar{position:absolute;right:var(--marge);bottom:calc(42px + var(--tir) + 12px);
   width:var(--tir);height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
@@ -148,6 +152,14 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,2
   <button class="btn ghost" id="swapTeam">CHANGER D'ÉQUIPE</button>
   <button class="btn" id="startBtn">LANCER LE MATCH</button>
   <button class="btn ghost" id="edit3">MODIFIER MON JOUEUR</button>
+  <div class="lbl">BOUTON GESTE · BALLON AU PIED</div>
+  <div id="aide">
+    <i>STICK</i><i>APPUI BREF</i><i>APPUI LONG</i>
+    <b>devant</b><span>Passement de jambes</span><span>Coup du sombrero</span>
+    <b>côté</b><span>Double contact</span><span>Élastico</span>
+    <b>arrière</b><span>Râteau</span><span>Roulette</span>
+    <b>au repos</b><span>Feinte de frappe</span><span>Roulette</span>
+  </div>
   <div class="small" id="st3">…</div>
 </div>
 
@@ -159,7 +171,7 @@ input{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(255,255,2
   <div id="chargeBar"><div id="chargeFill"></div></div>
   <div class="abtn" id="bShoot">TIR</div>
   <div class="abtn" id="bPass">PASSE</div>
-  <div class="abtn" id="bTackle">TACLE</div>
+  <div class="abtn" id="bTackle"><span id="tackleTxt">TACLE</span></div>
 </div>
 <div id="rotate">Tourne ton téléphone<br>en mode paysage</div>
 

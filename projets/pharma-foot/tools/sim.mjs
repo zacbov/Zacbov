@@ -148,5 +148,39 @@ function stage(opt = {}) {
   for (; i < 60 * 1500 && !ev.some((e) => e[0] === 'replay:end'); i++) { updateMatch(m, dt); if (m.phase === 'REPLAY') { dur += dt; for (const p of m.players) if (p.act) acts.add(p.act); } if (m.phase === 'END') break; }
   const a = ev.filter((e) => e[0] === 'replay:angle').map((e) => ANGLES[e[1]].name);
   check('8. ralenti : angles enchaînés et gestes rejoués', a.length >= 2 && a[0] === 'LARGE' && a.at(-1) === 'FILET' && acts.size > 1, a.join(' > ') + `, ${dur.toFixed(1)} s, ${acts.size} gestes`); }
+
+/* ------------------------------------------------ gestes techniques */
+const { ACT, ACT_DUR } = await import('../src/game/acts.js');
+const { SKILLS, startSkill, shielded } = await import('../src/game/skills.js');
+{ // commande : course vers +x, puis stick + durée d'appui
+  const cmd = (dx, dy, hold, name) => { const s = stage(); s.me.input.mx = 1; s.step(0.6);
+    s.me.input.mx = dx; s.me.input.my = dy; s.me.input.tackle = 1; s.me.input.skill = 1; s.step(hold); s.me.input.skill = 0; s.step(0.05);
+    const e = s.ev.find((x) => x[0] === 'skill'); return [name, e && e[1].id, s.ev.some((x) => x[0] === 'tackle')]; };
+  const got = [cmd(1, 0, 0.1, ACT.STEPOVER), cmd(0, 1, 0.1, ACT.CROQUETA), cmd(-1, 0, 0.1, ACT.DRAGBACK), cmd(0, 0, 0.1, ACT.FAKE),
+    cmd(1, 0, 0.3, ACT.RAINBOW), cmd(0, -1, 0.3, ACT.ELASTICO), cmd(-1, 0, 0.3, ACT.ROULETTE), cmd(0, 0, 0.3, ACT.ROULETTE)];
+  check('10. chaque commande donne son geste, jamais un tacle', got.every((g) => g[0] === g[1] && !g[2]), got.map((g) => g[1] || '?').join(' ')); }
+{ const s = stage(); s.b.owner = null; s.b.p.x = 20; s.me.input.tackle = 1; s.me.input.skill = 1; s.step(0.05);
+  check('10. sans ballon, le même bouton tacle', s.ev.some((e) => e[0] === 'tackle') && !s.ev.some((e) => e[0] === 'skill')); }
+for (const id of Object.keys(SKILLS).map(Number)) { // seul : le ballon reste au joueur, la sortie est nette
+  let kept = 0, gap = 0, out = 0, jump = 0; const N = 30;
+  for (let i = 0; i < N; i++) { const s = stage(); s.me.input.mx = 1; s.step(0.7); const x0 = s.me.pos.x;
+    startSkill(s.m, s.me, id, i % 2 ? 1 : -1); let px = s.b.p.x, pz = s.b.p.z;
+    if (id === ACT.DRAGBACK) s.me.input.mx = -1;
+    for (let k = 0; k < ACT_DUR[id] * 60; k++) { updateMatch(s.m, dt); jump = Math.max(jump, Math.hypot(s.b.p.x - px, s.b.p.z - pz)); px = s.b.p.x; pz = s.b.p.z; if (s.b.owner === s.me) gap = Math.max(gap, Math.hypot(px - s.me.pos.x, pz - s.me.pos.z)); }
+    out += Math.hypot(s.me.vel.x, s.me.vel.z) / N; s.step(1.1); if (s.b.owner === s.me) kept++; }
+  check('11. ' + SKILLS[id].name.toLowerCase(), kept >= N * 0.9 && gap < 1.7 && out > 7, `gardé ${kept}/${N}, ballon à ${gap.toFixed(2)} m au plus, sortie ${out.toFixed(1)} m/s, saut ${jump.toFixed(2)}`); }
+{ // tacle de face, geste au bon moment ou non
+  const duel = (id, lead) => { let lost = 0; const N = 200; for (let i = 0; i < N; i++) { const s = stage(); s.me.pos.x = -10; s.b.p.x = -9; s.me.input.mx = 1; s.step(0.5);
+      const o = s.m.players.find((p) => p.team === 1 && !p.isGK); o.stun = 0; o.isHuman = true; o.pos.x = s.me.pos.x + 5.5; o.pos.z = s.me.pos.z; o.vel.x = o.vel.z = 0; o.face = -Math.PI / 2;
+      if (id) startSkill(s.m, s.me, id, 1); s.step(lead); if (o.sold <= 0) { o.input.tackle = 1; } s.step(0.7); if (s.ev.some((e) => e[0] === 'tackle:hit')) lost++; } return lost / N; };
+  const a = duel(0, 0.1), b = duel(ACT.CROQUETA, 0.1), c = duel(ACT.ROULETTE, 0.15);
+  check('12. un geste au bon moment évite le tacle', b < a * 0.5 && c < a * 0.5, `ballon perdu : sans geste ${Math.round(a * 100)} %, double contact ${Math.round(b * 100)} %, roulette ${Math.round(c * 100)} %`); }
+{ const rate = (n) => { let w = 0; const N = 400; for (let i = 0; i < N; i++) { const s = stage(); s.me.stam = 1; const o = s.m.players.find((p) => p.team === 1 && !p.isGK); s.me.skLast = ACT.STEPOVER; s.me.skLastT = s.m.time; s.me.skSame = n - 1; if (!n) s.me.skLast = 0;
+      o.stun = 0; o.isHuman = false; o.pos.x = 2.6; o.pos.z = 0; startSkill(s.m, s.me, ACT.STEPOVER, 1); s.step(0.32); if (s.ev.some((e) => e[0] === 'skill:sold' && !e[1].tackle)) w++; } return w / N; };
+  const a = rate(0), b = rate(3); check('13. un geste répété trompe moins', b < a * 0.5 && a > 0.3, `${Math.round(a * 100)} % puis ${Math.round(b * 100)} %`); }
+{ const n = {}; for (const diff of ['easy', 'normal', 'hard']) { let k = 0, w = 0; const ids = new Set();
+    for (let g = 0; g < 3; g++) { const m = newMatch({ ...base, fmt: 4, diff }, [], (t, e) => { if (t === 'skill') { k++; ids.add(e.id); } if (t === 'skill:beat') w++; }); for (let i = 0; i < 60 * 400 && m.phase !== 'END'; i++) updateMatch(m, dt); }
+    n[diff] = [Math.round(k / 3), Math.round(w / 3), ids.size]; }
+  check("14. l'IA dribble, plus souvent en difficile", n.hard[0] > n.easy[0] && n.normal[0] > 4 && n.normal[0] < 70, 'par match (tentés, réussis, variété) ' + JSON.stringify(n)); }
 console.log(all ? '\n>>> SIMULATION : TOUT PASSE' : '\n>>> SIMULATION : ÉCHECS');
 process.exit(all ? 0 : 1);

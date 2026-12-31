@@ -1,0 +1,24 @@
+<!-- commandes posées sur l'image (téléphone) -->
+<div id="tactile" hidden>
+  <div id="tfrein" class="tb">frein</div><div id="tgaz" class="tb">gaz</div>
+  <div id="tg" class="tb">◀</div><div id="td" class="tb">▶</div>
+  <div id="tobjet" class="tb">objet</div><div id="tklaxon" class="tb">klaxon</div><div id="tcentre" class="tb">centrer</div>
+  <div id="tvolant"><i id="tjauge"></i></div>
+</div>
+<div id="alerte" hidden>Connexion interrompue avec l’hôte…</div>
+<!-- fiche du joueur : téléphone et joueurs à distance -->
+<div id="fiche" hidden>
+  <div class="fbox">
+    <header><h2>Pharma-Kart</h2><span id="fsalle"></span></header>
+    <div class="fcols">
+      <div class="fmoi">
+        <div class="fid"><button type="button" id="fphoto">Photo</button><input id="fnom" maxlength="12" placeholder="Ton nom" autocomplete="off" aria-label="Ton nom"><input id="fcam" type="file" accept="image/*" capture="user" hidden></div>
+        <div class="fopt"><button type="button" id="fdir"></button><button type="button" id="fsens"></button><button type="button" id="fauto"></button></div>
+        <p class="fpc"><b class="tch">Z Q S D</b> ou <b class="tch">flèches</b> pour conduire<br><b class="tch">Espace</b> pour utiliser l’objet</p>
+        <button type="button" id="finvite">Inviter à distance</button>
+      </div>
+      <div id="fveh"></div>
+    </div>
+    <footer><p id="fetat"></p><button type="button" id="fpartir">Partir sans attendre</button><button type="button" id="fpret">Je suis prêt</button></footer>
+  </div>
+</div>

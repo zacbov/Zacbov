@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Pharma-Kart, manette</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  [hidden]{display:none!important;}
+  html,body{height:100%;overflow:hidden;background:#0a1016;color:#f0ead6;font:400 16px/1.35 Georgia,serif;overscroll-behavior:none;}
+  /* Taille des pédales : à ajuster ici. L'écran est toujours affiché en largeur. */
+  :root{--gaz:40%; --frein:30%; --bord:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));}
+  button{border:0;border-radius:10px;background:#22303a;color:inherit;font:600 14px system-ui,sans-serif;min-height:40px;padding:0 13px;touch-action:manipulation;}
+  .vert{background:#3fb98f;color:#062018;font-size:17px;min-height:48px;padding:0 24px;} .vert.on{background:#f1c27a;color:#2a1a04;}
+  #prep{position:absolute;inset:0;overflow:auto;padding:12px var(--bord);display:flex;flex-direction:column;gap:9px;touch-action:pan-y;}
+  header{display:flex;justify-content:space-between;align-items:baseline;} h1{font:400 23px/1 Georgia,serif;} .code{font:700 14px ui-monospace,Menlo,monospace;letter-spacing:1px;color:#8fd9bd;}
+  .cols{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.5fr);gap:12px;flex:1;} .moi{display:flex;flex-direction:column;gap:7px;}
+  .id{display:flex;gap:8px;} #photo{width:44px;height:44px;flex:0 0 44px;border-radius:50%;padding:0;font-size:12px;background-size:cover;} #nom{flex:1;min-width:0;height:44px;border:1px solid #47606f;border-radius:10px;background:#0d1720;color:#fff;font:400 17px Georgia,serif;padding:0 12px;-webkit-user-select:text;user-select:text;}
+  .moi button.opt{text-align:left;} #vehs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-content:start;}
+  .fv{padding:0;overflow:hidden;position:relative;aspect-ratio:1.75;outline:2px solid transparent;} .fv img{width:100%;height:100%;object-fit:cover;display:block;} .fv span{position:absolute;left:0;right:0;bottom:0;padding:9px 7px 4px;text-align:left;font-size:13px;background:linear-gradient(transparent,rgba(3,6,10,.85));} .fv.sel{outline:3px solid #f1c27a;outline-offset:-3px;}
+  footer{display:flex;gap:9px;align-items:center;} footer p{flex:1;min-width:0;font-size:14px;color:#d9d2bf;}
+  /* conduite : le téléphone est un volant, une pédale sous chaque pouce */
+  #route{position:absolute;inset:0;display:grid;grid-template-columns:var(--frein) 1fr var(--gaz);touch-action:none;}
+  .ped{display:flex;align-items:flex-end;justify-content:center;padding-bottom:22px;font:400 30px Georgia,serif;border-radius:0;height:100%;}
+  #frein{background:#7c2a22;} #frein.on{background:#c94434;} #gaz{background:#1d5e48;} #gaz.on{background:#34a57e;} .auto #gaz{background:#16262a;color:#8fa9a0;}
+  #milieu{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12px 8px;min-width:0;text-align:center;}
+  #volant{width:min(40vmin,150px);height:min(40vmin,150px);} #gauche{display:grid;grid-template-rows:38% 62%;min-width:0;height:100%;} #objet{width:100%;height:100%;border-radius:0;touch-action:none;font-size:15px;color:#8b98a0;background:#131d25;} #objet.has{font-size:52px;background:#7a5a1e;}
+  .haut{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;} .haut button{font-size:13px;padding:0 10px;} #dit{font-size:14px;color:#d9d2bf;min-height:19px;}
+  #fl{display:none;gap:10px;} .fleches #fl{display:flex;} .fleches #volant,.fleches #centrer{display:none;} #fl button{width:74px;height:74px;font-size:26px;} #fl .on{background:#f0ead6;color:#0a1016;}
+</style>
+</head>
+<body>
+<div id="prep">
+  <header><h1>Pharma-Kart</h1><span class="code" id="salle"></span></header>
+  <div class="cols">
+    <div class="moi">
+      <div class="id"><button id="photo">Photo</button><input id="nom" maxlength="12" placeholder="Ton nom" autocomplete="off" aria-label="Ton nom"><input id="cam" type="file" accept="image/*" capture="user" hidden></div>
+      <button class="opt" id="dir"></button><button class="opt" id="sens"></button><button class="opt" id="auto"></button>
+      <button class="opt" id="ici">Pas devant le grand écran ? Voir le jeu ici</button>
+    </div>
+    <div id="vehs"></div>
+  </div>
+  <footer><p id="etat">Connexion…</p><button class="vert" id="pret">Je suis prêt</button></footer>
+</div>
+<div id="route" hidden>
+  <div id="gauche"><button id="objet">objet</button><div class="ped" id="frein">Frein</div></div>
+  <div id="milieu">
+    <div class="haut"><button id="klaxon">Klaxon</button><button id="centrer">Centrer</button><button id="regler">Réglages</button></div>
+    <svg id="volant" viewBox="-60 -60 120 120" aria-hidden="true"><g id="roue"><circle r="50" fill="none" stroke="#f0ead6" stroke-width="9"/><path d="M-46 4H46M0 4V46" stroke="#f0ead6" stroke-width="9"/><rect x="-5" y="-57" width="10" height="15" rx="2" fill="#f1c27a"/><circle r="13" cy="4" fill="#3fb98f"/><path d="M-7 4H7M0 -3V11" stroke="#062018" stroke-width="4"/></g></svg>
+    <div id="fl"><button id="g">◀</button><button id="d">▶</button></div>
+    <div id="dit"></div>
+  </div>
+  <div class="ped" id="gaz">Gaz</div>
+</div>
+<script>
+/*VIGNETTES*/
+/*VOLANT*/
+const params=new URLSearchParams(location.search), room=(params.get("room")||"").toUpperCase(), WS_BASE=params.get("ws")||"wss://kart-relay.zacharybov.workers.dev";
+const $=id=>document.getElementById(id), EMO={boost:"💉",glue:"💊",gas:"☁️",shield:"🛡️",missile:"🚀"};
+const Moi={nom:"",photo:null,veh:2,auto:false,dir:"incliner",pret:false}; try{ Object.assign(Moi,JSON.parse(localStorage.getItem("pk_moi")||"{}")); }catch(e){} Moi.pret=false;
+let ws, slot=-1, etat="", objet=null, gaz=0, frein=0, util=0, pleine=false, lien="", refus=0, QUART=0, panneau=true;
+function garder(){ try{ localStorage.setItem("pk_moi",JSON.stringify({nom:Moi.nom,photo:Moi.photo,veh:Moi.veh,auto:Moi.auto,dir:Moi.dir})); localStorage.setItem("pk_sens",Volant.sens); }catch(e){} }
+const dire=o=>{ if(ws&&ws.readyState===1) ws.send(JSON.stringify(o)); };
+function seDecrire(){ dire({t:"id",name:Moi.nom,photo:Moi.photo}); dire({t:"veh",v:Moi.veh}); dire({t:"ready",v:Moi.pret}); }
+// ---- toujours en largeur : si le téléphone reste en portrait (rotation verrouillée), la page est tournée d'un quart de tour
+function tourner(sens){ const q=innerHeight>innerWidth?(sens||QUART||90):0, s=document.body.style; QUART=q; if(!q){ s.cssText=""; return; } s.position="fixed"; s.left=s.top="0"; s.width=innerHeight+"px"; s.height=innerWidth+"px"; s.transformOrigin="0 0"; s.transform=q>0?`translateX(${innerWidth}px) rotate(90deg)`:`translateY(${innerHeight}px) rotate(-90deg)`; }
+tourner(); addEventListener("resize",()=>tourner()); Volant.flip=tourner;
+// ---- salle
+function connect(){ let veut=params.get("slot")??"-1"; try{ veut=sessionStorage.getItem("pk_place_"+room)??veut; }catch(e){}
+  const w=ws=new WebSocket(`${WS_BASE}/ws/${room||"DEFAULT"}?role=phone&slot=${veut}&cle=${clePerso()}`);
+  ws.onmessage=e=>{ const d=JSON.parse(e.data);
+    if(d.t==="slot"){ slot=d.slot; pleine=false; try{ sessionStorage.setItem("pk_place_"+room,slot); }catch(x){} seDecrire(); }
+    else if(d.t==="full") pleine=true;
+    else if(d.t==="pris"){ if(refus++<4){ try{ sessionStorage.setItem("pk_place_"+room,(slot+1)%4); }catch(x){} const v=ws; ws=null; slot=-1; try{ v.close(); }catch(x){} setTimeout(connect,250); } else pleine=true; }      // place tenue par le clavier de l'hôte : on prend la suivante
+    else if(d.t==="cfg"){ const avant=etat; etat=d.etat; const u=new URL("game.html",location.href.split(/[?#]/)[0]); u.searchParams.set("join",room); u.searchParams.set("track",d.track); if(params.get("worker")) u.searchParams.set("worker",params.get("worker")); lien=u.href; if((etat==="waiting"||etat==="menu")&&(avant==="done"||avant==="racing")){ Moi.pret=false; montrer(null); panneau=true; } if(!d.j[slot]) seDecrire(); }
+    else if(d.t==="item"){ montrer(d.item); vibrer("pickup"); }
+    else if(d.t==="buzz") vibrer(d.k);
+    maj(); };
+  ws.onclose=()=>{ if(w!==ws) return; slot=-1; maj(); if(!pleine) setTimeout(connect,1000); }; }
+function montrer(it){ objet=it||null; $("objet").textContent=objet?EMO[objet]||"?":"objet"; $("objet").classList.toggle("has",!!objet); }
+function maj(){ $("salle").textContent=(room?"Salle "+room:"")+(slot>=0?"   Joueur "+(slot+1):""); document.querySelectorAll(".fv").forEach(b=>b.classList.toggle("sel",+b.dataset.v===Moi.veh));
+  $("photo").style.backgroundImage=Moi.photo?`url(${Moi.photo})`:""; $("photo").textContent=Moi.photo?"":"Photo"; $("dir").textContent="Direction : "+(Moi.dir==="incliner"?"incliner":"flèches"); $("sens").textContent="Sensibilité : "+Volant.sens; $("sens").hidden=Moi.dir!=="incliner"; $("auto").textContent="Gaz : "+(Moi.auto?"automatique":"au pouce"); $("ici").hidden=!lien;
+  const t=pleine?"La salle est complète.":slot<0?"Connexion à la salle…":!etat?"En attente du grand écran…":etat==="menu"?"L’hôte choisit le circuit…":etat==="waiting"?(Moi.pret?"Prêt, on attend les autres":"Choisis ton véhicule"):etat==="done"?"Course terminée":"En course"; $("etat").textContent=t; $("dit").textContent=etat==="racing"||etat==="countdown"?"":t;
+  $("pret").textContent=Moi.pret?"Conduire":"Je suis prêt"; $("prep").hidden=!panneau; $("route").hidden=panneau; const R=$("route").classList; R.toggle("fleches",Moi.dir==="fleches"); R.toggle("auto",Moi.auto); $("gaz").textContent=Moi.auto?"Gaz auto":"Gaz"; }
+// ---- préparation
+$("vehs").innerHTML=VEH_NOMS.map((n,i)=>`<button class="fv" data-v="${i}"><img src="${VIGNETTES[i]}" alt=""><span>${n}</span></button>`).join("");
+$("vehs").addEventListener("click",e=>{ const b=e.target.closest(".fv"); if(!b) return; Moi.veh=+b.dataset.v; garder(); dire({t:"veh",v:Moi.veh}); maj(); });
+$("nom").value=Moi.nom; $("nom").addEventListener("input",e=>{ Moi.nom=e.target.value.trim().slice(0,12); }); $("nom").addEventListener("change",()=>{ garder(); dire({t:"id",name:Moi.nom,photo:Moi.photo}); });
+$("photo").onclick=()=>$("cam").click(); $("cam").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f) return; const im=new Image(); im.onload=()=>{ const c=document.createElement("canvas"); c.width=c.height=128; const s=Math.min(im.width,im.height); c.getContext("2d").drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,128,128); let u=c.toDataURL("image/webp",.6); if(!u.startsWith("data:image/webp")) u=c.toDataURL("image/jpeg",.6); URL.revokeObjectURL(im.src); Moi.photo=u; garder(); dire({t:"id",name:Moi.nom,photo:u}); maj(); }; im.src=URL.createObjectURL(f); });
+$("dir").onclick=()=>{ Moi.dir=Moi.dir==="incliner"?"fleches":"incliner"; garder(); maj(); }; $("sens").onclick=()=>{ const l=Object.keys(VOLANT.angles); Volant.sens=l[(l.indexOf(Volant.sens)+1)%l.length]; garder(); maj(); }; $("auto").onclick=()=>{ Moi.auto=!Moi.auto; garder(); maj(); };
+$("ici").onclick=()=>{ if(!lien) return; const l=lien, w=ws; ws=null; try{ sessionStorage.setItem("pk_place_"+room,slot<0?1:slot); w.close(); }catch(e){} location.href=l; };
+$("pret").onclick=async()=>{ pleinEcran(); if(Moi.dir==="incliner"&&!await ouvrirCapteurs(()=>QUART)){ Moi.dir="fleches"; } Moi.pret=true; panneau=false; dire({t:"ready",v:true}); maj(); };
+// ---- conduite
+tenir($("gaz"),v=>gaz=v); tenir($("frein"),v=>frein=v); const fl=()=>Volant.fl=($("d").classList.contains("on")?1:0)-($("g").classList.contains("on")?1:0); tenir($("g"),fl); tenir($("d"),fl);
+$("objet").addEventListener("pointerdown",e=>{ e.preventDefault(); if(objet){ util=1; montrer(null); } }); $("klaxon").addEventListener("pointerdown",()=>dire({t:"horn"})); $("centrer").addEventListener("pointerdown",()=>{ recentrerVolant(); vibrer("pickup"); }); $("regler").onclick=()=>{ panneau=true; maj(); };
+for(const t of ["gesturestart","dblclick"]) document.addEventListener(t,e=>e.preventDefault(),{passive:false}); $("route").addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+let der=performance.now(), env=0, vu="";
+setInterval(()=>{ const n=performance.now(), dt=Math.min(.1,(n-der)/1000); der=n; const s=panneau?0:lireVolant(dt,Moi.dir==="fleches"); $("roue").setAttribute("transform",`rotate(${Math.max(-100,Math.min(100,Volant.angle*1.6)).toFixed(1)})`);
+  const g=panneau?0:Moi.auto?(frein?0:1):gaz, k=g+","+frein+","+util; if(k!==vu||n-env>24){ env=n; vu=k; const o={t:"in",s:+s.toFixed(3),g,b:frein}; if(util){ o.u=1; util=0; } if(slot>=0) dire(o); } },1000/60);
+connect(); maj();
+</script>
+</body>
+</html>

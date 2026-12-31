@@ -1,0 +1,2 @@
+# refaire3.sh : jeu complet (étapes 1 à 4) dans $W
+S=/tmp/claude-0/s/754770548526/scratchpad; export W=${W:-$S/pub6}; cd $S/srcf && bash refaire2.sh && python3 $S/srcs/maj4.py $W/game.html && python3 $S/srcs/maj5.py $W/game.html && python3 $S/srcs/maj6.py $W/game.html && mkdir -p $W/leger && cp $S/mob/leger/*.webp $W/leger/ && cp $S/mob/f_0.015.bin $W/nuit/faculte_mobile.bin && { [ -f $S/srcs/controller.html ] && python3 $S/srcs/manette.py $W/controller.html; node $S/run/syntaxe.js $W/game.html $S/three; }

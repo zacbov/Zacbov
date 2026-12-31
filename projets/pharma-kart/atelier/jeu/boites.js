@@ -1,0 +1,5 @@
+const matBoite=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{uT:uTemps},vertexShader:"varying vec2 u;varying vec3 n,v;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}",
+  fragmentShader:"varying vec2 u;varying vec3 n,v;uniform float uT;void main(){vec2 q=abs(u-.5)*2.;float b=max(q.x,q.y),w=fwidth(b);float e=smoothstep(.90-w,.95,b);float f=pow(1.-abs(dot(normalize(n),normalize(v))),2.5);float s=smoothstep(.06,.0,abs(fract(u.y+uT*.35)-.5))*.35;vec3 c=vec3(.10,1.,.52)*(e*3.2+f*.55+s*.4+.05);gl_FragColor=vec4(c,.10+f*.25+e*.6);}"});
+itemBoxes.forEach(b=>{ b.mesh.material=matBoite; b.mesh.renderOrder=12; b.mesh.layers.enable(C_REFLET); for(const c of [b.cross,b.cross2]){ c.material=_matCroix(); c.scale.setScalar(.82); c.layers.enable(C_REFLET);} b.halo.material.color.setRGB(.16,.32,.24); b.halo.material.fog=false; b.halo.layers.enable(C_REFLET); });
+function _matCroix(){ return NUIT.mc||(NUIT.mc=new THREE.MeshBasicMaterial({color:new THREE.Color(2.2,6,3.6)})); }
+

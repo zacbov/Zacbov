@@ -18,7 +18,8 @@ function aide(){ UI.openModal('<h3>Comment jouer</h3><div class="cs">temps réel
 function commencer(){ guard('démarrage du son',()=>son.demarrer()); L.newGame($('seedin').value.trim()); titre=false; $('title').classList.add('off'); $('over').classList.remove('on'); $('hud').classList.remove('off'); UI.hud(); document.activeElement&&document.activeElement.blur(); last=performance.now(); acc=0; }
 let lg=0; function journal(dt){ const g=L.G; if(g.log[0]!==lg){ lg=g.log[0]; journal.t=0; $('log').classList.remove('vieux'); } journal.t=(journal.t||0)+dt; if(journal.t>6) $('log').classList.add('vieux'); }
 let bossM=null; on('boss',m=>{ bossM=m; $('bossn').textContent=m.n; $('boss').classList.add('on'); }); on('death',m=>{ if(m===bossM) setTimeout(()=>$('boss').classList.remove('on'),900); }); on('level',()=>{ bossM=null; $('boss').classList.remove('on'); });
-function haut(dt){ if(bossM) $('bosf').style.transform='scaleX('+Math.max(0,bossM.hp/bossM.mhp)+')'; const k=Math.max(0,(L.G.p.rollCd||0)/L.ROLL_CD); if(haut.k!==k){ haut.k=k; const e=$('roll'); e.querySelector('.cd').style.transform='scaleY('+k+')'; e.classList.toggle('rdy',k<=0); } }
+function haut(dt){ const N=L.G.nuee, act=!bossM&&N&&N.etat!=='calme'; if(act!==haut.n){ haut.n=act; if(!bossM) $('boss').classList.toggle('on',!!act); } if(act){ const r=N.etat==='annonce'?N.total:N.reste+N.vifs; const tn=N.T.n+' · '+r; if(haut.t!==tn){ haut.t=tn; $('bossn').textContent=tn; } $('bosf').style.transform='scaleX('+r/N.total+')'; }
+  if(bossM) $('bosf').style.transform='scaleX('+Math.max(0,bossM.hp/bossM.mhp)+')'; const k=Math.max(0,(L.G.p.rollCd||0)/L.ROLL_CD); if(haut.k!==k){ haut.k=k; const e=$('roll'); e.querySelector('.cd').style.transform='scaleY('+k+')'; e.classList.toggle('rdy',k<=0); } }
 let gov,fps=0; const pf=Q.has('perf');
 function image(ts){ requestAnimationFrame(image); if(!pret) return; const brut=Math.min(1,(ts-last)/1000||0), dt=Math.min(.05,brut); last=ts; const g=L.G; guard('manette',pollPad);
   let ralenti=1; if(g.hstop>0){ g.hstop-=dt; ralenti=.06; } else if(actif()){ acc+=dt; let n=0; while(acc>=DT&&n++<4){ guard('règles',()=>L.step(DT)); acc-=DT; if(g.hstop>0||g.paused) break; } if(n>=4) acc=0; journal(dt); haut(dt); }
@@ -27,7 +28,7 @@ function image(ts){ requestAnimationFrame(image); if(!pret) return; const brut=M
 /* ------------------------------------------------------------ lancement par paliers
    Une carte graphique peut refuser un programme, ou décrocher, sans rien expliquer. On essaie donc le
    rendu prévu, puis la qualité basse, puis un mode simplifié. Le palier qui marche est retenu. */
-const PALIERS=['normal','basse','simple'], CLE='catacombes.rendu.v2', BUILD='27/12 c';
+const PALIERS=['normal','basse','simple'], CLE='catacombes.rendu.v2', BUILD='31/12';
 const lire=()=>{ try{ const v=localStorage.getItem(CLE); if(v) return JSON.parse(v); }catch(e){} try{ const m=/cata2:(\{.*\})/.exec(window.name||''); if(m) return JSON.parse(m[1]); }catch(e){} return {}; };
 const ecrire=o=>{ const t=JSON.stringify(o); try{ localStorage.setItem(CLE,t); }catch(e){} try{ window.name='cata2:'+t; }catch(e){} };
 let palier=0, fab=null, bloque=false; const essais=[];

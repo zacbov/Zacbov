@@ -5,14 +5,14 @@ export const PITCH=0.93;                        // ≈ 53° au-dessus de l'horiz
 export const ECH=0.72;                          // taille des corps : une case vaut une unité
 /* Niveaux de qualité. Le nombre de lumières et les passes sont fixés par niveau. */
 export const TIERS={
- low:   {scale:.75, dpr:1.25, msaa:0, shadow:512,  lights:4, ao:0, scatter:1, bloom:4, tex:512,  parts:500},
- medium:{scale:.90, dpr:1.5,  msaa:2, shadow:512,  lights:5, ao:1, scatter:1, bloom:5, tex:512,  parts:900},
- high:  {scale:1,   dpr:1.75, msaa:4, shadow:1024, lights:6, ao:1, scatter:1, bloom:6, tex:1024, parts:1400},
- ultra: {scale:1,   dpr:2,    msaa:4, shadow:2048, lights:8, ao:1, scatter:1, bloom:6, tex:1024, parts:1400},
+ low:   {scale:.75, dpr:1.25, msaa:0, shadow:512,  lights:4, ao:0, scatter:1, bloom:4, tex:512,  parts:500, foule:55},
+ medium:{scale:.90, dpr:1.5,  msaa:2, shadow:512,  lights:5, ao:1, scatter:1, bloom:5, tex:512,  parts:900, foule:90},
+ high:  {scale:1,   dpr:1.75, msaa:4, shadow:1024, lights:6, ao:1, scatter:1, bloom:6, tex:1024, parts:1400, foule:130},
+ ultra: {scale:1,   dpr:2,    msaa:4, shadow:2048, lights:8, ao:1, scatter:1, bloom:6, tex:1024, parts:1400, foule:150},
 };
 /* mode simplifié : matériaux légers, ni ombres ni lumière dans l'air. Dernier recours si la carte refuse le reste. */
 export const MODE={simple:false};
-export const SIMPLE={scale:.8, dpr:1.25, msaa:0, shadow:0, lights:4, ao:0, scatter:0, bloom:3, tex:512, parts:400};
+export const SIMPLE={scale:.8, dpr:1.25, msaa:0, shadow:0, lights:4, ao:0, scatter:0, bloom:3, tex:512, parts:400, foule:50};
 export const tierDe=t=>MODE.simple?SIMPLE:TIERS[t];
 export const ORDER=['low','medium','high','ultra'];
 const KEY='catacombes.reglages.v1';

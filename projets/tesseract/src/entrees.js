@@ -17,7 +17,7 @@ const pressee = (c, duree = 0.12) => {
   return true;
 }; // mémorise un appui trop précoce
 addEventListener("keydown", (e) => {
-  if (e.target.tagName === "INPUT") return;
+  if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
   if (!e.repeat) _presse[e.code] = performance.now();
   _k[e.code] = true;

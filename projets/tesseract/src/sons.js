@@ -85,5 +85,11 @@ const SON = (() => {
   S.fin = joue("fin", 1, () => {
     note(1.1, 220, 55, 0.6, "sawtooth");
   });
+  // fichiers sons/nom.mp3 intégrés par construire.py ; sans fichier, le son synthétique reste
+  const T = {}, demarrer = S.demarre;
+  const jouer = (n, boucle) => { if (!C || !T[n]) return false; const s = C.createBufferSource(), g = C.createGain(); s.buffer = T[n]; s.loop = boucle; g.gain.value = boucle ? 0.35 : 1; s.connect(g); g.connect(M); s.start(); return true; };
+  S.demarre = () => { const neuf = !C; demarrer(); if (neuf && C) for (const [n, u] of Object.entries(FICHIERS))
+    C.decodeAudioData(Uint8Array.from(atob(u), (c) => c.charCodeAt(0)).buffer).then((b) => { T[n] = b; if (n === "ambiance") jouer(n, true); }); };
+  S.f = (n) => jouer(n, false);
   return S;
 })();

@@ -4,14 +4,12 @@
 
 ## Répartition par type de modèle
 
-- modèle détaillé : 131
+- modèle détaillé : 204
 - TreeGen : 118
 - archétype vivace : 102
 - série d'origine : 46
-- archétype arbuste : 41
-- archétype liane : 30
 - archétype arbre : 25
-- archétype compo : 22
+- archétype arbuste : 20
 - archétype bulbe : 14
 - archétype ombelle : 11
 - archétype lami : 9
@@ -220,31 +218,31 @@
 | Asparagacées | Jacinthe d'Orient | Hyacinthus orientalis | Asparagacées | archétype bulbe | jacinthe_d_orient |
 | Asparagacées | Muguet | Convallaria majalis | Asparagacées | archétype bulbe | muguet |
 | Asparagacées | Muscari d'Arménie | Muscari armeniacum | Asparagacées | archétype bulbe | muscari_d_armenie |
-| Astéracées (1/3) | Artichaut | Cynara scolymus | Astéracées | archétype compo | artichaut |
-| Astéracées (1/3) | Hélénie d'automne | Helenium autumnale | Astéracées | archétype compo | helenie_d_automne |
-| Astéracées (1/3) | Eupatoire chanvrine | Eupatorium cannabinum | Astéracées | archétype compo | eupatoire_chanvrine |
-| Astéracées (1/3) | Salsifis cultivé | Tragopogon porrifolius | Astéracées | archétype compo | salsifis_cultive |
-| Astéracées (1/3) | Ambroisie à feuilles d'armoise | Ambrosia artemisiifolia | Astéracées | archétype compo | ambroisie_a_feuilles |
-| Astéracées (1/3) | Grande camomille | Tanacetum parthenium | Astéracées | archétype compo | grande_camomille |
-| Astéracées (1/3) | Arnica des montagnes | Arnica montana | Astéracées | archétype compo | arnica_des_montagnes |
-| Astéracées (1/3) | Piloselle | Hieracium pilosella | Astéracées | archétype compo | piloselle |
-| Astéracées (1/3) | Pâquerette vivace | Bellis perennis | Astéracées | archétype compo | paquerette_vivace |
-| Astéracées (2/3) | Aunée | Inula helenium | Astéracées | archétype compo | aunee |
-| Astéracées (2/3) | Grande bardane | Arctium lappa | Astéracées | archétype compo | grande_bardane |
+| Astéracées (1/3) | Artichaut | Cynara scolymus | Astéracées | modèle détaillé (à la main) | artichaut |
+| Astéracées (1/3) | Hélénie d'automne | Helenium autumnale | Astéracées | modèle détaillé (à la main) | helenie_d_automne |
+| Astéracées (1/3) | Eupatoire chanvrine | Eupatorium cannabinum | Astéracées | modèle détaillé (à la main) | eupatoire_chanvrine |
+| Astéracées (1/3) | Salsifis cultivé | Tragopogon porrifolius | Astéracées | modèle détaillé (à la main) | salsifis_cultive |
+| Astéracées (1/3) | Ambroisie à feuilles d'armoise | Ambrosia artemisiifolia | Astéracées | modèle détaillé (à la main) | ambroisie_a_feuilles |
+| Astéracées (1/3) | Grande camomille | Tanacetum parthenium | Astéracées | modèle détaillé (à la main) | grande_camomille |
+| Astéracées (1/3) | Arnica des montagnes | Arnica montana | Astéracées | modèle détaillé (à la main) | arnica_des_montagnes |
+| Astéracées (1/3) | Piloselle | Hieracium pilosella | Astéracées | modèle détaillé (à la main) | piloselle |
+| Astéracées (1/3) | Pâquerette vivace | Bellis perennis | Astéracées | modèle détaillé (à la main) | paquerette_vivace |
+| Astéracées (2/3) | Aunée | Inula helenium | Astéracées | modèle détaillé (à la main) | aunee |
+| Astéracées (2/3) | Grande bardane | Arctium lappa | Astéracées | modèle détaillé (à la main) | grande_bardane |
 | Astéracées (2/3) | Dahlia | Dahlia pinnata | Astéracées | TreeGen | dahlia |
-| Astéracées (2/3) | Absinthe | Artemisia absinthium | Astéracées | archétype compo | absinthe |
+| Astéracées (2/3) | Absinthe | Artemisia absinthium | Astéracées | modèle détaillé (à la main) | absinthe |
 | Astéracées (2/3) | Cosmos sulfureux | Cosmos sulphureus | Astéracées | TreeGen | cosmos_sulfureux |
 | Astéracées (2/3) | Marguerite commune | Leucanthemum vulgare | Astéracées | TreeGen | marguerite_commune |
-| Astéracées (2/3) | Séneçon commun | Senecio vulgaris | Astéracées | archétype compo | senecon_commun |
-| Astéracées (2/3) | Antennaire dioïque | Antennaria dioica | Astéracées | archétype compo | antennaire_dioique |
-| Astéracées (3/3) | Armoise annuelle | Artemisia annua | Astéracées | archétype compo | armoise_annuelle |
-| Astéracées (3/3) | Armoise commune | Artemisia vulgaris | Astéracées | archétype compo | armoise_commune |
-| Astéracées (3/3) | Vergerette du Canada | Conyza canadensis | Astéracées | archétype compo | vergerette_du_canada |
-| Astéracées (3/3) | Chicorée sauvage | Cichorium intybus | Astéracées | archétype compo | chicoree_sauvage |
-| Astéracées (3/3) | Grindélia | Grindelia squarrosa | Astéracées | archétype compo | grindelia |
-| Astéracées (3/3) | Anthémis des teinturiers | Anthemis tinctoria | Astéracées | archétype compo | anthemis_des_teinturiers |
-| Astéracées (3/3) | Camomille romaine | Chamaemelum nobile | Astéracées | archétype compo | camomille_romaine |
-| Astéracées (3/3) | Tussilage | Tussilago farfara | Astéracées | archétype compo | tussilage |
+| Astéracées (2/3) | Séneçon commun | Senecio vulgaris | Astéracées | modèle détaillé (à la main) | senecon_commun |
+| Astéracées (2/3) | Antennaire dioïque | Antennaria dioica | Astéracées | modèle détaillé (à la main) | antennaire_dioique |
+| Astéracées (3/3) | Armoise annuelle | Artemisia annua | Astéracées | modèle détaillé (à la main) | armoise_annuelle |
+| Astéracées (3/3) | Armoise commune | Artemisia vulgaris | Astéracées | modèle détaillé (à la main) | armoise_commune |
+| Astéracées (3/3) | Vergerette du Canada | Conyza canadensis | Astéracées | modèle détaillé (à la main) | vergerette_du_canada |
+| Astéracées (3/3) | Chicorée sauvage | Cichorium intybus | Astéracées | modèle détaillé (à la main) | chicoree_sauvage |
+| Astéracées (3/3) | Grindélia | Grindelia squarrosa | Astéracées | modèle détaillé (à la main) | grindelia |
+| Astéracées (3/3) | Anthémis des teinturiers | Anthemis tinctoria | Astéracées | modèle détaillé (à la main) | anthemis_des_teinturiers |
+| Astéracées (3/3) | Camomille romaine | Chamaemelum nobile | Astéracées | modèle détaillé (à la main) | camomille_romaine |
+| Astéracées (3/3) | Tussilage | Tussilago farfara | Astéracées | modèle détaillé (à la main) | tussilage |
 | Poacées | Maïs | Zea mays | Poacées | TreeGen | mais |
 | Poacées | Seigle | Secale cereale | Poacées | TreeGen | seigle |
 | Poacées | Canne à sucre | Saccharum officinarum | Poacées | TreeGen | canne_a_sucre |
@@ -432,11 +430,11 @@
 | Adoxacées | Sureau yèble | Sambucus ebulus | Adoxacées | TreeGen (même genre) | sureau_yeble |
 | Fabacées (1/2) | Baguenaudier | Colutea arborescens | Fabacées | archétype arbuste | baguenaudier |
 | Fabacées (1/2) | Amicie | Amicia zygomeris | Fabacées | archétype arbuste | amicie |
-| Fabacées (1/2) | Rooibos | Aspalathus linearis | Fabacées | archétype arbuste | rooibos |
+| Fabacées (1/2) | Rooibos | Aspalathus linearis | Fabacées | modèle détaillé (à la main) | rooibos |
 | Fabacées (1/2) | Coronille de Valence | Coronilla valentina | Fabacées | archétype arbuste | coronille_de_valence |
-| Fabacées (1/2) | Genêt des teinturiers | Genista tinctoria | Fabacées | archétype arbuste | genet_des_teinturiers |
+| Fabacées (1/2) | Genêt des teinturiers | Genista tinctoria | Fabacées | modèle détaillé (à la main) | genet_des_teinturiers |
 | Fabacées (2/2) | Genêt d'Espagne | Spartium junceum | Fabacées | TreeGen | genet_d_espagne |
-| Fabacées (2/2) | Genêt à balais | Cytisus scoparius | Fabacées | archétype arbuste | genet_a_balais |
+| Fabacées (2/2) | Genêt à balais | Cytisus scoparius | Fabacées | modèle détaillé (à la main) | genet_a_balais |
 | Fabacées (2/2) | Ajonc d'Europe | Ulex europaeus | Fabacées | TreeGen (même genre) | ajonc_d_europe |
 | Fabacées (2/2) | Séné | Senna alexandrina | Fabacées | archétype arbuste | sene |
 | Éricacées | Rhododendron ferrugineux | Rhododendron ferrugineum | Éricacées | TreeGen | rhododendron_ferrugineux |
@@ -450,76 +448,76 @@
 | Arbustes à grandes fleurs | Grande pervenche | Vinca major | Apocynacées | archétype arbuste | grande_pervenche |
 | Arbustes à grandes fleurs | Santoline petit-cyprès | Santolina chamaecyparissus | Astéracées | archétype arbuste | santoline_petit_cypres |
 | Arbustes à grandes fleurs | Hélianthème | Helianthemum nummularium | Cistacées | archétype arbuste | heliantheme |
-| Arbustes à baies (1/3) | Éleuthérocoque | Eleutherococcus senticosus | Araliacées | archétype arbuste | eleutherocoque |
+| Arbustes à baies (1/3) | Éleuthérocoque | Eleutherococcus senticosus | Araliacées | modèle détaillé (à la main) | eleutherocoque |
 | Arbustes à baies (1/3) | Cornouiller sanguin | Cornus sanguinea | Cornacées | TreeGen (même genre) | cornouiller_sanguin |
-| Arbustes à baies (1/3) | Corroyère à feuilles de myrte | Coriaria myrtifolia | Coriariacées | archétype arbuste | corroyere_a_feuilles |
+| Arbustes à baies (1/3) | Corroyère à feuilles de myrte | Coriaria myrtifolia | Coriariacées | modèle détaillé (à la main) | corroyere_a_feuilles |
 | Arbustes à baies (1/3) | Kava | Piper methysticum | Pipéracées | archétype arbuste | kava |
-| Arbustes à baies (1/3) | Mahonia faux houx | Mahonia aquifolium | Berbéridacées | archétype arbuste | mahonia_faux_houx |
-| Arbustes à baies (1/3) | Bois-joli | Daphne mezereum | Thyméléacées | archétype arbuste | bois_joli |
-| Arbustes à baies (1/3) | Millepertuis androsème | Hypericum androsaemum | Hypéricacées | archétype arbuste | millepertuis_androseme |
-| Arbustes à baies (1/3) | Éphédra à chatons opposés | Ephedra distachya | Éphédracées | archétype arbuste | ephedra_a_chatons |
-| Arbustes à baies (2/3) | Bourdaine | Frangula alnus | Rhamnacées | archétype arbuste | bourdaine |
-| Arbustes à baies (2/3) | Aucuba du Japon | Aucuba japonica | Garryacées | archétype arbuste | aucuba_du_japon |
-| Arbustes à baies (2/3) | Coca | Erythroxylum coca | Érythroxylacées | archétype arbuste | coca |
+| Arbustes à baies (1/3) | Mahonia faux houx | Mahonia aquifolium | Berbéridacées | modèle détaillé (à la main) | mahonia_faux_houx |
+| Arbustes à baies (1/3) | Bois-joli | Daphne mezereum | Thyméléacées | modèle détaillé (à la main) | bois_joli |
+| Arbustes à baies (1/3) | Millepertuis androsème | Hypericum androsaemum | Hypéricacées | modèle détaillé (à la main) | millepertuis_androseme |
+| Arbustes à baies (1/3) | Éphédra à chatons opposés | Ephedra distachya | Éphédracées | modèle détaillé (à la main) | ephedra_a_chatons |
+| Arbustes à baies (2/3) | Bourdaine | Frangula alnus | Rhamnacées | modèle détaillé (à la main) | bourdaine |
+| Arbustes à baies (2/3) | Aucuba du Japon | Aucuba japonica | Garryacées | modèle détaillé (à la main) | aucuba_du_japon |
+| Arbustes à baies (2/3) | Coca | Erythroxylum coca | Érythroxylacées | modèle détaillé (à la main) | coca |
 | Arbustes à baies (2/3) | Helwingie du Japon | Helwingia japonica | Helwingiaceae | archétype arbuste | helwingie_du_japon |
-| Arbustes à baies (2/3) | Chèvrefeuille des haies | Lonicera xylosteum | Caprifoliacées | archétype arbuste | chevrefeuille_des_haies |
+| Arbustes à baies (2/3) | Chèvrefeuille des haies | Lonicera xylosteum | Caprifoliacées | modèle détaillé (à la main) | chevrefeuille_des_haies |
 | Arbustes à baies (2/3) | Daphné lauréole | Daphne laureola | Thyméléacées | archétype arbuste | daphne_laureole |
 | Arbustes à baies (2/3) | Fragon | Ruscus aculeatus | Asparagacées | archétype arbuste | fragon |
 | Arbustes à baies (2/3) | Gui | Viscum album | Santalacées | archétype arbuste | gui |
-| Arbustes à baies (3/3) | Troène commun | Ligustrum vulgare | Oléacées | archétype arbuste | troene_commun |
+| Arbustes à baies (3/3) | Troène commun | Ligustrum vulgare | Oléacées | modèle détaillé (à la main) | troene_commun |
 | Arbustes à baies (3/3) | Épine-vinette | Berberis vulgaris | Berbéridacées | TreeGen (même genre) | epine_vinette |
 | Arbustes à baies (3/3) | Genévrier sabine | Juniperus sabina | Cupressacées | TreeGen (même genre) | genevrier_sabine |
 | Arbustes à baies (3/3) | Jaborandi | Pilocarpus jaborandi | Rutacées | archétype arbuste | jaborandi |
 | Arbustes à baies (3/3) | Cassis | Ribes nigrum | Grossulariacées | TreeGen | cassis |
 | Arbustes à baies (3/3) | Ashwagandha | Withania somnifera | Solanacées | archétype arbuste | ashwagandha |
-| Arbustes à baies (3/3) | Ipéca | Carapichea ipecacuanha | Rubiacées | archétype arbuste | ipeca |
-| Arbustes à ombelles | Fusain d'Europe | Euonymus europaeus | Célastracées | archétype arbuste | fusain_d_europe |
+| Arbustes à baies (3/3) | Ipéca | Carapichea ipecacuanha | Rubiacées | modèle détaillé (à la main) | ipeca |
+| Arbustes à ombelles | Fusain d'Europe | Euonymus europaeus | Célastracées | modèle détaillé (à la main) | fusain_d_europe |
 | Arbustes à ombelles | Laurier-rose | Nerium oleander | Apocynacées | TreeGen | laurier_rose |
 | Arbustes à ombelles | Luculia | Luculia gratissima | Rubiacées | archétype arbuste | luculia |
-| Arbustes à ombelles | Géranium rosat | Pelargonium graveolens | Géraniacées | archétype arbuste | geranium_rosat |
+| Arbustes à ombelles | Géranium rosat | Pelargonium graveolens | Géraniacées | modèle détaillé (à la main) | geranium_rosat |
 | Arbustes à ombelles | Rue fétide | Ruta graveolens | Rutacées | archétype arbuste | rue_fetide |
-| Arbustes divers | Hamamélis de Virginie | Hamamelis virginiana | Hamamélidacées | archétype arbuste | hamamelis_de_virginie |
+| Arbustes divers | Hamamélis de Virginie | Hamamelis virginiana | Hamamélidacées | modèle détaillé (à la main) | hamamelis_de_virginie |
 | Arbustes divers | Lilas commun | Syringa vulgaris | Oléacées | TreeGen | lilas_commun |
-| Arbustes divers | Verveine citronnelle | Aloysia triphylla | Verbénacées | archétype arbuste | verveine_citronnelle |
+| Arbustes divers | Verveine citronnelle | Aloysia triphylla | Verbénacées | modèle détaillé (à la main) | verveine_citronnelle |
 | Arbustes divers | Croton | Codiaeum variegatum | Euphorbiacées | TreeGen | croton |
-| Arbustes divers | Lomatia tinctoria | Lomatia tinctoria | Protéacées | archétype arbuste | lomatia_tinctoria |
-| Arbustes divers | Cotonnier herbacé | Gossypium herbaceum | Malvacées | archétype arbuste | cotonnier_herbace |
+| Arbustes divers | Lomatia tinctoria | Lomatia tinctoria | Protéacées | modèle détaillé (à la main) | lomatia_tinctoria |
+| Arbustes divers | Cotonnier herbacé | Gossypium herbaceum | Malvacées | modèle détaillé (à la main) | cotonnier_herbace |
 | Arbustes divers | Sarriette des montagnes | Satureja montana | Lamiacées | archétype arbuste | sarriette_des_montagnes |
 | Arbustes divers | Germandrée petit-chêne | Teucrium chamaedrys | Lamiacées | archétype arbuste | germandree_petit_chene |
-| Lianes (1/4) | Ayahuasca | Banisteriopsis caapi | Malpighiacées | archétype liane | ayahuasca |
-| Lianes (1/4) | Jasmin officinal | Jasminum officinale | Oléacées | archétype liane | jasmin_officinal |
+| Lianes (1/4) | Ayahuasca | Banisteriopsis caapi | Malpighiacées | modèle détaillé (à la main) | ayahuasca |
+| Lianes (1/4) | Jasmin officinal | Jasminum officinale | Oléacées | modèle détaillé (à la main) | jasmin_officinal |
 | Lianes (1/4) | Pothos | Epipremnum aureum | Aracées | TreeGen | pothos |
-| Lianes (1/4) | Abrus (jequirity) | Abrus precatorius | Fabacées | archétype liane | abrus |
-| Lianes (1/4) | Passiflore | Passiflora incarnata | Passifloracées | archétype liane | passiflore |
-| Lianes (1/4) | Sumac vénéneux | Toxicodendron radicans | Anacardiacées | archétype liane | sumac_veneneux |
-| Lianes (1/4) | Bryone dioïque | Bryonia dioica | Cucurbitacées | archétype liane | bryone_dioique |
-| Lianes (1/4) | Douce-amère | Solanum dulcamara | Solanacées | archétype liane | douce_amere |
-| Lianes (1/4) | Concombre d'âne | Ecballium elaterium | Cucurbitacées | archétype liane | concombre_d_ane |
-| Lianes (2/4) | Clématite des haies | Clematis vitalba | Renonculacées | archétype liane | clematite_des_haies |
-| Lianes (2/4) | Chèvrefeuille du Japon | Lonicera japonica | Caprifoliacées | archétype liane | chevrefeuille_du_japon |
-| Lianes (2/4) | Pois mascate | Mucuna pruriens | Fabacées | archétype liane | pois_mascate |
-| Lianes (2/4) | Vigne-vierge à 5 folioles | Parthenocissus inserta | Vitacées | archétype liane | vigne_vierge_a |
-| Lianes (2/4) | Poivre noir | Piper nigrum | Pipéracées | archétype liane | poivre_noir |
-| Lianes (2/4) | Tylophora | Tylophora indica | Apocynacées | archétype liane | tylophora |
-| Lianes (2/4) | Tamier commun | Tamus communis | Dioscoreacées | archétype liane | tamier_commun |
-| Lianes (2/4) | Capucine | Tropaeolum majus | Tropaéolacées | archétype liane | capucine |
-| Lianes (2/4) | Aristoloche clématite | Aristolochia clematis | Aristolochiacées | archétype liane | aristoloche_clematite |
+| Lianes (1/4) | Abrus (jequirity) | Abrus precatorius | Fabacées | modèle détaillé (à la main) | abrus |
+| Lianes (1/4) | Passiflore | Passiflora incarnata | Passifloracées | modèle détaillé (à la main) | passiflore |
+| Lianes (1/4) | Sumac vénéneux | Toxicodendron radicans | Anacardiacées | modèle détaillé (à la main) | sumac_veneneux |
+| Lianes (1/4) | Bryone dioïque | Bryonia dioica | Cucurbitacées | modèle détaillé (à la main) | bryone_dioique |
+| Lianes (1/4) | Douce-amère | Solanum dulcamara | Solanacées | modèle détaillé (à la main) | douce_amere |
+| Lianes (1/4) | Concombre d'âne | Ecballium elaterium | Cucurbitacées | modèle détaillé (à la main) | concombre_d_ane |
+| Lianes (2/4) | Clématite des haies | Clematis vitalba | Renonculacées | modèle détaillé (à la main) | clematite_des_haies |
+| Lianes (2/4) | Chèvrefeuille du Japon | Lonicera japonica | Caprifoliacées | modèle détaillé (à la main) | chevrefeuille_du_japon |
+| Lianes (2/4) | Pois mascate | Mucuna pruriens | Fabacées | modèle détaillé (à la main) | pois_mascate |
+| Lianes (2/4) | Vigne-vierge à 5 folioles | Parthenocissus inserta | Vitacées | modèle détaillé (à la main) | vigne_vierge_a |
+| Lianes (2/4) | Poivre noir | Piper nigrum | Pipéracées | modèle détaillé (à la main) | poivre_noir |
+| Lianes (2/4) | Tylophora | Tylophora indica | Apocynacées | modèle détaillé (à la main) | tylophora |
+| Lianes (2/4) | Tamier commun | Tamus communis | Dioscoreacées | modèle détaillé (à la main) | tamier_commun |
+| Lianes (2/4) | Capucine | Tropaeolum majus | Tropaéolacées | modèle détaillé (à la main) | capucine |
+| Lianes (2/4) | Aristoloche clématite | Aristolochia clematis | Aristolochiacées | modèle détaillé (à la main) | aristoloche_clematite |
 | Lianes (3/4) | Lierre grimpant | Hedera helix | Araliacées | TreeGen | lierre_grimpant |
-| Lianes (3/4) | Chèvrefeuille des bois | Lonicera periclymenum | Caprifoliacées | archétype liane | chevrefeuille_des_bois |
-| Lianes (3/4) | Fève de Calabar | Physostigma venenosum | Fabacées | archétype liane | feve_de_calabar |
-| Lianes (3/4) | Vigne-vierge de Virginie | Parthenocissus quinquefolia | Vitacées | archétype liane | vigne_vierge_de |
-| Lianes (3/4) | Salsepareille | Smilax aspera | Smilacacées | archétype liane | salsepareille |
-| Lianes (3/4) | Griffe du chat | Uncaria tomentosa | Rubiacées | archétype liane | griffe_du_chat |
-| Lianes (3/4) | Guarana | Paullinia cupana | Sapindacées | archétype liane | guarana |
-| Lianes (3/4) | Philodendron | Philodendron sp. | Aracées | archétype liane | philodendron |
-| Lianes (3/4) | Chondrodendron | Chondrodendron tomentosum | Ménispermacées | archétype liane | chondrodendron |
-| Lianes (4/4) | Houblon | Humulus lupulus | Cannabacées | archétype liane | houblon |
+| Lianes (3/4) | Chèvrefeuille des bois | Lonicera periclymenum | Caprifoliacées | modèle détaillé (à la main) | chevrefeuille_des_bois |
+| Lianes (3/4) | Fève de Calabar | Physostigma venenosum | Fabacées | modèle détaillé (à la main) | feve_de_calabar |
+| Lianes (3/4) | Vigne-vierge de Virginie | Parthenocissus quinquefolia | Vitacées | modèle détaillé (à la main) | vigne_vierge_de |
+| Lianes (3/4) | Salsepareille | Smilax aspera | Smilacacées | modèle détaillé (à la main) | salsepareille |
+| Lianes (3/4) | Griffe du chat | Uncaria tomentosa | Rubiacées | modèle détaillé (à la main) | griffe_du_chat |
+| Lianes (3/4) | Guarana | Paullinia cupana | Sapindacées | modèle détaillé (à la main) | guarana |
+| Lianes (3/4) | Philodendron | Philodendron sp. | Aracées | modèle détaillé (à la main) | philodendron |
+| Lianes (3/4) | Chondrodendron | Chondrodendron tomentosum | Ménispermacées | modèle détaillé (à la main) | chondrodendron |
+| Lianes (4/4) | Houblon | Humulus lupulus | Cannabacées | modèle détaillé (à la main) | houblon |
 | Lianes (4/4) | Monstera | Monstera deliciosa | Aracées | TreeGen | monstera |
 | Lianes (4/4) | Glycine de Chine | Wisteria sinensis | Fabacées | TreeGen (même genre) | glycine_de_chine |
-| Lianes (4/4) | Vigne-vierge du Japon | Parthenocissus tricuspidata | Vitacées | archétype liane | vigne_vierge_du |
-| Lianes (4/4) | Curare | Strychnos toxifera | Loganiacées | archétype liane | curare |
-| Lianes (4/4) | Bignone à vrilles | Campsis radicans | Bignoniacées | archétype liane | bignone_a_vrilles |
-| Lianes (4/4) | Glycine tubéreuse | Apios americana | Fabacées | archétype liane | glycine_tubereuse |
+| Lianes (4/4) | Vigne-vierge du Japon | Parthenocissus tricuspidata | Vitacées | modèle détaillé (à la main) | vigne_vierge_du |
+| Lianes (4/4) | Curare | Strychnos toxifera | Loganiacées | modèle détaillé (à la main) | curare |
+| Lianes (4/4) | Bignone à vrilles | Campsis radicans | Bignoniacées | modèle détaillé (à la main) | bignone_a_vrilles |
+| Lianes (4/4) | Glycine tubéreuse | Apios americana | Fabacées | modèle détaillé (à la main) | glycine_tubereuse |
 | Lianes (4/4) | Citrouille | Cucurbita pepo | Cucurbitacées | TreeGen | citrouille |
 | Lianes (4/4) | Liseron des champs | Convolvulus arvensis | Convolvulacées | TreeGen | liseron_des_champs |
 | Arbres feuillus (1/5) | Érable sycomore | Acer pseudoplatanus | Sapindacées | TreeGen | erable_sycomore |

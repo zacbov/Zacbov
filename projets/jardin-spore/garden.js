@@ -4,9 +4,10 @@ import { randomSeed } from './random.js';
 import { createSpeciesMushrooms } from './especes.js';
 import { createHerbs } from './vegetal.js';
 import { loadTreeGen } from './treegen-bridge.js';
-import { BEDS, EXTRAS, ROUTE } from './layout.js';
+import { BEDS, EXTRAS, ROUTE, GROUND } from './layout.js';
 import { FICHES } from './fiches.js';
 import { createMouse } from './souris.js';
+import { bakeEnvironment } from './bake.js';
 import { PJM } from './plantes-json.js';
 import { Tree } from './eztree/index.js';   // EZ-Tree (MIT, Daniel Greenheck) : arbres procéduraux avec écorce et feuilles texturées
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -110,6 +111,8 @@ export async function createGarden(materials,onStep){
   // Données du menu : carrés puis zones hors carrés, avec les espèces et un centre pour la caméra.
   const zones=[...BEDS.map(b=>({label:b.label,plants:[...new Set(b.items.map(i=>i[0]))],center:new THREE.Vector3(b.cx,1.5,b.cz),size:b.w})),...EXTRAS.map(e=>({label:e.label,plants:e.items,center:new THREE.Vector3(e.at[0],1.5,e.at[1]),size:14}))];
   const mouse=await createMouse({route:ROUTE,groundHeight,night});group.add(mouse.group);
+  // « Bake » de l'occlusion ambiante (bake.js) : une fois, avant le premier rendu. ?bake=0 pour comparer sans.
+  if(new URLSearchParams(globalThis.location?.search||'').get('bake')!=='0'){await step(.98,'Bake de l’occlusion');bakeEnvironment(group,materials.ground,{GROUND,groundHeight})}
   await step(1,'Jardin prêt');
   return {group,materials:own,night,lamps,mouse,where,zones};
 }

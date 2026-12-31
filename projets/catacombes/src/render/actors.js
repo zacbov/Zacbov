@@ -23,12 +23,12 @@ export class Corps{
     const ox=this.x,oy=this.y,k=ex(26,dt); this.x+=(m.x-this.x)*k; this.y+=(m.y-this.y)*k; const vx=(this.x-ox)/Math.max(dt,.001),vy=(this.y-oy)/Math.max(dt,.001), sp=Math.hypot(vx,vy); this.v+=(sp-this.v)*ex(10,dt);
     let cible=this.ry; if(m.aggroed&&m.fx!==undefined) cible=Math.atan2(m.fx,m.fy); else if(sp>.3) cible=Math.atan2(vx,vy); this.ry+=dA(this.ry,cible)*ex(D.big?7:12,dt);
     this.t+=dt*(1+Math.min(1,this.v*.05)); this.hit=Math.max(0,this.hit-dt*6); u.uFlash.value=Math.min(.85,(m.flash||0)*5); this.stk+=dt;
-    const wd=m.state==='wind'?Math.max(0,Math.min(1,1-m.wt/m.wind)):-1; const fz=m.st&&m.st.etourdi; const S=this.s*(m.gen&&m.k==='slime'?m.r/.36:1); this.g.scale.setScalar(S);
+    const wd=m.state==='wind'?Math.max(0,Math.min(1,1-m.wt/m.wind)):-1; const fz=m.st&&m.st.etourdi; const S=this.s*(m.gen&&m.k==='slime'?m.r/.36:1)*(m.vm?(this.D.f==='rat'?1.45:this.D.f==='bat'?1.25:.95):1); this.g.scale.setScalar(S);
     let y=0,rx=0,rz=0; if(D.fly) y=D.fly+Math.sin(T*2.3+m.ph)*.07;
-    if(this.M.perso) this.humain(m,dt,wd,fz,T); else this.bete(m,dt,wd,T);
+    if(this.lent) this.att=(this.att||0)+dt; else { const d2=dt+(this.att||0); this.att=0; if(this.M.perso) this.humain(m,d2,wd,fz,T); else this.bete(m,d2,wd,T); }
     if(this.hit>0){ rx-=this.hit*.18; } if(D.stoop) rx+=0; if(m.dashT>0){ rx+=.25; } if(m.st&&m.st.etourdi) rz=Math.sin(T*9)*.05;
     this.g.position.set(this.x,y,this.y); this.g.rotation.set(rx,this.ry,rz,'YXZ');
-    u.uEmi.value=(D.ember?.8+.35*Math.sin(T*7+m.ph):1)+(wd>=0?wd*1.6:0); const st=m.st||{}; if(!D.ghost) u.uRim.value.setRGB(...(st.brulure?[1.6,.5,.08]:st.poison?[.25,.9,.1]:st.etourdi?[.8,.7,.2]:m.boss?[.42,.2,.07]:m.pact?[.5,.06,.05]:[.045,.06,.12]));
+    u.uEmi.value=(D.ember?.8+.35*Math.sin(T*7+m.ph):1)+(wd>=0?wd*1.6:0); const st=m.st||{}; if(!D.ghost) u.uRim.value.setRGB(...(st.brulure?[1.6,.5,.08]:st.poison?[.25,.9,.1]:st.etourdi?[.8,.7,.2]:m.boss?[.42,.2,.07]:m.pact?[.5,.06,.05]:m.vm?[.17,.15,.2]:[.09,.1,.17]));
     if(this.seg) this.anneaux(dt,T,m.fx||0,m.fy||1); }
   humain(m,dt,wd,fz,T){ const D=this.D,a=D.a,bouge=this.v>.25, nom=bouge?a[1]:a[0]; if(D.v===0){ if(wd>=0||this.stk<.6){ const u=wd>=0?wd*.42:.42+this.stk/.6*.5; poser(this.me,'garde',0,null,'attaque',u*1.15,ex(16,dt)); } else if(!this._fige){ poser(this.me,'garde',0,null,null,0,1); } this._fige=wd<0&&this.stk>1; return; }
     const cad=nom==='course'?this.v/(4*this.s):nom==='errance'?1.1+this.v*.5:this.v/(1.25*this.s); if(!fz) this.ph=(this.ph||m.ph||0)+dt*(bouge?Math.min(2.3,cad)*(D.v||1)*.8:1);

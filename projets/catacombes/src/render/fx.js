@@ -20,7 +20,7 @@ export class FX{
       fragmentShader:`varying vec4 vC; varying vec2 vUv; varying float vK; uniform sampler2D uNoise; void main(){ float d=length(vUv); if(d>1.) discard; float a=vK<.5?pow(1.-d,1.6):vK<1.5?smoothstep(1.,.75,d):smoothstep(1.,.1,d)*(.35+.9*texture2D(uNoise,vUv*.3+vC.xy).g); gl_FragColor=vec4(vC.rgb*a,vC.a*a); }`}),6);
     /* marques au sol : t = 0 ombre, 1 sang, 2 onde, 3 menace, 4 nappe, 5 cercle runique, 6 brûlure */
     const pl=new THREE.PlaneGeometry(1,1); pl.rotateX(-Math.PI/2);
-    this.sol=new Lot(scene,420,{aP:4,aC:4,aS:4},new THREE.ShaderMaterial({...PRE,uniforms:U(),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
+    this.sol=new Lot(scene,640,{aP:4,aC:4,aS:4},new THREE.ShaderMaterial({...PRE,uniforms:U(),polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
       vertexShader:`attribute vec4 aP,aC,aS; varying vec4 vC,vS; varying vec2 vUv; varying vec2 vW; void main(){ vC=aC; vS=aS; float c=cos(aP.w),s=sin(aP.w); vec2 q=position.xz; vUv=q*2.; vec2 w=vec2(q.x*c-q.y*s,q.x*s+q.y*c)*aS.x; vW=aP.xz+w; gl_Position=projectionMatrix*viewMatrix*vec4(aP.x+w.x,aP.y,aP.z+w.y,1.); }`,
       fragmentShader:`varying vec4 vC,vS; varying vec2 vUv,vW; uniform sampler2D uNoise; uniform float uTime;
       void main(){ float d=length(vUv), an=atan(vUv.y,vUv.x), t=vS.y, k=vS.z, x=vS.w; vec3 c=vC.rgb; float a=0.,e=0.; 

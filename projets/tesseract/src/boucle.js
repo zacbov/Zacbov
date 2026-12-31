@@ -52,5 +52,5 @@ function boucle(now) {
 cibles();
 if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
 dessiner(1, 0, 0); // matières compilées avant la première image
-if (location.hash === "#test") window.JEU = { CAM, G, SALLES, nouvellePartie, avance, viser, agir, lancerBotte, carnet };
+if (location.hash === "#test") window.JEU = { pas, CAM, G, SALLES, nouvellePartie, avance, viser, agir, lancerBotte, carnet };
 else requestAnimationFrame(boucle);

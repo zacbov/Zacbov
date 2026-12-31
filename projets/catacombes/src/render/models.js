@@ -43,7 +43,7 @@ export function ver(tete){ const P=[]; if(tete){ P.push({o:'c',g:sph(.62,22,14),
 /* k : { b: bâtisseur, h: échelle, a: {repos, bouge}, v: vitesse d'animation, f: type, ... } */
 const mort=o=>({nature:'mort_vivant',...o});
 export const CAST={
- rat:   {b:()=>fondre(O('rat',{taille_m:.42,couleur:'#5d5146'})),h:1.25,f:'rat'},
+ rat:   {b:()=>fondre(O('rat',{taille_m:.42,couleur:'#94806a'})),h:1.25,f:'rat'},
  bat:   {b:()=>fondre(O('chauve_souris',{})),h:1.2,f:'bat',fly:1.05},
  gob:   {b:()=>{const p=O('homme',{tenue:'villageois',casque:false,stature:1.4,corpulence:1.12,coiffure:'chauve',couleur:'#3c2c1c',couleur2:'#241e16',graine:8}); yeux(p,'#ffd24a',4); for(const s of [1,-1]){const o=new THREE.Mesh(cone(.024,.13,6),fab.mat('peau',{couleur:'#4f8f39'}));o.position.set(s*.115,.10,-.03);o.rotation.set(-.5,0,-s*1.25);p.userData.os.tete.add(o);} E(p,O('dague',{etat:.9}),'main_d'); return fondre(p,(c,f,q)=>f==='organique'&&q.mode!=='cheveux'?[.085,.30,.04]:c);},h:1,a:['repos','marche'],v:1.6,stoop:.35,os:{tete:1.4,main_g:1.3,main_d:1.3}},
  spore: {b:spore,h:1.25,f:'spore'},

@@ -356,7 +356,7 @@ export const PASS={
            popNum(m.x,m.y,d,'#e07a3a',.75); } }},
  /* anneau */
  soif:    {n:'Soif',          ic:'◆', k:'onhit', d:'Vous rend 15 % des dégâts infligés.',
-   f:(m,d)=>{ healP(d*0.15); }},
+   f:(m,d)=>{ healVol(d*0.15); }},
  echo:    {n:'Écho',          ic:'⁘', k:'onhit', d:'Une frappe sur cinq frappe deux fois.',
    f:(m,d)=>{ if(RNG()<0.20){ hurtMob(m,d); popNum(m.x,m.y,d,'#9d7fc4',.9); } }},
  foudre:  {n:'Arc statique',  ic:'⚡', k:'tick', cd:3.2, d:'Foudroie un ennemi visible.',
@@ -379,7 +379,7 @@ export const PASS={
  sang:    {n:'Sang chaud',    ic:'♥', k:'stat', d:'Plus vous êtes blessé, plus vous frappez fort.',
    dyn:true},
  moisson: {n:'Moisson',       ic:'⌾', k:'onkill', d:'Chaque mort vous rend 6 PV.',
-   f:()=>{ healP(6); }},
+   f:()=>{ healVol(6); }},
  lumiere: {n:'Suif lent',     ic:'☼', k:'stat', d:'La torche brûle deux fois moins vite.',
    s:{torch:0.5}},
  vengeance:{n:'Vengeance',    ic:'✷', k:'onhurt', d:'Un souffle vous dégage quand on vous frappe.',
@@ -461,7 +461,7 @@ export function stepPressure(dt){
   G.presT=(G.presT||0)-dt;
   if(G.presT>0) return;
   G.presT=rf(7,12);
-  const cap=34+G.depth*5;
+  const cap=44+G.depth*6;
   if(G.mobs.length>=cap) return;
   const d=G.depth;
   const pool=BEAST.filter(b=>b.d<=d+1&&b.d>=d-4);
@@ -483,6 +483,65 @@ export function stepPressure(dt){
     return;
   }
 }
+/* ==========================================================================
+   LES NUÉES — une foule s'annonce, déferle par plusieurs entrées, puis se brise.
+   La « vermine » est une version fragile du bestiaire : c'est le nombre qui tue.
+   ========================================================================== */
+export const FOULE={max:120};                       // plafond de créatures vives, baissé sur les petites cartes
+export const NUEES=[
+ {n:'La marée de rats',        a:1,b:5,  q:{rat:1}},
+ {n:'Le vol de chauves-souris',a:1,b:7,  q:{bat:1}},
+ {n:'La horde gobeline',       a:1,b:6,  q:{gob:.7,rat:.3}},
+ {n:'Les morts se lèvent',     a:2,b:10, q:{skel:.75,ghoul:.17,archer:.08}},
+ {n:'La procession',           a:3,b:9,  q:{ghoul:.5,skel:.38,cult:.12}},
+ {n:'La curée',                a:4,b:10, q:{warg:.45,rat:.55}},
+ {n:'La levée des damnés',     a:7,b:10, q:{skel:.45,hound:.3,forge:.15,bomber:.1}},
+ {n:'La nuit affamée',         a:7,b:10, q:{bat:.5,spec:.35,wraith:.15}},
+ {n:'La garde déchue',         a:8,b:10, q:{skel:.5,gob:.3,bearer:.08,knight:.12}},
+];
+/* carte des distances jusqu'au joueur : la foule contourne les murs au lieu de s'y coller */
+export function majFlux(){
+  const s=(G.p.y|0)*MW+(G.p.x|0); if(G.flux&&G._fs===s) return; G._fs=s;
+  const F=G.flux||(G.flux=new Int16Array(MW*MH)), q=G._fq||(G._fq=new Int32Array(MW*MH)); F.fill(-1); F[s]=0; q[0]=s; let a=0,b=1; const dedans=inSanct(G.p.x,G.p.y);
+  while(a<b){ const c=q[a++], x=c%MW, y=(c/MW)|0;
+    for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X=x+i,Y=y+j,n=Y*MW+X; if(X<1||Y<1||X>=MW-1||Y>=MH-1||F[n]>=0||SOLID[G.map[n]]) continue; if(!dedans&&inSanct(X+.5,Y+.5)) continue; F[n]=F[c]+1; q[b++]=n; } }
+}
+function voieLibre(m){ const P=G.p,dx=P.x-m.x,dy=P.y-m.y,d=Math.hypot(dx,dy),n=Math.ceil(d*2.5),ox=-dy/(d||1)*m.r*.8,oy=dx/(d||1)*m.r*.8;
+  for(let i=1;i<n;i++){ const x=m.x+dx*i/n,y=m.y+dy*i/n; if(solidAt(x+ox,y+oy)||solidAt(x-ox,y-oy)) return false; } return true; }
+/* direction de marche : tout droit si la voie est libre, sinon en suivant la carte des distances */
+function cap2(m,ux,uy,dist,dt){
+  m.vt=(m.vt||0)-dt; if(m.vt<=0){ m.vt=.2+RNG()*.15; m.vl=dist<1.6||voieLibre(m); }
+  if(m.vl||!G.flux){ if(!m.vm||dist<1.1) return [ux,uy];
+    /* chacun vise sa place dans le cercle : la file s'ouvre en éventail et se referme derrière le joueur */
+    if(m.pl===undefined) m.pl=RNG()*6.2832; const r=Math.min(2.6,dist*.62), X=G.p.x+Math.cos(m.pl)*r-m.x, Y=G.p.y+Math.sin(m.pl)*r-m.y, l=Math.hypot(X,Y); if(l<.3||dist<1.7) return [ux,uy]; return [X/l,Y/l]; }
+  const x=m.x|0,y=m.y|0,F=G.flux,f=F[y*MW+x]; if(f<0) return [ux,uy]; let b=f,bx=0,by=0;
+  for(let j=-1;j<2;j++) for(let i=-1;i<2;i++){ if(!i&&!j) continue; const v=F[(y+j)*MW+x+i]; if(v<0) continue; if(i&&j&&(F[y*MW+x+i]<0||F[(y+j)*MW+x]<0)) continue; if(v<b){ b=v; bx=i; by=j; } }
+  if(!bx&&!by) return [ux,uy]; const de=m.vm?((m.ph%1)-.5)*.5:0, X=x+bx+.5+(by?de:0)-m.x,Y=y+by+.5+(bx?de:0)-m.y,l=Math.hypot(X,Y)||1; return [X/l,Y/l];
+}
+const proto=k=>BEAST.find(b=>b.k===k);
+function tirage(q){ let r=RNG(); for(const k in q){ r-=q[k]; if(r<=0) return proto(k); } return proto(Object.keys(q)[0]); }
+export function stepNuee(dt){
+  const N=G.nuee; if(!N||G.dead) return;
+  if(N.etat==='calme'){
+    if(G.inS||G.mobs.some(m=>m.boss&&m.aggroed)) return;
+    N.t-=dt; if(N.t>0) return;
+    const T=pick(NUEES.filter(n=>G.depth>=n.a&&G.depth<=n.b&&n!==N.T)), portes=[]; majFlux();
+    for(let i=0;i<500&&portes.length<(G.depth<4?2:3);i++){ const x=rr(2,MW-3),y=rr(2,MH-3),c=y*MW+x,f=G.flux[c]; if(f<7||f>(i<200?14:26)||G.vis[c]||inSanct(x+.5,y+.5)) continue; if(i<300&&portes.some(p=>Math.hypot(p.x-x,p.y-y)<8)) continue; portes.push({x:x+.5,y:y+.5}); }
+    if(!portes.length){ N.t=3; return; }
+    Object.assign(N,{etat:'annonce',t:2.6,T,portes,reste:Math.round(Math.min(26+G.depth*9,FOULE.max*.85)),vifs:0}); N.total=N.reste; N.num++;
+    showRoom(T.n); say(T.n+' approche. Trouvez un passage étroit.','self','bad'); G.shake=Math.max(G.shake,.5); emit('nuee',N); return; }
+  if(N.etat==='annonce'){ N.t-=dt; if(N.t<=0){ N.etat='vague'; N.t=0; } return; }
+  /* déferlement : deux corps à la fois, par toutes les entrées */
+  let eveil=0; for(const m of G.mobs) if(m.aggroed) eveil++;      // les dormeurs ne prennent la place de personne
+  N.t-=dt; if(N.reste>0&&N.t<=0&&eveil<FOULE.max){ N.t=.08; for(let k=0;k<2&&N.reste>0;k++){ const p=pick(N.portes); N.reste--; const c=((p.y|0)*MW)+(p.x|0); let o=p; if(G.vis[c]){ const l=N.portes.filter(z=>!G.vis[(z.y|0)*MW+(z.x|0)]); if(l.length) o=pick(l); }
+      const m=spawnMob(tirage(N.T.q),o.x+rf(-.3,.3),o.y+rf(-.3,.3),false,true); m.aggroed=true; m.state='chase'; m.nuee=N.num; } }
+  let v=0; for(const m of G.mobs) if(m.nuee===N.num&&m.hp>0) v++; N.vifs=v;
+  if(N.reste<=0&&v<=N.total*.08){ N.etat='calme'; N.t=Math.max(12,24-G.depth*1.2)+rf(0,6);
+    for(const m of G.mobs) if(m.nuee===N.num) m.nuee=0;
+    G.p.torch=Math.min(G.p.torchMax,G.p.torch+12); say(N.T.n+' est brisée.','self','good'); showRoom('Nuée brisée');
+    dropItem(rollItem(G.depth+1),G.p.x+rf(-.9,.9),G.p.y+rf(-.9,.9)); for(const e of G.items) if(solidAt(e.x,e.y)) unstick(e); }
+}
+
 export function stepPassives(dt){
   for(const p of G.pass){
     const P=PASS[p.id];
@@ -507,6 +566,8 @@ export function stepPassives(dt){
 export function passHook(kind,a,b){
   for(const p of G.pass){ const P=PASS[p.id]; if(P.k===kind && P.f) P.f(a,b); }
 }
+/* soins volés à l'ennemi : une réserve qui se remplit avec le temps, sinon plus la foule est dense, plus on est immortel */
+export function healVol(n){ const P=G.p,max=P.mhp*.05, v=Math.min(n,G.vol===undefined?max:G.vol); G.vol=(G.vol===undefined?max:G.vol)-v; if(v>0) healP(v); }
 export function healP(n){
   const P=G.p; if(P.hp>=P.mhp) return;
   P.hp=Math.min(P.mhp,P.hp+n);
@@ -823,6 +884,11 @@ export function buildLevel(){
       spawnMob(proto,ox,oy);
     }
   }
+  /* --- meutes endormies : une salle sur deux est déjà pleine --- */
+  const fretin=pool.filter(b=>['swarm','chase','erratic','pack'].includes(b.beh)&&b.hp<70&&!b.shield);
+  for(const R of rooms){ if(R===rooms[0]||R.role==='sanctuaire'||RNG()>.6||!fretin.length) continue; const p0=pick(fretin), n=Math.round((rr(5,8)+d*.6)*Math.min(1,FOULE.max/100));
+    const cx=R.x+rf(1,R.w-1), cy=R.y+rf(1,R.h-1); for(let k=0;k<n;k++){ const x=cx+rf(-2,2), y=cy+rf(-2,2); if(SOLID[m[(y|0)*MW+(x|0)]]||inSanct(x,y)||Math.hypot(x-G.p.x,y-G.p.y)<8) continue; spawnMob(p0,x,y,false,true); } }
+  G.nuee={etat:'calme',t:d===1?14:8,num:0,T:null,vifs:0,reste:0,total:0}; G.flux=null; G._fs=-1;
   /* --- butin errant --- */
   for(let i=0;i<rr(3,5)+Math.floor(d/3);i++){
     const R=pick(rooms); const x=R.x+rnd(R.w)+.5, y=R.y+rnd(R.h)+.5;
@@ -981,14 +1047,15 @@ export function rollItem(d){
 export function dropItem(it,x,y){ G.items.push({...it,x,y,bob:RNG()*6}); }
 
 /* ---------------- créatures ---------------- */
-export function spawnMob(proto,x,y,boss){
+export function spawnMob(proto,x,y,boss,vm){
   const d=G.depth, tier=proto.d||1;
-  const k=boss?1:(1+Math.max(0,d-tier)*0.20);
+  const k=boss?1.45:(1.1+Math.max(0,d-tier)*0.26);
   const m={...proto, x, y, vx:0, vy:0, boss:!!boss,
     hp:Math.round(proto.hp*k), mhp:Math.round(proto.hp*k),
-    dmg:Math.round(proto.dmg*(boss?1:(1+Math.max(0,d-tier)*0.13))),
+    dmg:Math.round(proto.dmg*(boss?1.3:(1.3+Math.max(0,d-tier)*0.20))),
     state:'idle', t:0, wt:0, cd:0, aggroed:false, ph:RNG()*7, flash:0,
     st:{}, kbx:0, kby:0, fear:0, hitset:null, gen:0};
+  if(vm){ m.vm=1; m.hp=m.mhp=Math.max(4,Math.round(m.hp*.42)); m.dmg=Math.max(4,Math.round(m.dmg*.85)); m.r*=.86; m.xp=Math.max(.3,Math.round(m.xp*.1*10)/10); m.spd*=rf(.92,1.16); }
   G.mobs.push(m); return m;
 }
 
@@ -1148,6 +1215,7 @@ export function step(dt){
   P.lastHit+=dt; P.atkT-=dt; P.hurtT-=dt; P.invT-=dt;
   for(let i=0;i<G.cool.length;i++) G.cool[i]=Math.max(0,G.cool[i]-dt);
   stepBuffs(dt); stepPassives(dt); stepZones(dt); stepPressure(dt);
+  if(G.vol!==undefined) G.vol=Math.min(P.mhp*.05,G.vol+P.mhp*.018*dt);
   if(G.p.base.regen) healP(G.p.base.regen*dt);
   /* --- le sanctuaire : on y souffle --- */
   const wasIn=G.inS;
@@ -1205,6 +1273,7 @@ export function step(dt){
     if(R&&R.label){ showRoom(R.label); if(R.line&&!R._said){R._said=1; say(R.line,'amb');} } }
 
   /* --- entités --- */
+  majFlux(); stepNuee(dt); voisinage();
   for(const m of G.mobs) stepMob(m,dt);
   G.mobs=G.mobs.filter(m=>{ if(m.hp>0) return true; if(!m._d){m._d=1;onDeath(m);} return false; });
   stepShots(dt);
@@ -1250,9 +1319,9 @@ export function swing(){
     const dx=m.x-P.x, dy=m.y-P.y, d=Math.hypot(dx,dy);
     if(d>w.rng+m.r) continue;
     if(Math.abs(angDiff(Math.atan2(dy,dx),P.swingDir))>w.arc) continue;
-    list.push(m);
-    if(!w.pierce && w.arc<0.8) break;
+    m._d2=d; list.push(m);
   }
+  list.sort((a,b)=>a._d2-b._d2); if(!w.pierce&&w.arc<0.8) list.length=Math.min(list.length,3);
   if(!list.length) return;
   for(const m of list) hitMob(m,w);
   if(w.wild && RNG()<w.wild){
@@ -1273,13 +1342,13 @@ export function hitMob(m,w){
   hurtMob(m,dmg,false,P.x,P.y);
   popNum(m.x,m.y,dmg,crit?'#ffe08a':'#f0f0f0',crit?1.35:1);
   emit('hit',m,dmg,crit);
-  if(crit){ G.shake=Math.max(G.shake,.28); hitstop(0.035); }
+  if(crit){ G.shake=Math.max(G.shake,m.vm?.12:.28); if(!m.vm) hitstop(0.035); }
   /* recul */
   const a=Math.atan2(m.y-P.y,m.x-P.x);
   m.kbx+=Math.cos(a)*(w.kb||1); m.kby+=Math.sin(a)*(w.kb||1);
   if(w.stun) addStatus(m,'etourdi',w.stun);
-  if(w.leech) healP(dmg*w.leech);
-  if(bf('leech')) healP(dmg*bf('leech'));
+  if(w.leech) healVol(dmg*w.leech);
+  if(bf('leech')) healVol(dmg*bf('leech'));
   passHook('onhit',m,dmg);
   blood(m.x,m.y,m.c,crit?14:7,a);
 }
@@ -1315,11 +1384,11 @@ export function hurtMob(m,dmg,silent,fx,fy){
 /* ==========================================================================
    DÉGÂTS AU JOUEUR
    ========================================================================== */
-export function hurtPlayer(raw,src,silent){
+export function hurtPlayer(raw,src,silent,vm){
   const P=G.p;
   if(P.invT>0&&!silent) return;
   let dmg=raw;
-  if(!silent) dmg=Math.max(1, raw*(1 - playerDef()/(playerDef()+42)));
+  if(!silent) dmg=Math.max(1, raw*(1 - playerDef()/(playerDef()+58)));
   const dr=statSum(P,'dr'); if(dr) dmg*=(1-dr);
   if(bf('dr')) dmg*=(1-bf('dr'));
   const sh=G.p.bf.find(b=>b.k==='shield');
@@ -1328,7 +1397,7 @@ export function hurtPlayer(raw,src,silent){
     if(sh.v<=0) G.p.bf.splice(G.p.bf.indexOf(sh),1);
     if(dmg<=0.5||sh.v>0){ if(!silent) P.lastHit=0; return; } }
   P.hp-=dmg; P.killer=src; P.lastHit=0;
-  if(!silent) P.invT=Math.max(P.invT,0.32);   // brèves i-frames : sans elles une meute fond sur vous
+  if(!silent) P.invT=Math.max(P.invT,vm?0.17:0.32);   // brèves i-frames : sans elles une meute fond sur vous
   if(!silent){
     G.shake=Math.max(G.shake,Math.min(.9,dmg/28)); emit('hurt',dmg);
     G.hurtFlash=Math.min(1,G.hurtFlash+dmg/45);
@@ -1369,6 +1438,7 @@ export function stepMob(m,dt){
   }
   if(!m.aggroed){
     if(canSee && dist<m.aggro){ m.aggroed=true; m.state='chase';
+        for(const o of G.mobs) if(o.vm&&!o.aggroed&&Math.abs(o.x-m.x)<5&&Math.abs(o.y-m.y)<5){ o.aggroed=true; o.state='chase'; }
         if(m.boss) emit('boss',m); if(m.boss){ say(m.n+' vous a vu.','self','hi'); G.shake=.6; } }
     else { if(m.beh!=='turret'&&RNG()<dt*.6){ m.wx=rf(-1,1); m.wy=rf(-1,1); }
       if(m.wx!==undefined&&!frozen(m)) moveEnt(m,m.wx*m.spd*.28*dt,m.wy*m.spd*.28*dt,m.r,m.beh==='phase');
@@ -1380,7 +1450,8 @@ export function stepMob(m,dt){
   if(m.fear>0){ moveEnt(m,-ux*m.spd*1.25*dt,-uy*m.spd*1.25*dt,m.r,m.beh==='phase'); return; }
   m.cd-=dt;
 
-  const sep=separation(m);
+  const sep=separation(m), [gx,gy]=m.beh==='phase'?[ux,uy]:cap2(m,ux,uy,dist,dt), colle=dist<m.r+.55;   // colle : au contact, il ne pousse plus
+  if(!m.vl&&m.beh!=='phase'){ m.fx=gx; m.fy=gy; }
   const adv=(sx,sy,mul)=>{
     const ghost=(m.beh==='phase');
     let vx=sx*(mul||1)*m.spd+sep.x, vy=sy*(mul||1)*m.spd+sep.y;
@@ -1416,14 +1487,14 @@ export function stepMob(m,dt){
     }
     case 'ranged': case 'caster': {
       const keep=m.keep||4;
-      if(dist>m.rng) adv(ux,uy);
+      if(dist>m.rng||!m.vl) adv(gx,gy);
       else if(dist<keep*0.7) adv(-ux,-uy,0.8);
       else adv(-uy*0.5,ux*0.5,0.6);
       if(m.cd<=0 && dist<m.rng && lineClear(m.x,m.y,P.x,P.y)){
         m.state='wind'; m.wt=m.wind; m.cd=m.wind+ (m.beh==='caster'?2.0:1.35); }
       break; }
     case 'summon': {
-      if(dist<5) adv(-ux,-uy,0.9); else if(dist>9) adv(ux,uy,0.7);
+      if(dist<5) adv(-ux,-uy,0.9); else if(dist>9||!m.vl) adv(gx,gy,0.7);
       if(m.cd<=0){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+5.5; }
       break; }
     case 'turret': {
@@ -1432,35 +1503,35 @@ export function stepMob(m,dt){
     case 'charge': {
       if(m.dashT>0){ m.dashT-=dt; adv(m.ddx,m.ddy,3.1);
         if(dist<m.r+0.7){ mobStrike(m); m.dashT=0; } break; }
-      if(dist>3 && dist<(m.dash||9) && m.cd<=0){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+2.6; }
-      else adv(ux,uy);
+      if(dist>(m.vm?1.4:3) && dist<(m.dash||9)*(m.vm?.45:1) && m.vl && m.cd<=0 && jeton(m)){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+2.6; }
+      else adv(colle?0:gx,colle?0:gy);
       break; }
     case 'bomber': {
       if(dist<m.rng && m.cd<=0){ m.state='wind'; m.wt=m.wind; m.cd=99; }
-      else adv(ux,uy,1.05);
+      else adv(gx,gy,1.05);
       break; }
     case 'thief': {
       if(m.stolen){ const ex=m.x-P.x, ey=m.y-P.y, L=Math.hypot(ex,ey)||1;
         adv(ex/L,ey/L,1.3); if(L>18) m.hp=0; break; }
       if(dist<m.rng+m.r && m.cd<=0){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+1; }
-      else adv(ux,uy,1.1);
+      else adv(gx,gy,1.1);
       break; }
     case 'erratic': {
       const w=Math.sin(m.t*5+m.ph)*0.9;
-      adv(ux*0.8-uy*w, uy*0.8+ux*w, 1);
-      if(dist<m.rng+m.r && m.cd<=0){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+.7; }
+      adv(gx*(colle?0:.8)-gy*w, gy*(colle?0:.8)+gx*w, 1);
+      if(dist<m.rng+m.r && m.cd<=0 && jeton(m)){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+.7; }
       break; }
     case 'swarm': case 'pack': {
-      adv(ux,uy, m.beh==='pack'?1.15:1);
-      if(dist<m.rng+m.r && m.cd<=0){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+.85; }
+      adv(colle?0:gx,colle?0:gy, m.beh==='pack'?1.15:1);
+      if(dist<m.rng+m.r && m.cd<=0 && jeton(m)){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+.85; }
       break; }
     case 'boss10': {
-      if(dist>2.6) adv(ux,uy,1);
+      if(dist>2.6) adv(gx,gy,1);
       if(m.cd<=0){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+ (RNG()<.4?2.2:3.4); m.variant=RNG()<.45?'summon':'slam'; }
       break; }
     default: {
-      adv(ux,uy);
-      if(dist<m.rng+m.r && m.cd<=0){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+1.05; }
+      adv(colle?0:gx,colle?0:gy);
+      if(dist<m.rng+m.r && m.cd<=0 && jeton(m)){ m.state='wind'; m.wt=m.wind; m.cd=m.wind+1.05; }
     }
   }
 
@@ -1483,12 +1554,18 @@ export function stepMob(m,dt){
     }
   }
 }
+/* la vermine frappe par rotation : tout le monde attend son tour, sinon le sol n'est plus qu'un cercle rouge */
+let armes=0;
+function jeton(m){ if(!m.vm) return true; if(armes>=5+(G.depth>>1)) return false; armes++; return true; }
+/* voisins rangés par case : 120 corps ne se comparent plus tous entre eux */
+const casier=new Map();
+function voisinage(){ casier.clear(); armes=0; for(const m of G.mobs){ if(m.vm&&m.state==='wind') armes++; const k=(m.y|0)*MW+(m.x|0), l=casier.get(k); if(l) l.push(m); else casier.set(k,[m]); } }
 export function separation(m){
-  let sx=0,sy=0;
-  for(const o of G.mobs){ if(o===m||o.hp<=0) continue;
+  let sx=0,sy=0; const X=m.x|0,Y=m.y|0;
+  for(let j=-1;j<2;j++) for(let i=-1;i<2;i++){ const l=casier.get((Y+j)*MW+X+i); if(l) for(const o of l){ if(o===m||o.hp<=0) continue;
     const dx=m.x-o.x, dy=m.y-o.y, d2=dx*dx+dy*dy;
     const rr2=(m.r+o.r)*(m.r+o.r)*1.6;
-    if(d2<rr2 && d2>0.0001){ const d=Math.sqrt(d2); sx+=dx/d*(1-d/Math.sqrt(rr2))*2.2; sy+=dy/d*(1-d/Math.sqrt(rr2))*2.2; } }
+    if(d2<rr2 && d2>0.0001){ const d=Math.sqrt(d2); sx+=dx/d*(1-d/Math.sqrt(rr2))*2.8; sy+=dy/d*(1-d/Math.sqrt(rr2))*2.8; } } }
   return {x:sx,y:sy};
 }
 export function lineClear(x0,y0,x1,y1){
@@ -1500,8 +1577,8 @@ export function lineClear(x0,y0,x1,y1){
 export function mobStrike(m,mul){
   emit('strike',m);
   const d=Math.hypot(G.p.x-m.x,G.p.y-m.y);
-  if(d>m.rng+m.r+0.45) { say(m.n+' frappe dans le vide.','mine'); return; }
-  hurtPlayer(m.dmg*(mul||1), m.n);
+  if(d>m.rng+m.r+0.45) { if(!m.vm) say(m.n+' frappe dans le vide.','mine'); return; }
+  hurtPlayer(m.dmg*(mul||1), m.n, false, m.vm);
   if(m.applies) addStatus(G.p,m.applies,6);
   if(m.drain){ G.p.torch=Math.max(0,G.p.torch-9); }
   if(m.kb){ const a=Math.atan2(G.p.y-m.y,G.p.x-m.x);
@@ -1590,8 +1667,8 @@ export function onDeath(m){
   emit('death',m);
   G.kills++;
   passHook('onkill',m);
-  if(G.p.base.harvest) healP(G.p.base.harvest);
-  blood(m.x,m.y,m.c,22,RNG()*6.28);
+  if(G.p.base.harvest) healVol(G.p.base.harvest);
+  blood(m.x,m.y,m.c,m.vm?10:22,RNG()*6.28);
   if(m.stolen) G.gold+=m.stolen;
   if(m.beh==='split' && (m.gen||0)<2 && m.mhp>10){
     for(let i=0;i<2;i++){
@@ -1602,21 +1679,21 @@ export function onDeath(m){
     say('La vase se scinde.','self','bad');
   }
   gainXP(m.xp);
-  say(cap(m.n)+' s\'effondre.','mine','good',m.c);
+  if(!m.vm) say(cap(m.n)+' s\'effondre.','mine','good',m.c);
   if(m.boss){
     say('— '+m.n+' EST TOMBÉ —','self','hi');
     G.flash=1; G.shake=1;
     if(m.final){ win(); return; }
     for(let i=0;i<3;i++) dropItem(rollItem(G.depth+3),m.x+rf(-1,1),m.y+rf(-1,1));
     dropItem({t:'gold',n:'butin du gardien',amt:rr(120,260)},m.x,m.y);
-  } else if(RNG()<.30) dropItem(rollItem(G.depth),m.x,m.y);
+  } else if(RNG()<(m.vm?.012:.24)) dropItem(rollItem(G.depth),m.x,m.y);
 }
 export function gainXP(n){
   const P=G.p; P.xp+=n;
   while(P.xp>=P.next){
     emit('levelup');
-    P.xp-=P.next; P.level++; P.next=Math.round(P.next*1.42)+8;
-    P.mhp+=12; P.hp=P.mhp;
+    P.xp-=P.next; P.level++; P.next=Math.round(P.next*1.5)+10;
+    P.mhp+=12; P.hp=Math.min(P.mhp,P.hp+P.mhp*.35);
     say('Rang '+P.level+'. Vous vous relevez, plus dur.','self','hi');
     G.flash=.6; G.shake=Math.max(G.shake,.35);
     ring(P.x,P.y,'#ffe08a',2.4);

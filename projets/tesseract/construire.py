@@ -12,6 +12,7 @@ import re
 eau=open(os.path.join(D,'lib','Water.js'),encoding='utf-8').read()
 eau=re.sub(r"import \{[^}]*\} from 'three';","",eau).replace("export { Water };","")
 js="const Water=(()=>{const {Color,FrontSide,HalfFloatType,Matrix4,Mesh,PerspectiveCamera,Plane,ShaderMaterial,UniformsLib,UniformsUtils,Vector3,Vector4,WebGLRenderTarget}=THREE;"+eau+";return Water})();\n"+js
+js=open(os.path.join(D,'models','cadavre.js')).read()+js
 html=f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arête</title>
 <style>{lire('style.css')}</style></head><body>{lire('page.html')}<script>{lire('lib/three.iife.js').replace('</script','<\\/script')}</script>
 <script type="module">\n{js}\n</script></body></html>'''

@@ -49,6 +49,17 @@ try { $("cNotes").value = localStorage.getItem("arete-notes") || ""; } catch (e)
 $("cNotes").addEventListener("input", () => { try { localStorage.setItem("arete-notes", $("cNotes").value); } catch (e) {} });
 $("cFermer").addEventListener("click", carnet);
 const CLE_F = "arete-fantome";
+// OPTIONS du menu Pause, gardées d'une partie à l'autre. « lum » : luminosité de l'image (1 = normale)
+const OPT = { volume: REGLAGES.volume, souris: REGLAGES.souris, lum: 1, champ: REGLAGES.champ, secousses: REGLAGES.secousses };
+try { Object.assign(OPT, JSON.parse(localStorage.getItem("arete-options"))); } catch (e) {}
+function regler() {
+  for (const k in OPT) if (k !== "lum") REGLAGES[k] = OPT[k];
+  SON.volume(); $("c").style.filter = `brightness(${OPT.lum})`;
+  for (const i of document.querySelectorAll("#options input")) { i.value = OPT[i.dataset.r]; i.nextElementSibling.textContent = OPT[i.dataset.r]; }
+}
+for (const i of document.querySelectorAll("#options input")) i.addEventListener("input", () => { OPT[i.dataset.r] = +i.value; regler(); try { localStorage.setItem("arete-options", JSON.stringify(OPT)); } catch (e) {} });
+regler();
+$("bMenu").addEventListener("click", () => pause());
 function ecran(titre, texte, bouton) {
   if (titre === "Fin") { titre = G.gagne ? "Sorti" : G.cause; texte = `${G.pas} salles franchies.`;
     if (!G.gagne) { const p = G.journal.at(-1); texte += ` ${p.f === 2 || p.f === 3 ? "Écoutille haut/bas : seul le 3e glyphe compte." : "Trappe murale : seuls les glyphes 1 et 2 comptent."} Loi ${LOIS[p.loi].nom} : ${TEXTES[p.loi]} En rouge, les glyphes fautifs.`; passage($("hMort").getContext("2d"), p, 0, true);
@@ -57,7 +68,7 @@ function ecran(titre, texte, bouton) {
   if (G.mode === "fin") try { if (G.gagne) localStorage.removeItem(CLE_F); else localStorage.setItem(CLE_F, JSON.stringify({ graine: G.graine, actions: G.actions })); } catch (e) {}
   $("bNeuf").hidden = !(G.mode === "fin" && !G.gagne);
   $("hMort").hidden = !(G.mode === "fin" && !G.gagne);
-  $("ecran").hidden = !titre; $("hud").hidden = G.mode === "titre";
+  $("ecran").hidden = !titre; $("options").hidden = titre !== "Pause"; $("hud").hidden = G.mode === "titre" || titre === "Pause";
   if (titre) { ecrire("eTitre", titre); ecrire("eTexte", texte); ecrire("eBouton", bouton); }
 }
 function pause() {
@@ -85,6 +96,6 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyR") attendre();
   if (e.code === "KeyC") carnet();
   if (e.code === "KeyI") $("perf").hidden = !$("perf").hidden;
-  if (e.code === "KeyP") pause();
+  if (e.code === "KeyP" || e.code === "Escape") { if (G.mode === "jeu") pause(); else if (e.code === "KeyP" && G.mode === "pause" && $("carnet").hidden) lancer(); }
 });
 addEventListener("mousemove", (e) => { if (!document.pointerLockElement && e.buttons & 1 && G.mode === "jeu") { ENT.dx += e.movementX; ENT.dy += e.movementY; } });

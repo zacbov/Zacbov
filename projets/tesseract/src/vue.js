@@ -105,16 +105,16 @@ for (let i = 0; i < 4; i++) {
   piece(SAS, boite(3.2, 0.1, LONG), tole, s * 1.55, c * 1.55, -LONG / 2, a);
   for (const z of [0.04, LONG / 2, LONG - 0.04]) piece(SAS, boite(3, 0.12, 0.14), sombre, s * 1.45, c * 1.45, -z, a);   // cerclages
 }
-// CADAVRE : mannequin articulé créé ici (aucun fichier externe). Chaque membre relie deux points [x, hauteur, z]
+// CADAVRE : modèle « Universal Base Characters » de Quaternius (CC0), posé par outils/cadavre.py
 const corps = new THREE.Group();
-{ const mat = (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness });
-  const combi = mat(0x6b6450, 0.85), peau = mat(0x9a7460, 0.6), cuir = mat(0x17120e, 0.45), poil = mat(0x1d130c, 0.9);
-  const os = (a, b, r, m) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), o = new THREE.Mesh(new THREE.CapsuleGeometry(r, A.distanceTo(B), 4, 10), m);
-    o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); corps.add(o); };
-  os([0,.19,-.58], [0,.15,-.28], .2, combi); os([0,.14,-.28], [0,.14,0], .15, combi); os([-.19,.18,-.56], [.19,.18,-.56], .11, combi);
-  os([0,.17,-.68], [0,.17,-.76], .065, peau); os([0,.18,-.87], [.03,.18,-.92], .13, peau); os([.03,.21,-.95], [.05,.19,-.99], .125, poil);
-  for (const [a, b, c] of [[[.25,.17,-.55], [.56,.1,-.36], [.64,.07,-.02]], [[-.25,.17,-.55], [-.52,.09,-.74], [-.42,.07,-1.08]]]) { os(a, b, .075, combi); os(b, c, .06, combi); os(c, [c[0]*1.03, c[1], c[2] + (c[2] < -.9 ? -.1 : .1)], .05, peau); }
-  for (const [a, b, c] of [[[.11,.14,.04], [.2,.13,.52], [.17,.1,.98]], [[-.11,.14,.04], [-.4,.22,.42], [-.2,.1,.76]]]) { os(a, b, .105, combi); os(b, c, .082, combi); os(c, [c[0], c[1] + .05, c[2] + .16], .08, cuir); }
+{ const lire = (s, T) => new T(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer), g = new THREE.BufferGeometry();
+  for (const [nom, cle, k] of [["position", "p", 3], ["normal", "n", 3], ["uv", "u", 2]]) g.setAttribute(nom, new THREE.BufferAttribute(lire(MODELE[cle], Float32Array), k));
+  g.setIndex(new THREE.BufferAttribute(lire(MODELE.i, Uint16Array), 1));
+  let debut = 0; MODELE.g.forEach((n, i) => { g.addGroup(debut, n, i); debut += n; });
+  const peau = await charger(MODELE.peau); peau.flipY = false;
+  const mat = (color, roughness, map) => new THREE.MeshStandardMaterial({ color, roughness, map, side: THREE.DoubleSide });
+  // teintes : peau (livide), combinaison, bottes, cheveux
+  corps.add(new THREE.Mesh(g, [mat(0xc9bfb8, 0.6, peau), mat(0x6b6450, 0.85), mat(0x17120e, 0.45), mat(0x1d130c, 0.8)]));
   corps.position.set(3.5, 0, 3.5); corps.rotation.y = 0.7; scene.add(corps); }
 const corps2 = corps.clone(); VOISINE.add(corps2);
 const ECLATS = new Nuee(300, true);
@@ -124,7 +124,7 @@ const JETS = { Pics: [3, 3, 3.4], Flammes: [6, 2, 0.4], Acide: [1, 5, 0.6], Lame
 const jet = (f, nom, n) => { const d = DIR[f], [r, v, b] = JETS[nom]; for (let i = 0; i < n; i++) ECLATS.ajoute(d[0] * DEMI, DEMI + d[1] * DEMI, d[2] * DEMI,
   (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, 0.3 + Math.random() * 0.8, 0.15, r, v, b, 1, 2, 2); };
 const REACTIONS = {
-  porte() { SON.f("valve") || SON.touche(); }, passe() { SON.f("trappe") || SON.tir(); FX.fondu = 0; const m = { apesanteur: "Apesanteur.", inversee: "La gravité s’inverse.", lourde: "Votre corps pèse une tonne.", miroir: "Quelque chose est à l’envers…" }[ici().anomalie]; if (m) annonce(m); }, bloque() { SON.degat(); annonce("Trappe condamnée : bord du complexe."); },
+  porte() { SON.f("valve") || SON.touche(); }, passe() { SON.f("pas"); FX.fondu = 0; const m = { apesanteur: "Apesanteur.", inversee: "La gravité s’inverse.", lourde: "Votre corps pèse une tonne.", miroir: "Quelque chose est à l’envers…" }[ici().anomalie]; if (m) annonce(m); }, bloque() { SON.degat(); annonce("Trappe condamnée : bord du complexe."); },
   grimpe() { SON.f("echelle"); }, vide() { annonce("Plus d’air : impossible d’attendre."); }, attente() { SON.touche(); },
   calme() { SON.f("botte") || SON.tir(); annonce("La botte tombe… silence."); },
   piege() { jet(G.porte, "Pics", 120); CAM.secousse = 0.8; SON.f("pics") || SON.mort(); annonce("Des pics jaillissent : PIÈGE."); },
@@ -242,7 +242,7 @@ function spectre(dt) {
 corps.scale.setScalar(2.5); corps2.scale.setScalar(2.5);          // les corps à l'échelle du personnage
 // VOTRE corps : au seuil de la salle mortelle (vu par la trappe) ou au sol si vous y entrez
 const MOI = corps.clone(true), peau = new THREE.MeshStandardMaterial({ color: 0x6d879c, emissive: 0x1c3044, roughness: 0.8 });
-MOI.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive.setHex(0x13233a); } }); scene.add(MOI);
+MOI.traverse((o) => { if (o.isMesh) o.material = o.material.map((m) => { const c = m.clone(); c.emissive.setHex(0x13233a); return c; }); }); scene.add(MOI);
 // ===== SANG ET PIÈGES =====
 const hz = () => Math.random() - 0.5;
 // éclaboussure dessinée une fois, réutilisée pour toutes les taches
@@ -312,6 +312,7 @@ function agonie(dt, t) {
   const fond = force > 0 ? entaille + `radial-gradient(circle, rgba(${VOILES[p.nom]},${(force * (p.nom === "Acide" ? 0.08 : 0.25)).toFixed(2)}) 20%, rgba(${VOILES[p.nom]},${(force * (p.nom === "Acide" ? 0.5 : 0.85)).toFixed(2)}) 100%), rgba(0,0,0,${(fin * 0.8).toFixed(2)})` : "";
   if (V.dataset.f !== fond) V.style.background = V.dataset.f = fond;
 }
+let _marche = 0, _coeur = 0, _ouvre = 0;
 function reagir() { while (EVT.length) REACTIONS[EVT.shift()](); }
 function regard() {
   const s = 0.0022 * REGLAGES.souris;
@@ -341,7 +342,8 @@ function dessiner(a, dt, t) {
     FACES_V.forEach((t, f) => {                               // la 2e trappe fait face au sas et s'ouvre en même temps
       const lie = f === (o ^ 1), g = lie ? glisse : 0;
       t.p.rotation.y = lie ? Math.PI : 0;
-      t.p.position.set(g * 3, 0, g * 0.36);
+      const x = (q) => new THREE.Vector3(1, 0, 0).applyQuaternion(q), sens = Math.sign(x(PORTES[o].parent.quaternion).dot(x(t.p.parent.quaternion))) || 1;
+      t.p.position.set(sens * g * 3, 0, g * 0.36);
       t.v.rotation.z = lie ? -tour * 12.566 : 0;
       t.verrous.forEach((b, i) => { const a = i * Math.PI / 2, r = 0.62 + (lie ? tour * 0.25 : 0); b.position.x = -Math.sin(a) * r; b.position.y = Math.cos(a) * r; });
     });
@@ -352,6 +354,15 @@ function dessiner(a, dt, t) {
   const q = CAM.secousse * 0.08 * REGLAGES.secousses;
   camera.position.set(lerp(G.J.px, G.J.x, a) + Math.sin(t * 71) * q, REGLAGES.yeux + Math.sin(t * 83) * q, lerp(G.J.pz, G.J.z, a));
   camera.rotation.set(CAM.tang, CAM.cap, 0, "YXZ");
+  // PAS : balancement de tête (0.09 m) et bruit à chaque foulée de 2,6 m
+  if (G.mode === "jeu" && !G.grimpe && !G.piege) {
+    const v = Math.hypot(G.J.vx, G.J.vz), avant = Math.floor(_marche / 2.6); _marche += v * dt;
+    camera.position.y += Math.sin((_marche / 2.6) * 6.283) * 0.09 * Math.min(1, v / 4) * REGLAGES.secousses;
+    if (Math.floor(_marche / 2.6) !== avant) SON.f("pas");
+    if (G.porte >= 0 && G.ouv >= 1 && (_coeur -= dt) < 0) { _coeur = 0.95; SON.f("coeur"); }      // tension devant une trappe ouverte
+  }
+  const ouvre = G.porte >= 0 ? G.ouv : 0; if (ouvre >= 0.65 && _ouvre < 0.65) SON.f("trappe"); _ouvre = ouvre;
+  if (G.mode === "titre") CAM.cap += dt * 0.06;                                                    // écran-titre : la salle tourne lentement
   if (G.grimpe) {                                           // approche, montée avec tête qui balance, passage
     const g = G.grimpe, d = DIR[G.monte], L = THREE.MathUtils.smoothstep, P = camera.position;
     const a1 = L(g, 0, 0.25), a2 = L(g, 0.2, 0.65), a3 = L(g, 0.65, 1), mur = d[1] ? 0 : DEMI - 1;

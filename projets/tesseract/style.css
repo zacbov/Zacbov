@@ -97,3 +97,17 @@ body {
 #carnet > * { flex: none; }
 #cLois { white-space: pre-wrap; max-width: 560px; }
 #voile { position: fixed; inset: 0; pointer-events: none; }
+/* habillage cinéma */
+#eTitre { font-size: clamp(40px, 9vw, 92px); letter-spacing: .45em; margin-right: -.45em; font-weight: 200; }
+#ecran { background: radial-gradient(ellipse at center, #0000 0%, #000c 75%, #000 100%); }
+#ecran #eBouton, #ecran #bNeuf { background: none; color: #f0ead6; border: 1px solid #f0ead688; border-radius: 0; letter-spacing: .25em; text-transform: uppercase; padding: 12px 34px; }
+#ecran #eBouton:hover, #ecran #bNeuf:hover { background: #f0ead6; color: #000; }
+#hVise:not(:empty) { left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap; padding: 6px 16px; background: #0008; border: 1px solid #f0ead633; }
+#hInfo { letter-spacing: .08em; opacity: .75; }
+#bMenu { position: absolute; top: 10px; right: 10px; left: auto; pointer-events: auto; background: #0009; color: #f0ead6; border: 1px solid #f0ead655; padding: 6px 12px; font: 13px ui-monospace, monospace; cursor: pointer; }
+#ecran { overflow: auto; }
+#options:not([hidden]) { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; text-align: left; font: 14px ui-monospace, monospace; margin: 8px 0 14px; }
+#options label { display: grid; grid-template-columns: 150px 150px 36px; gap: 8px; align-items: center; margin: 6px 0; }
+#options dl { display: grid; grid-template-columns: auto auto; gap: 3px 14px; margin: 0; }
+#options dt { color: #ffd98a; } #options dd { margin: 0; }
+@media (max-width: 520px) { #options label { grid-template-columns: 110px 110px 34px; } }

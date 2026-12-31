@@ -13,5 +13,4 @@
 - Hugging Face (Spaces, datasets) : aucune recherche dédiée faite.
 
 - lib/Water.js : three.js (fichier fourni), licence MIT ; nappe d'acide.
-- Cadavre : géométrie créée dans src/vue.js, aucune ressource externe.
-- Piste à vérifier : modèles de Quaternius (https://quaternius.com), CC0 sur les pages de packs consultées ; une source tierce signale un changement de licence du site. Non intégrés.
+- Cadavre : [Universal Base Characters, Standard](https://quaternius.com/packs/universalbasecharacters.html), Quaternius, pack fourni, licence CC0 1.0 (fichier de licence du pack). Converti par outils/cadavre.py (numpy, Pillow).

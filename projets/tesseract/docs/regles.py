@@ -20,7 +20,7 @@ p('La loi change tous les <b>4 passages ou attentes</b>, puis le cycle recommenc
 h('3. Pièges')
 tab([['Glyphes comparés de la salle visée','Piège'],['au moins un brisé','Pics (seul piège déclenché par la botte)'],['sinon, au moins un pointé','Flammes, acide ou lames'],['sinon','Gaz : le champ de vision s’élargit, puis le nuage apparaît']],[230,230])
 h('4. Actions')
-tab([['Touche','Effet'],['ZQSD, souris','marcher, regarder'],['E','ouvrir, puis franchir'],['F','lancer une botte (5 par partie, trappe ouverte)'],['R','attendre : avance le cycle (3 fois par partie)'],['C','carnet : carte, passages, lois apprises, notes'],['P / I','pause / performances']],[100,360])
+tab([['Touche','Effet'],['ZQSD, souris','marcher, regarder'],['E','ouvrir, puis franchir'],['F','lancer une botte (5 par partie, trappe ouverte)'],['R','attendre : avance le cycle (3 fois par partie)'],['C','carnet : carte, passages, lois apprises, notes'],['P ou Échap / I','menu pause (volume, sensibilité, luminosité, champ de vision, secousses) / performances']],[100,360])
 h('5. Fantôme')
 p('Après une mort, le même complexe recommence. Dans chaque salle, votre écho grimpe vers la trappe prise la fois précédente, qui reste ouverte environ 1,5 s puis se referme en 1,7 s. Il disparaît dès que vous quittez son chemin. Votre corps gît au seuil de la salle mortelle, visible par la trappe ouverte. « Nouveau complexe » efface l’écho ; une victoire aussi.')
 p('<b>Morts :</b> chaque piège a sa mise en scène (sang, flammes, pluie d’acide, vertige), puis vous vous effondrez.')

@@ -90,6 +90,26 @@ const SON = (() => {
   const jouer = (n, boucle) => { if (!C || !T[n]) return false; const s = C.createBufferSource(), g = C.createGain(); s.buffer = T[n]; s.loop = boucle; g.gain.value = boucle ? 0.35 : 1; s.connect(g); g.connect(M); s.start(); return true; };
   S.demarre = () => { const neuf = !C; demarrer(); if (neuf && C) for (const [n, u] of Object.entries(FICHIERS))
     C.decodeAudioData(Uint8Array.from(atob(u), (c) => c.charCodeAt(0)).buffer).then((b) => { T[n] = b; if (n === "ambiance") jouer(n, true); }); };
-  S.f = (n) => jouer(n, false);
+  S.volume = () => { if (M) M.gain.value = REGLAGES.volume; };
+  // SONS DE SYNTHÈSE : utilisés tant que sons/nom.mp3 n'existe pas. tonS9(fréquence, fin, durée, volume, départ, forme)
+  let _rumeur = null;
+  const envS9 = (noeud, vol, d, t) => { const g = C.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + d); noeud.connect(g); g.connect(M); };
+  const tonS9 = (f, f2, d, vol, dans = 0, forme = "sine") => { const t = C.currentTime + dans, o = C.createOscillator(); o.type = forme; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d); envS9(o, vol, d, t); o.start(t); o.stop(t + d + 0.05); };
+  const bruitS9 = (freq, d, vol, dans = 0, type = "lowpass") => { if (!_rumeur) { _rumeur = C.createBuffer(1, C.sampleRate * 2, C.sampleRate); const a = _rumeur.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+    const t = C.currentTime + dans, s = C.createBufferSource(), fi = C.createBiquadFilter(); s.buffer = _rumeur; s.loop = true; fi.type = type; fi.frequency.value = freq; s.connect(fi); envS9(fi, vol, d, t); s.start(t); s.stop(t + d + 0.05); };
+  const SYNTHES9 = {
+    pas() { bruitS9(300 + Math.random() * 120, 0.14, 0.22); tonS9(90, 45, 0.12, 0.18); },
+    coeur() { tonS9(62, 38, 0.16, 0.4); tonS9(55, 35, 0.18, 0.28, 0.22); },
+    valve() { for (let i = 0; i < 7; i++) { tonS9(210 + Math.random() * 160, 150, 0.11, 0.05, i * 0.15, "sawtooth"); bruitS9(1800, 0.09, 0.08, i * 0.15, "bandpass"); } for (let i = 0; i < 4; i++) tonS9(150, 55, 0.13, 0.3, 1.08 + i * 0.05, "square"); },
+    trappe() { bruitS9(520, 0.75, 0.45); tonS9(75, 32, 0.4, 0.55, 0.62); },
+    echelle() { for (let i = 0; i < 6; i++) { tonS9(430 + (i % 2) * 90, 380, 0.2, 0.09, i * 0.36, "triangle"); tonS9(1170, 1100, 0.14, 0.03, i * 0.36); bruitS9(900, 0.06, 0.12, i * 0.36); } },
+    glissement() { bruitS9(140, 3.4, 0.9); tonS9(44, 36, 3.2, 0.35, 0, "sawtooth"); tonS9(310, 190, 1.4, 0.04, 0.7, "sawtooth"); tonS9(60, 30, 0.7, 0.6, 2.8); },
+  };
+  // fond sonore : deux graves légèrement désaccordés qui battent, et un _rumeur lointain
+  const nappeS9 = () => { for (const [f, v] of [[41, 0.09], [43.3, 0.07], [82.4, 0.02]]) { const o = C.createOscillator(), g = C.createGain(); o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(M); o.start(); }
+    bruitS9(220, 0.02, 0.001); const s = C.createBufferSource(), fi = C.createBiquadFilter(), g = C.createGain(); s.buffer = _rumeur; s.loop = true; fi.frequency.value = 180; g.gain.value = 0.06; s.connect(fi); fi.connect(g); g.connect(M); s.start(); };
+  const lancerSonsS9 = S.demarre; let partiS9 = false;
+  S.demarre = () => { lancerSonsS9(); if (C && !partiS9) { partiS9 = true; if (!FICHIERS.ambiance) nappeS9(); } };
+  S.f = (n) => jouer(n, false) || (!!(C && SYNTHES9[n]) && (SYNTHES9[n](), true));
   return S;
 })();

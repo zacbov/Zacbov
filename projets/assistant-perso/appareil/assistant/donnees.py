@@ -179,7 +179,7 @@ def synchroniser(r, forcer=False):
     for cle, nom, f in (("pl", "Plante", lambda: extras.plante(r, premier)), ("af", "Affiche", lambda: extras.affiche(r, premier))):
         if not r["PLANTES"]:
             d.pop(cle, None)
-        elif d.get(cle, {}).get("jour") != premier:       # une seule fois par jour
+        elif d.get(cle, {}).get("jour") != premier or (forcer and cle == "af"):   # une fois par jour, ou avec KEY1
             _essayer(d, erreurs, nom, cle, f)
     # citation et photo : une fois par jour (la photo aussi sur appui KEY1) ; facultatives, sans erreur affichée
     for cle, f in (("ci", extras.citation), ("ph", extras.photo)):
@@ -187,7 +187,7 @@ def synchroniser(r, forcer=False):
             _essayer(d, {}, cle, cle, lambda: f(r, premier))
     if not r["ATELIERS"]:
         d.pop("at", None)
-    elif not 0 <= heure.utc() - d.get("at", {}).get("t", 0) < extras.RYTHME_ATELIERS_S:
+    elif d.get("at", {}).get("dep") != r["ATELIERS"] or not 0 <= heure.utc() - d.get("at", {}).get("t", 0) < extras.RYTHME_ATELIERS_S:
         _essayer(d, erreurs, "Ateliers", "at", lambda: extras.ateliers(r))
     d["err"] = erreurs
     if not all(n in erreurs for n, _, _ in sources):

@@ -12,7 +12,9 @@ function doGet() {
   const l = LIGNES.map(function (x) {
     const url = 'https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/line_reports/lines/line%3AIDFM%3A' + x[2] + '/line_reports?count=100';
     const d = JSON.parse(UrlFetchApp.fetch(url, {headers: {apikey: cle}}).getContentText());
-    const m = (d.disruptions || []).filter(function (p) { return p.status === 'active'; }).map(function (p) {
+    const m = (d.disruptions || []).filter(function (p) { return p.status === 'active'
+        && !/ACCESSIBILITY/i.test(((p.severity || {}).effect || '') + ' ' + (p.tags || []).join(' '))
+        && !/ascenseur|escalator|escalier|[ée]l[ée]vateur|toilettes/i.test(JSON.stringify(p.messages || [])); }).map(function (p) {
       return (p.messages || []).map(function (s) { return s.text; }).join(' ').replace(/<[^>]*>|&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
     });
     m.sort(function (a, b) { return x[3].test(b) - x[3].test(a); });   // mes stations en premier

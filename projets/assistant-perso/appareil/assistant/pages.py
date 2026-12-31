@@ -24,7 +24,7 @@ def temps(code):
 def liste(c):
     """Pages disponibles : « Listes » n'apparaît que s'il y a quelque chose à y mettre."""
     d = c["d"]
-    p = [("JOUR", aujourdhui), ("SEMAINE", semaine)]
+    p = [("JOUR", _jour), ("SEMAINE", semaine)]
     if "todo" in d or "gm" in d:
         p.append(("LISTES" if "todo" in d else "FRIGO", listes))
     if "tr" in d:
@@ -35,13 +35,13 @@ def liste(c):
         p.append(("PHOTO", _plus("photo")))
     if "pl" in d:
         p.append(("PLANTE", _plus("plante")))
-        from . import pages_plus
-        if pages_plus.a_une_suite(d["pl"]):
+        if d["pl"].get("s", True):
             p.append(("+", _plus("suite")))
     if "af" in d:
         p.append(("AFFICHE", _plus("affiche")))
     if "at" in d:
         p.append(("ATELIERS", _plus("ateliers")))
+    p.append(("PIXEL", _pixel))
     p.append(("ÉTAT", appareil))
     return p
 
@@ -54,6 +54,21 @@ def _plus(nom):
     return f
 
 
+def _pixel(c):
+    from . import pixel
+    pixel.preparer(c)
+    pixel.dessiner(0)
+
+
+def _jour(c):
+    """Page d'accueil, selon le design choisi."""
+    if c["r"]["THEME"] == "editorial":
+        aujourdhui(c)
+        return True
+    from . import themes
+    getattr(themes, c["r"]["THEME"])(c)
+
+
 def affiche_seule(c):
     """L'affiche en plein écran, pour la nuit."""
     _plus("affiche")(c)
@@ -63,8 +78,12 @@ def dessiner(c, n):
     p = liste(c)
     n %= len(p)
     e.fb.fill(e.BLANC)
-    p[n][1](c)
-    if p[n][0] not in ("AFFICHE", "PHOTO"):
+    fonction = p[n][1]
+    if n and c["r"]["THEME"] == "bento":
+        from . import bento_pages
+        fonction = bento_pages.PAGES.get(p[n][0], fonction)
+    pied = fonction(c)
+    if p[n][0] not in ("AFFICHE", "PIXEL", "PHOTO") and (n or pied):
         _pied(c, [x[0] for x in p], n)
 
 
@@ -128,17 +147,18 @@ def aujourdhui(c):
     fin = 286 if bas else PIED - 8
     y = _rubrique(x0, x1, 18, "AGENDA")
     ev = d.get("ev")
+    mn = -1 if c["fige"] else c["mn"]          # veille : toute la journée, sans repère « en cours »
     if ev is None:
         e.texte(x0, y + 4, "Agenda à relier" if "Agenda" not in d.get("err", {}) else "Agenda indisponible", "titre")
         for i, s in enumerate(("Garde KEY1 appuyé 2 secondes pour ouvrir", "les réglages depuis ton téléphone.")):
             e.texte(x0, y + 50 + 28 * i, s, "ital")
     else:
-        auj = [v for v in ev if v[0] == c["jour"] and (v[1] < 0 or v[2] > c["mn"] or v[1] >= c["mn"])]
+        auj = [v for v in ev if v[0] == c["jour"] and (v[1] < 0 or v[2] > mn or v[1] >= mn)]
         dem = [v for v in ev if v[0] == c["jour"] + 1]
         if not auj:
             e.texte(x0, y + 2, "Plus rien aujourd'hui", "ital")
             y += 38
-        y = _evenements(auj, x0, x1, y, fin, c["mn"])
+        y = _evenements(auj, x0, x1, y, fin, None if c["fige"] else mn)
         if dem and y + 78 < fin:
             y = _rubrique(x0, x1, y + 10, "DEMAIN")
             _evenements(dem, x0, x1, y, fin, None)
@@ -231,7 +251,7 @@ def _bandeau(c):
     if not c["ok"]:
         e.texte(m, 60, "Bonjour", "titre", B, aligne="c")
         return
-    if c["r"]["HORLOGE"]:
+    if c["r"]["HORLOGE"] and not c["fige"]:
         e.texte(m, 14, heure.hhmm(c["mn"]), "grand", B, aligne="c")
         y = 70
     e.texte(m, y, heure.JOURS[heure.jds(c["jour"])], "ital", B, aligne="c")
@@ -242,7 +262,7 @@ def _bandeau(c):
     if not w or not jm:
         e.texte(m, 320, "météo indisponible", "ital", B, aligne="c")
         return
-    y = 280 if c["r"]["HORLOGE"] else 244
+    y = 280 if c["r"]["HORLOGE"] and not c["fige"] else 244
     ico, nom = temps(w["code"])
     e.texte(30, y, ico, "ico_g", B)
     e.texte(130, y + 18, "%d°" % w["temp"], "grand", B)
@@ -320,7 +340,7 @@ def appareil(c):
     y = _rubrique(20, 386, 62, "ÉTAT")
     v, pct = c["bat"]
     lignes = [("Batterie", "%.2f V" % v if pct is not None else "non mesurée"),
-              ("Mise à jour", "toutes les %d min" % c["r"]["REFRESH_MINUTES"]),
+              ("Mode", {"normal": "toutes les %d min" % c["r"]["REFRESH_MINUTES"], "eco": "éco, toutes les 2 h", "veille": "veille, à %d h" % c["r"]["VEILLE_HEURE"]}[c["r"]["MODE"]]),
               ("Wi-Fi", c["r"]["WIFI_SSID"] or "non réglé"),
               ("Ville", c["r"]["WEATHER_CITY"]),
               ("Version", VERSION + " · %d Ko libres" % (gc.mem_free() // 1024))]
@@ -337,7 +357,7 @@ def appareil(c):
         y += 29
     y = _rubrique(414, 780, 62, "BOUTONS")
     for a, b in (("KEY1", "actualiser maintenant"), ("KEY1, long", "réglages au téléphone"),
-                 ("KEY2", "page suivante"), ("KEY3", "page précédente")):
+                 ("KEY2 / KEY3", "page suivante / précédente"), ("KEY3, long", "veille oui / non")):
         e.texte(414, y, a, "corps")
         e.texte(780, y, b, "corps", aligne="d")
         y += 32

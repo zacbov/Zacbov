@@ -122,7 +122,7 @@ def ateliers(c):
         e.texte(x, 14, d["nom"], "titre", maxi=l)
         ex = d["ex"]
         rate = [v for v in ex if v[1] == "non"]
-        etat = "RAS" if ex and not rate else "%d ÉCHEC%s" % (len(rate), "S" if len(rate) > 1 else "") if ex else "AUCUNE ACTIVITÉ"
+        etat = d["err"] if "err" in d else "RAS" if ex and not rate else "%d ÉCHEC%s" % (len(rate), "S" if len(rate) > 1 else "") if ex else "AUCUNE ACTIVITÉ"
         w = e.largeur(etat, "mono")
         e.fb.fill_rect(x, 64, l, 34, e.NOIR)
         e.texte(x + 12, 71, etat, "mono", e.BLANC)

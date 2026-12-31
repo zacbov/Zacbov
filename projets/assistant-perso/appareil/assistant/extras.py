@@ -22,6 +22,8 @@ def plante(r, jour):
     finally:
         f.fermer()
     p["jour"] = jour
+    from . import pages_plus
+    p["s"] = pages_plus.a_une_suite(p)      # calculé une fois : c'est long
     return p
 
 
@@ -83,20 +85,28 @@ def _executions(depot):
 
 
 def ateliers(r):
-    out = {"t": heure.utc(), "d": []}
+    out = {"t": heure.utc(), "dep": r["ATELIERS"], "d": []}
     for depot in r["ATELIERS"].split(","):
-        depot = depot.strip()
+        depot = depot.strip().split("github.com/")[-1].strip("/")
+        if depot.endswith(".git"):
+            depot = depot[:-4]
         if "/" not in depot:
+            depot = "zacbov/" + depot
+        if depot.endswith("/") or len(out["d"]) == 4:
             continue
-        d = {"nom": depot.split("/")[1], "ex": _executions(depot)}
-        if d["nom"] == "Anecdotes":          # avancement des storyboards : tout début du fichier
-            f = reseau.ouvrir("https://raw.githubusercontent.com/" + depot + "/main/progress.json", (0, 159))
-            try:
-                v = _entiers(f, (b'"total":', b'"fait":'))
-            finally:
-                f.fermer()
-            if v:
-                d["total"], d["fait"] = v
+        d = {"nom": depot.split("/")[1], "ex": []}
+        try:
+            d["ex"] = _executions(depot)
+            if d["nom"] == "Anecdotes":          # avancement des storyboards : tout début du fichier
+                f = reseau.ouvrir("https://raw.githubusercontent.com/" + depot + "/main/progress.json", (0, 159))
+                try:
+                    v = _entiers(f, (b'"total":', b'"fait":'))
+                finally:
+                    f.fermer()
+                if v:
+                    d["total"], d["fait"] = v
+        except Exception as ex:
+            d["err"] = "Introuvable ou privé" if "404" in str(ex) else str(ex)[:40]
         out["d"].append(d)
     return out
 

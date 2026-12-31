@@ -1,10 +1,12 @@
-// Son synthétisé (aucun fichier). Pluie, feu et horloge en continu, violon par phrases, bruitages.
+// Son synthétisé. Feu et horloge en continu, bruitages. Un vrai enregistrement, s'il existe, remplace le son de même nom (voir enregistrements.js).
+import { bruiter, taire } from './enregistrements.js'
 /* RÉGLAGES (0 = muet ; conseillé entre 0,05 et 0,5) */
-export const VOLUMES = { general: .8, pluie: .10, feu: .16, horloge: .05, violon: .07, bruitages: .5 }
+export const VOLUMES = { general: .8, feu: .16, horloge: .05, violon: .07, bruitages: .5 }
 let c = null, bus = null, reverb = null, muet = false, parti = false
 try { muet = localStorage.getItem('sherlock.muet') === '1' } catch { /* stockage indisponible */ }
+taire(muet)
 export const estMuet = () => muet
-export function basculerSon() { muet = !muet; try { localStorage.setItem('sherlock.muet', muet ? '1' : '0') } catch { /* rien */ } if (bus) bus.gain.setTargetAtTime(muet ? 0 : VOLUMES.general, c.currentTime, .05); return muet }
+export function basculerSon() { muet = !muet; taire(muet); try { localStorage.setItem('sherlock.muet', muet ? '1' : '0') } catch { /* rien */ } if (bus) bus.gain.setTargetAtTime(muet ? 0 : VOLUMES.general, c.currentTime, .05); return muet }
 export function reveiller() {
   try {
     if (!c) {
@@ -32,16 +34,19 @@ export function tonMorse(oui) {
   _m.gain.setTargetAtTime(oui ? .22 * VOLUMES.bruitages : 0, c.currentTime, .004)
 }
 function bruit(duree, f) { const b = c.createBuffer(1, c.sampleRate * duree | 0, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = f(i / c.sampleRate, i); return b }
-function boucle(tampon, type, freq, vol) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = tampon; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = vol; s.connect(f).connect(g).connect(bus); s.start(); return g }
+function boucle(tampon, type, freq, vol, prise) { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = tampon; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = vol; prise?.(g); s.connect(f).connect(g).connect(bus); s.start(); return g }
 /** violon : les phrases synthétisées ; à couper quand une vraie musique joue. */
 export function ambiance({ violon: avecViolon = true } = {}) {
   if (parti || !reveiller()) return
   parti = true
-  let p = 0; boucle(bruit(5, () => (p = p * .6 + (Math.random() * 2 - 1) * .4)), 'highpass', 900, VOLUMES.pluie)
-  let k = 0; boucle(bruit(6, () => { if (Math.random() < .00016) k = 1; k *= .9965; return (Math.random() * 2 - 1) * (.1 + k * .9) }), 'lowpass', 2400, VOLUMES.feu)
+  // Le feu : des craquements seulement. Son souffle continu passait pour de la pluie. Il se tait loin d'un âtre (reglerFeu).
+  let k = 0; boucle(bruit(6, () => { if (Math.random() < .00016) k = 1; k *= .9965; return (Math.random() * 2 - 1) * (.006 + k * .994) }), 'lowpass', 2400, 0, g => { feu = g })
   boucle(bruit(2, t => { const u = t % 1; return u < .012 ? (Math.random() * 2 - 1) * (1 - u / .012) : 0 }), 'bandpass', t2(), VOLUMES.horloge * 6)
   if (avecViolon) setTimeout(violon, 4000)
 }
+let feu = null
+/** k : de 0 (pas de feu, ou trop loin) à 1 (devant l'âtre). */
+export const reglerFeu = k => feu?.gain.setTargetAtTime(VOLUMES.feu * k, c.currentTime, .5)
 const t2 = () => 2100
 export function note(freq, duree, type = 'sine', retard = 0, vol = .25, glisse = 1) {
   if (!c) return
@@ -74,3 +79,5 @@ export const sons = {
   victoire: () => [[440, 0], [554, .16], [659, .32], [880, .5], [1109, .7]].forEach(([f, r]) => note(f, 1.4, 'triangle', r, .22)),
   tonnerre: () => { souffle(2.2, 90, 1.6, .6) },
 }
+// Un fichier déposé dans enregistrements/bruitages prend la place du son calculé qui porte le même nom.
+for (const [nom, calcule] of Object.entries(sons)) sons[nom] = (...a) => bruiter(nom) || calcule(...a)

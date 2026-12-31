@@ -6,6 +6,7 @@ import { creerCarnet, inse } from './carnet.js'
 import { piece as pieceArchive } from './planches.js'
 import { relier } from './reseau.js'
 import { adresse, dessinerQR } from './qr.js'
+import { parler, seTaire } from './enregistrements.js'
 import { sons, reveiller, basculerSon, estMuet } from './son.js'
 
 const $ = id => document.getElementById(id), url = new URLSearchParams(location.search)
@@ -76,6 +77,9 @@ function commencer(p) {
   })
   $('accueil').hidden = $('fin').hidden = true; $('hud').hidden = $('rayon').hidden = false
   majRayon(); dire('Ouvrez un dossier, lisez-le, puis notez-le au carnet.')
+  // qui l'on est et pourquoi l'on est là, avant d'ouvrir le premier dossier
+  const r = partie.affaire.role, f = $('role').firstElementChild
+  if (r) { f.innerHTML = `<h2>Qui vous êtes</h2><img alt=""><p>${inse(r.archiviste)} ${inse(r.pourquoi)}</p><p>Votre collègue fouille les lieux. Il ne voit pas vos dossiers, et vous ne voyez pas ce qu’il trouve : racontez-vous tout.</p><p><button class="btn">Ouvrir les dossiers</button></p>`; f.querySelector('img').src = pieceArchive('ordre', partie.affaire.id).toDataURL(); f.querySelector('button').onclick = () => { $('role').hidden = true; seTaire(); sons.page() }; $('role').hidden = false; parler(r.archiviste) }
 }
 
 function majRayon() {
@@ -92,20 +96,20 @@ function majRayon() {
   $('pieces').innerHTML = ''
   const t = partie.affaire.deductions.filter(d => !d.estSynthese).length
   for (let i = 0; i < t; i++) {
-    const e = document.createElement('i'); e.textContent = ['i', 'ii', 'iii', 'iv', 'v'][i] || '•'
+    const e = document.createElement('i'); e.textContent = ['i', 'ii', 'iii', 'iv', 'v', 'vi'][i] || '•'
     e.className = i < partie.deductions.filter(x => !partie.affaire.deductions.find(y => y.id === x)?.estSynthese).length ? 'vu' : ''
     $('pieces').append(e)
   }
 }
 
 function montrer(d) {
-  ouvert = d; sons.page()
+  ouvert = d; sons.page(); parler(`piece ${partie.affaire.id} ${d.type}`)
   $('loupe').querySelector('img').src = images[d.id]
   const lu = (d.donne || []).every(c => partie.constats.includes(c))
   $('l-noter').textContent = lu ? 'Déjà noté' : 'Noter au carnet'; $('l-noter').disabled = lu
   $('loupe').hidden = false
 }
-$('l-fermer').onclick = () => { $('loupe').hidden = true; ouvert = null }
+$('l-fermer').onclick = () => { $('loupe').hidden = true; ouvert = null; seTaire() }
 $('l-noter').onclick = () => {
   if (!ouvert) return
   for (const c of ouvert.donne) {
@@ -131,7 +135,7 @@ function terminer(gagne, verdict = null) {
     + `<p class="rang">${gagne ? g.titre : 'Affaire classée'} · ${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')}</p>`
     + `<p><button class="btn" id="f-re">Nouvelle affaire</button></p>`
   gagne ? sons.victoire() : sons.erreur()
-  carnet?.masquer(); $('loupe').hidden = true; $('rayon').hidden = true; $('fin').hidden = false
+  carnet?.masquer(); $('loupe').hidden = $('role').hidden = true; $('rayon').hidden = true; $('fin').hidden = false
   $('f-re').onclick = () => { $('fin').hidden = true; $('accueil').hidden = false; $('hud').hidden = true; partie = null }
 }
 

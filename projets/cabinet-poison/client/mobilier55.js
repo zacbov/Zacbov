@@ -51,14 +51,7 @@ export function toilette({ L = .72, P = .42, H = .78 } = {}) {
 }
 
 /** La valise de Cook. parties = { couvercle } : rotation.x négative pour ouvrir. userData.fond : hauteur du fond. */
-export function valise({ L = .56, P = .36, H = .17 } = {}) {
-  const g = new THREE.Group(), c = cuir(), la = laiton(), d = mat('#8a7458', .95), so = mat('#2e1a10', .5); g.name = 'valise'
-  g.add(boite(L, .010, P, c, 0, .005, 0)); for (const s of [-1, 1]) g.add(boite(L, H, .010, c, 0, H / 2, s * (P / 2 - .005)), boite(.010, H, P - .02, c, s * (L / 2 - .005), H / 2, 0)); g.add(boite(L - .02, .002, P - .02, d, 0, .011, 0))
-  for (const s of [-1, 1]) g.add(boite(.036, H + .002, .004, so, s * L * .28, H / 2, P / 2 + .001), boite(.030, .026, .008, la, s * L * .28, H - .03, P / 2 + .004)); g.add(tube([[-.07, H * .55, P / 2 + .004], [-.055, H * .55 + .004, P / 2 + .035], [.055, H * .55 + .004, P / 2 + .035], [.07, H * .55, P / 2 + .004]], .0075, so, 24))
-  const k = new THREE.Group(); k.position.set(0, H + .001, -P / 2 + .002); k.add(boite(L, .010, P, c, 0, .052, P / 2 - .002)); for (const s of [-1, 1]) k.add(boite(L, .052, .010, c, 0, .026, s * (P / 2 - .005) + P / 2 - .002), boite(.010, .052, P - .02, c, s * (L / 2 - .005), .026, P / 2 - .002), boite(.036, .004, P, so, s * L * .28, .0585, P / 2 - .002)); k.add(boite(L - .02, .002, P - .02, d, 0, .046, P / 2 - .002)); g.add(k)
-  const T = tex(toile(128, 64, (x, w, h) => { papier(x, w, h, '#e2d6b6'); x.fillStyle = '#2a1a10'; x.font = '26px "IM Fell English SC", serif'; x.textAlign = 'center'; x.fillText('J. P. Cook', w / 2, 40) })); k.add(placer(new THREE.Mesh(new THREE.PlaneGeometry(.11, .055), mat('#ffffff', .9, 0, { map: T })), 0, .0585, P * .62, -Math.PI / 2))
-  g.userData = { taille: [L, H + .06, P + .05], parties: { couvercle: k }, fond: .013, L, P, H }; return g
-}
+export { valise } from './accessoires.js'
 
 /** La vessie qui ferme un bocal, tendue et ficelée ; fente : place de la coupure (angle), ou null. */
 const vessie = (r, h, teinte, fente) => {

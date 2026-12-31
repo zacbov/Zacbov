@@ -13,6 +13,9 @@ import { redingote, redingotePrete } from './redingote.js'
 import { scan, scansPrets } from './champignon.js'
 import { ecriture, etiquette, planchesPretes } from './planches.js'
 import { paysage, facade, tapisPersan } from './peintures.js'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { marmite } from './accessoires.js'
+import { rideaux, literie, matiereTissu, tapis } from './tissus.js'
 import carteCuite from './cuit/murs.webp'
 import sommetsCuits from './cuit/meubles.bin'
 
@@ -134,13 +137,13 @@ export function construireAppartement(renderer, { qualite = 'haute', vr = false 
 
   /* ---------- dehors : une cour grise de 1918 ---------- */
   plan(7, 5.6, new THREE.MeshBasicMaterial({ map: facade(), fog: false, color: new THREE.Color(1.25, 1.3, 1.4) }), S.x0 - 3.2, 2.3, F.z, 0, Math.PI / 2, false)
-  reperes.fenetre = pose('fenetre', { largeur: F.w, hauteur: F.h, rideaux: true, couleur: '#6a6250' }, S.x0, F.y, F.z, Math.PI / 2, false)
+  reperes.fenetre = pose('fenetre', { largeur: F.w, hauteur: F.h, rideaux: false }, S.x0, F.y, F.z, Math.PI / 2, false); reperes.fenetre.add(rideaux({ l: F.w, h: F.h, couleur: '#6a6250' }))
 
   /* ---------- le salon ---------- */
 {
     // Le tapis : une dalle de 9 mm et ses franges
     const o = new THREE.Group(); o.name = 'tapis'; o.position.set(-2.5, .006, .3); o.rotation.y = Math.PI / 2; scene.add(o)
-    const dessus = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 3.1, 1, 1), new THREE.MeshStandardMaterial({ map: tapisPersan(), roughness: 1 })); dessus.rotation.x = -Math.PI / 2; dessus.position.y = .004
+    const dessus = tapis(2.3, 3.1, tapisPersan()); dessus.position.y = .004
     const bord = new THREE.Mesh(new THREE.BoxGeometry(2.3, .008, 3.1), new THREE.MeshStandardMaterial({ color: '#2a1a16', roughness: 1 })); bord.position.y = -.001
     const fr = []; for (let i = 0; i < 230; i++) for (const s of [-1, 1]) { const q = new THREE.PlaneGeometry(.006, .055 + (i * 37 % 10) * .0016); q.rotateX(-Math.PI / 2); q.rotateY(((i * 53) % 17 - 8) * .022); q.translate(-1.145 + i * .01, 0, s * 1.578); fr.push(q) }
     const franges = new THREE.Mesh(fusionner(fr), new THREE.MeshStandardMaterial({ color: '#a8946c', roughness: 1, side: THREE.DoubleSide })); o.add(dessus, bord, franges)
@@ -162,7 +165,7 @@ export function construireAppartement(renderer, { qualite = 'haute', vr = false 
   // Le coin cuisine : table, marmite, bol
   reperes.table = pose('table_banquet', { longueur: 1.15 }, -1.0, 0, -2.5, 0)
   const TH = reperes.table.userData.taille[1]
-  reperes.marmite = pose('chaudron', { feu: false, contenu: '#6a5a3a' }, -1.05, TH, -2.5, .3, false); reperes.marmite.scale.setScalar(.48)
+  reperes.marmite = marmite({ contenu: '#6a5a3a' }); reperes.marmite.scale.setScalar(.50); placer(reperes.marmite, -1.05, TH + .065, -2.5, 0, .3); scene.add(reperes.marmite)
   // L'eau de rinçage y est restée : une vraie cuve, trouble au fond (le faux disque de la Fabrique s'efface).
   reperes.marmite.traverse(m => { if (m.isMesh && m.material.defines?.FAB_F === 6) m.visible = false })
   {
@@ -307,6 +310,12 @@ export function construireAppartement(renderer, { qualite = 'haute', vr = false 
     })
   }
   reperes.lit = pose('lit', {}, .62, 0, .95, Math.PI / 2)
+  {
+    // le sommier de fer reste ; matelas, oreiller et couvertures en vraie étoffe remplacent les pavés de toile
+    const ote = []; reperes.lit.traverse(m => { if (m.isMesh && m.material.defines?.FAB_F === fab.mat('toile_kaki').defines.FAB_F) ote.push(m) }); for (const m of ote) m.removeFromParent()
+    const mt = new THREE.Mesh(new RoundedBoxGeometry(.78, .13, 1.88, 3, .04), matiereTissu('lin', '#b9b19c')); mt.position.y = .49
+    const l = literie({ sx: .64, sz: 1.03, couverture: '#6a6248', oreillers: 0 }); l.position.y = -.098; const q = new THREE.Group(); q.rotation.y = Math.PI / 2; q.add(mt, l); reperes.lit.add(q)
+  }
   reperes.malle = pose('coffre', { graine: 6 }, 2.2, 0, -.35, .2)
   pose('lampe_petrole', { allumee: true }, 3.06, PH, .14, 0, false)
   // La suspension : une lampe à pétrole au bout d'une chaîne, sous son abat-jour de tôle émaillée

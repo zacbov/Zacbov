@@ -1,7 +1,7 @@
 // L'inspecteur : l'appartement à l'écran (souris, doigt, clavier, manette). Seul, ou à deux avec l'archiviste.
 import * as THREE from 'three'
 import { AFFAIRES, affaireParId } from './affaires/index.js'
-import { creerPartie, relever, conseil, rang, constat, DIFFICULTES } from './affaire.js'
+import { creerPartie, relever, conseil, rang, constat, dossierOuverture, DIFFICULTES } from './affaire.js'
 import { sceneDe } from './scenes.js'
 import { creerExamen } from './examen.js'
 import { creerCarnet, inse } from './carnet.js'
@@ -11,7 +11,8 @@ import { relier } from './reseau.js'
 import { adresse, dessinerQR } from './qr.js'
 import { FOND } from './verrerie.js'
 import { creerCasque } from './casque.js'
-import { sons, ambiance, reveiller, basculerSon, estMuet } from './son.js'
+import { sons, ambiance, reveiller, basculerSon, estMuet, reglerFeu } from './son.js'
+import { parler, seTaire, quelquunParle, installer, bruiter, NIVEAUX } from './enregistrements.js'
 import { lancerMusique, basculerMusique, baisserMusique, musiqueCoupee, etatMusique, MUSIQUE } from './musique.js'
 
 /* RÉGLAGES DU JOUEUR
@@ -119,6 +120,7 @@ let passage = 0, difficulte = lire('difficulte', 'normal'); if (!DIFFICULTES[dif
 let stMin = 0
 function dire(qui, texte, duree) {
   texte = inse(texte); const s = $('soustitre'); s.innerHTML = ''
+  parler(texte)
   if (qui) { const b = document.createElement('b'); b.textContent = qui; s.append(b) }
   s.append(texte); s.classList.add('on')
   clearTimeout(stMin); stMin = setTimeout(() => s.classList.remove('on'), duree || 2800 + texte.length * 48)
@@ -149,6 +151,7 @@ const casque = creerCasque(renderer, null, socle, camera, {
   avancer: (dx, dz) => avancer(dx, dz),
   allerA(l) { const o = objetDe(l.id); if (!o) return; pos.copy(l.pied); agir(l) },
   fermerExamen: () => fermerExamen(),
+  lire: d => parler(`piece ${partie.affaire.id} ${d.type}`),
   conseil: () => donnerConseil(),
   note(c) { sons.indice(); liaison?.envoyer({ type: 'constat', id: c.id }); pastilles(); casque.rafraichir() },
   deduit(d) { sons.indice(); liaison?.envoyer({ type: 'deduction', id: d.id }); pastilles() },
@@ -189,28 +192,29 @@ async function commencer(id, d, enDuo) {
   app.ouvrirPassage(0)
   carnet = creerCarnet(partie, {
     dossiers: !enDuo,
+    lire: d => parler(`piece ${partie.affaire.id} ${d.type}`),
     note: () => { sons.indice(); pastilles() },
     deduction: dep => { sons.indice(); liaison?.envoyer({ type: 'deduction', id: dep.id }); pastilles() },
     reponse: (q, o, juste) => { juste ? sons.declic() : sons.erreur(); liaison?.envoyer({ type: 'reponse', q: q.id, o: o.id, juste }) },
     fin: g => terminer(g),
     conseil: donnerConseil,
-    fermer: () => { if (mode === 'carnet') mode = 'jeu' },
+    fermer: () => { seTaire(); if (mode === 'carnet') mode = 'jeu' },
   })
   $('accueil').hidden = $('fin').hidden = $('lecture').hidden = true
   $('carnet').hidden = true; $('hud').hidden = false; examen.fermer(); $('examen').hidden = true
   mode = 'jeu'; pastilles()
   const dep = app.depart; pos.set(dep.x, 0, dep.z); lacet = dep.lacet; tangage = -.05; cible = null; glisse = null
-  casque.neuf(); prologue()
+  installer(aff.id); casque.neuf(); prologue()
 }
 
 let minuterie = 0
 /** Le dossier, feuilleté page à page avant d'entrer : chacune moins de dix secondes, avec sa phrase. */
 function prologue() {
-  const pages = (partie.affaire.prologue || []).filter(p => !p.solo || !duo)
+  const pages = dossierOuverture(partie.affaire, !duo)
 clearTimeout(minuterie)
   const f = $('lecture').firstElementChild, saut = () => { clearTimeout(minuterie); fin() }
   let i = 0
-  const fin = () => { $('lecture').hidden = true; $('lecture').classList.remove('dossier'); mode = 'jeu'; casque.page(null)
+  const fin = () => { $('lecture').hidden = true; $('lecture').classList.remove('dossier'); mode = 'jeu'; casque.page(null); seTaire(); parler(partie.affaire.ouverture)
     dire('', casque.actif ? 'Stick gauche : marcher. Stick droit : pivoter. Gâchette : examiner. A ou X : le carnet. B ou Y : reposer.' : partie.affaire.ouverture.split('\n')[0], 9000)
     setTimeout(() => { if (mode === 'jeu') dire(duo ? '' : 'Vous', duo ? 'Votre collègue tient les archives. Rien ne se prouve sans lui.' : 'Les dossiers de l’enquête sont dans votre carnet, onglet « Archives ».', 8000) }, 9500) }
   const montrer = () => {
@@ -228,7 +232,9 @@ clearTimeout(minuterie)
     if (p.page === 'lieu') f.append(t, h, q, r)
     else { const img = new Image(); img.src = pieceArchive(p.page, partie.affaire.id).toDataURL(); img.alt = ''; f.append(t, h, q, img, r) }
     sons.page(); b.focus()
-    minuterie = setTimeout(() => { i++; montrer() }, Math.min(10, p.duree || 8) * 1000)
+    const suite = i, tourner = () => { if (i === suite && mode === 'lecture') { i++; montrer() } }
+    // une page dite à voix haute attend la fin de la phrase ; sinon elle tourne d'elle-même
+    if (!parler(p.texte, () => { minuterie = setTimeout(tourner, 900) })) { seTaire(); minuterie = setTimeout(tourner, Math.min(14, p.duree || 8) * 1000) }
   }
   if (!pages.length) return fin()
   $('lecture').hidden = false; $('lecture').classList.remove('cote'); $('lecture').classList.add('dossier'); mode = 'lecture'; montrer()
@@ -253,6 +259,7 @@ function trouver(ids) {
 function montrerConstat(l) {
   revue = true
   if (renderer.xr.isPresenting) { dire('', l.map(c => `${c.titre} — ${c.texte}`).join(' '), 11000); casque.consigne('Noté au carnet. Tournez-le encore, ou reposez-le.'); casque.rafraichir(); return }
+  if (l.length === 1) parler(l[0].texte)
   const f = $('lecture').firstElementChild
   f.innerHTML = l.map(c => `<h2>${inse(c.titre)}</h2><p>${inse(c.texte)}</p>`).join('') + `<p><button class="btn">Noter au carnet</button></p>`
   // La note se pose à côté de l'objet, qui reste en main : on lit, on tourne, on compare, puis on note.
@@ -317,7 +324,7 @@ function terminer(gagne) {
     + `<p class="rang">${gagne ? g.titre : 'Affaire classée'}<br>Durée : ${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')}`
     + ` · Erreurs : ${partie.erreurs} · Conseils : ${partie.aides}${gagne ? `<br>Note : ${g.points} sur 100` : ''}</p>`
     + `<p class="rangee"><button class="btn" id="f-re">Rejouer</button><button class="btn creux" id="f-ac">Accueil</button></p>`
-  gagne ? sons.victoire() : sons.erreur()
+  gagne ? sons.victoire() : sons.erreur(); parler(gagne ? partie.affaire.epilogue : partie.affaire.echec)
   liaison?.envoyer({ type: 'fin', gagne, verdict: verdictDonne?.id })
   $('fin').hidden = false; mode = 'fin'
   if (casque.actif) casque.page({ titre: gagne ? `Réquisitoire retenu — ${g.titre}` : 'Non-lieu', texte: (verdictDonne ? inse(verdictDonne.suite) + '\n\n' : '') + inse(gagne ? partie.affaire.epilogue : partie.affaire.echec) + `\nDurée : ${Math.floor(t / 60)} min. Erreurs : ${partie.erreurs}. Conseils : ${partie.aides}.`, actions: [['Rejouer', () => commencer(partie.affaire.id, partie.difficulte, duo)]] })
@@ -346,7 +353,7 @@ let i0 = 0
   }
 }
 let choix = AFFAIRES[i0]?.id || AFFAIRES[0].id
-/** Tout ce qui s'entend part au premier geste du joueur : pluie, horloge, et la musique. */
+/** Tout ce qui s'entend part au premier geste du joueur : horloge, feu, et la musique. */
 const sonner = () => { try { reveiller(); ambiance({ violon: false }); lancerMusique() } catch { /* son indisponible */ } }
 addEventListener('pointerdown', sonner, { once: true }); addEventListener('keydown', sonner, { once: true })
 const demarrer = () => { sonner(); commencer(choix, difficulte, false) }
@@ -436,12 +443,20 @@ function avancer(dx, dz) {
   return b
 }
 const c = renderer.domElement
+/* Deux doigts : on pince pour grossir l'objet examiné, on glisse pour le recadrer. À la souris : la molette. */
+const doigts = new Map(); let pince = null
+const ecart = () => { const [a, b] = [...doigts.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 } }
+const lever = e => { doigts.delete(e.pointerId); if (!doigts.size) pince = null }
+c.addEventListener('wheel', e => { if (!enMain()) return; e.preventDefault(); examen.zoomer(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0016)), e.clientX, e.clientY) }, { passive: false })
 c.addEventListener('pointerdown', e => {
+  doigts.set(e.pointerId, [e.clientX, e.clientY])
+  if (doigts.size > 1) { if (enMain()) { examen.annuler(); pince = ecart(); tenu = false } return }
   try { c.setPointerCapture(e.pointerId) } catch { /* pointeur simulé */ } ptype = e.pointerType; px = e.clientX; py = e.clientY; course = 0; tenu = true
   if (enMain()) examen.bas(e); else viserSouris(e)
 })
 c.addEventListener('pointermove', e => {
-  ptype = e.pointerType
+  ptype = e.pointerType; if (doigts.has(e.pointerId)) doigts.set(e.pointerId, [e.clientX, e.clientY])
+  if (pince) { if (doigts.size > 1 && enMain()) { const n = ecart(); examen.zoomer(n.d / Math.max(20, pince.d), n.x, n.y, n.x - pince.x, n.y - pince.y); pince = n } return }
   if (enMain()) return examen.bouge(e)
   viserSouris(e); if (!tenu || mode !== 'jeu') return
   const dx = e.clientX - px, dy = e.clientY - py; course += Math.abs(dx) + Math.abs(dy); px = e.clientX; py = e.clientY
@@ -449,8 +464,8 @@ c.addEventListener('pointermove', e => {
   lacet += dx * k; tangage = Math.max(-1.15, Math.min(1, tangage + dy * k)); if (course > 9) glisse = null
 })
 const relache = () => { if (!tenu) return; tenu = false; if (enMain()) return examen.haut(); if (mode === 'jeu' && course < 9) cliquer() }
-c.addEventListener('pointerup', relache)
-c.addEventListener('pointercancel', () => { tenu = false; course = 99; examen?.haut() })
+c.addEventListener('pointerup', e => { lever(e); relache() })
+c.addEventListener('pointercancel', e => { lever(e); tenu = false; course = 99; examen?.haut() })
 const viserSouris = e => {
   souris.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2)
   $('nom').style.transform = `translate(${Math.min(innerWidth - 240, e.clientX + 18)}px,${e.clientY - 14}px)`
@@ -496,6 +511,31 @@ function manette() {
   try { return [...(navigator.getGamepads?.() || [])].find(p => p?.connected && p.mapping === 'standard') || null }
   catch { manetteOk = false; return null }
 }
+/**
+ * Hors de la marche (examen, carnet, dossiers, accueil), la manette tient un pointeur : stick gauche pour le déplacer,
+ * A pour appuyer ou tenir, stick droit pour faire tourner l'objet ou défiler la page, gâchettes pour grossir, B pour reposer.
+ */
+const main = { x: 0, y: 0, vu: 0, tient: null, a: false, b: false, l: [0, 0] }
+const curseur = document.createElement('div'); curseur.id = 'curseur'; curseur.hidden = true; document.body.append(curseur)
+function pointeurManette(dt) {
+  const g = manette(); if (!g) return; const z = v => Math.abs(v) < .16 ? 0 : v * Math.abs(v), K = innerHeight * 1.15 * dt
+  const dx = z(g.axes[0]) * K, dy = z(g.axes[1]) * K, rx = z(g.axes[2]) * K, ry = z(g.axes[3]) * K, a = g.buttons[0].pressed, b = g.buttons[1].pressed, zo = (g.buttons[7]?.value || 0) - (g.buttons[6]?.value || 0)
+  if (!main.vu) { main.x = innerWidth / 2; main.y = innerHeight / 2 }
+  if (dx || dy || rx || ry || a || b || zo) main.vu = performance.now()
+  main.x = Math.max(4, Math.min(innerWidth - 4, main.x + dx)); main.y = Math.max(4, Math.min(innerHeight - 4, main.y + dy))
+  const ev = (o, type, x = main.x, y = main.y) => o?.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true, pointerId: 77, pointerType: 'mouse', buttons: type === 'pointerup' ? 0 : 1 }))
+  const sous = () => document.elementFromPoint(main.x, main.y)
+  if (a && !main.a) { main.tient = sous(); ev(main.tient, 'pointerdown'); main.l = [main.x, main.y] }
+  // stick droit : un glissé entier, comme si l'on tenait l'objet
+  if (!a && (rx || ry)) { if (enMain()) { if (!main.r) { main.r = [main.x, main.y]; ev(c, 'pointerdown') } main.r[0] += rx; main.r[1] += ry; ev(c, 'pointermove', main.r[0], main.r[1]) } else { let o = sous(); while (o && !(o.scrollHeight > o.clientHeight + 4 && getComputedStyle(o).overflowY !== 'visible')) o = o.parentElement; o?.scrollBy(0, ry) } }
+  else if (main.r) { ev(c, 'pointerup', main.r[0], main.r[1]); main.r = null }
+  else if (dx || dy) ev(main.tient || sous(), 'pointermove')
+  if (!a && main.a) { const o = sous(); ev(main.tient, 'pointerup'); if (o && o !== c && o === main.tient) { o.focus?.(); (o.closest('button,a,label,[role=button]') || o).click?.() } main.tient = null }
+  if (b && !main.b) dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
+  if (zo && enMain()) examen.zoomer(Math.exp(zo * dt * 1.6), main.x, main.y)
+  main.a = a; main.b = b; padA = a; padY = g.buttons[3].pressed
+  curseur.hidden = !main.vu || performance.now() - main.vu > 6000; curseur.classList.toggle('tient', a); curseur.style.transform = `translate(${main.x}px,${main.y}px)`
+}
 function bouger(dt) {
   let ax = T('KeyD', 'ArrowRight') - T('KeyA', 'ArrowLeft'), az = T('KeyS', 'ArrowDown') - T('KeyW', 'ArrowUp')
   const g = manette()
@@ -532,11 +572,14 @@ function bouger(dt) {
 }
 
 /* ============ boucle ============ */
-let avant = performance.now(), t = 0, tJeu = 0, pret = false
+let avant = performance.now(), t = 0, tJeu = 0, pret = false, oreille = 0, foulee = 0
 renderer.setAnimationLoop(() => {
   if (!pret || chargement || !app || !examen) return
   const n = performance.now(), ms = n - avant, dt = Math.min(.05, ms / 1000); avant = n; t += dt; tJeu = t
-  baisserMusique(mode === 'examen' || mode === 'carnet' || mode === 'lecture')
+  baisserMusique(mode === 'examen' || mode === 'carnet' || mode === 'lecture' || quelquunParle())
+  // le feu ne s'entend que près de l'âtre ; un pas tous les trois quarts de mètre
+  if ((oreille -= dt) < 0) { oreille = .3; const f = app.flammes?.find(x => x.id === 'foyer'); reglerFeu(f && partie ? 1 / (1 + ((f.p.x - pos.x) ** 2 + (f.p.z - pos.z) ** 2) * .3) : 0) }
+  if (Math.floor(pas / Math.PI) !== foulee) { foulee = Math.floor(pas / Math.PI); bruiter(['cuisine', 'labo', 'cave'].includes(app.pieceDe(pos.x, pos.z)) ? 'pas_carrelage' : 'pas_bois', NIVEAUX.pas) }
   if (!examen.plein || renderer.xr.isPresenting) app.maj(t, dt)
   if (ouvrir && passage < 1) { passage = Math.min(1, passage + dt * .55); app.ouvrirPassage(passage) }
   if (mode === 'accueil') {
@@ -545,6 +588,7 @@ renderer.setAnimationLoop(() => {
     camera.lookAt(v[5], v[6], v[7])
   } else if (mode === 'jeu' && !renderer.xr.isPresenting) bouger(dt)
   const xr = renderer.xr.isPresenting
+  if (!xr) { if (mode !== 'jeu') pointeurManette(dt); else if (!curseur.hidden) { curseur.hidden = true; main.tient = main.r = null; main.a = true } }
   if (xr) { socle.position.set(pos.x, 0, pos.z); casque.maj(dt) }
   const h = xr ? (casque.mains.find(m => m.pointe)?.pointe || null) : mode === 'jeu' && !tenu ? pointe() : null
   if (h !== sousMain) {

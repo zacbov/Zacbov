@@ -1,6 +1,7 @@
 // Les outils communs pour bâtir une scène : murs percés, meubles posés avec leur emprise, circulation à pied.
 // Extraits du logement Nozière pour que chaque nouvelle affaire ne réécrive que son décor.
 import * as THREE from 'three'
+import { rideaux } from './tissus.js'
 
 export const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
 
@@ -20,7 +21,8 @@ export function outils(scene, fab, H) {
     return o
   }
   const pose = (nom, opts, x, y, z, ry = 0, solide = true, ex = 1) => {
-    const o = fab.objet(nom, opts); o.scale.x = ex; o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); o.updateMatrixWorld(true)
+    const voile = nom === 'fenetre' && opts.rideaux !== false   // les rideaux de la Fabrique sont des cylindres : on pend de vraies étoffes à la place
+    const o = fab.objet(nom, voile ? { ...opts, rideaux: false } : opts); if (voile) o.add(rideaux({ l: opts.largeur, h: opts.hauteur, couleur: opts.couleur })); o.scale.x = ex; o.position.set(x, y, z); o.rotation.y = ry; scene.add(o); o.updateMatrixWorld(true)
     if (solide) {
       const union = new THREE.Box3()
       for (const c of o.userData.colliders || []) { const b = new THREE.Box3(V3(...c.min), V3(...c.max)).applyMatrix4(o.matrixWorld); if (b.min.y < 1.3) { colliders.push(b); union.union(b) } }

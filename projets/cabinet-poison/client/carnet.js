@@ -1,7 +1,7 @@
 // Le carnet : la seule façon de raisonner. On y coche des constats, on les présente ensemble,
 // et ce qui tient s'inscrit à droite. Les deux joueurs ont le même carnet ; leurs constats diffèrent.
 
-import { relever, presenter, ouvertes, constat, sourceDe, requisitoireOuvert, repondre, restantes, DIFFICULTES } from './affaire.js'
+import { relever, presenter, ouvertes, constat, sourceDe, aRapprocher, requisitoireOuvert, repondre, restantes, DIFFICULTES } from './affaire.js'
 
 import { piece as pieceArchive } from './planches.js'
 
@@ -22,7 +22,7 @@ export function creerCarnet(partie, sur = {}) {
   const racine = $('carnet'), page = racine.querySelector('.page')
 
   function dessiner() {
-    page.innerHTML = ''
+    page.innerHTML = ''; const encore = new Set(reste()); for (const id of [...choisis]) if (!encore.has(id) && !partie.deductions.includes(id)) choisis.delete(id)
     const tete = el('div', 'tete')
     tete.append(el('h2', null, partie.affaire.titre))
     const nav = el('div', 'onglets')
@@ -42,6 +42,7 @@ export function creerCarnet(partie, sur = {}) {
     else dessinerRequisitoire()
   }
 
+  const reste = () => aRapprocher(partie)
   function dessinerConstats() {
     const aide = DIFFICULTES[partie.difficulte].aide
     const corps = el('div', 'colonnes')
@@ -50,7 +51,9 @@ export function creerCarnet(partie, sur = {}) {
     if (!partie.constats.length) gauche.append(el('p', 'vide', 'Rien encore. Fouillez, et lisez les dossiers.'))
 
     const servis = new Set(partie.deductions.flatMap(id => partie.affaire.deductions.find(d => d.id === id)?.exige || []))
-    for (const id of partie.constats) {
+    // Un constat quitte la page dès que toutes ses déductions sont écrites ; il reste s'il doit encore servir ailleurs.
+    if (partie.constats.length && !reste().length) gauche.append(el('p', 'vide', 'Tout ce que vous avez relevé a servi. Il reste vos déductions.'))
+    for (const id of reste()) {
       const c = constat(partie.affaire, id)
       const f = el('article', 'constat' + (choisis.has(id) ? ' pris' : '') + (aide && !servis.has(id) ? ' neuf' : ''))
       f.append(el('b', null, c.titre), el('p', null, c.texte))
@@ -97,9 +100,9 @@ export function creerCarnet(partie, sur = {}) {
       const r = el('div', 'rangee'), n = el('button', 'btn', lu(d) ? 'Déjà noté' : 'Noter au carnet'), v = el('button', 'btn creux', 'Remettre au rayon')
       n.disabled = lu(d); n.onclick = () => { for (const c of d.donne) { const x = relever(partie, c); if (x) sur.note?.(x) } dossier = null; onglet = 'constats'; dessiner() }
       v.onclick = () => { dossier = null; dessiner() }; r.append(n, v)
-      l.append(el('h3', null, d.nom), r, f); page.append(l); racine.scrollTop = page.scrollTop = 0; return
+      sur.lire?.(d); l.append(el('h3', null, d.nom), r, f); page.append(l); racine.scrollTop = page.scrollTop = 0; return
     }
-    l.append(el('h3', null, 'Les dossiers de l’enquête'), el('p', 'vide', 'Ouvrez-en un, lisez-le, et notez ce qui servira.'))
+    l.append(el('h3', null, 'Les dossiers de l’enquête'), ...(partie.affaire.role ? [el('p', 'rappel', `${partie.affaire.role.qui} ${partie.affaire.role.pourquoi}`)] : []), el('p', 'vide', 'Ouvrez un dossier, lisez-le, et notez ce qui servira.'))
     const g = el('div', 'rayonnage')
     for (const d of partie.affaire.documents) {
       const b = el('button', 'dos' + (lu(d) ? ' lu' : '')), i = new Image(); i.src = image(d); i.alt = ''; b.append(i, el('b', null, d.nom + (lu(d) ? ' · lu' : ''))); b.onclick = () => { dossier = d; dessiner() }; g.append(b)
@@ -114,7 +117,7 @@ export function creerCarnet(partie, sur = {}) {
     for (const id of partie.deductions) {
       const d = partie.affaire.deductions.find(x => x.id === id)
       const f = el('article', 'ecrit' + (d.estSynthese ? ' synthese' : ''))
-      f.append(el('b', null, d.titre), el('p', null, d.texte))
+      f.append(el('b', null, d.titre), el('p', null, d.texte), el('p', 'appui', 'D’après : ' + d.exige.map(e => constat(partie.affaire, e)?.titre || partie.affaire.deductions.find(x => x.id === e)?.titre).join(' ; ') + '.'))
       l.append(f)
     }
     const reste = ouvertes(partie).length

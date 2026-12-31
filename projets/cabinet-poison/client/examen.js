@@ -6,6 +6,13 @@ import * as THREE from 'three'
 import { mergeGeometries as fusionner } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { toile, papier, ecrire } from './dessins.js'
 import { planche, ecriture, etiquette, champ } from './planches.js'
+import { page as pageGondolee, pageTenue, matierePapier, souffle } from './papier.js'
+import { drape, lingePlie, matiereTissu } from './tissus.js'
+import { ETAPES } from './bruitages.js'
+import { bruiter } from './enregistrements.js'
+import * as effets from './effets.js'
+import { marmite as meubleMarmite, gomme, bigoudi, dessusTable, coffret, reliureLivret } from './accessoires.js'
+import { creerGuide, GUIDE } from './guide.js'
 import { creerFrottement } from './frottement.js'
 import { sons, tonMorse } from './son.js'
 import { scan } from './champignon.js'
@@ -16,7 +23,7 @@ import { coiffeuse as meubleCoiffeuse, cuisiniere as meubleCuisiniere } from './
 import { boiteMalachite, bolLait, assiettePate, appareilMarsh, soucoupe, flacon40, coupelleBraises, chevet as meubleChevet } from './mobilier40.js'
 import { commode as meubleCommode, posteTSF, rayures } from './mobilier10.js'
 import { valise as meubleValise, bocalAutopsie, verreLampe, carteTrains, VILLES } from './mobilier55.js'
-import { flamme } from './flammes.js'
+import { flamme, avancerFlammes } from './flammes.js'
 import { recipient, tubeGelose, oublier, Grains, FOND, matiereVerre } from './verrerie.js'
 
 const amorti = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt))
@@ -54,7 +61,26 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
   let attendu = null   // le prochain signe de morse, pour les essais automatiques
   const suivis = []   // liquides en mouvement de l'examen en cours
   let cas = null, t = 0, etape = 0, fini = null, tenu = false, course = 0, x0 = 0, y0 = 0
-  const cadrer = (a = null) => { C.aspect = a || innerWidth / innerHeight; C.fov = C.aspect < 1 ? 52 : 34; if (!a && (dec[0] || dec[1])) C.setViewOffset(innerWidth, innerHeight, dec[0], dec[1], innerWidth, innerHeight); else C.clearViewOffset(); C.updateProjectionMatrix() }
+  /* RÉGLAGE : grossissement le plus fort à la molette, au pincement ou au stick (1 = pas de loupe, 3 = trois fois). */
+  const ZOOM = 3
+  const lp = { z: 1, x: 0, y: 0 }   // la loupe : grossissement, et coin haut gauche de la partie vue (part de l'image)
+  const cadrer = (a = null) => {
+    C.aspect = a || innerWidth / innerHeight; C.fov = C.aspect < 1 ? 52 : 34
+    const H = innerHeight, W = a ? H * a : innerWidth, d = a ? [0, 0] : dec
+    if (d[0] || d[1] || lp.z > 1.001) C.setViewOffset(W, H, d[0] + lp.x * W, d[1] + lp.y * H, W / lp.z, H / lp.z); else C.clearViewOffset(); C.updateProjectionMatrix()
+  }
+  /** Grossit de f autour du point (x, y) de l'écran (px), qui reste sous le doigt ; gx, gy : glissement de l'image (px). */
+  const zoomer = (f, x = innerWidth / 2, y = innerHeight / 2, gx = 0, gy = 0) => {
+    const n = Math.max(1, Math.min(ZOOM, lp.z * f)), u = x / innerWidth, w = y / innerHeight, borne = v => Math.max(0, Math.min(1 - 1 / n, v))
+    lp.x = borne(lp.x + u / lp.z - u / n - gx / innerWidth / n); lp.y = borne(lp.y + w / lp.z - w / n - gy / innerHeight / n); lp.z = n; cadrer(C.userData.aspect || null); hesite = 0
+  }
+  const loupeBas = () => { lp.z = 1; lp.x = lp.y = 0 }
+  /* Le guide : combien de temps la main hésite, et les gestes déjà rencontrés. */
+  const guide = creerGuide(); C.add(guide.o); let hesite = 0, force = 0; const connus = new Set(), qg = new THREE.Vector3()
+  const px = (o, l = null) => { o.updateWorldMatrix(true, false); l ? o.localToWorld(qg.copy(l)) : o.getWorldPosition(qg); qg.project(C); return [(qg.x + 1) / 2 * innerWidth, (1 - qg.y) / 2 * innerHeight] }
+  /** Garde un point à l'écart des bords, des boutons du haut et de la consigne du bas. */
+  const dedans = ([x, y]) => [Math.max(innerWidth * .07, Math.min(innerWidth * .93, x)), Math.max(innerHeight * .12, Math.min(innerHeight * .84, y))]
+  const trajet = (c, dx, dy, dessus = false) => { const [x, y] = dedans(c), a = dessus ? [x, y] : dedans([x - dx / 2, y - dy / 2]), b = dedans([a[0] + dx, a[1] + dy]); return { pts: [dedans([b[0] - dx, b[1] - dy]), b] } }
   // Le point que la caméra regarde, retenu pour pouvoir tourner autour ; `dec` écarte l'image d'un panneau (px).
   const cible = new THREE.Vector3(), lookAt = C.lookAt.bind(C), dec = [0, 0]
   C.lookAt = (x, y, z) => { x.isVector3 ? cible.copy(x) : cible.set(x, y, z); lookAt(cible) }
@@ -72,12 +98,18 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
    */
   const REPOS = .7, PAUSE = 1.3   // PAUSE : le temps de voir ce qu'un tiroir ou une porte découvre (s)
   function tourner(g, { rx = .4, ry = -.4, but = null, marge = .45, mini = 90, signe = false, papier: page = false, debout = false, cote = null, fait: surCote = null, dit }) {
-    let ax = rx, ay = ry, vx = 0, vy = 0, passe = false, parti = false, fait = 0, repos = 0, droit = !page && cote === null
+    let ax = rx, ay = ry, vx = 0, vy = 0, passe = false, parti = false, fait = 0, repos = 0, droit = !page && cote === null, ax0 = rx, ay0 = ry
     const ecart = () => Math.min(...(signe ? [1] : [1, -1]).map(q => Math.abs(Math.atan2(Math.sin(ax - q * but), Math.cos(ax - q * but)))))
     // `cote` : l'angle y à atteindre (retourner un objet pour lire son envers)
     const voir = () => { if (cote !== null) { if (!passe && fait >= 60 && Math.abs(Math.atan2(Math.sin(ay - cote), Math.cos(ay - cote))) < .55 && Math.cos(ax) > .5) { passe = true; surCote?.() } return } if (!passe && fait >= mini && (but === null || ecart() < marge)) { passe = true; dit?.() } }
     return {
-      libre: true, survol: () => true,
+      libre: true, survol: () => true, nom: 'tourner',
+      guide() {
+        if (passe) return null; const tour = a => Math.atan2(Math.sin(a), Math.cos(a)), c = px(g)
+        if (cote !== null) return trajet(c, tour(cote - ay) / .009, 0)
+        if (but !== null) { const d = (signe ? [1] : [1, -1]).map(q => tour(q * but - ax)).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (Math.abs(d) > marge * .8) return trajet(c, 0, d / .009 + Math.sign(d) * 20) }
+        return trajet(c, Math.max(130, mini * 1.25), 0)
+      },
       glisser(dx, dy) { vy = dx * .009; vx = debout ? 0 : dy * .009; ax += vx; ay += vy; fait += Math.hypot(dx, dy); voir() },
       maj(dt) {
         if (!tenu) { ax += vx; ay += vy; const f = Math.exp(-4 * dt); vx *= f; vy *= f }
@@ -89,6 +121,9 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
         // retourné : il se redresse, pour qu'on lise l'envers
         if (passe && cote !== null && !droit && !tenu) { vx = vy = 0; const X = Math.round(ax / 6.2832) * 6.2832, Y = cote + Math.round((ay - cote) / 6.2832) * 6.2832; ax = amorti(ax, X, 5, dt); ay = amorti(ay, Y, 5, dt); droit = Math.abs(ax - X) + Math.abs(ay - Y) < .004 }
         g.rotation.set(ax, ay, 0); voir()
+        if (page) {   // la feuille se courbe dans le sens du geste, puis se détend
+          const b = (v, a) => Math.max(-2.6, Math.min(2.6, (v - a) / Math.max(dt, .008) * .55)), s = souffle.value; s.x = amorti(s.x, b(ay, ay0) + .35, 7, dt); s.y = amorti(s.y, b(ax, ax0), 7, dt); ax0 = ax; ay0 = ay
+        }
         if (passe && !parti && !tenu && (repos += dt) > REPOS) { parti = true; suivant() }
       },
     }
@@ -152,6 +187,12 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     mesurer()
 
     return {
+      nom: 'tirer',
+      guide() {
+        if (passe) return null; partie.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(poignee || partie), c = b.isEmpty() ? partie.getWorldPosition(new THREE.Vector3()) : b.getCenter(new THREE.Vector3())
+        if (!poignee && !b.isEmpty()) c.z = b.max.z   // la face tournée vers nous
+        c.project(C); return trajet([(c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight], ux * lg * (1.05 - k), uy * lg * (1.05 - k), true)
+      },
       // On accepte la prise partout dans la vue : il n'y a qu'une chose à manœuvrer par étape.
       appui() { prise = true; if (viser(poignee || partie)) sons.prendre(); return true },
       lache() { prise = false },
@@ -185,8 +226,14 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
       for (let i = 0; i < G * G; i++) { const k = f.carte[i] * 255 | 0; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = k; img.data[i * 4 + 3] = 255 }
       ctx.putImageData(img, 0, 0); tex.needsUpdate = true
     }
-    peindre()
+    peindre(); let u0 = null
     return {
+      nom: 'frotter',
+      guide() {   // un va-et-vient sur toute la surface
+        if (passe) return null; const { width: l, height: h } = maille.geometry.parameters, L = [], n = 7
+        for (let i = 0; i < n; i++) { const y = .84 - .68 * i / (n - 1), e = maille.userData.rond ? Math.sqrt(1 - (y * 2 - 1) ** 2) * .82 : .74; for (const s of i & 1 ? [1, -1] : [-1, 1]) L.push(dedans(px(maille, new THREE.Vector3(s * e * l / 2, (y - .5) * h, 0)))) }
+        return { pts: L }
+      },
       appui: () => true,
       survol: () => !passe && !!viser(maille),
       maj(dt) {
@@ -214,9 +261,12 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
             }
           }
         }
-        if (u && f.toucher(u[0], u[1], dt)) { peindre(); if (Math.random() < .25) sons.survol() }
+        // un geste vif saute plusieurs centimètres entre deux images : on frotte tout le chemin parcouru
+        let bouge = false; if (u) { const d = u0 ? Math.hypot(u[0] - u0[0], u[1] - u0[1]) : 0, n = Math.max(1, Math.min(12, Math.ceil(d * G / 4))); for (let i = 1; i <= n && !f.fini; i++) bouge = f.toucher(u0 ? u0[0] + (u[0] - u0[0]) * i / n : u[0], u0 ? u0[1] + (u[1] - u0[1]) * i / n : u[1], dt) || bouge } u0 = u
+        if (bouge) { peindre(); if (Math.random() < .25) sons.survol() }
         ui.jauge(f.part)
-        if (f.fini) { passe = true; ui.jauge(0); revele?.(); sons.declic(); dit?.(); suivant() }
+        if (f.fini) { passe = true; ui.jauge(0); if (main) S.remove(main)   // l'outil quitte la scène avec la main
+          revele?.(); sons.declic(); dit?.(); suivant() }
       },
     }
   }
@@ -226,15 +276,16 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
    * dans un rayon confortable, plutôt qu'un contact exact avec le maillage.
    */
   function toucher(cibles, { dit }) {
-    const reste = new Set(cibles.map(c => c.o))
-    const q = new THREE.Vector3()
+    const reste = new Set(cibles.map(c => c.o)), milieu = new Map(), q = new THREE.Vector3()
+    /** Le milieu visible de la cible : l'origine d'un objet est souvent à son pied, ou sur sa charnière. */
+    const centre = o => { let l = milieu.get(o); if (!l) { o.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(o); l = b.isEmpty() ? new THREE.Vector3() : o.worldToLocal(b.getCenter(new THREE.Vector3())); milieu.set(o, l) } o.updateWorldMatrix(true, false); return o.localToWorld(q.copy(l)).project(C) }
     /** Cible la plus proche du pointeur, en pixels. */
     const proche = () => {
       let m = null, d0 = Math.min(innerWidth, innerHeight) * .17
       for (const c of cibles) {
         if (!reste.has(c.o)) continue
         if (viser(c.o)) return c                       // contact franc : elle gagne tout de suite
-        c.o.getWorldPosition(q); q.project(C)
+        centre(c.o)
         const dx = (q.x + 1) / 2 * innerWidth - (p.x + 1) / 2 * innerWidth
         const dy = (1 - q.y) / 2 * innerHeight - (1 - p.y) / 2 * innerHeight
         const d = Math.hypot(dx, dy)
@@ -243,6 +294,8 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
       return m
     }
     return {
+      nom: 'toucher', recherche: new Set(cibles.map(c => c.o)).size > 1, combien: () => reste.size,
+      guide() { for (const c of cibles) if (reste.has(c.o)) { centre(c.o); return { touche: [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight] } } return null },
       survol: () => !!proche(),
       clic() {
         const c = proche(); if (!c) return
@@ -293,6 +346,8 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
   function remuer(cuve, { course: but = 900, grains = null, dit }) {
     let k = 0, passe = false, elan = 0
     return {
+      nom: 'remuer',
+      guide() { if (passe) return null; const r = Math.min(innerWidth, innerHeight) * .15, [x, y] = dedans(cuve.isObject3D ? px(cuve) : [innerWidth / 2, innerHeight / 2]), L = [], n = Math.ceil(but / (r * 5.1) * 16); for (let i = 0; i <= n; i++) L.push([x + Math.cos(i * .3927) * r, y + Math.sin(i * .3927) * r * .62]); return { pts: L } },
       glisser(dx, dy) { const d = Math.hypot(dx, dy); k += d; elan = Math.min(26, elan + d * .12); cuve.reveiller(); if (!passe) ui.jauge(Math.min(1, k / but)) },
       maj(dt) {
         elan *= Math.exp(-1.1 * dt); cuve.f.agit = elan > .4 ? elan : 0; cuve.f.secousse = Math.min(.5, elan * .02)
@@ -358,6 +413,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     }
     montrer(0); boutons()
     return {
+      nom: 'observer', guide: () => passe || liste[i].vu.size === 2 ? null : trajet(px(liste[i].o), 0, -170),
       // La rotation suit chaque mouvement du doigt, et l'on regarde aussitôt ce qu'elle découvre : un geste vif compte autant qu'un lent.
       glisser(dx, dy) { vy = dx * .009; vx = dy * .009; liste[i].tourne = true; const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 25)); for (let k = 0; k < n; k++) { roule(vx / n, vy / n); regarder() } },
       maj(dt) { if (!tenu) { roule(vx * dt * 60 * .5, vy * dt * 60 * .5); const f = Math.exp(-5 * dt); vx *= f; vy *= f } pose += Math.max(dt, .02); regarder() },
@@ -373,6 +429,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     const base = s.position.clone(), but = new THREE.Vector3(), pl = new THREE.Plane(), n = new THREE.Vector3(), q = new THREE.Vector3(), l = new THREE.Vector3(); let k = 0, passe = false, parti = false, repos = 0, pris = false
     s.rotation.set(1.02, 0, 0)
     return {
+      nom: 'exposer', guide: () => passe ? null : { pts: [px(s), (([x, y]) => [x, y + 2])(px(jet.isVector3 ? S : jet, jet.isVector3 ? jet : null))], tenir: duree },
       survol: () => true, appui() { pris = true; sons.prendre() },
       maj(dt) {
         if (pris && !passe) {
@@ -392,36 +449,25 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
   }
 
   /** Une mousse qui monte : le vinaigre sur la craie ou la soude, l'acide sur le zinc. force : 0 = rien, 1 = vif. */
-  function mousse(parent, { x = 0, y = 0, z = 0, R = .03, h = .012, n = 70, r = .0016, couleur = '#fbf8ee' } = {}) {
-    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshPhysicalMaterial({ color: couleur, roughness: .12, transparent: true, opacity: .72, depthWrite: false }), n), M = new THREE.Matrix4(), e = { force: 0 }; im.position.set(x, y, z); im.renderOrder = 6; im.frustumCulled = false; parent.add(im)
-    const B = Array.from({ length: n }, (_, i) => ({ a: i * 2.4, d: Math.sqrt((i + .5) / n) * R, t: (i * .618) % 1, v: .5 + (i * .377 % 1) * .8, r: r * (.5 + (i * .713 % 1)) }))
-    suivis.push(dt => { B.forEach((b, i) => { b.t += dt * b.v * .8; if (b.t > 1) b.t = 0; const s = e.force * b.r * Math.sin(Math.min(1, b.t * 1.05) * Math.PI) + 1e-6; M.makeScale(s, s, s).setPosition(Math.cos(b.a) * b.d, b.t * h, Math.sin(b.a) * b.d); im.setMatrixAt(i, M) }); im.instanceMatrix.needsUpdate = true })
-    return e
-  }
+  const mousse = (parent, o) => effets.mousse(parent, suivis, o)
 
   /** Une fumée lente au-dessus d'une braise. */
-  let _fu = null
-  function fumee(parent, x, y, z, { n = 14, h = .16, teinte = '#e8e8ea' } = {}) {
-    _fu ||= new THREE.CanvasTexture(toile(64, 64, (g) => { const d = g.createRadialGradient(32, 32, 0, 32, 32, 32); d.addColorStop(0, 'rgba(255,255,255,.55)'); d.addColorStop(.5, 'rgba(255,255,255,.18)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 64, 64) }))
-    const e = { force: 0 }, L = Array.from({ length: n }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: _fu, color: teinte, transparent: true, opacity: 0, depthWrite: false })); s.renderOrder = 7; parent.add(s); return { s, t: i / n } })
-    suivis.push(dt => { for (const p of L) { p.t = (p.t + dt * .34) % 1; const t = p.t; p.s.position.set(x + Math.sin(t * 7 + p.s.id) * .012 * t, y + t * h, z + Math.cos(t * 5 + p.s.id) * .008 * t); p.s.scale.setScalar(.012 + t * .062); p.s.material.opacity = e.force * .55 * Math.sin(Math.min(1, t * 1.1) * Math.PI) } })
-    return e
-  }
+  const fumee = (parent, x, y, z, o) => effets.fumee(parent, suivis, x, y, z, o)
 
   /** Une flamme de gaz, au bout d'un bec : pâle quand l'hydrogène est pur, livide et bleutée quand il porte de l'arsenic. */
-  function flammeGaz(parent, p) {
-    const u = { t: { value: 0 }, k: { value: 0 }, a: { value: 0 } }, m = new THREE.Mesh(new THREE.PlaneGeometry(.030, .056).translate(0, .024, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: u,
-      vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform float t,k,a;varying vec2 v;void main(){vec2 q=vec2((v.x-.5)*2.,v.y);q.x+=.10*sin(t*17.+q.y*7.)*q.y+.05*sin(t*31.)*q.y;float w=.62*pow(clamp(q.y*2.6,0.,1.),.6)*(1.-smoothstep(.22,.98,q.y));float d=abs(q.x)/max(w,.001);
-        float c=smoothstep(1.,.25,d)*step(.01,q.y);vec3 h=mix(vec3(1.,.72,.42)*.62,vec3(.50,.66,1.)*1.25,a);vec3 n=mix(vec3(1.,.9,.7)*.5,vec3(.86,.92,1.)*1.2,a);gl_FragColor=vec4((h*c+n*smoothstep(.55,0.,d)*c)*k,1.);#include <colorspace_fragment>
-        }`.replace('#include', '\n#include') }))
-    m.position.copy(p); m.renderOrder = 9; parent.add(m); suivis.push(dt => { u.t.value += dt; m.visible = u.k.value > .01; m.rotation.y = Math.atan2(C.position.x - p.x, C.position.z - p.z) }); return u
-  }
+  const flammeGaz = (parent, p) => effets.flammeGaz(parent, suivis, C, p)
 
   /* ---------- matière « poussière » : un plan dont une carte d'usure découvre le dessous ---------- */
   /** troue : la couche s'enlève vraiment et laisse voir l'objet placé derrière (une motte de terre aux bords irréguliers). */
   /** rond : un disque (le fond d'un verre) dont la couche s'efface et laisse voir ce qu'il y a dessous. */
-  function voile2(dessous, dessus, l, h, troue = false, rond = false) {
+  function voile2(dessous, dessus, l, h, troue = false, rond = false, epais = 0) {
+    if (epais && rond) { const m = voile2(dessous, dessus, l, h, false, false, epais); m.material.defines = { ROND: 1 }; m.userData.rond = true; return m }
+    if (epais) {   // epais : hauteur de la couche (m)
+      const G = l / 90; return new THREE.Mesh(new THREE.PlaneGeometry(l, h, 90, Math.round(h / G)), new THREE.ShaderMaterial({ uniforms: { bas: { value: texture(dessous) }, haut: { value: texture(dessus) }, usure: { value: null }, E: { value: epais }, T: { value: new THREE.Vector2(l, h) } },
+        vertexShader: `uniform sampler2D usure; uniform float E; uniform vec2 T; varying vec2 v; varying vec3 vP; float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float n2(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+          void main(){ v = uv; vec2 q = uv * T; float k = smoothstep(.15, .85, texture2D(usure, uv).r), b = n2(q * 28.) * .45 + n2(q * 75.) * .32 + n2(q * 190.) * .23; vec3 p = position; p.z += E * k * (.25 + 1.1 * b) ; vec4 m = modelViewMatrix * vec4(p, 1.); vP = m.xyz; gl_Position = projectionMatrix * m; }`,
+        fragmentShader: `uniform sampler2D bas, haut, usure; varying vec2 v; varying vec3 vP; void main(){ float u = texture2D(usure, v).r, k = smoothstep(.25, .75, u); vec3 n = normalize(cross(dFdx(vP), dFdy(vP))); float l = .50 + .75 * max(dot(n, normalize(vec3(-.55, .62, .55))), 0.); vec3 c = mix(texture2D(bas, v).rgb, texture2D(haut, v).rgb * l, k);\n#ifdef ROND\n vec2 q = v - .5; float r = length(q) * 2., a = atan(q.y, q.x); if (r > .93 + .04 * sin(a * 5.) + .025 * sin(a * 13. + 1.)) discard; c *= 1. - .75 * smoothstep(.62, .95, r);\n#endif\n gl_FragColor = vec4(c, 1.);\n#include <colorspace_fragment>\n}` }))
+    }
     if (rond) { const m = voile2(dessous, dessus, l, h, 'rond'); m.geometry.dispose(); m.geometry = new THREE.CircleGeometry(l / 2, 48); Object.assign(m.geometry.parameters, { width: l, height: h }); m.userData.rond = true; return m }
     // Double face : la couche se voit et se frotte même quand on a incliné l'objet vers soi.
     return new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.ShaderMaterial({
@@ -445,21 +491,22 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     tiroir() {
       const o = fab.objet('bureau', { graine: 7 }); o.scale.setScalar(1.15); o.position.y = -.75; S.add(o)
       C.position.set(0, .45, 1.5); C.lookAt(0, .05, 0)
-      const parts = o.userData.parties
-      const cahier = new THREE.Mesh(new THREE.PlaneGeometry(.2, .27), new THREE.MeshStandardMaterial({ map: texture(ecriture('cahier', 0)), roughness: 1, side: THREE.DoubleSide }))
-      cahier.rotation.x = -Math.PI / 2; cahier.position.set(0, .02, .08); cahier.visible = false; parts.tiroir.add(cahier)
+      const parts = o.userData.parties, Z0 = parts.tiroir.position.z   // le tiroir fermé, sa façade au nu du bureau
+      for (const x of [-.055, .055]) parts.tiroir.add(placer(new THREE.Mesh(new THREE.CylinderGeometry(.008, .010, .006, 20), laiton()), x, .004, .017, Math.PI / 2)); parts.tiroir.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-.055, .004, .018], [-.052, -.006, .034], [-.030, -.020, .040], [.030, -.020, .040], [.052, -.006, .034], [.055, .004, .018]].map(q => new THREE.Vector3(...q))), 40, .0036, 10), laiton()))
+      const cahier = pageTenue(ecriture('cahier', 0), .2, .27, { pli: 'deux' })
+      cahier.rotation.x = -Math.PI / 2; cahier.position.set(0, -.030, -.20); cahier.visible = false; parts.tiroir.add(cahier)
       let page = 0
       return [
-        { consigne: 'Tirez le tiroir du secrétaire.', geste: () => tirer(parts.tiroir, { axe: 'z', de: 0, a: .34, dit: () => ui.dire('Le tiroir sonne creux : il est moins profond dedans que dehors.') }) },
-        { consigne: 'Le fond ne descend pas assez bas. Soulevez-le.', vue: [0, .62, 1.05, 0, -.02, .42],
+        { consigne: 'Tirez le tiroir du secrétaire.', geste: () => tirer(parts.tiroir, { axe: 'z', de: Z0, a: Z0 + .46, dit: () => ui.dire('Le tiroir sonne creux : il est moins profond dedans que dehors.') }) },
+        { consigne: 'Le fond ne descend pas assez bas. Soulevez-le.', vue: [0, .74, 1.62, 0, .02, .68],
           geste: () => {
             const poignee = new THREE.Mesh(new THREE.PlaneGeometry(.34, .26), new THREE.MeshBasicMaterial({ visible: false }))
-            poignee.rotation.x = -Math.PI / 2; poignee.position.set(0, .06, .1); parts.tiroir.add(poignee)
+            poignee.rotation.x = -Math.PI / 2; poignee.position.set(0, .02, -.2); parts.tiroir.add(poignee)
             return tirer(parts.double_fond, { axe: 'rx', de: 0, a: -.62, poignee, dit: () => { cahier.visible = true; ui.dire('Un cahier d’écolier, glissé à plat sous le double fond.') } })
           } },
-        { consigne: 'Feuilletez le cahier.', vue: [0, .46, .86, 0, -.03, .44], geste: () => toucher([...Array(3)].map((_, i) => ({
+        { consigne: 'Feuilletez le cahier.', vue: [0, .62, 1.36, 0, .11, .80], geste: () => { parts.double_fond.rotation.x = 0; cahier.position.set(0, .11, -.10); cahier.rotation.x = -.95; return toucher([...Array(3)].map((_, i) => ({
           o: cahier, fait: () => { page++; cahier.material.map = texture(ecriture('cahier', page)); ui.dire(['Les premières lignes tremblent.', 'Au milieu, la main s’assure.', 'À la fin, la signature est nette : « Louis Delpierre ».'][Math.min(2, page - 1)]) }, stop: i === 2,
-        })), { dit: () => {} }) },
+        })), { dit: () => {} }) } },
       ]
     },
 
@@ -469,7 +516,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
       const v0 = redingote(); v0.position.set(0, -.66, -.06); g.add(v0)
       const poche = (x, y, l, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshBasicMaterial({ visible: false })); m.position.set(x, y, .14); g.add(m); return m }
       const p1 = poche(-.16, -.23, .17, .14), p2 = poche(.16, -.23, .17, .14), p3 = poche(-.13, .19, .14, .12)
-      const agenda = new THREE.Mesh(new THREE.PlaneGeometry(.17, .23), new THREE.MeshStandardMaterial({ map: texture(ecriture('agenda', 0)), roughness: 1, side: THREE.DoubleSide }))
+      const agenda = pageTenue(ecriture('agenda', 0), .17, .23, { pli: 'aucun' })
       agenda.position.set(0, .02, .66); agenda.visible = false; g.add(agenda)
       return [
         { consigne: 'Fouillez les poches, l’une après l’autre.', geste: () => toucher([
@@ -484,13 +531,12 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     // La marmite : la pencher vers la lumière, puis gratter le fond.
     marmite() {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .12, 1.1); C.lookAt(0, -.02, 0)
-      const o = fab.objet('chaudron', { feu: false, etat: .18 }); o.scale.setScalar(.95); o.position.y = -.22; g.add(o)
-      o.traverse(m => { if (m.isMesh && m.material.defines?.FAB_F === 6) m.visible = false })   // le faux bouillon de la Fabrique
+      const o = meubleMarmite(); o.position.y = -.0895; g.add(o)
       const fond = voile2(
         toile(256, 256, (x, w, h) => { x.fillStyle = '#2a2420'; x.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { x.strokeStyle = `rgba(${120 + Math.random() * 60 | 0},${70 + Math.random() * 40 | 0},40,.5)`; x.lineWidth = 1 + Math.random() * 2; x.beginPath(); const a = Math.random() * 7, r = Math.random() * 100; x.moveTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); x.lineTo(128 + Math.cos(a + .3) * (r + 18), 128 + Math.sin(a + .3) * (r + 18)); x.stroke() } }),
-        toile(256, 256, (x, w, h) => { x.fillStyle = '#3a332c'; x.fillRect(0, 0, w, h); const d = x.createRadialGradient(128, 128, 10, 128, 128, 120); d.addColorStop(0, 'rgba(150,130,90,.5)'); d.addColorStop(1, 'rgba(90,76,50,.1)'); x.fillStyle = d; x.fillRect(0, 0, w, h) }),
-        .34, .34)
-      fond.rotation.x = -Math.PI / 2; fond.position.y = -.075; fond.visible = false; g.add(fond)
+        toile(256, 256, (x, w, h) => { x.fillStyle = '#40352a'; x.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const X = Math.random() * w, Y = Math.random() * h, r = 2 + Math.random() * 13, d = x.createRadialGradient(X, Y, 0, X, Y, r), c = Math.random() < .5 ? '126,100,62' : '26,18,12'; d.addColorStop(0, `rgba(${c},${.10 + Math.random() * .22})`); d.addColorStop(1, `rgba(${c},0)`); x.fillStyle = d; x.fillRect(X - r, Y - r, r * 2, r * 2) } }),
+        .33, .33, false, true, .007)
+      fond.rotation.x = -Math.PI / 2; fond.position.y = -.079; fond.visible = false; g.add(fond)
       // L'eau de rinçage : une vraie cuve simulée, dont le dépôt se soulève quand on remue.
       const eau = recipient([[0, .02], [.03, .2], [.16, .288], [.3, .285]], { k: .95, ml: 17000, couleur: '#b89a5c', distance: .3, trouble: 1.4, depot: 3.5, couleurDepot: '#8a6438', paroi: false, ambiant: .75 })
       eau.position.y = -.22 + .14 * .95; g.add(eau)
@@ -550,7 +596,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     reactifs() {
       const VIRAGE = 1.5, FLOCS = 90
       const g = new THREE.Group(); S.add(g); const haut = C.aspect < 1; haut ? C.position.set(0, .50, .56) : C.position.set(0, .36, .40); C.lookAt(0, -.02, .01)
-      const table = new THREE.Mesh(bois(1.5, .02, .9, 0, -.044, 0, 'x'), matiereAcajou()); g.add(table)
+      const table = dessusTable(1.5, .9, { y: -0.034, ep: 0.02 }); g.add(table)
 
       // [identifiant, colonies, note sous le couvercle, lactose fermenté ?]
       const D = [
@@ -661,11 +707,11 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     // Les deux verres : les incliner vers la lumière, puis racler le fond de l'un d'eux.
     verres() {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .26, .74); C.lookAt(0, 0, 0)
-      const nappe = new THREE.Mesh(new THREE.PlaneGeometry(.9, .6), new THREE.MeshStandardMaterial({ map: texture(toile(256, 192, (x, w, h) => {
+      const nappe = new THREE.Mesh(pageGondolee(.9, .6, { pli: 'quatre', leve: .012, graine: 4 }), new THREE.MeshStandardMaterial({ map: texture(toile(256, 192, (x, w, h) => {
         x.fillStyle = '#8d8266'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(96,24,22,.62)'; x.lineWidth = 7
         for (let i = 0; i <= 256; i += 42) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.moveTo(0, i); x.lineTo(w, i); x.stroke() }
       })), roughness: .4 }))
-      nappe.rotation.x = -Math.PI / 2; nappe.position.y = -.001; g.add(nappe)
+      nappe.rotation.x = -Math.PI / 2; nappe.position.y = -.0125; g.add(nappe)
       const verres = []
       for (const x of [-.085, .085]) {
         const v = recipient('verre', { ml: 24, couleur: '#efe9d8', distance: .05, trouble: 5.5, depot: 170, couleurDepot: '#fffaf0', ambiant: .6, k: 1.5 })
@@ -693,7 +739,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
 
     // La cuisinière, la même que dans la cuisine : une manette n'est pas comme les autres ; et la boîte d'allumettes.
     robinet() {
-      const g = new THREE.Group(); S.add(g); const o = meubleCuisiniere({}); o.position.set(0, -.93, .08); g.add(o)
+      const g = new THREE.Group(); S.add(g); const o = meubleCuisiniere({}); o.position.set(0, -.93, .08); g.add(o); o.traverse(m => { if (m.isMesh && m.material.color?.getHexString() === 'cfcabb') { m.material = m.material.clone(); m.material.color.set('#a49e8e') } })   // sous la lampe d'examen, l'émail clair brûlait l'image
       C.position.set(-.05, .30, .74); C.lookAt(-.02, -.05, .02); cle.intensity = 1.35
       const m = o.userData.parties.manette
       // la boîte : un étui, et son tiroir plein
@@ -727,7 +773,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
           x.fillStyle = '#1e1c1a'; x.fillRect(0, 0, w, h)
           for (let i = 0; i < 900; i++) { const k = 20 + Math.random() * 90 | 0; x.fillStyle = `rgba(${k},${k},${k},.5)`; x.fillRect(Math.random() * w, Math.random() * h, 3, 2) }
         }),
-        .27, .2)
+        .30, .24, false, false, .016)
       lit.rotation.x = -Math.PI / 2; lit.position.y = -.008; g.add(lit)
       return [
         { consigne: 'Écartez les cendres, doucement.', geste: () => frotter(lit, null, { seuil: .58, outil: 'spatule', dit: () => ui.dire('Sous la cendre, un papier à peine atteint : un en-tête de pharmacie, un nom de médecin, et la fin d’un mot, « …nal ».') }) },
@@ -740,7 +786,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
      */
     coiffeuse() {
       const o = meubleCoiffeuse({}); o.position.set(0, -.72, -.06); S.add(o); const P = o.userData.parties
-      C.position.set(.02, .26, 1.08); C.lookAt(0, .02, 0)
+      C.position.set(.02, .40, 1.66); C.lookAt(0, .15, 0)   // assez loin pour voir la glace entière : c'est l'un des trois endroits à fouiller
       // la clé, plaquée sous le dessus de marbre
       const cle = new THREE.Group(); cle.position.set(-.29, 0, .212)
       cle.add(new THREE.Mesh(new THREE.CylinderGeometry(.0035, .0035, .042, 8), laiton()))
@@ -762,7 +808,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
         t.rotation.z = Math.PI / 2; t.position.set(-.18 + i * .115, -.034, -.15 - (i % 2) * .05); t.rotation.set(1.1, [.25, -.35, .15, -.2][i], Math.PI / 2, 'YZX')
         dedans.add(t); tubes.push(t)
       }
-      const vierge = new THREE.Mesh(new THREE.PlaneGeometry(.17, .23), new THREE.MeshStandardMaterial({ map: texture(ecriture('entete', 0)), roughness: 1, side: THREE.DoubleSide }))
+      const vierge = pageTenue(ecriture('entete', 0), .17, .23)
       vierge.rotation.x = -Math.PI / 2; vierge.position.set(.07, -.045, -.17); vierge.rotation.z = Math.PI / 2 + .1; dedans.add(vierge)
       return [
         { consigne: 'Le tiroir est fermé à clé. Cherchez la clé : on ne la porte pas sur soi chez soi.',
@@ -788,13 +834,13 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     /** Le buffet : ouvrir le livret, lire la colonne des retraits, puis regarder la poussière qu'il recouvrait. */
     livret() {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .40, .50); C.lookAt(0, -.03, .01)
-      const plateau = new THREE.Mesh(bois(1.0, .024, .5, 0, -.056, 0, 'x'), matiereAcajou()); g.add(plateau)
-      const L = .17, H = .245, vert = new THREE.MeshStandardMaterial({ color: '#4a5a46', roughness: .85 }), liv = new THREE.Group(); liv.position.set(.02, -.038, .01); g.add(liv)
-      const page = new THREE.Mesh(new THREE.PlaneGeometry(L, H), new THREE.MeshStandardMaterial({ map: texture(ecriture('livret', 0)), roughness: 1, side: THREE.DoubleSide })); page.rotation.x = -Math.PI / 2; page.position.y = .0045
-      const dos = new THREE.Mesh(new THREE.BoxGeometry(L + .008, .008, H + .008), vert); liv.add(page, dos)
+      const plateau = dessusTable(1.0, .5, { y: -0.044, ep: 0.024 }); g.add(plateau)
+      const L = .17, H = .245, R = reliureLivret(L, H), liv = new THREE.Group(); liv.position.set(.02, -.038, .01); g.add(liv)
+      const page = new THREE.Mesh(pageGondolee(L, H, { pli: 'aucun', leve: .0022 }), matierePapier(ecriture('livret', 0), { pli: 'aucun' })); page.rotation.x = -Math.PI / 2; page.position.y = .0045
+      const dos = R.corps; liv.add(page, dos)
       // la couverture, articulée sur le bord gauche
       const couv = new THREE.Group(); couv.position.set(-L / 2 - .004, .0062, 0); liv.add(couv)
-      const plat = new THREE.Mesh(new THREE.BoxGeometry(L + .008, .003, H + .008), vert); plat.position.x = L / 2 + .004; couv.add(plat)
+      const plat = R.plat; plat.position.x = L / 2 + .004; couv.add(plat)
       const titre = new THREE.Mesh(new THREE.PlaneGeometry(.12, .075), new THREE.MeshStandardMaterial({ map: texture(toile(480, 300, (x, w, h) => { papier(x, w, h, '#e2d6b4'); x.fillStyle = '#2a2018'; x.textAlign = 'center'; x.font = '44px "IM Fell English SC", serif'; x.fillText('Caisse d’Épargne', w / 2, 100); x.font = '30px "Courier Prime", monospace'; x.fillText('LIVRET', w / 2, 160); x.fillText('NOZIÈRE, Baptiste', w / 2, 225) })), roughness: 1 }))
       titre.rotation.x = -Math.PI / 2; titre.position.set(L / 2, .0021, -.045); couv.add(titre)
       // le bois sous le livret : gris de poussière, comme tout le reste du plateau
@@ -820,8 +866,8 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     // L'assiette aux rats : regarder, verser le vinaigre, puis l'épreuve de la braise.
     pate() {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .30, .42); C.lookAt(0, .01, 0); const V = [0, .27, .40, .02, .02, 0]
-      g.add(new THREE.Mesh(bois(.9, .02, .6, 0, -.0105, 0, 'x'), matiereAcajou())); const a = assiettePate(); g.add(a)
-      const ec = mousse(g, { y: .014, R: .050, h: .020, n: 260, r: .0030 }), br = coupelleBraises(); br.position.set(.17, 0, .03); br.visible = false; g.add(br); const fu = fumee(g, .17, .03, .03, { teinte: '#b9a68a', n: 9, h: .10 })
+      g.add(dessusTable(.9, .6, { y: -0.0005, ep: 0.02 })); const a = assiettePate(); g.add(a)
+      const ec = mousse(g, { y: .014, R: .046, h: .020, n: 300, r: .0026 }), br = coupelleBraises(); br.position.set(.17, 0, .03); br.visible = false; g.add(br); const fu = fumee(g, .17, .03, .03, { teinte: '#b9a68a', n: 9, h: .10 })
       const F = [['vinaigre', 'Vinaigre', 'fort', '#d8b070'], ['eau', 'Eau', 'claire', '#dfe8ea'], ['iode', 'Teinture', 'd’iode', '#6a3214'], ['alcool', 'Esprit', 'de vin', '#e6e2cc']].map(([id, t, s2, c]) => { const o = flacon40({ image: etiquette(t, s2), couleur: c }); o.visible = false; g.add(o); return { id, nom: `${t} ${s2}`, image: vignette(o, 108, 160), o } })
       const vin = F[0].o; vin.position.set(-.16, 0, -.05)
       return [
@@ -861,12 +907,11 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .16, .30); C.lookAt(0, .02, 0); g.add(new THREE.Mesh(new THREE.BoxGeometry(.9, .01, .6).translate(0, -.0055, 0), new THREE.MeshStandardMaterial({ color: '#1f3a2c', roughness: .7 })))
       const b = boiteMalachite(); b.rotation.y = -.2; g.add(b); const y0 = b.userData.fond, alea = (i => () => (i = (i * 16807) % 2147483647) / 2147483647)(77)
       // la gomme : des larmes blondes, translucides
-      const n = 150, go = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshPhysicalMaterial({ color: '#d99a3c', roughness: .16, emissive: '#7a4208', emissiveIntensity: .28, clearcoat: .7 }), n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler()
-      for (let i = 0; i < n; i++) { const k = .0024 + alea() * .0030; M.compose(new THREE.Vector3((alea() - .5) * .088, y0 + .002 + alea() * .0085, (alea() - .5) * .054), Q.setFromEuler(E.set(alea() * 6, alea() * 6, 0)), new THREE.Vector3(k, k * (.6 + alea() * .3), k * (.8 + alea() * .4))); go.setMatrixAt(i, M) } b.add(go)
+      b.add(gomme(150, y0))
       // l'autre poudre : cinq petits amas mats, qu'il faut repérer
       const T = [[-.028, .012], [.026, -.014], [.004, .017], [-.012, -.016], [.036, .010]].map(([x, z], k) => { const q = new THREE.Group(); q.position.set(x, y0 + .0135, z); const L = []; for (let i = 0; i < 16; i++) { const a = i * 2.4, d = .0007 * Math.sqrt(i) * 1.5, o = new THREE.DodecahedronGeometry(.00075 + (i % 3) * .00022, 0); o.rotateX(i); o.rotateY(i + k); o.translate(Math.cos(a) * d, (i % 4) * .0005, Math.sin(a) * d); L.push(o) } q.add(new THREE.Mesh(fusionner(L), new THREE.MeshStandardMaterial({ color: '#f4f3ee', roughness: 1 }))); b.add(q); return q })
       // le papier où l'on met à part ce qu'on a trié, la braise
-      const pa = new THREE.Mesh(new THREE.PlaneGeometry(.075, .058), new THREE.MeshStandardMaterial({ color: '#d9cfb4', roughness: 1 })); pa.rotation.set(-Math.PI / 2, 0, .2); pa.position.set(.115, .0006, .045); g.add(pa)
+      const pa = new THREE.Mesh(pageGondolee(.075, .058, { pli: 'deux', leve: .0016 }), matierePapier(toile(64, 64, (x, w, h) => papier(x, w, h, '#d9cfb4')), { pli: 'deux' })); pa.rotation.set(-Math.PI / 2, 0, .2); pa.position.set(.115, .0006, .045); g.add(pa)
       const br = coupelleBraises(); br.position.set(-.135, 0, .035); br.visible = false; g.add(br); const fu = fumee(g, -.135, .03, .035, { n: 16, h: .15 }); let mis = 0
       return [
         { consigne: 'Ouvrez la boîte de malachite.', geste: () => tirer(b.userData.parties.couvercle, { axe: 'rx', de: 0, a: -1.95, dit: () => ui.dire('De la gomme arabique, en éclats blonds. C’est un remède pour la toux. Regardez mieux.') }) },
@@ -878,10 +923,10 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     // Le bureau de Charles : ce que cachait le sous-main.
     testament() {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .46, .52); C.lookAt(0, .01, 0)
-      g.add(new THREE.Mesh(bois(1.4, .03, .8, 0, -.016, 0, 'x'), matiereAcajou())); const en = encrier(); en.position.set(-.34, 0, -.12); g.add(en)
+      g.add(dessusTable(1.4, .8, { y: -0.001, ep: 0.03 })); const en = encrier(); en.position.set(-.34, 0, -.12); g.add(en)
       const sm = new THREE.Group(); sm.position.set(0, .012, -.16); g.add(sm); { const cuir = new THREE.MeshStandardMaterial({ color: '#4a2016', roughness: .5 }), d = new THREE.Mesh(new THREE.BoxGeometry(.48, .009, .34), cuir); d.position.set(0, .004, .17); const bu = new THREE.Mesh(new THREE.PlaneGeometry(.42, .27), new THREE.MeshStandardMaterial({ map: texture(toile(512, 330, (x, w, h) => { papier(x, w, h, '#c9b8a4'); x.save(); x.scale(-1, 1); x.translate(-w, 0); x.fillStyle = 'rgba(58,42,28,.42)'; for (const [T, X, Y, r] of [['tout à ma mère', 60, 90, -.06], ['Ch. Lafarge', 230, 170, .08], ['je révoque', 90, 250, -.03], ['25 000 fr.', 300, 280, .05]]) { x.save(); x.translate(X, Y); x.rotate(r); x.font = '34px "Pinyon Script", cursive'; x.fillText(T, 0, 0); x.restore() } x.restore() })), roughness: 1 })); bu.rotation.x = -Math.PI / 2; bu.position.set(0, .0095, .17); sm.add(d, bu) }
-      const te = new THREE.Mesh(new THREE.PlaneGeometry(.18, .24), new THREE.MeshStandardMaterial({ map: texture(ecriture('testament', 0)), roughness: 1, side: THREE.DoubleSide })); te.rotation.set(-Math.PI / 2, 0, .08); te.position.set(-.05, .0015, 0); g.add(te)
-      const bi = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.15, .20), new THREE.MeshStandardMaterial({ map: texture(ecriture('billet', i)), roughness: 1, side: THREE.DoubleSide })); m.rotation.set(-Math.PI / 2, 0, (i - 1) * .16 - .1); m.position.set(.09 + i * .006, .002 + i * .0008, .01 + i * .006); g.add(m); return m })
+      const te = pageTenue(ecriture('testament', 0), .18, .24, { pli: 'quatre' }); te.rotation.set(-Math.PI / 2, 0, .08); te.position.set(-.05, .0015, 0); g.add(te)
+      const bi = [0, 1, 2].map(i => { const m = new THREE.Mesh(pageGondolee(.15, .20, { pli: i === 1 ? 'quatre' : 'lettre' }), matierePapier(ecriture('billet', i), { pli: i === 1 ? 'quatre' : 'lettre' })); m.rotation.set(-Math.PI / 2, 0, (i - 1) * .16 - .1); m.position.set(.09 + i * .006, .002 + i * .008, .01 + i * .006); g.add(m); return m })
       return [
         { consigne: 'Le buvard garde des mots à l’envers. Soulevez le sous-main.', geste: () => tirer(sm, { axe: 'rx', de: 0, a: -1.25, dit: () => ui.dire('Dessous : une feuille pliée, et une liasse de billets.') }) },
         { consigne: 'Prenez la feuille et lisez-la.', vue: [0, .17, .72, 0, .15, .16], geste: () => { S.add(te); te.position.set(0, .15, .20); te.scale.setScalar(1.25); return tourner(te, { rx: -1.15, ry: -.2, but: 0, marge: .32, papier: true, dit: () => ui.dire('Un testament de Charles : tout à sa mère. Il annule celui qu’il avait donné à sa femme, et il précise qu’il ne le dit à personne.') }) } },
@@ -898,8 +943,8 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     marsh() {
       const TENUE = 1.5, NOIR = 1.1, OMBRE = .062
       const g = new THREE.Group(); S.add(g); const haut = C.aspect < 1; haut ? C.position.set(.02, .24, .78) : C.position.set(.03, .22, .62); C.lookAt(.03, .125, 0); const V = haut ? [.05, .30, .66, .05, .19, 0] : [.06, .30, .52, .06, .195, 0]
-      g.add(new THREE.Mesh(bois(1.6, .03, .8, 0, -.016, 0, 'x'), matiereAcajou())); const a = appareilMarsh({ basse }); g.add(a); const P = a.userData.parties, jet = a.userData.jet; P.liquide.visible = false
-      const bu = mousse(a.userData.flacon, { y: .008, R: .034, h: .036, n: 90, r: .0013 }), fl = flammeGaz(g, jet)
+      g.add(dessusTable(1.6, .8, { y: -0.001, ep: 0.03 })); const a = appareilMarsh({ basse }); g.add(a); const P = a.userData.parties, jet = a.userData.jet; P.liquide.visible = false
+      const bu = mousse(a.userData.flacon, { y: .008, R: .034, h: .036, n: 110, r: .0013, fond: true }), fl = flammeGaz(g, jet)
       const mk = (t, s2, c) => flacon40({ image: etiquette(t, s2), couleur: c }), F = { acide: mk('Acide', 'sulfurique', '#d6dcd2'), lait: mk('Lait', 'de poule', '#e6d49c'), corps: mk('Extrait', 'du corps', '#9a7a4a'), terre: mk('Terre', 'du cercueil', '#6a5438'), blanc: mk('Rien', 'à blanc', '#eef2f0'), soude: mk('Chlorure', 'de soude', '#d2dcc4'), vinaigre: mk('Vinaigre', 'fort', '#d8b070'), eau: mk('Eau', 'claire', '#dfe8ea') }
       const X = { acide: -.17, lait: -.25, corps: -.33, terre: -.41 }; for (const [k, o] of Object.entries(F)) { o.visible = k in X; if (k in X) o.position.set(X[k], 0, -.03); g.add(o) }
       const im = Object.fromEntries(Object.entries(F).map(([k, o]) => [k, vignette(o, 108, 160)]))
@@ -928,18 +973,17 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
       const terre = toile(512, 384, (x, w, h) => { x.fillStyle = '#352619'; x.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const k = Math.random(); x.fillStyle = k < .12 ? 'rgba(222,214,192,.5)' : `rgba(${24 + k * 66 | 0},${18 + k * 48 | 0},${12 + k * 32 | 0},.6)`; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, .8 + Math.random() * 3, 0, 7); x.fill() } })
       const etoffe = toile(512, 384, (x, w, h) => { x.drawImage(terre, 0, 0); x.save(); x.beginPath(); for (let a = 0; a < 6.3; a += .16) { const r = 1 + .10 * Math.sin(a * 5) + .07 * Math.sin(a * 11 + 1); x.lineTo(w * .46 + Math.cos(a) * 172 * r, h * .5 + Math.sin(a) * 112 * r) } x.clip(); x.translate(w / 2, h / 2); x.rotate(.3); x.translate(-w, -h); rayures(x, w * 2, h * 2, 30); x.fillStyle = 'rgba(58,38,22,.42)'; x.fillRect(0, 0, w * 2, h * 2); x.restore() })
       const nu = new THREE.Mesh(new THREE.PlaneGeometry(.50, .34), new THREE.MeshStandardMaterial({ map: texture(terre), roughness: 1 })); nu.rotation.x = -Math.PI / 2; nu.position.y = -.052; g.add(nu)
-      const lit = voile2(etoffe, terre, .50, .34); lit.rotation.x = -Math.PI / 2; lit.position.y = -.050; lit.visible = false; g.add(lit); creerUsure(lit)
+      const lit = voile2(etoffe, terre, .50, .34, false, false, .014); lit.rotation.x = -Math.PI / 2; lit.position.y = -.050; lit.visible = false; g.add(lit); creerUsure(lit)
       // le pavement : des briques posées à plat, sans mortier ; trois d'entre elles couvrent la fouille
       const br = ['#7c4030', '#8a4a36', '#6d3a2c', '#84503c'].map(c => new THREE.MeshStandardMaterial({ map: texture(_bruit(128, c)), roughness: .95 })), l = .212, p2 = .102, mobiles = []
       for (let j = -4; j <= 4; j++) for (let i = -3; i <= 3; i++) { const x = i * (l + .006) + (j & 1 ? l / 2 : 0), z = j * (p2 + .006), b = new THREE.Mesh(new THREE.BoxGeometry(l, .058, p2), br[Math.abs(i * 3 + j * 5) % 4]); b.position.set(x, -.030 + ((i * 7 + j * 3) % 3) * .0015, z); b.rotation.y = ((i * 5 + j * 11) % 5) * .006; g.add(b); if (Math.abs(x) < .20 && Math.abs(z) < .13) mobiles.push(b) }
       const cle1 = mobiles.find(b => Math.abs(b.position.x) < .02 && Math.abs(b.position.z) < .02) || mobiles[0]; cle1.position.y += .009; cle1.rotation.z = .03
       // ce que la terre rend : un bigoudi et sa mèche, un lambeau d'étoffe
-      const bg = new THREE.Group(), os = new THREE.MeshStandardMaterial({ color: '#3a2a20', roughness: .45 }); bg.add(placer(new THREE.Mesh(new THREE.CapsuleGeometry(.0048, .058, 6, 16), os), 0, 0, 0, 0, 0, Math.PI / 2)); for (const s of [-1, 1]) bg.add(placer(new THREE.Mesh(new THREE.SphereGeometry(.0068, 14, 10), os), s * .033, 0, 0))
-      const spir = (r, n, t0, m) => { const P = []; for (let i = 0; i <= n * 10; i++) { const a = i / 10 * 6.283; P.push(new THREE.Vector3(-.022 + (t0 + i / (n * 10)) * .040, Math.cos(a) * r, Math.sin(a) * r)) } return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), n * 16, .0011, 5), m) }, blond = new THREE.MeshStandardMaterial({ color: '#c9a45c', roughness: .5 }), brun = new THREE.MeshStandardMaterial({ color: '#4a2f1c', roughness: .6 }); for (let k = 0; k < 4; k++) bg.add(spir(.0064 + k * .0007, 9, k * .02, blond)); bg.add(placer(spir(.0078, 2, .92, brun), .0, 0, 0))
+      const bg = bigoudi()
       bg.position.set(.13, -.030, .05); bg.rotation.y = .5; bg.scale.setScalar(1.25); bg.visible = false; g.add(bg)
       const dessin = (dos) => toile(560, 440, (x, w, h) => { x.save(); x.beginPath(); for (let a = 0; a < 6.3; a += .1) { const r = 1 + .06 * Math.sin(a * 5) + .05 * Math.sin(a * 9 + 1) + .03 * Math.sin(a * 23); x.lineTo(w / 2 + (dos ? -1 : 1) * Math.cos(a) * 246 * r, h / 2 + Math.sin(a) * 186 * r) } x.clip(); rayures(x, w, h, 38); for (let i = 0; i < 14; i++) { const X = Math.random() * w, Y = Math.random() * h, d = x.createRadialGradient(X, Y, 4, X, Y, 90); d.addColorStop(0, 'rgba(74,50,30,.34)'); d.addColorStop(1, 'rgba(74,50,30,0)'); x.fillStyle = d; x.fillRect(0, 0, w, h) }
         if (dos) { x.fillStyle = '#ece4cc'; x.fillRect(132, 138, 296, 128); x.strokeStyle = '#7a2a22'; x.lineWidth = 3; x.setLineDash([9, 6]); x.strokeRect(139, 145, 282, 114); x.setLineDash([]); x.fillStyle = '#7a2a22'; x.textAlign = 'center'; x.font = '21px "IM Fell English SC", serif'; x.fillText('Shirtmakers', w / 2, 172); x.font = '36px "IM Fell English SC", serif'; x.fillText('Jones Bros.', w / 2, 208); x.font = '24px "IM Fell English SC", serif'; x.fillText('(Holloway) Ltd', w / 2, 240) } x.restore() })
-      const lamb = new THREE.Group(), mm = (dos) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.28, .22), new THREE.MeshStandardMaterial({ map: texture(dessin(dos)), transparent: true, alphaTest: .5, roughness: 1 })); m.rotation.y = dos ? Math.PI : 0; m.position.z = dos ? -.0006 : .0006; return m }; lamb.add(mm(false), mm(true)); lamb.visible = false; S.add(lamb)
+      const lamb = new THREE.Group(), mm = (dos) => { const q = new THREE.PlaneGeometry(.28, .22, 48, 38), P = q.attributes.position, e = dos ? -1 : 1; for (let i = 0; i < P.count; i++) { const x = P.getX(i) * e, y = P.getY(i); P.setZ(i, e * (.010 * Math.sin(x * 26 + y * 9) + .006 * Math.sin(y * 34 - x * 15 + 1) + .003 * Math.sin(x * 71 + y * 40) + 1.1 * y * y - .7 * x * x)) } q.computeVertexNormals(); const m = new THREE.Mesh(q, new THREE.MeshStandardMaterial({ map: texture(dessin(dos)), transparent: true, alphaTest: .5, roughness: 1 })); m.rotation.y = dos ? Math.PI : 0; m.position.z = dos ? -.0006 : .0006; return m }; lamb.add(mm(false), mm(true)); lamb.visible = false; S.add(lamb)
       return [
         { consigne: 'Une brique bouge sous le pied. Soulevez-la.', geste: () => tirer(cle1, { axe: 'y', de: cle1.position.y, a: .16, dit: () => ui.dire('Pas de mortier. Dessous, la terre est meuble, mêlée de chaux.') }) },
         { consigne: 'Les briques voisines sont venues avec. Écartez la terre à la spatule.', vue: [0, .60, .40, 0, -.04, .01], geste: () => { mobiles.forEach((b, i) => { b.position.set(-.39 + (i % 2) * .02, .03 + (i % 4) * .060, -.20 + (i / 4 | 0) * .12); b.rotation.set(0, .1 * (i % 3) - .1, 0) }); nu.visible = false; lit.visible = true; return frotter(lit, null, { outil: 'spatule', seuil: .5, dit: () => { bg.visible = true; ui.dire('Une étoffe rayée, et tout près, un petit objet de corne.') } }) } },
@@ -952,9 +996,9 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     commode() {
       const o = meubleCommode({}); o.position.set(0, -.42, -.10); S.add(o); const T = o.userData.parties.tiroir, y0 = o.userData.fond; C.position.set(.02, .50, 1.35); C.lookAt(0, -.10, .10)
       const tissu = (l, h) => texture(toile(512, 512 * h / l | 0, (x, w, H) => rayures(x, w, H, 40))), dedans = new THREE.Group(); T.add(dedans)
-      const pli = new THREE.Group(); for (let i = 0; i < 3; i++) { const q = new THREE.BoxGeometry(.32 - i * .004, .016, .22, 10, 1, 8), P = q.attributes.position; for (let k = 0; k < P.count; k++) P.setY(k, P.getY(k) + .0025 * Math.sin(P.getX(k) * 26 + i) * Math.cos(P.getZ(k) * 21)); q.computeVertexNormals(); const m = new THREE.Mesh(q, new THREE.MeshStandardMaterial({ map: tissu(.32, .22), roughness: 1 })); m.position.set(i * .003, .010 + i * .016, 0); pli.add(m) } pli.position.set(-.22, y0, -.15); dedans.add(pli)
+      const pli = lingePlie(.32, .22, 3, new THREE.MeshStandardMaterial({ map: tissu(.32, .22), roughness: 1 })); pli.position.set(-.22, y0, -.15); dedans.add(pli)
       // les affaires de Cora, à côté : un châle plié
-      const ch = placer(new THREE.Mesh(new THREE.BoxGeometry(.20, .05, .24), new THREE.MeshStandardMaterial({ map: texture(rayuresChale()), roughness: 1 })), .06, y0 + .026, -.17); dedans.add(ch)
+      const ch = placer(lingePlie(.20, .24, 2, new THREE.MeshStandardMaterial({ map: texture(rayuresChale()), roughness: 1 }), .026), .06, y0 + .002, -.17); dedans.add(ch)
       // l'écrin : le velours garde les creux de ce qu'il portait
       const ec = new THREE.Group(), cuir = new THREE.MeshStandardMaterial({ color: '#3a1420', roughness: .45 }); ec.position.set(.30, y0, -.14); dedans.add(ec); ec.add(placer(new THREE.Mesh(new THREE.BoxGeometry(.17, .032, .13), cuir), 0, .016, 0))
       const vel = placer(new THREE.Mesh(new THREE.PlaneGeometry(.158, .118), new THREE.MeshStandardMaterial({ map: texture(toile(512, 384, (x, w, h) => { x.fillStyle = '#5a2436'; x.fillRect(0, 0, w, h); for (let i = 0; i < 16000; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '20,4,10' : '150,80,100'},.16)`; x.fillRect(Math.random() * w, Math.random() * h, 1.6, 3) }
@@ -962,8 +1006,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
         creux(() => { x.beginPath(); for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12, r = k % 2 ? 40 : 74; x.lineTo(190 + Math.cos(a) * r, 200 + Math.sin(a) * r) } x.fill() }); creux(() => { x.lineWidth = 11; x.beginPath(); x.arc(372, 122, 27, 0, 7); x.stroke() }); for (const X of [336, 410]) creux(() => { x.beginPath(); x.ellipse(X, 268, 15, 36, 0, 0, 7); x.fill() }) })), roughness: 1 })), 0, .0325, 0, -Math.PI / 2); ec.add(vel)
       const cv = new THREE.Group(); cv.position.set(0, .033, -.065); cv.add(placer(new THREE.Mesh(new THREE.BoxGeometry(.17, .016, .13), cuir), 0, .009, .065), placer(new THREE.Mesh(new THREE.BoxGeometry(.156, .001, .118), new THREE.MeshStandardMaterial({ color: '#d8c6b4', roughness: .7 })), 0, .0005, .065)); cv.add(placer(new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .006, 14), laiton()), 0, .004, .132, Math.PI / 2)); ec.add(cv)
       // le pantalon déplié, tenu par la ceinture
-      const F = new THREE.Shape(); [[-.12, .22], [.12, .22], [.145, -.24], [.030, -.24], [.004, .02], [-.004, .02], [-.030, -.24], [-.145, -.24]].forEach(([x, y], i) => i ? F.lineTo(x, y) : F.moveTo(x, y)); const gp = new THREE.ShapeGeometry(F, 12), U = gp.attributes.uv, Pp = gp.attributes.position; for (let i = 0; i < U.count; i++) U.setXY(i, Pp.getX(i) / .29 + .5, Pp.getY(i) / .46 + .5)
-      const pant = new THREE.Group(), mp = new THREE.Mesh(gp, new THREE.MeshStandardMaterial({ map: tissu(.29, .46), roughness: 1, side: THREE.DoubleSide })), co = new THREE.MeshStandardMaterial({ color: '#c9bfa6', roughness: 1 }); pant.add(mp, placer(new THREE.Mesh(new THREE.BoxGeometry(.245, .022, .006), co), 0, .212, .002)); for (const s of [-1, 1]) pant.add(placer(new THREE.Mesh(new THREE.CylinderGeometry(.0022, .0022, .11, 8), co), s * .012, .158, .006, 0, 0, s * .12)); pant.visible = false; S.add(pant)
+      const pant = new THREE.Group(), mp = new THREE.Mesh(drape('pantalon'), new THREE.MeshStandardMaterial({ map: (t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3.4, 2.2); return t })(tissu(.29, .46)), roughness: 1, side: THREE.DoubleSide })), co = new THREE.MeshStandardMaterial({ color: '#c9bfa6', roughness: 1 }); pant.add(mp, placer(new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .022, 48, 1, true).scale(1.24, 1, .36), Object.assign(co, { side: THREE.DoubleSide })), 0, .212, 0)); for (const s of [-1, 1]) pant.add(placer(new THREE.Mesh(new THREE.CylinderGeometry(.0022, .0022, .11, 8), co), s * .012, .158, .040, 0, 0, s * .12)); pant.visible = false; S.add(pant)
       return [
         { consigne: 'Ouvrez le tiroir du bas.', geste: () => tirer(T, { axe: 'z', de: T.position.z, a: T.position.z + .34, dit: () => ui.dire('Un châle de femme, du linge d’homme, et un écrin de cuir.') }) },
         { consigne: 'Prenez le linge rayé.', vue: [.02, .44, .84, .02, -.27, .20], geste: () => toucher([{ o: pli, stop: true, fait: () => { pli.visible = false; pant.visible = true } }], { dit: () => {} }) },
@@ -974,7 +1017,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
 
     // Le buvard : dresser un miroir pour lire à l'endroit, puis reconnaître la main.
     buvard() {
-      const g = new THREE.Group(); S.add(g); C.position.set(0, .50, .56); C.lookAt(0, .03, 0); g.add(new THREE.Mesh(bois(1.5, .03, .9, 0, -.016, 0, 'x'), matiereAcajou())); const en = encrier(); en.position.set(-.36, 0, -.10); g.add(en)
+      const g = new THREE.Group(); S.add(g); C.position.set(0, .50, .56); C.lookAt(0, .03, 0); g.add(dessusTable(1.5, .9, { y: -0.001, ep: 0.03 })); const en = encrier(); en.position.set(-.36, 0, -.10); g.add(en)
       const sm = placer(new THREE.Mesh(new THREE.BoxGeometry(.34, .008, .29), new THREE.MeshStandardMaterial({ color: '#2c3a2e', roughness: .6 })), 0, .004, .10), bu = placer(new THREE.Mesh(new THREE.PlaneGeometry(.30, .25), new THREE.MeshStandardMaterial({ map: texture(toile(600, 500, (x, w, h) => x.drawImage(ecriture('buvard', 0), 0, 0, w, h))), roughness: 1 })), 0, .0086, .10, -Math.PI / 2); g.add(sm, bu)
       // le miroir de toilette : couché sur le dos, puis dressé derrière le buvard. Son image est calculée à l'avance : elle s'éclaire quand il se dresse.
       const mi = new THREE.Group(); mi.position.set(0, .006, -.055); g.add(mi); const la = laiton(), gl = new THREE.MeshStandardMaterial({ map: texture(toile(600, 460, (x, w, h) => { const d = x.createLinearGradient(0, 0, w, h); d.addColorStop(0, '#8f9aa0'); d.addColorStop(1, '#5c666c'); x.fillStyle = d; x.fillRect(0, 0, w, h); x.save(); x.translate(w * .04, h * .02); x.drawImage(ecriture('reflet', 0), 0, 0, w * .92, h * .96); x.restore(); x.fillStyle = 'rgba(200,220,232,.12)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(w * .32, 0); x.lineTo(0, h * .6); x.fill() })), roughness: .10, metalness: .1, color: '#20262a' })
@@ -989,7 +1032,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
 
     // Le microscope de Spilsbury : faire le point, comparer trois lames, puis dire ce que montre la troisième.
     cicatrice() {
-      const g = new THREE.Group(); S.add(g); C.position.set(0, .30, .95); C.lookAt(.02, .13, 0); g.add(new THREE.Mesh(bois(1.6, .03, .8, 0, -.016, 0, 'x'), matiereAcajou())); const mic = microscope(); mic.position.set(-.21, 0, -.02); mic.rotation.y = .5; g.add(mic)
+      const g = new THREE.Group(); S.add(g); C.position.set(0, .30, .95); C.lookAt(.02, .13, 0); g.add(dessusTable(1.6, .8, { y: -0.001, ep: 0.03 })); const mic = microscope(); mic.position.set(-.21, 0, -.02); mic.rotation.y = .5; g.add(mic)
       // ce que voit l'œil : un grand disque, flou tant que l'on n'a pas fait le point (deux images fondues l'une dans l'autre)
       const flou = c => { const p2 = toile(18, 18, (x) => x.drawImage(c, 0, 0, 18, 18)); return toile(256, 256, x => { x.imageSmoothingEnabled = true; x.drawImage(p2, 0, 0, 256, 256) }) }, IM = ['saine', 'cicatrice', 'fragment'].map(t => { const c = champ(t); return { c, net: texture(c), flou: texture(flou(c)) } })
       const oeil = new THREE.Group(); oeil.position.set(.13, .165, .05); g.add(oeil); const dq = (m, z) => { const o = new THREE.Mesh(new THREE.CircleGeometry(.122, 64), new THREE.MeshBasicMaterial({ map: m, transparent: true, toneMapped: false })); o.position.z = z; oeil.add(o); return o }, dF = dq(IM[0].flou, 0), dN = dq(IM[0].net, .0008); dN.material.opacity = 0; oeil.add(new THREE.Mesh(new THREE.TorusGeometry(.124, .0052, 12, 72), laiton()))
@@ -1010,7 +1053,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     // La table de Willcox : une réaction colorée dans la capsule, puis la forme des cristaux. (L'épreuve est simplifiée : ce n'est pas un mode opératoire.)
     /* RÉGLAGE : VIRAGE, secondes que met la capsule à prendre sa couleur. */
     willcox() {
-      const VIRAGE = 1.8, g = new THREE.Group(); S.add(g); C.position.set(0, .34, .70); C.lookAt(0, .05, 0); g.add(new THREE.Mesh(bois(1.6, .03, .8, 0, -.016, 0, 'x'), matiereAcajou())); const V = [.03, .27, .42, .03, .04, 0]
+      const VIRAGE = 1.8, g = new THREE.Group(); S.add(g); C.position.set(0, .34, .70); C.lookAt(0, .05, 0); g.add(dessusTable(1.6, .8, { y: -0.001, ep: 0.03 })); const V = [.03, .27, .42, .03, .04, 0]
       const fl = flacon40({ image: etiquette('Extrait', 'restes, 13 juil.'), couleur: '#8a6a3c' }); fl.position.set(-.21, 0, .02); g.add(fl)
       // deux capsules de porcelaine sur leur trépied : le témoin, vide de tout poison, et l'extrait
       const pc = new THREE.MeshStandardMaterial({ color: '#eeeae0', roughness: .16 }), CA = [-1, 1].map(s => { const q = new THREE.Group(); q.position.set(.03 + s * .075, 0, 0)
@@ -1033,7 +1076,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     /* RÉGLAGE : MOT, le nom à transmettre (lettres seulement). Le seuil point/trait est dans MORSE, en tête du fichier. */
     tsf() {
       const MOT = 'ROBINSON'
-      const g = new THREE.Group(); S.add(g); C.position.set(.02, .52, .98); C.lookAt(.02, .08, 0); g.add(new THREE.Mesh(bois(1.7, .03, .9, 0, -.016, 0, 'x'), matiereAcajou())); const o = posteTSF(); g.add(o); const P = o.userData.parties
+      const g = new THREE.Group(); S.add(g); C.position.set(.02, .52, .98); C.lookAt(.02, .08, 0); g.add(dessusTable(1.7, .9, { y: -0.001, ep: 0.03 })); const o = posteTSF(); g.add(o); const P = o.userData.parties
       // la plaque de l'alphabet, dressée à gauche du manipulateur ; la lettre en cours y est marquée
       const cp = toile(1024, 640, () => {}), xp = cp.getContext('2d'), tp = texture(cp), pl = new THREE.Mesh(new THREE.PlaneGeometry(.36, .225), new THREE.MeshStandardMaterial({ map: tp, roughness: .8 })); pl.position.set(-.36, .112, .10); pl.rotation.set(-.22, .28, 0); g.add(pl)
       const plaque = (L = '', rang = 0) => { papier(xp, 1024, 640, '#e8ddbe'); xp.strokeStyle = '#2a2018'; xp.lineWidth = 5; xp.strokeRect(16, 16, 992, 608); xp.fillStyle = '#2a2018'; xp.textAlign = 'center'; xp.font = '44px "IM Fell English SC", serif'; xp.fillText('Alphabet du télégraphe', 512, 72); xp.textAlign = 'left'
@@ -1052,9 +1095,9 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
 
     // Les notes d'Elizabeth Mills : remettre cinq feuillets dans l'ordre, puis reconnaître la crise parmi trois planches.
     crise() {
-      const g = new THREE.Group(); S.add(g); const haut = C.aspect < 1; haut ? C.position.set(0, 1.24, .32) : C.position.set(0, .74, .50); C.lookAt(0, 0, haut ? .13 : .03); g.add(new THREE.Mesh(bois(1.6, .03, haut ? 1.7 : 1.0, 0, -.016, 0, 'x'), matiereAcajou()))
+      const g = new THREE.Group(); S.add(g); const haut = C.aspect < 1; haut ? C.position.set(0, 1.24, .32) : C.position.set(0, .80, .54); C.lookAt(0, 0, haut ? .13 : .03); g.add(dessusTable(1.6, haut ? 1.7 : 1.0, { y: -0.001, ep: 0.03 }))
       const N = [['Minuit moins dix.', 'M. Cook a sonné.', 'Il crie, assis :', '« Allez chercher', 'Palmer ! »'], ['J’ai traversé', 'la rue. Le docteur', 'est venu aussitôt,', 'tout habillé.'], ['Il lui a fait avaler', 'deux pilules.', 'À peine avalées,', 'M. Cook a crié', 'plus fort.'], ['Son corps s’est', 'tendu en arc, de la', 'tête aux talons.', 'Il parlait encore :', '« Retournez-moi. »'], ['On l’a retourné.', 'Il est mort sans', 'bruit. L’église', 'n’avait pas encore', 'sonné une heure.']]
-      const F = N.map((l, i) => { const m = feuille(toile(420, 540, (x, w, h) => { papier(x, w, h, ['#e8dfc6', '#e2d8bc', '#eae2cc', '#ded3b6', '#e6dcc2'][i]); x.fillStyle = x.strokeStyle = '#1a2230'; x.lineWidth = 1.3; let px = 70; do x.font = `${--px}px "Reenie Beanie", cursive`; while (l.some(t => x.measureText(t).width > w - 52)); l.forEach((t, k) => { x.fillText(t, 28, 104 + k * 92); x.strokeText(t, 28, 104 + k * 92) }) }), .170, .219); g.add(m); return m })
+      const F = N.map((l, i) => { const m = feuille(toile(420, 540, (x, w, h) => { papier(x, w, h, ['#e8dfc6', '#e2d8bc', '#eae2cc', '#ded3b6', '#e6dcc2'][i]); x.fillStyle = x.strokeStyle = '#1a2230'; x.lineWidth = 1.3; let px = 70; do x.font = `${--px}px "Reenie Beanie", cursive`; while (l.some(t => x.measureText(t).width > w - 52)); l.forEach((t, k) => { x.fillText(t, 28, 104 + k * 92); x.strokeText(t, 28, 104 + k * 92) }) }), .170, .219, { leve: .0032 }); g.add(m); return m })
       const depart = [3, 0, 4, 2, 1]; depart.forEach((i, k) => { F[i].position.set((k - 2) * .182, .002 + k * .006, .120 + (k % 2) * .012); F[i].rotation.y = (k - 2) * .035; if (haut) { F[i].scale.setScalar(1.28); F[i].position.set(k === 4 ? 0 : (k % 2 ? .114 : -.114), .002 + k * .006, -.12 + (k >> 1) * .275) } })   // au téléphone : deux colonnes, pour qu'on puisse lire
       const posture = k => toile(264, 320, (x, w, h) => {
         papier(x, w, h, '#e6dcc0'); x.strokeStyle = '#2d2113'; x.lineCap = x.lineJoin = 'round'; x.lineWidth = 3; x.beginPath(); x.moveTo(18, 208); x.lineTo(w - 18, 208); x.stroke(); const P = [[[62, 190], [120, 193], [170, 192], [230, 200]], [[66, 188], [118, 176], [168, 194], [226, 178]], [[62, 194], [112, 142], [168, 140], [228, 200]]][k]
@@ -1071,7 +1114,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     valise() {
       const o = meubleValise({}); o.position.set(0, -.10, 0); S.add(o); const f = o.userData.fond, K = o.userData.parties.couvercle; C.position.set(0, .52, .86); C.lookAt(0, .02, -.02)
       const po = (m, x, z, r = 0, y = 0) => { m.position.set(x, f + y, z); m.rotation.y = r; o.add(m); return m }, plat = (c, l, h) => { const q = new THREE.Group(), m = feuille(c, l, h); q.add(m); return q }
-      const linge = new THREE.MeshStandardMaterial({ map: texture(toile(128, 128, (x, w, h) => { x.fillStyle = '#d9d2c0'; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 9) { x.fillStyle = 'rgba(90,100,130,.28)'; x.fillRect(i, 0, 2, h) } })), roughness: 1 }); po(new THREE.Mesh(new THREE.BoxGeometry(.20, .05, .28).translate(0, .025, 0), linge), -.155, 0, .03); po(new THREE.Mesh(new THREE.BoxGeometry(.19, .035, .26).translate(0, .017, 0), new THREE.MeshStandardMaterial({ color: '#3a3f4c', roughness: 1 })), -.155, 0, -.04, .05)
+      const linge = new THREE.MeshStandardMaterial({ map: texture(toile(128, 128, (x, w, h) => { x.fillStyle = '#d9d2c0'; x.fillRect(0, 0, w, h); for (let i = 0; i < w; i += 9) { x.fillStyle = 'rgba(90,100,130,.28)'; x.fillRect(i, 0, 2, h) } })), roughness: 1 }); linge.side = THREE.DoubleSide; po(lingePlie(.19, .26, 2, linge, .020), -.165, .01, .02); po(new THREE.Mesh(drape('linge_b', { sx: .62, sy: .9, sz: .74 }), matiereTissu('laine', '#3a3f4c')), -.150, .010, -.10, .047)
       const prog = po(plat(toile(300, 420, (x, w, h) => { papier(x, w, h, '#e6dab6'); x.fillStyle = '#2a1a10'; x.textAlign = 'center'; x.font = '34px "IM Fell English SC", serif'; x.fillText('Shrewsbury', w / 2, 66); x.font = 'italic 21px "IM Fell English", serif'; x.fillText('13 novembre 1855', w / 2, 98); x.font = '27px "IM Fell English", serif'; x.textAlign = 'left'; ['Polestar', 'The Chicken', 'Lord Alfred', 'Bilberry'].forEach((t, i) => x.fillText(t, 48, 166 + i * 50)); x.strokeStyle = '#8a2b22'; x.lineWidth = 5; x.beginPath(); x.ellipse(102, 158, 78, 28, -.05, 0, 7); x.stroke() }), .115, .16), .045, -.075, .12, .003)
       const cu = new THREE.MeshStandardMaterial({ color: '#6a4426', roughness: .6 }), bourse = po(tour([[0, 0], [.030, .001], [.036, .008], [.030, .016], [.012, .021], [.015, .027], [0, .024]], cu, 26), .20, -.10), cr = new THREE.Group(); cr.add(placer(new THREE.Mesh(new THREE.CylinderGeometry(.0032, .0032, .085, 10), laiton()), 0, .004, 0, 0, 0, Math.PI / 2), placer(new THREE.Mesh(new THREE.ConeGeometry(.0032, .010, 10), new THREE.MeshStandardMaterial({ color: '#2a2622' })), .0475, .004, 0, 0, 0, -Math.PI / 2)); po(cr, .19, -.03, .3)
       const bomb = new THREE.BoxGeometry(.105, .012, .15, 16, 1, 20), Q = bomb.attributes.position; for (let i = 0; i < Q.count; i++) if (Q.getY(i) > 0) Q.setY(i, .004 + .008 * Math.max(0, 1 - (Q.getX(i) / .05) ** 2) * Math.max(0, 1 - (Q.getZ(i) / .07) ** 2)); bomb.computeVertexNormals()
@@ -1086,7 +1129,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
 
     // La carte : refaire le retour du lundi 19 novembre. (Horaires d'après la plaidoirie de la défense, arrondis.)
     trajet() {
-      const L = .80, H = .5625, g = new THREE.Group(); S.add(g); C.position.set(0, .82, .52); C.lookAt(0, 0, .02); g.add(new THREE.Mesh(bois(1.6, .03, 1.0, 0, -.016, 0, 'x'), matiereAcajou())); const c = feuille(carteTrains(), L, H); c.position.y = .002; g.add(c)
+      const L = .80, H = .5625, g = new THREE.Group(); S.add(g); C.position.set(0, .82, .52); C.lookAt(0, 0, .02); g.add(dessusTable(1.6, 1.0, { y: -0.001, ep: 0.03 })); const c = feuille(carteTrains(), L, H); c.position.y = .002; g.add(c)
       const pt = (x, y) => new THREE.Vector2((x - .5) * L, (y - .5) * H), V = VILLES, ROUTE = [[pt(...V.londres), pt(680 / 1024, 470 / 720), pt(560 / 1024, 350 / 720), pt(...V.stafford)], [pt(...V.stafford), pt(.325, .24), pt(.375, .235), pt(...V.rugeley)]]
       // un pion de laiton que l'on pousse le long de la voie, puis de la route
       const rail = new THREE.Group(), pion = new THREE.Group(), corps = new THREE.Group(); corps.add(tour([[0, 0], [.013, 0], [.0135, .004], [.007, .009], [.005, .022], [.008, .025], [0, .025]], laiton(), 26), placer(new THREE.Mesh(new THREE.SphereGeometry(.0085, 20, 14), laiton()), 0, .032, 0)); corps.scale.setScalar(1.25); pion.add(corps); rail.add(pion); g.add(rail); let R = ROUTE[0]
@@ -1106,14 +1149,13 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
 
     // Le bureau de Palmer : trois polices, deux faire-part, et un coffret dont le chiffre est celui d'une mort bien payée.
     polices() {
-      const g = new THREE.Group(); S.add(g); C.position.set(0, .74, .56); C.lookAt(0, 0, .02); g.add(new THREE.Mesh(bois(1.7, .03, 1.0, 0, -.016, 0, 'x'), matiereAcajou()), placer(new THREE.Mesh(new THREE.BoxGeometry(.78, .004, .46), new THREE.MeshStandardMaterial({ color: '#26352a', roughness: .8 })), 0, .001, .08))
+      const g = new THREE.Group(); S.add(g); C.position.set(0, .74, .56); C.lookAt(0, 0, .02); g.add(dessusTable(1.7, 1.0, { y: -0.001, ep: 0.03 }), placer(new THREE.Mesh(new THREE.BoxGeometry(.78, .004, .46), new THREE.MeshStandardMaterial({ color: '#26352a', roughness: .8 })), 0, .001, .08))
       const D = [['Mme Ann Palmer', '13 000 livres', 'PAYÉE', '#2f5a3a'], ['M. Walter Palmer', '14 000 livres', 'REFUSÉE', '#8a2b22'], ['M. George Bate', '10 000 livres', 'ÉCARTÉE', '#8a2b22']]
-      const F = D.map(([n, m, t, c], i) => { const f = feuille(toile(480, 640, (x, w, h) => { papier(x, w, h, '#e6dcc0'); x.strokeStyle = '#2d2113'; x.lineWidth = 3; x.strokeRect(18, 18, w - 36, h - 36); x.fillStyle = '#2d2113'; x.textAlign = 'center'; x.font = '34px "IM Fell English SC", serif'; x.fillText('Assurance sur la vie', w / 2, 86); x.font = 'italic 22px "IM Fell English", serif'; x.fillText('au profit de M. William Palmer', w / 2, 122); x.fillStyle = '#26303f'; x.strokeStyle = '#26303f'; x.lineWidth = 1.4; x.font = '70px "Reenie Beanie", cursive'; x.fillText(n, w / 2, 262); x.strokeText(n, w / 2, 262); x.font = '78px "Reenie Beanie", cursive'; x.fillText(m, w / 2, 352); x.strokeText(m, w / 2, 352); x.translate(w / 2, 500); x.rotate(-.1); x.strokeStyle = x.fillStyle = c; x.lineWidth = 5; x.strokeRect(-130, -38, 260, 70); x.font = '46px "IM Fell English SC", serif'; x.fillText(t, 0, 13) }), .195, .26); f.position.set((i - 1) * .02, .004 + i * .013, .09); f.rotation.y = (i - 1) * .12; g.add(f); return f })
-      const deuil = [['Ann Palmer', '29 septembre 1854', 'dans sa 28e année'], ['Walter Palmer', '16 août 1855', 'dans sa 33e année']].map((l, i) => { const f = feuille(toile(360, 240, (x, w, h) => { papier(x, w, h, '#ece6d6'); x.strokeStyle = '#0e0c0b'; x.lineWidth = 24; x.strokeRect(12, 12, w - 24, h - 24); x.fillStyle = '#16120e'; x.textAlign = 'center'; x.font = '37px "IM Fell English SC", serif'; x.fillText(l[0], w / 2, 100); x.font = 'italic 25px "IM Fell English", serif'; x.fillText(l[1], w / 2, 146); if (!i) x.fillText(l[2], w / 2, 182) }), .15, .10); f.position.set(-.27 + i * .54, .010 + i * .001, .02); f.rotation.y = .2 - i * .4; f.visible = false; g.add(f); return f })
+      const F = D.map(([n, m, t, c], i) => { const f = feuille(toile(480, 640, (x, w, h) => { papier(x, w, h, '#e6dcc0'); x.strokeStyle = '#2d2113'; x.lineWidth = 3; x.strokeRect(18, 18, w - 36, h - 36); x.fillStyle = '#2d2113'; x.textAlign = 'center'; x.font = '34px "IM Fell English SC", serif'; x.fillText('Assurance sur la vie', w / 2, 86); x.font = 'italic 22px "IM Fell English", serif'; x.fillText('au profit de M. William Palmer', w / 2, 122); x.fillStyle = '#26303f'; x.strokeStyle = '#26303f'; x.lineWidth = 1.4; x.font = '70px "Reenie Beanie", cursive'; x.fillText(n, w / 2, 262); x.strokeText(n, w / 2, 262); x.font = '78px "Reenie Beanie", cursive'; x.fillText(m, w / 2, 352); x.strokeText(m, w / 2, 352); x.translate(w / 2, 500); x.rotate(-.1); x.strokeStyle = x.fillStyle = c; x.lineWidth = 5; x.strokeRect(-130, -38, 260, 70); x.font = '46px "IM Fell English SC", serif'; x.fillText(t, 0, 13) }), .195, .26, { pli: 'quatre' }); f.position.set((i - 1) * .02, .004 + i * .013, .09); f.rotation.y = (i - 1) * .12; g.add(f); return f })
+      const deuil = [['Ann Palmer', '29 septembre 1854', 'dans sa 28e année'], ['Walter Palmer', '16 août 1855', 'dans sa 33e année']].map((l, i) => { const f = feuille(toile(360, 240, (x, w, h) => { papier(x, w, h, '#ece6d6'); x.strokeStyle = '#0e0c0b'; x.lineWidth = 24; x.strokeRect(12, 12, w - 24, h - 24); x.fillStyle = '#16120e'; x.textAlign = 'center'; x.font = '37px "IM Fell English SC", serif'; x.fillText(l[0], w / 2, 100); x.font = 'italic 25px "IM Fell English", serif'; x.fillText(l[1], w / 2, 146); if (!i) x.fillText(l[2], w / 2, 182) }), .15, .10, { pli: 'aucun', leve: .004 }); f.position.set(-.27 + i * .54, .010 + i * .001, .02); f.rotation.y = .2 - i * .4; f.visible = false; g.add(f); return f })
       // le coffret de fer, ses trois molettes, et ce qu'il garde
-      const fer = new THREE.MeshStandardMaterial({ color: '#2a2e30', roughness: .42, metalness: .65 }), co = new THREE.Group(), cv = new THREE.Group(); co.position.set(0, .003, -.19); g.add(co); for (const [l, h, p2, x, y, z] of [[.30, .006, .19, 0, .003, 0], [.30, .085, .006, 0, .043, .092], [.30, .085, .006, 0, .043, -.092], [.006, .085, .18, -.147, .043, 0], [.006, .085, .18, .147, .043, 0]]) co.add(placer(new THREE.Mesh(new THREE.BoxGeometry(l, h, p2), fer), x, y, z))
-      cv.position.set(0, .087, -.095); cv.add(placer(new THREE.Mesh(new THREE.BoxGeometry(.306, .012, .196), fer), 0, .006, .096), placer(new THREE.Mesh(new THREE.TorusGeometry(.024, .003, 10, 30, Math.PI), laiton()), 0, .012, .096)); co.add(cv)
-      const mol = [0, 1].map(i => { const c = toile(400, 40, (x, w, h) => { x.fillStyle = '#c9a452'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c130a'; x.font = '32px "IM Fell English", serif'; x.textAlign = 'center'; for (let k = 0; k < 10; k++) x.fillText(String(k), 20 + k * 40, 31) }), m = new THREE.Mesh(new THREE.CylinderGeometry(.021, .021, .018, 40, 1, true), new THREE.MeshStandardMaterial({ map: texture(c), roughness: .35, metalness: .4 })), q = new THREE.Group(); q.add(m, new THREE.Mesh(new THREE.CylinderGeometry(.020, .020, .018, 30), laiton())); q.position.set(-.024 + i * .048, .046, .096); co.add(q); q.rotation.y = -(7 + i) * .628 - .314; return q }); let ouvre = 0
+      const co = coffret(), cv = co.userData.parties.couvercle; co.position.set(0, .010, -.19); g.add(co)
+      const mol = [0, 1].map(i => { const c = toile(400, 40, (x, w, h) => { x.fillStyle = '#c9a452'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c130a'; x.font = '32px "IM Fell English", serif'; x.textAlign = 'center'; for (let k = 0; k < 10; k++) x.fillText(String(k), 20 + k * 40, 31) }), m = new THREE.Mesh(new THREE.CylinderGeometry(.021, .021, .018, 40, 1, true), new THREE.MeshStandardMaterial({ map: texture(c), roughness: .35, metalness: .4 })), q = new THREE.Group(); q.add(m, new THREE.Mesh(new THREE.CylinderGeometry(.020, .020, .018, 30), laiton())); q.position.set(-.024 + i * .048, .046, .094); co.add(q); q.rotation.y = -(7 + i) * .628 - .314; return q }); let ouvre = 0
       suivis.push(dt => { if (ouvre) mol.forEach((q, i) => { q.rotation.y += (-[1, 3][i] * .628 - .314 - q.rotation.y) * Math.min(1, dt * 3) }) })
       const pratt = feuille(toile(480, 340, (x, w, h) => { papier(x, w, h, '#e8e0c8'); x.fillStyle = '#26303f'; x.font = '37px "Reenie Beanie", cursive'; ['Monsieur Palmer,', 'Il faut payer sous huit jours.', 'Sinon, je porte ces billets à votre', 'mère, dont voici la signature.', '                                  Th. Pratt'].forEach((t, i) => x.fillText(t, 26, 66 + i * 58)) }), .25, .177); pratt.position.set(0, .030, -.012); pratt.scale.setScalar(.92); co.add(pratt)
       return [
@@ -1133,7 +1175,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
       return [
         { consigne: 'Tournez le bocal, sans l’ouvrir.', geste: () => tourner(g, { rx: .18, ry: -.3, debout: true, mini: 170, dit: () => ui.dire('Deux vessies ficelées, un cachet entier. À première vue, personne n’y a touché.') }) },
         { consigne: 'Regardez mieux la vessie du dessus.', vue: [0, .52, .30, 0, .08, 0], geste: () => { g.rotation.set(0, 0, 0); return toucher([{ o: P.fentes[0], stop: true, fait: () => ui.dire('Une fente, longue comme un ongle. Le cachet tient toujours, mais il ne ferme plus rien.') }], { dit: () => {} }) } },
-        { consigne: 'Ôtez la première vessie.', vue: [0, .48, .46, 0, .12, 0], geste: () => tirer(P.dessus, { axe: 'y', de: P.dessus.position.y, a: P.dessus.position.y + .13, dit: () => ui.dire('Celle de dessous est fendue, elle aussi.') }) },
+        { consigne: 'Ôtez la première vessie.', vue: [0, .46, .50, 0, .035, 0], geste: () => tirer(P.dessus, { axe: 'y', de: P.dessus.position.y, a: P.dessus.position.y + .13, dit: () => ui.dire('Celle de dessous est fendue, elle aussi.') }) },
         { consigne: 'Une déchirure, une souris, ou autre chose ? Comment est faite la fente ?', vue: [0, .42, .22, 0, .09, 0], decale: true, geste: () => { P.dessus.visible = false; return choisir([['souris', 'Une souris', 1], ['lame', 'Une lame', 0], ['usure', 'Une déchirure', 2]].map(([id, nom, k]) => ({ id, nom, image: coupe(k) })), 'lame', { pause: 2400,
           faux: { souris: 'Une souris laisse un trou rond et rongé.', usure: 'Une peau qui cède se déchire de travers. Ici, le bord est droit.' }, dit: () => ui.dire('Un bord net, droit, dans les deux peaux. Une lame, d’un seul coup.') }) } },
         { consigne: 'Ôtez la seconde, et regardez au fond.', vue: [0, .46, .40, 0, .02, 0], geste: () => tirer(P.dessous, { axe: 'y', de: P.dessous.position.y, a: P.dessous.position.y + .15, dit: () => { P.dessous.position.x = .12; ui.dire('Presque rien : un doigt de liquide trouble. Tout ce que l’estomac contenait s’est répandu ailleurs.') } }) },
@@ -1143,10 +1185,10 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     // L'essai de Taylor : le cuivre se voile, puis on distingue l'arsenic de l'antimoine. (Épreuve simplifiée : ce n'est pas un mode opératoire.)
     /* RÉGLAGE : VOILE, secondes que met la lame à se couvrir. */
     cuivre() {
-      const VOILE = 2.2, g = new THREE.Group(); S.add(g); C.position.set(0, .34, .74); C.lookAt(0, .12, 0); g.add(new THREE.Mesh(bois(1.6, .03, .8, 0, -.016, 0, 'x'), matiereAcajou()))
+      const VOILE = 2.2, g = new THREE.Group(); S.add(g); C.position.set(0, .34, .74); C.lookAt(0, .12, 0); g.add(dessusTable(1.6, .8, { y: -0.001, ep: 0.03 }))
       const VX = [-.10, .10], v = VX.map((x, i) => { const o = verreLampe({ teinte: i ? '#b98f5c' : '#e8e2cc' }); o.position.x = x; g.add(o); const f = flamme({ h: .034, graine: i }); f.position.set(x, .062, 0); g.add(f); const e = placer(new THREE.Mesh(new THREE.PlaneGeometry(.070, .035), new THREE.MeshStandardMaterial({ map: texture(i ? etiquette('Extrait', 'du corps') : etiquette('Témoin', 'à blanc')), roughness: 1 })), x, .0012, .095, -Math.PI / 2); g.add(e); return o })
       const lame = () => { const q = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#c8764e', roughness: .26, metalness: .9 }); q.add(new THREE.Mesh(new THREE.BoxGeometry(.017, .062, .0012), m), placer(new THREE.Mesh(new THREE.CylinderGeometry(.0006, .0006, .10, 6), laiton()), 0, .080, 0)); q.userData.m = m; return q }, l = VX.map(x => { const q = lame(); q.position.set(x, .252, 0); g.add(q); return q })
-      const bu = v.map((o, i) => mousse(g, { x: VX[i], y: .110, R: .030, h: .050, n: 40, r: .0013 })); bu.forEach(b => { b.force = .6 })
+      const bu = v.map((o, i) => mousse(g, { x: VX[i], y: .110, R: .030, h: .050, n: 60, r: .0013, fond: true })); bu.forEach(b => { b.force = .6 })
       let voileK = 0; const rose = new THREE.Color('#c8764e'), violet = new THREE.Color('#4a3c4e'); suivis.push(dt => { if (voileK > 0 && voileK < 1) { voileK = Math.min(1, voileK + dt / VOILE); l[1].userData.m.color.lerpColors(rose, violet, voileK); l[1].userData.m.metalness = .9 - voileK * .5; l[1].userData.m.roughness = .26 + voileK * .3 } })
       // le tube où l'on chauffe la lame
       const tb = new THREE.Group(), vt = tour([[0, -.075], [.006, -.073], [.0095, -.066], [.0095, .075], [.0112, .077], [.0105, .078], [.0085, .075], [.0085, -.065], [0, -.071]], matiereVerre(), 30); vt.renderOrder = 5; tb.add(vt); tb.visible = false; tb.position.set(.30, .166, 0); tb.rotation.z = -.9; g.add(tb)
@@ -1158,7 +1200,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
         { consigne: 'Tirez la lame de l’extrait, et comparez.', vue: V, geste: () => tirer(l[1], { axe: 'y', de: .148, a: .262, dit: () => { voileK = Math.max(voileK, .001); ui.dire('Un métal s’est déposé. L’arsenic et l’antimoine font tous deux cela.') } }) },
         { consigne: 'Arsenic ou antimoine ? Comment les séparer ?', vue: V, decale: true, geste: () => choisir([['laver', 'Rincer la lame', [0]], ['chauffer', 'La chauffer dans un tube', [1]], ['peser', 'La peser', [2]]].map(([id, nom], k) => ({ id, nom, image: toile(264, 320, (x, w, h) => { papier(x, w, h, '#e6dcc0'); x.strokeStyle = '#2d2113'; x.lineWidth = 6; x.lineJoin = x.lineCap = 'round'; x.beginPath(); if (k === 0) { x.moveTo(132, 80); x.bezierCurveTo(70, 170, 76, 236, 132, 238); x.bezierCurveTo(188, 236, 194, 170, 132, 80) } else if (k === 1) { x.moveTo(96, 60); x.lineTo(96, 180); x.arc(118, 180, 22, Math.PI, 0, true); x.lineTo(140, 60); x.moveTo(118, 226); x.bezierCurveTo(92, 262, 104, 284, 118, 284); x.bezierCurveTo(134, 284, 144, 262, 118, 226) } else { x.moveTo(60, 110); x.lineTo(204, 110); x.moveTo(132, 86); x.lineTo(132, 236); x.moveTo(88, 236); x.lineTo(176, 236); for (const X of [66, 198]) { x.moveTo(X, 112); x.lineTo(X - 28, 176); x.lineTo(X + 28, 176); x.lineTo(X, 112) } } x.stroke() }) })), 'chauffer', {
           faux: { laver: 'Le dépôt tient au métal : l’eau n’y fait rien.', peser: 'Un voile ne pèse presque rien, et son poids ne dit pas son nom.' }, dit: () => ui.dire('L’arsenic s’envole à la chaleur, et se redépose plus haut en cristaux blancs. L’antimoine, presque pas.') }) },
-        { consigne: 'La lame est dans le tube. Amenez-le sur la flamme.', vue: [.10, .34, .56, .12, .12, 0], geste: () => { v[1].userData.parties.haut.forEach(m => { m.visible = false }); bu[1].force = 0; l[0].visible = false; const m = l[1]; g.remove(m); m.children[1].visible = false; m.scale.setScalar(.72); m.position.set(0, -.042, 0); m.rotation.set(0, 0, 0); tb.add(m); tb.visible = true; return tirer(tb, { axe: 'x', de: .30, a: .16, dit: () => ui.dire('On chauffe. Le haut du tube reste clair.') }) } },
+        { consigne: 'La lame est dans le tube. Amenez-le sur la flamme.', vue: [.10, .34, .56, .12, .12, 0], geste: () => { v[1].userData.parties.haut.forEach(m => { m.visible = false }); bu[1].force = 0; bu[1].couper(); l[0].visible = false; const m = l[1]; g.remove(m); m.children[1].visible = false; m.scale.setScalar(.72); m.position.set(0, -.042, 0); m.rotation.set(0, 0, 0); tb.add(m); tb.visible = true; return tirer(tb, { axe: 'x', de: .30, a: .16, dit: () => ui.dire('On chauffe. Le haut du tube reste clair.') }) } },
         { consigne: 'Deux tubes témoins sont au registre. Auquel ressemble le vôtre ?', vue: [.13, .30, .42, .15, .17, 0], decale: true, geste: () => choisir([['arsenic', 'Arsenic', 1], ['antimoine', 'Antimoine', 0]].map(([id, nom, k]) => ({ id, nom, image: tubeVu(k) })), 'antimoine', { pause: 2400,
           faux: { arsenic: 'L’arsenic laisserait un anneau de cristaux blancs. Le haut du tube est resté clair.' }, dit: () => ui.dire('Pas d’anneau blanc : c’est de l’antimoine, celui de l’émétique. Il fait vomir. Il n’explique pas le corps en arc.') }) },
       ]
@@ -1167,12 +1209,12 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     // La malle : étaler les factures, comparer les trois signatures.
     liasse() {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .7, .62); C.lookAt(0, 0, 0)
-      const feuille = (t, i, l, h) => new THREE.Mesh(new THREE.PlaneGeometry(l, h), new THREE.MeshStandardMaterial({ map: texture(ecriture(t, i)), roughness: 1, side: THREE.DoubleSide }))
+      const feuille = (t, i, l, h) => pageTenue(ecriture(t, i), l, h, { pli: t === 'cartes' ? 'aucun' : ['lettre', 'quatre', 'deux'][i], leve: t === 'cartes' ? .003 : .006 })
       const feuilles = ['Delpierre', 'Vernet', 'Girard'].map((nom, i) => {
         const m = feuille('facture', i, .21, .3)
-        m.rotation.x = -Math.PI / 2; m.rotation.z = (i - 1) * .14; m.position.set((i - 1) * .015, i * .002, (i - 1) * .01); m.userData.nom = nom; g.add(m); return m
+        m.rotation.x = -Math.PI / 2; m.rotation.z = (i - 1) * .14; m.position.set((i - 1) * .015, i * .008, (i - 1) * .01); m.userData.nom = nom; g.add(m); return m
       })
-      const cartes = feuille('cartes', 0, .17, .24); cartes.rotation.x = -Math.PI / 2; cartes.rotation.z = .3; cartes.position.set(.005, .007, -.02); cartes.visible = false; g.add(cartes)
+      const cartes = feuille('cartes', 0, .17, .24); cartes.rotation.x = -Math.PI / 2; cartes.rotation.z = .3; cartes.position.set(.005, .018, -.02); cartes.visible = false; g.add(cartes)
       return [
         { consigne: 'Étalez les trois factures.', geste: () => toucher(feuilles.map((f, i) => ({
           o: f, stop: i === 2,
@@ -1185,12 +1227,14 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
   }
 
   /* ---------- enchaînement des étapes ---------- */
-  let suite = null, attente = 0, recul = 1
+  let suite = null, attente = 0, recul = 1, nomEx = '', fait = -1, dernier = 0
+  /** Le bruit de l'étape, au premier mouvement de la main ; à chaque clic quand on pose ou qu'on touche. */
+  const sonner = clic => { const n = performance.now(); if (!suite || !(clic ? n - dernier > 350 : fait !== etape)) return; fait = etape; dernier = n; const s = ETAPES[nomEx]?.[etape]; if (s) bruiter(s) }
   /* RÉGLAGE : de combien la caméra recule sur un écran en hauteur (téléphone), pour que tout reste dans l'image. */
-  const PORTRAIT = { valise: 1.35, trajet: 1.75, polices: 1.95, bocal: 1.2, cuivre: 1.35, cave: 1.35, commode: 1.45, buvard: 1.5, cicatrice: 1.35, willcox: 1.5, tsf: 1.75,  malachite: 1.85, testament: 1.9, lait: 1.45, pate: 1.6 }
+  const PORTRAIT = { marsh: 1.7, coiffeuse: 1.75, valise: 1.35, trajet: 1.75, polices: 1.95, bocal: 1.2, cuivre: 1.35, cave: 1.35, commode: 1.45, buvard: 1.5, cicatrice: 1.35, willcox: 1.5, tsf: 1.75,  malachite: 1.85, testament: 1.9, lait: 1.45, pate: 1.6 }
   const reculer = () => { if (recul !== 1) { C.position.sub(cible).multiplyScalar(recul).add(cible); C.lookAt(cible) } }
   function suivant() {
-    etape++
+    etape++; hesite = force = 0; loupeBas()
     if (etape >= suite.length) {   // la note attend que la main se lève, et l'objet reste manipulable
       ui.consigne(''); ui.choix([]); dec[0] = dec[1] = 0; cadrer(C.userData.aspect || null); if (!cas?.libre) cas = orbite(); attente = .9; return
     }
@@ -1201,7 +1245,9 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
 
   /** Fait avancer l'examen d'une image ; livre la note quand la main s'est levée. */
   const avancer = dt => {
-    t += dt; cas?.maj?.(dt); for (const f of suivis) f(dt)
+    hesite = tenu ? 0 : hesite + dt; const G = attente || !cas?.guide || C.userData.muet ? null : cas.guide, seuil = cas?.recherche ? GUIDE.recherche : connus.has(cas?.nom) ? GUIDE.delai : GUIDE.premier
+    force = amorti(force, G && hesite > seuil ? 1 : 0, tenu ? 20 : 4, dt); guide.montrer(force > .01 && G ? G() : null, force, dt)
+    t += dt; avancerFlammes(performance.now() / 1000); cas?.maj?.(dt); for (const f of suivis) f(dt)
     if (attente > 0 && !tenu && (attente -= dt) <= 0) { attente = 0; fini?.() }
   }
 
@@ -1210,9 +1256,9 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     /** Le voile est tout à fait tombé : inutile de redessiner l'appartement derrière l'objet. */
     get plein() { return !!suite && voile.material.uniforms.a.value >= 1 },
     ouvrir(nom, surFini) {
-      this.fermer(); dec[0] = dec[1] = 0; attente = 0; cadrer(); t = 0; etape = -1; fini = surFini
+      this.fermer(); loupeBas(); dec[0] = dec[1] = 0; attente = 0; cadrer(); t = 0; etape = -1; fini = surFini
       voile.material.uniforms.a.value = 0; cle.intensity = 2.8
-      recul = !C.userData.aspect && C.aspect < 1 && PORTRAIT[nom] || 1
+      nomEx = nom; fait = -1; recul = !C.userData.aspect && C.aspect < 1 && PORTRAIT[nom] || 1
       suite = CAS[nom] ? CAS[nom]() : [{ consigne: 'Rien à voir ici.', geste: () => ({ maj() {} }) }]
       reculer(); suivant()
     },
@@ -1232,19 +1278,26 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
     },
     fermer() {
       if (!suite) return
-      suite = null; cas = null; tenu = false; attendu = null; prochain = null; tonMorse(false); suivis.length = 0; ui.consigne(''); ui.choix([]); ui.jauge(0)
+      suite = null; cas = null; tenu = false; souffle.value.set(0, 0); attendu = null; prochain = null; tonMorse(false); suivis.length = 0; ui.consigne(''); ui.choix([]); ui.jauge(0)
       for (const o of [...S.children]) if (o !== C && o !== cle && o !== contre) {
         S.remove(o); oublier(o); o.traverse(m => { m.geometry?.dispose(); m.userData?.squelette?.dispose?.() })
       }
     },
     bas(e) { p.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); tenu = true; x0 = e.clientX; y0 = e.clientY; course = 0; cas?.appui?.() },
+    /** Un second doigt se pose : le geste en cours est lâché sans compter pour un appui. */
+    annuler() { if (!tenu) return; tenu = false; cas?.lache?.() },
+    zoomer, get loupe() { return lp.z },
+    /** Le geste attendu, en pixels : { pts } ou { touche } (voir guide.js). Sert aussi aux essais automatiques. */
+    get guide() { return cas?.guide?.() || null }, get geste() { return cas?.nom || null }, get reste() { return cas?.combien?.() ?? 0 },
     bouge(e) {
       p.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2)
       if (!tenu) return
       const dx = e.clientX - x0, dy = e.clientY - y0; course += Math.abs(dx) + Math.abs(dy); x0 = e.clientX; y0 = e.clientY
+      if (course > 60 && cas?.nom) connus.add(cas.nom)
+      if (course > 14) sonner(false)
       cas?.glisser?.(dx, dy)
     },
-    haut() { if (tenu && course < 16) cas?.clic?.(); tenu = false; cas?.lache?.() },
+    haut() { if (tenu && course < 16) { if (cas?.survol?.() && !cas.libre) sonner(true); cas?.clic?.() } tenu = false; cas?.lache?.() },
     survol: () => !!cas?.survol?.(),
     // Pour les essais automatiques : la scène de l'examen et sa caméra, afin de viser les objets à l'écran.
     get prochain() { return prochain?.() || null },

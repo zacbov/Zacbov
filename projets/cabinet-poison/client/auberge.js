@@ -12,6 +12,7 @@ import { chevet, flacon40 } from './mobilier40.js'
 import { chope, comptoirAuberge, bancHaut, toilette, valise, bocalAutopsie, verreLampe, coupeCourse, sonnettes, estampe, carteTrains } from './mobilier55.js'
 import { ecriture, etiquette, planchesPretes } from './planches.js'
 import { campagne } from './peintures.js'
+import { litBaldaquin } from './tissus.js'
 import { outils, circulation, V3 } from './batir.js'
 import carteCuite from './cuit/palmer/murs.webp'
 import sommetsCuits from './cuit/palmer/meubles.bin'
@@ -113,8 +114,7 @@ export function construireAuberge(renderer, { qualite = 'haute' } = {}) {
   pose('horloge', { heure: 10.25 }, 1.62, 0, S.z0 + .25, 0, true)
 
   /* ---------- la chambre dix ---------- */
-  reperes.lit = pose('lit_baldaquin', { couleur: '#3a4a3a' }, CH.x0 + 1.10, 0, -1.02, Math.PI / 2, true)
-  if (!boites.some(b => b.nom === 'lit_baldaquin')) { const b = new THREE.Box3(V3(CH.x0 + .02, 0, -1.86), V3(CH.x0 + 2.18, 1, -.18)); colliders.push(b); boites.push({ nom: 'lit_baldaquin', b }) }
+  reperes.lit = poser(litBaldaquin(fab, { couleur: '#3a4a3a' }), CH.x0 + 1.10, 0, -1.02, Math.PI / 2, true, 'lit_baldaquin')
   reperes.chevet = poser(chevet({}), CH.x0 + .26, 0, .16, Math.PI / 2, true, 'chevet'); const HV = reperes.chevet.userData.dessus
   for (let i = 0; i < 4; i++) mettre(feuille(ecriture('notes', i), .085, .115), CH.x0 + .30 + (i % 2) * .03, HV + .001 + i * .0012, .04 + i * .035, Math.PI / 2 + (i - 1.5) * .3)
   poseBougie('chambre', CH.x0 + .14, HV, .31)

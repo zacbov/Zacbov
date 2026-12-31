@@ -50,3 +50,28 @@ export function ecrire(g, texte, x, y, largeur, interligne) {
   for (const m of String(texte).split(' ')) { if (l && g.measureText(l + m).width > largeur) { g.fillText(l.trim(), x, y); y += interligne; l = '' } l += m + ' ' }
   g.fillText(l.trim(), x, y); return y + interligne
 }
+
+/** Où passent les plis, de -1 à 1 : [à plat le long de x], [le long de y]. */
+export const PLIS = { lettre: [[-.34, .32], []], quatre: [[.01], [-.01]], deux: [[], [.02]], aucun: [[], []] }
+/** Marque les plis sur l'image elle-même : l'encre et la crasse s'y logent. Rend une copie. */
+export function plier(image, pli = 'lettre') {
+  const c = document.createElement('canvas'), w = c.width = image.width, h = c.height = image.height, g = c.getContext('2d'); g.drawImage(image, 0, 0); const [H, V] = PLIS[pli]
+  const trait = (x, y, l, k, debout) => { const d = debout ? g.createLinearGradient(x - l, 0, x + l, 0) : g.createLinearGradient(0, y - l, 0, y + l); d.addColorStop(0, 'rgba(60,40,20,0)'); d.addColorStop(.46, `rgba(60,40,20,${.16 * k})`); d.addColorStop(.5, `rgba(60,40,20,${.34 * k})`); d.addColorStop(.53, `rgba(255,250,232,${.38 * k})`); d.addColorStop(1, 'rgba(255,250,232,0)'); g.fillStyle = d; debout ? g.fillRect(x - l, 0, l * 2, h) : g.fillRect(0, y - l, w, l * 2) }
+  for (const f of H) trait(0, (1 - f) / 2 * h, h * .022, 1, false); for (const f of V) trait((1 + f) / 2 * w, 0, w * .026, 1, true); return c
+}
+/** Une pièce d'archive a vécu : plis, froissures, bord mangé, un coin corné. Le tour devient transparent. graine : toujours la même usure pour la même pièce. */
+export function vieillir(image, graine = 1) {
+  let s = graine * 7919 + 17; const r = () => (s = (s * 16807 + 11) % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) r()
+  const c = plier(image, ['lettre', 'quatre', 'lettre', 'deux'][r() * 4 | 0]), w = c.width, h = c.height, g = c.getContext('2d')
+  for (let i = 0; i < 34; i++) {   // froissures : des facettes un peu plus claires, un peu plus sombres
+    const x = r() * w, y = r() * h, a = r() * 6.28, l = w * (.10 + r() * .26), b = a + .5 + r() * .9, k = g.createLinearGradient(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l), o = r() < .5 ? '255,250,232' : '70,46,22'
+    k.addColorStop(0, `rgba(${o},${.05 + r() * .09})`); k.addColorStop(1, `rgba(${o},0)`); g.fillStyle = k; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.lineTo(x + Math.cos(b) * l * .8, y + Math.sin(b) * l * .8); g.fill()
+  }
+  // le bord : presque droit, avec de petites déchirures
+  const bord = [], pas = 9, creux = k => 2.5 + 1.6 * Math.sin(k * .7 + graine) + r() * 2 + (r() < .035 ? 4 + r() * 9 : 0)
+  for (let x = 0; x < w; x += pas) bord.push([x, creux(x)]); for (let y = 0; y < h; y += pas) bord.push([w - creux(y), y]); for (let x = w; x > 0; x -= pas) bord.push([x, h - creux(x)]); for (let y = h; y > 0; y -= pas) bord.push([creux(y), y])
+  g.fillStyle = '#000'; g.globalCompositeOperation = 'destination-in'; g.beginPath(); bord.forEach(([x, y]) => g.lineTo(x, y)); g.fill()
+  // le coin corné, en bas : on l'ôte, puis on le rabat
+  const d = r() < .5, t = w * (.055 + r() * .05), X = d ? w - 3 : 3, e = d ? -1 : 1; g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(X + e * t, h); g.lineTo(X - e * 9, h + 9); g.lineTo(X, h - t * 1.15); g.fill(); g.globalCompositeOperation = 'source-over'
+  g.save(); g.shadowColor = 'rgba(40,24,10,.5)'; g.shadowBlur = 9; g.shadowOffsetX = e * 2; g.shadowOffsetY = -3; const f = g.createLinearGradient(X, h, X + e * t, h - t); f.addColorStop(0, '#d8c8a0'); f.addColorStop(.55, '#f0e6c8'); f.addColorStop(1, '#cdbb92'); g.fillStyle = f; g.beginPath(); g.moveTo(X + e * t, h - 4); g.lineTo(X + e * t * .93, h - t * 1.04); g.lineTo(X + e * 1, h - t * 1.15); g.fill(); g.restore(); return c
+}

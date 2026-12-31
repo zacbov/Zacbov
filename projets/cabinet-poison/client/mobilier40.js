@@ -136,8 +136,4 @@ export function flacon40({ image = null, couleur = '#cfd8d0', h = .13, plein = .
 }
 
 /** Une coupelle de braises, pour l'épreuve de l'odeur. parties = { braises }. */
-export function coupelleBraises() {
-  const g = new THREE.Group(); g.name = 'braises40'; g.add(tour([[0, 0], [.030, 0], [.034, .004], [.048, .022], [.050, .025], [.046, .024], [.031, .007], [0, .006]], mat('#2a2624', .7, .3), 36))
-  const P = [], m = mat('#1a0d08', .95, 0, { emissive: '#d8340a', emissiveIntensity: .95 }), n = mat('#2b2523', 1); for (let i = 0; i < 15; i++) { const o = placer(new THREE.Mesh(new THREE.DodecahedronGeometry(.0075 + (i % 3) * .0018, 0), i % 3 ? m : n), Math.cos(i * 2.4) * .0082 * Math.sqrt(i), .012 + (i % 2) * .005, Math.sin(i * 2.4) * .0082 * Math.sqrt(i), i, i * 2, 0); g.add(o); P.push(o) }
-  g.userData = { taille: [.1, .03, .1], parties: { braises: P } , lueur: m }; return g
-}
+export { coupelleBraises } from './accessoires.js'

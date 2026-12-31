@@ -52,6 +52,17 @@ export function relever(p, id) {
 /** Un élément présentable au carnet : un constat relevé, ou une déduction déjà écrite (pour la synthèse finale). */
 export const tenu = (p, id) => p.constats.includes(id) || p.deductions.includes(id)
 
+/** Un constat a fini de servir quand toutes les déductions qui s'appuient sur lui sont écrites. */
+export const aServi = (p, id) => { const d = p.affaire.deductions.filter(x => x.exige.includes(id)); return d.length > 0 && d.every(x => p.deductions.includes(x.id)) }
+/** Les constats qu'il reste à rapprocher : les autres quittent le carnet, la déduction les remplace. */
+export const aRapprocher = p => p.constats.filter(id => !aServi(p, id))
+
+/** Le dossier d'ouverture : d'abord qui l'on est et pourquoi l'on est là, puis les pages de l'affaire. */
+export function dossierOuverture(a, seul = true) {
+  const r = a.role, tete = r ? [{ page: 'ordre', titre: 'Qui vous êtes', texte: `${r.qui} ${r.pourquoi}`, duree: 14 }] : []
+  return [...tete, ...(a.prologue || []).filter(p => !p.solo || seul)]
+}
+
 /** Déductions encore possibles compte tenu des constats relevés et des déductions déjà faites. */
 export function ouvertes(p) {
   return p.affaire.deductions.filter(x =>

@@ -5,7 +5,7 @@
 
 import * as THREE from 'three'
 import { toile, ecrire } from './dessins.js'
-import { presenter, constat, sourceDe, requisitoireOuvert, repondre, relever, DIFFICULTES } from './affaire.js'
+import { presenter, constat, sourceDe, requisitoireOuvert, repondre, relever, aRapprocher, DIFFICULTES } from './affaire.js'
 import { sons } from './son.js'
 
 /* RÉGLAGES DU CASQUE
@@ -173,7 +173,8 @@ export function creerCasque(renderer, scene, socle, camera, jeu) {
     let y = 112
     fell(x, 34); x.fillStyle = NOIR; x.fillText('Ce que vous avez relevé', 40, y + 14); y += 34
     if (!p.constats.length) { mono(x, 21); x.fillStyle = '#6d5c3c'; x.fillText('Rien encore. Fouillez, et lisez les dossiers.', 40, y + 24); y += 40 }
-    const tous = [...p.constats, ...p.deductions], H = Math.min(64, (h - y - 24) / Math.max(1, tous.length) - 6)   // tout tient toujours sur la page
+    const tous = [...aRapprocher(p), ...p.deductions], H = Math.min(64, (h - y - 24) / Math.max(1, tous.length) - 6)   // tout tient toujours sur la page
+    for (const id of [...choisis]) if (!tous.includes(id)) choisis.delete(id)
     for (const id of tous) {
       const est = p.deductions.includes(id)
       y = ligne(x, Z, titre(id), est ? 'déduction' : sourceDe(p.affaire, id) === 'piece' ? 'sur place' : 'aux archives', y, cw, choisis.has(id), { cocher: id }, H)
@@ -202,10 +203,11 @@ export function creerCasque(renderer, scene, socle, camera, jeu) {
       return
     }
     fell(x, 34); x.fillStyle = NOIR; x.fillText('Les dossiers de l’enquête', 40, 130)
-    let y = 158
+    let y = 158; const ro = p.affaire.role; if (ro) { mono(x, 19); x.fillStyle = '#6d5c3c'; const l = lignes(x, `${ro.qui} ${ro.pourquoi}`, w - 80); l.forEach((t, k) => x.fillText(t, 40, y + 4 + k * 25)); y += l.length * 25 + 8 }
+    const H = Math.min(64, (h - y - 16) / p.affaire.documents.length - 6)
     for (const d of p.affaire.documents) {
       const lu = (d.donne || []).every(c => p.constats.includes(c))
-      y = ligne(x, Z, d.nom, lu ? 'déjà lu' : 'à lire', y, w - 80, false, { dossier: d })
+      y = ligne(x, Z, d.nom, lu ? 'déjà lu' : 'à lire', y, w - 80, false, { dossier: d }, H)
     }
   }
 
@@ -258,7 +260,7 @@ export function creerCasque(renderer, scene, socle, camera, jeu) {
       const r = presenter(p, [...choisis]); verdict = r.texte
       if (r.etat === 'etablie') { choisis.clear(); sons.indice(); jeu.deduit(r.deduction) } else sons.erreur()
     } else if (a.conseil) { verdict = jeu.conseil(); sons.page() }
-    else if ('dossier' in a) { dossier = a.dossier; sons.page() }
+    else if ('dossier' in a) { dossier = a.dossier; sons.page(); if (dossier) jeu.lire?.(dossier) }
     else if (a.noter) { for (const c of a.noter.donne) { const n = relever(p, c); if (n) jeu.note(n) } dossier = null; onglet = 'constats'; sons.indice() }
     else if (a.repondre) {
       const [qi, oi] = a.repondre, q = p.affaire.requisitoire.find(k => k.id === qi), o = q.options.find(k => k.id === oi)
@@ -383,6 +385,7 @@ export function creerCasque(renderer, scene, socle, camera, jeu) {
     maj(dt) {
       if (!g.visible) return
       camera.updateWorldMatrix(true, false)
+      if (jeu.mode() === 'examen') { let y = 0; for (const s of renderer.xr.getSession()?.inputSources || []) { const a = s.gamepad?.axes; if (a) { const q = a.length > 3 ? a[3] : a[1]; if (Math.abs(q) > CASQUE.mort) y = q } } if (y) { const m = mains.find(m => m.surExamen), q = m && quad(m, pExamen); jeu.examen.zoomer(Math.exp(-y * dt * 1.4), q ? q.u * innerWidth : undefined, q ? (1 - q.v) * innerHeight : undefined) } }   // un stick en avant : la loupe
       sticks(jeu.mode() === 'jeu' ? dt : 0); boutons()
       const mo = jeu.mode(), ex = mo === 'examen'
       if (ex && avantMode !== 'examen') { pCarnet.o.visible = false; poserExamen(); dessinerOutils() }

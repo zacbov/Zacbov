@@ -44,6 +44,9 @@ flowchart LR
 | `client/affaires/palmer.js` | affaire V — *Le poison introuvable* (Rugeley, 1855), jouable |
 | `client/auberge.js`, `client/mobilier55.js` | décor et meubles de l'affaire V : l'auberge, la chambre dix, le cabinet de Palmer, l'office |
 | `tools/solutions.mjs`, `solutions/` | les fiches solution, écrites d'après les affaires elles-mêmes |
+| `client/tissus.js`, `cuisson/tissus.py` | les étoffes : rideaux, lits, nappe, linge — formes calculées par une vraie chute de tissu |
+| `client/papier.js` | les feuilles : plis, coins relevés, courbure quand on les tourne ; réglages `LEVE`, `PLI`, `SOUPLESSE` |
+| `client/enregistrements.js`, `client/bruitages.js`, `enregistrements/` | les voix et bruitages enregistrés, et leur liste |
 | `client/musique.js`, `client/audio/` | la musique de fond et ses réglages |
 | `client/glandier.js` | le Glandier : petit salon, chambre, cuisine, salle des moines devenue laboratoire |
 | `client/mobilier40.js` | le mobilier de 1840 : piano carré, secrétaire, boîte de malachite, appareil de Marsh |
@@ -54,6 +57,9 @@ flowchart LR
 | `client/lumiere.js` | la lumière cuite : découpage, matière cuite, sondes de reflets |
 | `client/verrerie.js`, `client/labo/` | verrerie et liquides simulés du projet de laboratoire |
 | `client/flammes.js` | feu volumétrique, braises, bougies |
+| `client/effets.js` | fumée, effervescence, flamme de gaz ; réglages `EFFETS` (épaisseur, volutes, vivacité, gouttelettes) |
+| `client/accessoires.js` | objets refaits de près : marmite, braises, gomme arabique, valise, coffret, livret, bigoudi, dessus de table |
+| `client/guide.js` | le point lumineux qui mime le geste quand la main hésite ; réglages `GUIDE` (délais, taille, vitesse) |
 | `client/livres.js`, `client/redingote.js`, `client/champignon.js` | bibliothèque et reliures, vêtement drapé, champignons scannés |
 | `client/mobilier.js` | étuve, lampe à pétrole, microscope, trébuchet, loupe, encrier, fauteuil |
 | `client/peintures.js` | toiles, tapis et façade d'en face, peints par programme |
@@ -170,6 +176,30 @@ et `MOT`, le nom à transmettre, dans l'examen `tsf()`.
 `node tools/solutions.mjs` écrit une fiche par affaire dans `solutions/` (HTML et PDF). Les rapprochements et les réponses
 viennent des affaires elles-mêmes ; les gestes sont décrits dans le script, qui s'arrête si une étape a changé.
 
+## Le carnet et le rôle
+
+La première page du dossier dit qui l'on est et pourquoi l'on est là (bloc `role` de chaque affaire). Ce rappel revient en tête des archives,
+et sur le téléphone de l'archiviste. Un constat quitte le carnet dès que **toutes** les déductions qui s'appuient sur lui sont écrites ;
+s'il sert encore ailleurs, il reste. Les déductions restent en jaune, en bas. L'onglet Déductions rappelle les constats d'origine.
+
+## Enregistrer les voix et les bruitages
+
+```mermaid
+flowchart LR
+  A[affaires et examens] -->|node tools/enregistrements.mjs| B[Cahier d enregistrement.pdf]
+  B --> C[vous enregistrez]
+  C --> D[enregistrements/voix<br>enregistrements/bruitages]
+  D -->|npm run build| E[public/sons + le jeu]
+```
+
+Un fichier par réplique, nommé comme dans le cahier. Ce qui manque reste muet, ou garde son bruit calculé. `node tools/enregistrements.mjs`
+coche ce qui est fait. Les numéros sont figés dans `enregistrements/numeros.json`. Réglages : `NIVEAUX` dans `client/enregistrements.js`.
+
+## Les tissus
+
+`python3 cuisson/tissus.py` refait toutes les étoffes (moins de deux minutes) ; `python3 cuisson/tissus.py rideau` n'en refait qu'une.
+Demande numpy, scipy et numba. Il faut ensuite recuire la lumière des décors touchés.
+
 ## La musique
 
 *Shadows In Amber* joue en fond à l'écran de l'inspecteur et au casque, jamais sur le téléphone de l'archiviste.
@@ -207,7 +237,9 @@ flowchart LR
 2. Dans le navigateur du casque, ouvrir `/inspecteur`, taper le code, « Rejoindre », puis « Dans le casque ».
 3. L'archiviste choisit la difficulté : l'affaire s'ouvre des deux côtés.
 
-Manettes : stick gauche marcher, stick droit pivoter, gâchette examiner et manipuler, A ou X le carnet, B ou Y reposer.
+Manettes du casque : stick gauche marcher, stick droit pivoter, gâchette examiner et manipuler, A ou X le carnet, B ou Y reposer ; pendant un examen, un stick en avant grossit.
+Manette d'ordinateur : A examiner, Y le carnet. Dans les examens et les pages, le stick gauche déplace un pointeur, A appuie ou tient,
+le stick droit tourne l'objet ou fait défiler, les gâchettes grossissent, B repose. À la souris : la molette. Au doigt : pincer.
 Le casque exige une adresse **https** : celle du Worker convient, un fichier ouvert localement non.
 
 ## La lumière cuite
@@ -228,7 +260,7 @@ Les réglages de `LUMIERE` (vacillement, force du jour, des feux, des reflets) a
 
 ```sh
 npm install
-npm test          # 61 épreuves, sans navigateur
+npm test          # 69 épreuves, sans navigateur
 npm run build     # public/inspecteur.html, public/archives.html, public/accueil.html
 npm run deploy    # construit puis déploie le Worker et les trois pages ensemble
 ```
@@ -238,7 +270,7 @@ les nouveaux messages.
 
 ## Ce qui a été vérifié
 
-- `npm test` : 61 épreuves. L'affaire se résout entièrement ; aucune déduction ne se fait d'un seul
+- `npm test` : 69 épreuves. L'affaire se résout entièrement ; aucune déduction ne se fait d'un seul
   côté ; aucune réponse juste n'est acceptée sans la déduction qui la fonde ; chaque piège est reconnu
   et ne coûte rien ; le frottement se dégage en moins de 7 secondes et jamais avec un doigt immobile.
 - `node tools/partie.mjs` : une partie solo complète par l'interface, en 640 × 400 et au format téléphone 390 × 760 :
@@ -249,12 +281,15 @@ les nouveaux messages.
   pour l'une et l'autre affaire (`AFFAIRE=noziere`).
   Avec `DUO=ws://127.0.0.1:8787` et `npx wrangler dev`, l'archiviste joue sur un téléphone à travers le vrai Worker :
   les cinq affaires ont été jouées ainsi de bout en bout, constats et déductions circulant dans les deux sens.
+- `node tools/gestes.mjs` : chaque étape de chaque examen doit se franchir en suivant le seul geste que mime le guide, et chaque cible
+  doit être dans l'image et dégagée ; sur ordinateur et au format téléphone (`L=390 H=760`). Une photo par étape avec `PH=dossier`.
+- `node tools/manette.mjs` : une manette simulée ouvre l'affaire et tire un tiroir ; molette, pincement et gâchettes grossissent.
 - `node tools/cadre.mjs` : le jeu dans un cadre qui refuse la manette (SecurityError reproduite), sans erreur.
 - `node tools/plan.mjs` : dans les deux décors (`AFFAIRE=noziere`), aucun meuble ne se chevauche, aucun ne dépasse d'un mur,
   et **à pied depuis l'entrée on atteint chaque pièce et chaque objet**.
 - `node tools/accueil.mjs` (avec `npx wrangler dev --local --port 8787`) : la barre de chargement, le décor qui suit l'affaire,
   le QR code relu dans l'image, puis un téléphone qui rejoint la salle par ce lien.
-- Le zip livré, décompressé à part : `npm ci && npm test` (61/61) et `npx wrangler deploy --dry-run` passent.
+- Le zip livré, décompressé à part : `npm ci && npm test` (69/69) et `npx wrangler deploy --dry-run` passent.
 
 ## Ce qui ne l'a pas été
 

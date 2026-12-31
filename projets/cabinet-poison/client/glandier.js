@@ -11,6 +11,8 @@ import { etagereBois, chaisePaille } from './mobilier33.js'
 import { boiteMalachite, bolLait, assiettePate, chevet, secretaireDame, pianoCarre, appareilMarsh, flacon40, soucoupe } from './mobilier40.js'
 import { ecriture, etiquette, planchesPretes } from './planches.js'
 import { campagne, paysage, tapisPersan } from './peintures.js'
+import { marmite } from './accessoires.js'
+import { litBaldaquin, tapis } from './tissus.js'
 import { outils, circulation, V3 } from './batir.js'
 import carteCuite from './cuit/lafarge/murs.webp'
 import sommetsCuits from './cuit/lafarge/meubles.bin'
@@ -104,7 +106,7 @@ export function construireGlandier(renderer, { qualite = 'haute' } = {}) {
   /* ---------- le petit salon de Marie ---------- */
   {
     const o = new THREE.Group(); o.name = 'tapis'; o.position.set(.45, .006, .15); scene.add(o)
-    const d = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.35), new THREE.MeshStandardMaterial({ map: tapisPersan(), roughness: 1 })); d.rotation.x = -Math.PI / 2; d.rotation.z = Math.PI / 2; d.position.y = .004
+    const d = tapis(1.75, 2.35, tapisPersan()); d.rotation.y = Math.PI / 2; d.position.y = .004
     const b = new THREE.Mesh(new THREE.BoxGeometry(2.35, .008, 1.75), new THREE.MeshStandardMaterial({ color: '#2a1a16', roughness: 1 })); b.position.y = -.001; o.add(d, b)
   }
   reperes.secretaire = poser(secretaireDame({}), S.x0 + .33, 0, -.72, Math.PI / 2, true, 'secretaire')
@@ -121,8 +123,7 @@ export function construireGlandier(renderer, { qualite = 'haute' } = {}) {
   pose('horloge', { heure: 7.4 }, 1.72, 0, S.z1 - .28, Math.PI, true)
 
   /* ---------- la chambre de Charles ---------- */
-  reperes.lit = pose('lit_baldaquin', { couleur: '#4a2a2a' }, CH.x0 + 1.10, 0, -1.02, Math.PI / 2, true)
-  if (!boites.some(b => b.nom === 'lit_baldaquin')) { const b = new THREE.Box3(V3(CH.x0 + .02, 0, -1.86), V3(CH.x0 + 2.18, 1, -.18)); colliders.push(b); boites.push({ nom: 'lit_baldaquin', b }) }
+  reperes.lit = poser(litBaldaquin(fab, { couleur: '#4a2a2a' }), CH.x0 + 1.10, 0, -1.02, Math.PI / 2, true, 'lit_baldaquin')
   reperes.chevet = poser(chevet({}), CH.x0 + .26, 0, .16, Math.PI / 2, true, 'chevet')
   const HV = reperes.chevet.userData.dessus
   reperes.bol = bolLait({ basse }); reperes.bol.position.set(CH.x0 + .30, HV, .08); scene.add(reperes.bol); reperes.bol.userData.lait.userData.sansCuisson = true
@@ -144,7 +145,7 @@ export function construireGlandier(renderer, { qualite = 'haute' } = {}) {
     const o = new THREE.Group(); o.position.z = .205; o.add(braises({ basse })); const v = feu({ basse }); v.position.y = .05; o.scale.set(1.16, 1.14, 1.1); o.add(v, etincelles(basse ? 12 : 22)); f.add(o); allumer('foyer', 'foyer', V3(K.x1 - .32, .33, -.55))
   }
   reperes.table = pose('table_banquet', { longueur: 1.15 }, 3.72, 0, -1.02, 0, true); const TK = reperes.table.userData.taille[1]
-  { const c = pose('chaudron', { feu: false, contenu: '#8a6a3a' }, 3.98, TK, -1.10, .3, false); c.scale.setScalar(.42); pose('bocal', { texte: 'FARINE' }, 3.42, TK, -1.28, .3, false); pose('bocal', { texte: 'SOUDE' }, 3.58, TK, -1.30, -.2, false); pose('mortier', {}, 3.44, TK, -.86, 0, false).scale.setScalar(.7) }
+  { const c = marmite({ contenu: '#8a6a3a' }); c.scale.setScalar(.44); c.position.set(3.98, TK + .057, -1.10); c.rotation.y = .3; scene.add(c); pose('bocal', { texte: 'FARINE' }, 3.42, TK, -1.28, .3, false); pose('bocal', { texte: 'SOUDE' }, 3.58, TK, -1.30, -.2, false); pose('mortier', {}, 3.44, TK, -.86, 0, false).scale.setScalar(.7) }
   poseBougie('cuisine', 3.76, TK, -.80)
   reperes.etagere = poser(etagereBois({}), K.x0 + .19, 0, -1.22, Math.PI / 2, true, 'etagere')
   for (let i = 0; i < 6; i++) pose('bocal', { texte: ['SEL', 'MIEL', 'NOIX', 'POIVRE', 'SUCRE', 'ŒUFS'][i] }, K.x0 + .20, reperes.etagere.userData.rayons[i > 2 ? 2 : 1], -1.47 + (i % 3) * .25, Math.PI / 2 + .1 * (i - 2), false)

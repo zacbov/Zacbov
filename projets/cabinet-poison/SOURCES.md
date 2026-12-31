@@ -144,6 +144,21 @@ Les sources divergent sur la date du verdict du coroner (14 ou 15 décembre 1855
 de la femme de chambre, l'essai du cuivre fait sur place et simplifié. La liste complète est en tête de `client/affaires/palmer.js`.
 Aucune ressource 3D ou image extérieure : décor, estampes de courses et carte sont dessinés par programme.
 
+## Tissus et papiers
+
+Aucune ressource extérieure : étoffes simulées par `cuisson/tissus.py`, feuilles calculées par `client/papier.js`.
+
+| Outil de fabrication (hors du jeu) | Type | Licence | Rôle |
+|---|---|---|---|
+| [NumPy](https://github.com/numpy/numpy) | bibliothèque Python | BSD-3-Clause | calcul des étoffes |
+| [SciPy](https://github.com/scipy/scipy) | bibliothèque Python | BSD-3-Clause | voisinages, lissage |
+| [Numba](https://github.com/numba/numba) | bibliothèque Python | BSD-2-Clause | accélère la simulation |
+
+## Effets et accessoires
+
+Fumée, effervescence, feu, flamme de gaz (`client/effets.js`, `client/flammes.js`) et objets refaits (`client/accessoires.js`) : écrits pour
+le jeu, sans ressource extérieure. Dépendance : [Three.js](https://github.com/mrdoob/three.js) (bibliothèque, MIT), déjà citée.
+
 ## Musique
 
 | Nom | Type | Licence | Rôle et dépendances |

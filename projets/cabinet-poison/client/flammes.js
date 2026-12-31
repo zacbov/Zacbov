@@ -30,23 +30,23 @@ export function feu({ l = .66, h = .66, p = .26, basse = false } = {}) {
     uniforms: { uT, uD: { value: new THREE.Vector3(l / 2, h, p / 2) }, uF: { value: FLAMMES.force }, uV: { value: FLAMMES.vitesse }, uO: { value: new THREE.Vector3() } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `precision highp float; uniform float uT, uF, uV; uniform vec3 uD, uO; varying vec3 vP;` + BRUIT + `
-    // Une nappe turbulente : le bruit monte, s'étire et déchire l'enveloppe ; la lumière vient surtout du front, mince, où le gaz brûle.
-    vec2 dens(vec3 q){
-      float t = uT * uV, y = q.y; vec3 w = vec3(q.x * 5., y * 2.6 - t * 1.5, q.z * 5. + t * .2);
-      q.x += (n3(w) - .5) * .30 * smoothstep(.02, .5, y) + (n3(w * 2.7 + 5.) - .5) * .09 * smoothstep(.02, .3, y); q.z += (n3(w + 11.) - .5) * .14 * smoothstep(.02, .5, y);
-      float n = n3(vec3(q.x * 9., y * 3.6 - t * 2.5, q.z * 9.)) * .56 + n3(vec3(q.x * 20., y * 7.5 - t * 4.6, q.z * 20. + 3.)) * .29 + n3(vec3(q.x * 43., y * 17. - t * 8., q.z * 43.)) * .15;
-      float pan = .26 + .54 * smoothstep(.12, .74, n3(vec3(q.x * 8.5 + 4., t * .8, q.z * 6.))) + .22 * n3(vec3(q.x * 23., t * 1.9, 6.)), H = pan * (1. - 6.5 * q.x * q.x);     // hauteur propre à chaque endroit du foyer
-      float k = y / max(H, .04), f = n * 1.25 + .52 - 1.12 * k - 22. * q.z * q.z - 3.2 * q.x * q.x * (1. + 3. * y) ; f = (f - .50) * smoothstep(.015, .10, y + .03 * n);
-      return vec2(smoothstep(0., .34, f), exp(-pow((f - .10) / .085, 2.)) * step(0., f + .12)); }
+    // Des langues séparées : chacune naît sur la braise, s'étire, se tord et se détache. On additionne la chaleur traversée,
+    // puis on la traduit en couleur comme un corps chaud : rouge sombre sur les bords, orange, or pâle là où la flamme est épaisse.
+    float dens(vec3 q){
+      float t = uT * uV, y = q.y; vec3 w = vec3(q.x * 4.5, y * 2.8 - t * 1.6, q.z * 5. + t * .2);
+      float mou = smoothstep(.0, .45, y); q.x += (n3(w) - .5) * .34 * mou + (n3(w * 2.6 + 5.) - .5) * .13 * mou + (n3(w * 6.1 + 2.) - .5) * .035 * smoothstep(.02, .2, y); q.z += (n3(w + 11.) - .5) * .16 * mou;
+      float col = n3(vec3(q.x * 13. + 4., t * .55, q.z * 9.)), H = (.09 + .42 * smoothstep(.30, .80, col)) * (1. - 6.8 * q.x * q.x) * (.82 + .36 * n3(vec3(q.x * 5., t * 2.1, 6.)));     // chaque langue a sa hauteur
+      float k = y / max(H, .03), n = n3(vec3(q.x * 22., y * 6.5 - t * 4.2, q.z * 22. + 3.)) * .62 + n3(vec3(q.x * 52., y * 15. - t * 8., q.z * 52.)) * .38;
+      float f = 1. - k - 26. * q.z * q.z - 2.6 * q.x * q.x + (n - .5) * (.35 + 1.1 * k); f *= mix(1., smoothstep(.22, .50, col), smoothstep(.04, .16, y));
+      f *= smoothstep(uD.y, uD.y * .8, y); return smoothstep(.02, .40, f) * (1. - .55 * smoothstep(.45, 1.1, f)) * smoothstep(.0, .07, y + .03 * n); }
     void main(){
       vec3 d = normalize(vP - uO), i = 1. / d, a = (vec3(-uD.x, 0., -uD.z) - uO) * i, b = (vec3(uD.x, uD.y, uD.z) - uO) * i, mn = min(a, b), mx = max(a, b);
       float t0 = max(max(mn.x, max(mn.y, mn.z)), 0.), t1 = min(mx.x, min(mx.y, mx.z)); const int N = ${basse ? FLAMMES.pasBas : FLAMMES.pas}; float pas = (t1 - t0) / float(N);
-      float s = t0 + pas * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uT) * 43758.5453); vec3 L = vec3(0.);
-      for (int k = 0; k < N; k++) { vec3 q = uO + d * s; vec2 e = dens(q); float hy = q.y / uD.y;
-        if (e.x + e.y > .004) { vec3 c = mix(vec3(1., .31, .045), vec3(1., .13, .012), smoothstep(.15, .75, hy));
-          L += (c * e.y * 1.5 + mix(vec3(1., .42, .09), vec3(1., .19, .022), hy * 1.4) * e.x * .85) * (1. - .5 * hy) * smoothstep(.02, .20, q.y) * pas; }
-        s += pas; }
-      gl_FragColor = vec4(L * 9. * uF, 1.);` + FIN + `}`,
+      float s = t0 + pas * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + uT) * 43758.5453), E = 0., Y = 0.;
+      for (int k = 0; k < N; k++) { vec3 q = uO + d * s; float e = dens(q) * pas; E += e; Y += e * q.y; s += pas; }
+      float hy = Y / max(E, 1e-4) / uD.y, e = 1. - exp(-E * 11. * (1. - .45 * hy)); if (e < .004) discard;
+      vec3 L = vec3(1.55 * e, .70 * pow(e, 1.75), .20 * pow(e, 3.6)) * (.35 + 1.75 * e);
+      gl_FragColor = vec4(L * uF, 1.);` + FIN + `}`,
   })
   const g = new THREE.BoxGeometry(l, h, p); g.translate(0, h / 2, 0)
   const o = new THREE.Mesh(g, m); o.renderOrder = 6; o.name = 'feu'
@@ -54,10 +54,11 @@ export function feu({ l = .66, h = .66, p = .26, basse = false } = {}) {
   return o
 }
 
-/** Bûches calcinées et lit de braises : l'écorce noircit, se fend, et rougeoie dans les fentes. */
-export function braises({ basse = false } = {}) {
-  const g = new THREE.Group(); g.name = 'braises'
-  const m = new THREE.ShaderMaterial({
+let _braise = null
+/** L'écorce noire, fendue de rouge, qui respire. Demande l'attribut aB (chaleur, 0 à 1) ; réglée pour des bûches d'un demi-mètre. */
+export function matiereBraise() {
+  if (_braise) return _braise
+  return _braise = new THREE.ShaderMaterial({
     uniforms: { uT, uF: { value: 1 } },
     vertexShader: 'attribute float aB; varying vec3 vP, vN, vV; varying float vB; void main(){ vP = position; vB = aB; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform float uT, uF; varying vec3 vP, vN, vV; varying float vB;` + BRUIT + `
@@ -69,6 +70,11 @@ export function braises({ basse = false } = {}) {
       vec3 lum = vec3(1.2, .46, .15) * (.30 + .9 * max(n.y, 0.) + .4 * max(n.z, 0.)) * (.88 + .12 * sin(uT * 9.) * sin(uT * 5.3));
       vec3 feu = mix(vec3(.8, .045, .004), vec3(1., .34, .05), smoothstep(.30, .95, rouge)) * rouge * rouge * 3.4 * uF; gl_FragColor = vec4(ecorce * lum + feu, 1.);` + FIN + `}`,
   })
+}
+/** Bûches calcinées et lit de braises : l'écorce noircit, se fend, et rougeoie dans les fentes. */
+export function braises({ basse = false } = {}) {
+  const g = new THREE.Group(); g.name = 'braises'
+  const m = matiereBraise()
   const poser = (geo, b, x, y, z, rx, ry, rz) => { const n = geo.attributes.position.count; geo.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n).fill(b), 1)); const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o) }
   const buche = (L, r, gr) => {
     const q = new THREE.CylinderGeometry(r, r * .94, L, basse ? 14 : 26, basse ? 10 : 22), P = q.attributes.position; q.rotateZ(Math.PI / 2)

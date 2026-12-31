@@ -2,7 +2,8 @@
 // Tout est tracé au canevas, sauf les quatre planches de champignons : trois d'Anna Maria Hussey
 // (Illustrations of British Mycology, 1847, domaine public) et une aquarelle calculée d'après un scan (voir SOURCES.md).
 
-import { toile, papier, ecrire } from './dessins.js'
+import { toile, papier, ecrire, vieillir } from './dessins.js'
+import { affaireParId } from './affaires/index.js'
 import plPhalloide from './matieres/pl_phalloide.webp'
 import plMouches from './matieres/pl_mouches.webp'
 import plRougissante from './matieres/pl_rougissante.webp'
@@ -466,13 +467,24 @@ function piecePalmer(type, g, w, h, X, L) {
   }
 }
 
+/** L'ordre de mission : qui l'on est, où l'on va, pour quelle affaire. */
+function ordre(g, w, h, a) {
+  const r = a.role, plomb = (gg, px) => serif(gg, px); g.strokeStyle = SEPIA; g.lineWidth = 3; g.strokeRect(26, 26, w - 52, h - 52); g.lineWidth = 1; g.strokeRect(34, 34, w - 68, h - 68)
+  const milieu = (t, y, px, st) => { do serif(g, px--, st); while (g.measureText(t).width > w - 110 && px > 12); g.fillText(t, w / 2, y) }
+  g.fillStyle = SEPIA; g.textAlign = 'center'; milieu(r.autorite, 96, 38); milieu('Ordre de mission', 134, 25, 'italic'); g.beginPath(); g.moveTo(w / 2 - 80, 152); g.lineTo(w / 2 + 80, 152); g.stroke(); g.textAlign = 'left'
+  let y = 206; for (const [t, v] of [['Nommé', r.fonction], ['Affaire', a.sous_titre.replace(/^Affaire /, '')], ['Lieu et date', a.date]]) { g.fillStyle = SEPIA; serif(g, 19, 'italic'); g.fillText(t, 62, y); g.fillStyle = ENCRE; let px = 40; do main(g, --px, 'Reenie Beanie'); while (g.measureText(v).width > w - 130 && px > 18); g.fillText(v, 62, y + 38); g.strokeStyle = 'rgba(45,33,19,.3)'; g.beginPath(); g.moveTo(62, y + 48); g.lineTo(w - 62, y + 48); g.stroke(); y += 88 }
+  serif(g, 19, 'italic'); g.fillStyle = SEPIA; g.fillText('Objet', 62, y); para(g, r.pourquoi, 62, y + 36, w - 124, { police: (gg, px) => main(gg, px, 'Reenie Beanie'), px: 28, inter: 1.16, couleur: ENCRE }); tampon(g, w - 170, h - 84, 'URGENT')
+}
+
 /** Une pièce d'archive, par type. `affaire` choisit le jeu de dossiers quand deux affaires partagent un type. */
-export function piece(type, affaire = 'girard') {
+export function piece(type, affaire = 'girard') { return vieillir(pieceNeuve(type, affaire), [...type + affaire].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 9973, 7)) }
+function pieceNeuve(type, affaire) {
   const [W, H] = TAILLE.page
   return toile(W, H, (g, w, h) => {
     papier(g, w, h, '#e9ddbc')
     mono(g, 14); g.fillStyle = SEPIA
     const X = 42, L = w - 84, plume = (gg, px) => main(gg, px, 'Reenie Beanie')
+    if (type === 'ordre') return ordre(g, w, h, affaireParId(affaire))
     if (affaire === 'palmer') return piecePalmer(type, g, w, h, X, L)
     if (affaire === 'crippen') return pieceCrippen(type, g, w, h, X, L)
     if (affaire === 'lafarge') return pieceLafarge(type, g, w, h, X, L)

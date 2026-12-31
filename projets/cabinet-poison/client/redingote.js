@@ -12,7 +12,7 @@ function serge() {
   _t = new THREE.DataTexture(d, n, n); _t.wrapS = _t.wrapT = THREE.RepeatWrapping; _t.magFilter = THREE.LinearFilter; _t.minFilter = THREE.LinearMipmapLinearFilter; _t.generateMipmaps = true; _t.anisotropy = 8; _t.repeat.set(26, 26); _t.needsUpdate = true; return _t
 }
 /** Étoffe : le duvet accroche la lumière rasante. duvet : force de ce liseré. */
-function etoffe(couleur, rugosite, relief, duvet) {
+export function etoffe(couleur, rugosite, relief, duvet) {
   const m = new THREE.MeshStandardMaterial({ color: couleur, roughness: rugosite, normalMap: serge(), normalScale: new THREE.Vector2(relief, relief) })
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight += (reflectedLight.indirectDiffuse + reflectedLight.directDiffuse + .02) * pow(1. - abs(dot(normal, normalize(vViewPosition))), 3.) * ${duvet.toFixed(2)};\n#include <opaque_fragment>`) }
   m.customProgramCacheKey = () => 'etoffe' + duvet; return m

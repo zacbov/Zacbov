@@ -12,6 +12,7 @@ import { flacon40, soucoupe, chevet } from './mobilier40.js'
 import { tabouretPiano, applique, pianoDroit, gramophone, commode, posteTSF, tasCharbon, fouille, affiche, carteAtlantique } from './mobilier10.js'
 import { ecriture, etiquette, champ, planchesPretes } from './planches.js'
 import { facade, tapisPersan } from './peintures.js'
+import { tapis } from './tissus.js'
 import { outils, circulation, V3 } from './batir.js'
 import carteCuite from './cuit/crippen/murs.webp'
 import sommetsCuits from './cuit/crippen/meubles.bin'
@@ -117,7 +118,7 @@ export function construireHilldrop(renderer, { qualite = 'haute' } = {}) {
   /* ---------- le salon de Belle Elmore ---------- */
   {
     const o = new THREE.Group(); o.name = 'tapis'; o.position.set(.20, .006, -.05); scene.add(o)
-    const d = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.1), new THREE.MeshStandardMaterial({ map: tapisPersan(), roughness: 1 })); d.rotation.x = -Math.PI / 2; d.rotation.z = Math.PI / 2; d.position.y = .004
+    const d = tapis(1.6, 2.1, tapisPersan()); d.rotation.y = Math.PI / 2; d.position.y = .004
     const b = new THREE.Mesh(new THREE.BoxGeometry(2.1, .008, 1.6), new THREE.MeshStandardMaterial({ color: '#2a1a16', roughness: 1 })); b.position.y = -.001; o.add(d, b)
   }
   reperes.bureau = pose('bureau', { graine: 5 }, S.x0 + .42, 0, -.72, Math.PI / 2, true); const HB = .766

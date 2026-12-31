@@ -113,11 +113,8 @@ export function encrier() {
   g.add(new THREE.Mesh(coussin(.062, .040, .062, .010, 0, null, 6).translate(0, .021, 0), en), placer(tour([[.012, 0], [.016, .002], [.016, .010], [.018, .012], [.014, .013], [.011, .010], [0, .008]], laiton()), 0, .040, 0))
   g.add(barre([.050, .006, .020], [.195, .010, -.012], .0040, matiereAcajou(), 16), barre([.022, .0035, .026], [.052, .006, .0196], .0022, argent(), 10)); return g
 }
-/** Une feuille posée à plat, à peine gondolée. */
-export function feuille(image, l, h) {
-  const q = new THREE.PlaneGeometry(l, h, 10, 12), P = q.attributes.position; q.rotateX(-Math.PI / 2); for (let i = 0; i < P.count; i++) { const x = P.getX(i) / l * 2, z = P.getZ(i) / h * 2; P.setY(i, .0008 + .0045 * Math.max(0, Math.abs(x * z) - .45) + .0010 * Math.sin(x * 3 + z * 2) ** 2) } q.computeVertexNormals()
-  const t = new THREE.CanvasTexture(image); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const o = new THREE.Mesh(q, new THREE.MeshStandardMaterial({ map: t, roughness: .9, side: THREE.DoubleSide })); o.name = 'feuille'; return o
-}
+// La feuille posée à plat, gondolée et pliée : voir papier.js.
+export { feuille } from './papier.js'
 
 /* ---------- l'étuve de fortune ---------- */
 /** Échelle du thermomètre, arrêtée à 37,5. */

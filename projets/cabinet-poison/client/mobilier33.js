@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { mergeGeometries as fusionner } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { bois, matiereAcajou } from './livres.js'
+import { drape, literie, matiereTissu } from './tissus.js'
 import { laiton } from './mobilier.js'
 
 const V2 = l => l.map(q => new THREE.Vector2(...q))
@@ -40,7 +41,7 @@ const marbreNoir = () => _m || (_m = new THREE.MeshStandardMaterial({ color: '#2
  */
 export function cuisiniere({ L = .58, H = .82, P = .52 } = {}) {
   const g = new THREE.Group(); g.name = 'cuisiniere'
-  const em = email('#e4e2d8'), fo = fonteNoire(), ni = nickel(), B = [], N = []
+  const em = email('#cfcabb'), fo = fonteNoire(), ni = nickel(), B = [], N = []
   // le corps, sur quatre pieds de fonte
   B.push(bte(L, .30, P, 0, H - .15, 0, null, .012))                      // caisson du four
   B.push(bte(L, .035, P, 0, H + .017, 0, null, .008))                    // plan de cuisson
@@ -55,19 +56,27 @@ export function cuisiniere({ L = .58, H = .82, P = .52 } = {}) {
   // les deux brûleurs : couronne de fonte et chapeau
   for (const x of [-L * .24, L * .24]) {
     const grille = []
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, q = bte(.105, .008, .016, .056, 0, 0, null); q.rotateY(-a); q.translate(x, H + .040, 0); grille.push(q) }   // quatre branches en croix
-    N.push(...grille)
-    g.add(placer(tour([[0, 0], [.042, 0], [.044, .012], [.030, .018], [.030, .026], [.038, .030], [.036, .036], [0, .036]], fo, 24), x, H + .035, 0))
+    // la grille : un cercle et six doigts recourbés ; dessous, une cuvette d'émail noir pour les débordements
+    { const c = new THREE.TorusGeometry(.098, .0048, 10, 56); c.rotateX(Math.PI / 2); c.translate(x, H + .043, 0); grille.push(c.toNonIndexed()) }
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + .26, q = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[.110, .036], [.100, .043], [.075, .0465], [.040, .0465], [.033, .044]].map(([r, y]) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r))), 14, .0044, 8); q.translate(x, H, 0); grille.push(q.toNonIndexed()) }
+    g.add(placer(tour([[.034, .0012], [.080, .0018], [.108, .0062], [.112, .0062], [.112, .003]], new THREE.MeshStandardMaterial({ color: '#17181c', roughness: .22, metalness: .1, side: THREE.DoubleSide }), 56), x, H + .034, 0))
+    g.add(new THREE.Mesh(fusionner(grille), fo))
+    // le brûleur : corps de fonte, couronne percée, chapeau de laiton noirci
+    g.add(placer(tour([[0, 0], [.040, 0], [.042, .003], [.034, .008], [.033, .0145], [.036, .0165], [.036, .0225], [.0335, .0245], [.031, .0275], [.012, .030], [0, .030]], fo, 48), x, H + .034, 0))
+    const trous = []; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.2832, q = new THREE.CylinderGeometry(.0013, .0013, .002, 8); q.rotateZ(Math.PI / 2); q.rotateY(-a); q.translate(x + Math.cos(a) * .0358, H + .0538, Math.sin(a) * .0358); trous.push(q) } g.add(new THREE.Mesh(fusionner(trous), new THREE.MeshStandardMaterial({ color: '#050404', roughness: 1 })))
   }
   // la rampe : quatre robinets de laiton, celui de gauche grand ouvert
   const manettes = []
   for (let i = 0; i < 4; i++) {
     const x = (i - 1.5) * .085, m = new THREE.Group(); m.position.set(x, H + .11, P / 2 - P * .66 + .006)
     m.add(new THREE.Mesh(bte(.015, .015, .030, 0, 0, .015, null, .004), laiton()))
-    m.add(placer(new THREE.Mesh(bte(.058, .013, .013, 0, 0, 0, null, .005), laiton()), 0, 0, .033))
+    m.add(placer(tour([[0, 0], [.015, 0], [.016, .002], [.013, .005], [.007, .007], [0, .007]], laiton(), 28), 0, 0, 0, Math.PI / 2, 0, 0))
+    { const q = new THREE.CapsuleGeometry(.0062, .044, 6, 14); q.rotateZ(Math.PI / 2); const Q = q.attributes.position; for (let j = 0; j < Q.count; j++) { const X = Math.abs(Q.getX(j)) / .028; Q.setY(j, Q.getY(j) * (.62 + .5 * X)); Q.setZ(j, Q.getZ(j) * (1.05 - .45 * X)) } q.computeVertexNormals(); m.add(placer(new THREE.Mesh(q, laiton()), 0, 0, .033)) }
     manettes.push(m); g.add(m)
   }
   manettes[0].rotation.z = Math.PI / 2   // la seule qui soit ouverte
+  // un filet d'émail noir court sur les arêtes : là où l'émail blanc s'écaille toujours
+  { const nr = email('#1c1d22'); for (const [l, h, p, x, y, z] of [[L + .002, .006, .006, 0, H + .0345, P / 2 - .003], [L + .002, .006, .006, 0, H + .213, -P / 2 + P * .34 - .004], [.006, .006, P * .66, -L / 2 + .003, H + .0345, P * .17], [.006, .006, P * .66, L / 2 - .003, H + .0345, P * .17]]) g.add(new THREE.Mesh(bte(l, h, p, x, y, z, null, .0025), nr)) }
   g.add(new THREE.Mesh(fusionner(B), em), new THREE.Mesh(fusionner(N), fo))
   g.userData = { taille: [L, H + .22, P], parties: { porte, manettes, manette: manettes[0] } }
   return g
@@ -207,21 +216,16 @@ export function ampoule({ fil = .55, abat = true } = {}) {
 }
 
 /** Le rideau qui sépare le couloir de la chambre : c'est lui qui a brûlé en mars. */
-export function rideau({ l = 1.0, h = 2.0, brule = false } = {}) {
-  const n = 22, g = new THREE.PlaneGeometry(l, h, n, 14), P = g.attributes.position
-  for (let i = 0; i < P.count; i++) {
-    const x = P.getX(i), y = P.getY(i), u = (x / l + .5)
-    P.setZ(i, Math.sin(u * Math.PI * 5.5) * .035 * (1 - Math.abs(y / h * 2) * .25))
-    P.setX(i, x * (1 - .04 * Math.abs(Math.sin(u * Math.PI * 5.5))))
+export function rideau({ l = .30, h = 1.96, brule = false } = {}) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d')
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, 256, 512); for (let i = 0; i < 5200; i++) { x.fillStyle = `rgba(${90 + Math.random() * 60 | 0},${80 + Math.random() * 50 | 0},60,.14)`; x.fillRect(Math.random() * 256, Math.random() * 512, 2, 1) }
+  if (brule) {   // le feu a mangé l'ourlet : roussi, puis noir, puis troué
+    const d = x.createLinearGradient(0, 330, 0, 512); d.addColorStop(0, 'rgba(70,44,22,0)'); d.addColorStop(.45, 'rgba(60,36,18,.7)'); d.addColorStop(.75, '#17120d'); d.addColorStop(1, '#0b0908'); x.fillStyle = d; x.fillRect(0, 330, 256, 182)
+    x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.moveTo(0, 520); for (let i = 0; i <= 256; i += 4) x.lineTo(i, 492 - 16 * Math.sin(i * .06) - 10 * Math.sin(i * .19 + 1) - Math.random() * 8); x.lineTo(256, 520); x.fill(); for (let i = 0; i < 9; i++) { x.beginPath(); x.ellipse(20 + i * 27, 452 + 14 * Math.sin(i * 2.1), 3 + i % 4 * 2, 5 + i % 3 * 4, i, 0, 7); x.fill() } x.globalCompositeOperation = 'source-over'
   }
-  g.computeVertexNormals()
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d')
-  x.fillStyle = '#9a8f72'; x.fillRect(0, 0, 128, 256)
-  for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${90 + Math.random() * 60 | 0},${80 + Math.random() * 50 | 0},60,.18)`; x.fillRect(Math.random() * 128, Math.random() * 256, 2, 1) }
-  if (brule) { const d = x.createLinearGradient(0, 150, 0, 256); d.addColorStop(0, 'rgba(40,30,22,0)'); d.addColorStop(.55, 'rgba(40,30,22,.8)'); d.addColorStop(1, '#17150f'); x.fillStyle = d; x.fillRect(0, 150, 128, 106) }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
-  const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: .95, side: THREE.DoubleSide }))
-  o.name = 'rideau'   // l'origine est au centre : le poser à h / 2 du sol
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(1 / .80, 1 / 1.96); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 8
+  const m = matiereTissu('lin', '#9a8f72').clone(); m.map = t; m.alphaTest = .5
+  const o = new THREE.Mesh(drape('tenture', { sx: l / .30, sy: h / 1.96 }).translate(0, -h / 2, 0), m); o.name = 'rideau'   // l'origine est au centre : le poser à h / 2 du sol
   return o
 }
 
@@ -238,25 +242,15 @@ export function tableToile({ L = 1.05, P = .78, H = .745 } = {}) {
   for (let i = 0; i <= 256; i += 42) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.moveTo(0, i); x.lineTo(256, i); x.stroke() }
   for (let i = 0; i < 1800; i++) { x.fillStyle = `rgba(70,60,40,${Math.random() * .08})`; x.fillRect(Math.random() * 256, Math.random() * 256, 3, 2) }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1.6)
-  const toile = new THREE.Mesh(
-    bte(L + .10, .004, P + .10, 0, H + .003, 0, null, .002),
-    new THREE.MeshStandardMaterial({ map: t, color: '#c2bba6', roughness: .55 }) // la teinte assombrit la toile cirée sans la recuire
-  )
-  const jupe = []
-  for (const [w, d, rx] of [[L + .10, (P + .10) / 2, 0], [P + .10, (L + .10) / 2, Math.PI / 2]]) for (const s of [-1, 1]) {
-    const q = new THREE.PlaneGeometry(w, .085); q.translate(0, -.0425, 0); q.rotateX(-.06)
-    const mm = new THREE.Matrix4().makeRotationY(rx).multiply(new THREE.Matrix4().makeTranslation(0, 0, 0))
-    q.rotateY(rx); q.translate(Math.sin(rx) * 0, H + .003, 0)
-    q.translate(rx ? s * d : 0, 0, rx ? 0 : s * d); jupe.push(q)
-  }
-  const j = new THREE.Mesh(fusionner(jupe), new THREE.MeshStandardMaterial({ map: t, roughness: .36, side: THREE.DoubleSide }))
-  g.add(toile, j)
+  t.repeat.set(2.1, 2.1)
+  const m2 = matiereTissu('lin', '#c2bba6').clone(); m2.map = t; m2.roughness = .42   // cirée : elle luit
+  g.add(new THREE.Mesh(drape('nappe', { sx: L / 1.05, sz: P / .78 }).translate(0, H - .745, 0), m2))
   g.userData = { taille: [L + .1, H, P + .1], dessus: H + .005 }
   return g
 }
 
 /** Un lit de fer peint, celui qu'on trouvait dans tous les logements ouvriers. */
-export function litFer({ L = 1.90, l = 1.30, H = .52 } = {}) {
+export function litFer({ L = 1.90, l = 1.30, H = .52, couverture = '#6a5a4a', rayure = '#b8a890', oreillers = 1 } = {}) {
   const g = new THREE.Group(); g.name = 'lit'
   const fe = new THREE.MeshStandardMaterial({ color: '#2e2a26', roughness: .45, metalness: .55 }), T = [], boule = []
   const tube = (a, b, r = .018) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A)
@@ -272,10 +266,8 @@ export function litFer({ L = 1.90, l = 1.30, H = .52 } = {}) {
   g.add(new THREE.Mesh(fusionner([...T, ...boule]), fe))
   // sommier, matelas et traversin
   const mat = new THREE.MeshStandardMaterial({ color: '#cfc6ad', roughness: .92 })
-  g.add(new THREE.Mesh(bte(l - .06, .13, L - .08, 0, H + .07, 0, null, .035), mat))
-  const drap = new THREE.Mesh(bte(l - .04, .035, L * .62, 0, H + .15, L * .14, null, .012), new THREE.MeshStandardMaterial({ color: '#d2ccba', roughness: .95 }))
-  const tra = new THREE.Mesh(new THREE.CapsuleGeometry(.085, l - .22, 6, 14), mat); tra.rotation.z = Math.PI / 2; tra.position.set(0, H + .18, -L / 2 + .22)
-  g.add(drap, tra)
+  g.add(new THREE.Mesh(bte(l - .06, .13, L - .08, 0, H + .055, 0, null, .035), mat))
+  const li = literie({ sx: l / 1.30, sz: L / 1.90, couverture, rayure, oreillers }); li.position.y = H - .52; g.add(li)
   g.userData = { taille: [l, .98, L], dessus: H + .14 }
   return g
 }
@@ -285,21 +277,23 @@ export function chaisePaille({ H = .46 } = {}) {
   const g = new THREE.Group(); g.name = 'chaise'
   const m = new THREE.MeshStandardMaterial({ color: '#6b4f33', roughness: .76 }), B = [], L = .42, P = .40
   for (const sx of [-1, 1]) {
-    B.push(bois(.032, H, .032, sx * (L / 2 - .02), H / 2, P / 2 - .02, 'y'))                     // pieds avant
+    B.push(bois(.032, H - .014, .032, sx * (L / 2 - .02), (H - .014) / 2, P / 2 - .02, 'y'))                     // pieds avant
     B.push(bois(.034, H + .48, .034, sx * (L / 2 - .02), (H + .48) / 2, -P / 2 + .02, 'y'))      // montants du dossier
     B.push(bois(.024, .024, P - .04, sx * (L / 2 - .02), H - .09, 0, 'z'))
   }
   for (const z of [P / 2 - .02, -P / 2 + .02]) B.push(bois(L - .04, .024, .024, 0, H - .09, z, 'x'))
   for (const y of [H + .22, H + .40]) B.push(bois(L - .06, .048, .018, 0, y, -P / 2 + .02, 'x', .3))
   g.add(new THREE.Mesh(fusionner(B), m))
-  // la paille : un damier serré, deux sens de tressage
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')
-  x.fillStyle = '#c9a964'; x.fillRect(0, 0, 128, 128)
-  for (let i = 0; i < 128; i += 8) for (let j = 0; j < 128; j += 8) { x.fillStyle = ((i + j) / 8) % 2 ? 'rgba(150,118,60,.55)' : 'rgba(216,190,130,.5)'; x.fillRect(i, j, 8, 8) }
-  for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(90,70,36,${Math.random() * .2})`; x.fillRect(Math.random() * 128, Math.random() * 128, 3, 1) }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3)
-  const a = new THREE.Mesh(bte(L - .03, .022, P - .03, 0, H + .011, 0, null, .008), new THREE.MeshStandardMaterial({ map: t, roughness: .88 }))
-  g.add(a)
+  // le paillage : des torons passés sur chaque traverse, qui tournent d'équerre sur les diagonales
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), im = x.createImageData(N, N), T = 26, r = new Float32Array(T * 8).map((_, i) => Math.abs(Math.sin(i * 78.23) * 43758.5) % 1)
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = i / N * 2 - 1, v = j / N * 2 - 1, av = Math.abs(v) > Math.abs(u), q = av ? u : v, l = av ? v : u, k = (q * .5 + .5) * T * 2, n = Math.floor(k), f = k - n, bosse = Math.sin(f * Math.PI), tors = .5 + .5 * Math.sin((l * 60 + f * 5 + n) * (n & 1 ? 1 : -1)), dg = Math.abs(Math.abs(u) - Math.abs(v))
+    let e = (.36 + .64 * bosse) * (.82 + .18 * tors) * (.80 + .36 * r[(n * 7 + (av ? 3 : 0) + (l > 0 ? 11 : 0)) % r.length]) * (.62 + .38 * Math.min(1, dg * 16)); const o = (j * N + i) * 4; im.data[o] = 168 * e; im.data[o + 1] = 131 * e; im.data[o + 2] = 74 * e; im.data[o + 3] = 255
+  }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  const q = new THREE.PlaneGeometry(L - .006, P - .006, 28, 28); q.rotateX(-Math.PI / 2); const Q = q.attributes.position
+  for (let i = 0; i < Q.count; i++) { const u = Q.getX(i) / (L - .006) * 2, v = Q.getZ(i) / (P - .006) * 2, d = 1 - Math.max(Math.abs(u), Math.abs(v)); Q.setY(i, H + .022 - .030 * Math.pow(Math.max(0, 1 - d / .10), 2) - .010 * Math.exp(-(u * u + v * v) * 1.6) + .004 * Math.min(1, d * 6)) }   // arrondi sur les traverses, creusé par l'usage
+  q.computeVertexNormals(); g.add(new THREE.Mesh(q, new THREE.MeshStandardMaterial({ map: t, roughness: .9, side: THREE.DoubleSide })))
   g.userData = { taille: [L, H + .48, P], dessus: H + .022 }
   return g
 }

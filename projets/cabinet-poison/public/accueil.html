@@ -29,9 +29,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button
 /* preuve trouvée */
 #lecture.dossier .feuille{max-width:min(700px,94vw)}
 #lecture.dossier .feuille{max-height:92vh;display:flex;flex-direction:column}
-#lecture.dossier img{display:block;max-width:100%;max-height:52vh;width:auto;margin:10px auto 4px;object-fit:contain;box-shadow:0 10px 34px rgba(0,0,0,.45)}
+#lecture.dossier img{display:block;max-width:100%;max-height:52vh;width:auto;margin:10px auto 4px;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
 #lecture.dossier h2{margin-bottom:4px}
 .avance{display:flex;gap:5px;margin-bottom:10px}.avance i{flex:1;height:3px;background:rgba(42,28,18,.22)}.avance i.vu{background:var(--sang)}
+#role{position:fixed;inset:0;z-index:14;display:grid;place-items:center;background:rgba(6,4,8,.82);padding:18px}#role[hidden]{display:none}#role img{display:block;max-height:40vh;margin:8px auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
 #lecture{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:rgba(6,4,8,.62);padding:18px}
 .feuille{background:var(--page);color:var(--noir);width:min(560px,100%);max-height:92vh;overflow:auto;padding:clamp(20px,4vw,38px);box-shadow:0 20px 70px #000;background-image:radial-gradient(circle at 80% 15%,rgba(120,80,30,.2),transparent 32%),radial-gradient(circle at 10% 90%,rgba(120,80,30,.24),transparent 40%)}
 .feuille h2{font:400 32px/1 var(--fell);margin:0 0 12px}.feuille p{font-size:19px;line-height:1.45;margin:.5em 0}.feuille .deduit{border-top:1px solid rgba(42,28,18,.35);padding-top:12px;margin-top:16px}
@@ -104,7 +105,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button
 .dos{padding:0;text-align:left;background:rgba(255,248,222,.7);box-shadow:inset 0 0 0 1px rgba(42,28,18,.28);color:var(--noir);transition:transform .15s}
 .dos:hover{transform:translateY(-3px)}.dos img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;object-position:top center;background:#efe6cc}
 .dos b{display:block;padding:8px 11px;font:400 18px/1.2 var(--fellsc)}.dos.lu{opacity:.72}
-.dossier-ouvert img{display:block;width:100%;max-width:900px;margin:6px auto 0;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.dossier-ouvert img{display:block;width:100%;max-width:900px;margin:6px auto 0;filter:drop-shadow(0 7px 12px rgba(0,0,0,.4))}
 @media (max-width:560px){#compteur{display:none}}
 
 /* pendant un examen, le commentaire se tient au-dessus de la consigne */
@@ -137,6 +138,15 @@ body.revue #soustitre{opacity:0}
 .affaires{display:grid;grid-template-columns:repeat(auto-fill,minmax(212px,1fr));width:min(1140px,100%)}.affaires .affaire{width:auto;padding:10px 13px}.affaires b{font-size:21px}
 @media (max-width:700px){#accueil h1{margin-top:5vh}.affaires{grid-template-columns:1fr 1fr;gap:7px}.affaires .affaire{padding:9px 10px}.affaires b{font-size:18px}.affaires span,.affaires small{font-size:11.5px}}
 
+/* rappel de mission, appui d'une déduction, version */
+.rappel{margin:0 0 6px;padding:10px 14px;border-left:3px solid var(--or);background:rgba(216,168,78,.16);font:400 19px/1.35 var(--fell)}
+.ecrit .appui{margin-top:7px;font:12px/1.45 var(--mono);color:#7a6846}
+.version{margin:6px 0 0;font:12px/1.4 var(--mono);color:#d8cba8;opacity:.75}
+@media (min-aspect-ratio:1/1){#accueil .version{position:absolute;right:20px;bottom:10px;margin:0;max-width:40vw;text-align:right}}
+
+/* le pointeur de la manette */
+#curseur{position:fixed;left:-11px;top:-11px;width:22px;height:22px;border:2px solid #ffe2a8;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 14px rgba(255,200,110,.55);pointer-events:none;z-index:99}#curseur::after{content:'';position:absolute;inset:7px;border-radius:50%;background:#ffe2a8}#curseur.tient{background:rgba(255,214,140,.35)}
+
 #accueil{position:static;height:100%;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:6vh max(6vw,20px)}
 .portes{display:flex;gap:16px;flex-wrap:wrap}
 .porte{width:330px;text-align:left;padding:18px 20px;background:rgba(12,10,16,.7);box-shadow:inset 0 0 0 1px rgba(216,168,78,.4);text-decoration:none;color:var(--papier);transition:.15s}
@@ -152,4 +162,5 @@ body.revue #soustitre{opacity:0}
 <a class="porte" href="./archives.html"><b>Archives</b><p>Les dossiers de l’enquête. Sur téléphone de préférence. C’est lui qui donne le code et choisit l’affaire.</p></a>
 </div>
 <p class="date">Pour jouer seul, entrez par <em>Inspecteur</em> : les archives sont alors dans votre carnet.</p>
+<p class="version">Version du 30 décembre 2026 à 21:35 · 5 affaires : Girard, Nozière, Lafarge, Crippen, Palmer</p>
 </main></body></html>

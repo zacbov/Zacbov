@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Vaucourt 44</title>
+<meta name="claude:search" content="Jeu de tir à la première personne dans un village normand en juin 1944. On choisit un camp, une mission (conquête, attaque, défense ou mêlée) et une arme parmi douze, avec des bots alliés contre des bots ennemis. Village 3D réaliste en fin de journée, clavier-souris, manette ou tactile. FPS, conquête, percée, match à mort par équipe, Seconde Guerre mondiale.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>/*STYLE*/</style></head><body>
+<canvas id="jeu"></canvas>
+<div id="hud" hidden>
+  <div id="haut"><div class="camp us"><b id="rUS">120</b><i><u id="bUS"></u></i></div><div id="pts"></div><div class="camp de"><i><u id="bDE"></u></i><b id="rDE">120</b></div></div>
+  <div id="repere"></div><div id="reticule"><i></i><i></i><i></i><i></i></div><div id="marque"></div><svg id="degats" viewBox="-100 -100 200 200"></svg>
+  <div id="fil"></div><div id="annonce"></div><div id="capture"><span></span><i><u></u></i></div>
+  <canvas id="plan" width="360" height="280"></canvas>
+  <div id="bas"><div id="grenades"></div><div id="muns"><b id="mun">8</b><span id="mag">/ 8</span></div><div id="nomArme"></div><div id="autre"></div></div>
+  <div id="lunette"></div>
+  <div id="sante"><u></u></div><div id="mortE"><p></p><span></span></div>
+  <div id="tactile"><div id="manche"><div id="bouton-manche"></div></div>
+    <button data-a="tir" class="t1" aria-label="Tirer"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button><button data-a="vise" class="t2">Viser</button><button data-a="saut" class="t3">Saut</button><button data-a="acc" class="t4">Bas</button><button data-a="rech" class="t5">Rech.</button><button data-a="gren" class="t6">Gren.</button><button data-a="arme" class="t7">Arme</button><button id="tPause" class="t7" aria-label="Pause">II</button></div>
+</div>
+<div id="tableau" hidden></div>
+<div id="menu" class="voile"><div class="affiche">
+  <p class="date">Bocage normand, 14 juin 1944, 20 h 40</p>
+  <h1>Vaucourt</h1>
+  <p class="chapo">Un hameau, un moulin, une gare, et la grand-rue au milieu. Choisissez votre camp et votre mission.</p>
+  <div id="charge"><i><u></u></i><span>Chargement</span></div>
+  <form id="form" hidden>
+    <fieldset class="camps"><legend>Votre camp</legend><label class="us"><input type="radio" name="camp" value="0" checked><span><b>Américains</b><small>29<sup>e</sup> division, par l’ouest</small></span></label><label class="de"><input type="radio" name="camp" value="1"><span><b>Allemands</b><small>352<sup>e</sup> division, par l’est</small></span></label></fieldset>
+    <fieldset class="modes"><legend>Votre mission</legend><label><input type="radio" name="mode" value="conquete" checked><span><b>Conquête</b></span></label><label><input type="radio" name="mode" value="attaque"><span><b>Attaque</b></span></label><label><input type="radio" name="mode" value="defense"><span><b>Défense</b></span></label><label><input type="radio" name="mode" value="melee"><span><b>Mêlée</b></span></label></fieldset><p class="dit" id="dMode"></p>
+    <fieldset class="duo"><legend>Votre arme</legend><label><input type="radio" name="classe" value="fusilier" checked><span><small>Fusilier</small><b id="a_fusilier"></b></span></label><label><input type="radio" name="classe" value="assaut"><span><small>Assaut</small><b id="a_assaut"></b></span></label><label><input type="radio" name="classe" value="voltigeur"><span><small>Voltigeur</small><b id="a_voltigeur"></b></span></label><label><input type="radio" name="classe" value="appui"><span><small>Mitrailleur</small><b id="a_appui"></b></span></label><label><input type="radio" name="classe" value="precision"><span><small>Tireur d’élite</small><b id="a_precision"></b></span></label></fieldset><p class="dit" id="dArme"></p>
+    <div class="ligne"><label>Adresse des bots<select name="difficulte"><option value="recrue">Recrue</option><option value="soldat" selected>Soldat</option><option value="veteran">Vétéran</option></select></label><label>Effectif<select name="effectif"><option value="4">4 contre 4</option><option value="6">6 contre 6</option><option value="8" selected>8 contre 8</option><option value="12">12 contre 12</option></select></label></div>
+    <button class="go" type="button" id="bGo">Monter en ligne</button><button type="button" class="lien" id="bReg">Réglages et commandes</button>
+  </form></div></div>
+<div id="reglages" class="voile" hidden><div class="affiche etroite"><h2>Réglages</h2>
+  <label class="cur">Sensibilité<input type="range" name="sens" min=".2" max="3" step=".05"></label><label class="cur">Champ de vision<input type="range" name="fov" min="60" max="95" step="1"></label><label class="cur">Volume<input type="range" name="vol" min="0" max="1" step=".05"></label>
+  <label class="cur">Qualité d’image<select name="q"><option value="auto">Automatique</option><option value="bas">Basse</option><option value="moyen">Moyenne</option><option value="haut">Haute</option></select></label>
+  <label class="cas"><input type="checkbox" name="inverse">Inverser la visée verticale</label><label class="cas"><input type="checkbox" name="basculer">Viser en bascule (un clic pour viser, un clic pour baisser)</label>
+  <dl id="cmd"><dt>ZQSD</dt><dd>Avancer</dd><dt>Souris</dt><dd>Regarder, clic gauche pour tirer, clic droit pour viser</dd><dt>Maj</dt><dd>Courir</dd><dt>C</dt><dd>S’accroupir</dd><dt>Espace</dt><dd>Sauter</dd><dt>R</dt><dd>Recharger</dd><dt>1, 2, E</dt><dd>Fusil, pistolet, changer (ou la molette)</dd><dt>G</dt><dd>Grenade</dd><dt>F</dt><dd>Coup de crosse</dd><dt>Tab</dt><dd>Tableau des soldats</dd></dl>
+  <details id="credits"><summary>Crédits</summary><p>Modèles 3D publiés sur Sketchfab sous licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modifiés pour ce jeu :</p><ul><li><a href="https://sketchfab.com/3d-models/dcbe89cd5de243af8e4677b769a831c6" target="_blank" rel="noopener">WW2 US Army Ranger</a>, Tactical_Beard</li><li><a href="https://sketchfab.com/3d-models/cfaa6e4bae134662988ac7190b8b3e5d" target="_blank" rel="noopener">WW2 -Soldier</a>, stefan.lengyel1</li><li><a href="https://sketchfab.com/3d-models/d2306e219d214473b5cdc189a58c3ad7" target="_blank" rel="noopener">WW2 German Helmet</a>, mangel.jimenez</li><li><a href="https://sketchfab.com/3d-models/1be4bb0f8c05423abdccb50b779de6e6" target="_blank" rel="noopener">M1 Garand ( US Rifle, Caliber .30, M1)</a>, Sky_Hunter</li><li><a href="https://sketchfab.com/3d-models/d2e0c38707c742d88ed4bd85df4ec8bf" target="_blank" rel="noopener">Kar98k (Mauser Karabiner 98k) bolt action rifle</a>, rivetech</li><li><a href="https://sketchfab.com/3d-models/c206d286719e49fb8a0c1e90bb45e435" target="_blank" rel="noopener">Thompson M1A1 V2</a>, FJH</li><li><a href="https://sketchfab.com/3d-models/527929dafda34929a1e87031c8ddf689" target="_blank" rel="noopener">WW2 German MP40</a>, Tactical_Beard</li><li><a href="https://sketchfab.com/3d-models/76f4c7ae0b3e4cf9a57613ab991fad06" target="_blank" rel="noopener">Rigged Arms</a>, mrgyarmati</li><li><a href="https://sketchfab.com/3d-models/e80b230722904f9a9b44d50c647a7a9f" target="_blank" rel="noopener">FPS Arms</a>, Tactical_Beard</li><li><a href="https://sketchfab.com/3d-models/027745f8b9fd44d0aedcfe814c8f6bd1" target="_blank" rel="noopener">BAR</a>, Tactical_Beard</li><li><a href="https://sketchfab.com/3d-models/325abbe1c6614dd58480db5557c4c7a2" target="_blank" rel="noopener">MG42</a>, AlbertoGalindo3D</li><li><a href="https://sketchfab.com/3d-models/381b165320b84debbb12488ef08f5724" target="_blank" rel="noopener">M1 Carbine</a>, MaX3Dd</li><li><a href="https://sketchfab.com/3d-models/99e0c531259d43ada21e4a721ac8a0a7" target="_blank" rel="noopener">WWII Stg-44 German Rifle</a>, danscrivy</li><li><a href="https://sketchfab.com/3d-models/a5b4ea23042345149e9cd83f500125d9" target="_blank" rel="noopener">M1903 Springfield</a>, JohnInglis</li><li><a href="https://sketchfab.com/3d-models/37874b9b907f444e84a0451523192ed2" target="_blank" rel="noopener">Karabiner 98 Sniper Scope</a>, creationwasteland</li><li><a href="https://sketchfab.com/3d-models/80a0b8a6c4314da4a7b3a7cfe6cec1d4" target="_blank" rel="noopener">M1911 pistol</a>, egorbelous</li><li><a href="https://sketchfab.com/3d-models/365c3bfd19494dfea145fb4e5d15d0bc" target="_blank" rel="noopener">Luger - Game ready asset</a>, Burdock</li><li><a href="https://sketchfab.com/3d-models/14c74d148326448c8edb5fee81be3894" target="_blank" rel="noopener">Panzer IV Medium Tank - Toshueyi</a>, jonathanto99</li></ul><p>Textures et ciel : Poly Haven. Animations : Quaternius. Tirs : Free Firearm Sound Library. Pas : Fantozzi. Tous en CC0.</p></details>
+  <button class="go" type="button" id="bRet">Retour</button></div></div>
+<div id="pause" class="voile" hidden><div class="affiche etroite"><h2>Pause</h2><button class="go" type="button" id="bRep">Reprendre</button><button type="button" class="lien" id="bReg2">Réglages et commandes</button><button type="button" class="lien" id="bQuit">Quitter la partie</button></div></div>
+<div id="fin" class="voile" hidden><div class="affiche"><p class="date" id="fSous"></p><h1 id="fTitre"></h1><div id="fTab"></div><button class="go" type="button" id="bRej">Rejouer</button><button type="button" class="lien" id="bMenu">Changer de camp ou d’arme</button></div></div>
+<div id="erreur" hidden></div>
+<script>
+/* ==================== RÉGLAGES DU JEU : changez une valeur, enregistrez, rechargez la page ==================== */
+window.REGLAGES = {
+  jeu: {
+    renforts: 120,      // conquête : réserve de chaque camp. 60 = partie courte, 200 = longue
+    assaut: 150,        // attaque et défense : réserve de l'attaquant. 80 = défense facile, 180 = attaque facile
+    prime: 45,          // attaque et défense : renforts gagnés à chaque secteur pris. 0 à 60
+    melee: 50,          // mêlée : pertes qui font perdre un camp. 25 à 150
+    capture: 0.15,      // vitesse de prise d'un point. 0.08 = lent, 0.3 = très rapide
+    retour: 5           // secondes d'attente après la mort. 2 à 10
+  },
+  ressenti: {
+    marche: 3.7,        // vitesse de marche en m/s. 3 à 4.5
+    course: 5.9,        // vitesse de course en m/s. 5 à 7.5
+    saut: 4.6,          // force du saut. 4 à 6
+    recul: 1,           // force du recul. 0 = aucun, 1.5 = violent
+    balancement: 1      // mouvement de la vue en marchant. 0 = aucun (utile contre le mal de mer)
+  },
+  lumiere: {
+    force: 10.5,        // soleil. 6 = voilé, 14 = très dur
+    indirect: 1.12,     // clarté des ombres et des intérieurs. 0.7 = sombre, 1.6 = clair
+    reflets: 1          // reflets du ciel sur flaques et métal. 0 à 1.5
+  },
+  image: {
+    exposition: 1,      // luminosité générale. 0.7 à 1.4
+    brume: 0.0075,      // brume dorée. 0 = aucune, 0.03 = brouillard
+    halo: 0.085,        // débordement des lumières vives. 0 à 0.2
+    saturation: 1.08,   // 0 = noir et blanc, 1 = neutre, 1.3 = très coloré
+    vignette: 0.34,     // assombrissement des bords. 0 à 0.6
+    grain: 0.028        // grain de pellicule. 0 à 0.06
+  }
+};
+</script>
+<script>/*RES*/</script><script>/*JS*/</script></body></html>

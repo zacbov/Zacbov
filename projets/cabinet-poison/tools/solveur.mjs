@@ -22,7 +22,7 @@ export const solveur = `async (id) => {
       const v = o.getWorldPosition(new camera.position.constructor()); v.project(camera)
       if (Math.abs(v.x) < .92 && Math.abs(v.y) < .92) out.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, v.z])
     })
-    return out.sort((a, b) => a[2] - b[2]).slice(0, 22)
+    return out.sort((a, b) => a[2] - b[2]).slice(0, 90)
   }
   const choisir = window.__main?.choisir || (async k => document.querySelectorAll('#choix button')[k]?.click())
   const journal = []

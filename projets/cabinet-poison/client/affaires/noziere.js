@@ -25,6 +25,12 @@ export const noziere = {
 sa femme Germaine respire à peine. Leur fille a prévenu les voisins, puis a disparu.
 On parle d'un accident. Le commissaire veut savoir avant les journaux.`,
 
+  /* LE RÔLE : première page du dossier. qui et pourquoi se lisent à l'écran ; archiviste s'affiche sur le téléphone du second joueur. */
+  role: { autorite: 'Police judiciaire', fonction: 'Inspecteur à la Police judiciaire',
+    qui: 'Vous êtes inspecteur à la Police judiciaire.',
+    pourquoi: 'Un homme est mort, sa femme respire à peine, et tout le quartier parle du gaz. Le commissaire vous envoie sur place avant les journaux.',
+    archiviste: 'Vous tenez les archives du quai des Orfèvres.' },
+
   prologue: [
     { page: 'releve', titre: 'Le gaz', texte: 'Un logement sent le gaz à deux heures du matin. Le père est mort, la mère respire à peine.', duree: 8 },
     { page: 'rapport', titre: 'Déjà en mars', texte: 'Cinq mois plus tôt, les mêmes parents dormaient pendant qu’un rideau brûlait dans le couloir.', duree: 8, solo: true },

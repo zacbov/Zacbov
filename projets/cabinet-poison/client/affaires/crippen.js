@@ -31,6 +31,12 @@ export const crippen = {
 Il y a neuf jours, on a soulevé les briques de sa cave. On ne sait pas encore qui y reposait.
 On a installé dans la maison les hommes de laboratoire et un poste de télégraphie sans fil. Chaque heure compte.`,
 
+  /* LE RÔLE : première page du dossier. qui et pourquoi se lisent à l'écran ; archiviste s'affiche sur le téléphone du second joueur. */
+  role: { autorite: 'Metropolitan Police', fonction: 'Inspecteur à Scotland Yard',
+    qui: 'Vous êtes inspecteur à Scotland Yard, dans l’équipe de M. Dew.',
+    pourquoi: 'Un médecin a disparu, et l’on a trouvé un corps sous sa cave. Il faut dire qui, comment, et le rattraper.',
+    archiviste: 'Vous tenez les dossiers de Scotland Yard.' },
+
   prologue: [
     { page: 'soiree', titre: 'Le dernier dîner', texte: '31 janvier 1910. Les Crippen reçoivent deux amis. Ils partent vers une heure et demie. Personne ne reverra Cora, chanteuse sous le nom de Belle Elmore.', duree: 10 },
     { page: 'guilde', titre: 'Deux lettres', texte: 'Le surlendemain, elle démissionne par écrit : elle part pour l’Amérique. Puis son mari annonce qu’elle y est morte.', duree: 9, solo: true },

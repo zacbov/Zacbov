@@ -22,6 +22,12 @@ Aux archives, votre collègue a sorti tout ce que la préfecture garde sur lui.`
   /* ---------- LE PROLOGUE : une page, une phrase ----------
      page : une pièce dessinée (planches.js) ; solo : page qui appartient aux archives, montrée seulement en solo
      duree : secondes avant de passer à la suivante (10 au plus) */
+  /* LE RÔLE : première page du dossier. qui et pourquoi se lisent à l'écran ; archiviste s'affiche sur le téléphone du second joueur. */
+  role: { autorite: 'Préfecture de police', fonction: 'Inspecteur de la Sûreté',
+    qui: 'Vous êtes inspecteur à la Sûreté de Paris.',
+    pourquoi: 'Un médecin soupçonne que sa patiente a été empoisonnée à table. On vous confie l’affaire, et deux heures chez l’homme qui l’a invitée.',
+    archiviste: 'Vous tenez les archives de la préfecture.' },
+
   prologue: [
     { page: 'lettre', titre: 'Une plainte', texte: 'Un médecin refuse de croire à la fièvre de sa patiente. Elle avait déjeuné du plat d’un ami.', duree: 8 },
     { page: 'signalement', titre: 'L’ami', texte: 'Henri Girard, voyageur de commerce, se passionne pour la chimie et les microbes.', duree: 8 },

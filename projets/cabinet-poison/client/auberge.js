@@ -171,6 +171,10 @@ export function construireAuberge(renderer, { qualite = 'haute' } = {}) {
         cuite = await eclairer(renderer, scene, { carte: carteCuite, sommets: sommetsCuits, atre: flammes.find(f => f.id === 'foyer').p, finesse: basse ? 256 : 512, salles: [
           salle(CH, [lp('chambre'), { p: V3(CH.x0 + .1, F2.y + F2.h * .6, F2.z), c: SOURCES.ciel.couleur, i: 1.8 }]), salle(S, [lp('foyer', .05), lp('salon')]), salle(K, [lp('cabinet', .045), lp('cabinet2', .045)]), salle(LA, [lp('labo', .045), lp('labo2', .045)]),
         ], boites: [CH, S, K, LA].map((p, i) => ({ min: V3(p.x0, -.1, p.z0), max: V3(p.x1, H + .1, p.z1), salle: i })) })
+        // Le balancier de laiton pend tout contre l'âtre : la lumière cuite le faisait briller comme une lampe.
+        // ECLAT_BALANCIER : 1 = lumière cuite telle quelle, .08 à .2 = laiton éclairé par le feu, 0 = noir.
+        const ECLAT_BALANCIER = .12
+        reperes.horloge?.userData.parties?.balancier?.traverse(o => { const l = o.geometry?.attributes.aL; if (!l) return; for (let i = 0; i < l.count; i++) for (let k = 0; k < 3; k++) l.array[i * 4 + k] *= ECLAT_BALANCIER; l.needsUpdate = true })
       } catch (e) {
         console.warn('Lumière cuite indisponible :', e.message); scene.environment = fab.environnement(renderer, 'atelier'); scene.environmentIntensity = .5; scene.add(new THREE.HemisphereLight('#aab4c4', '#584a38', 1.1))
         for (const f of flammes) if (SOURCES[f.src].force > 10) { const l = new THREE.PointLight(SOURCES[f.src].couleur, 2.8, 6, 1.6); l.position.copy(f.p); scene.add(l) }

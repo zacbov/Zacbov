@@ -31,6 +31,12 @@ export const palmer = {
 Son médecin et ami avait des dettes, et l'habitude d'enterrer les gens assurés.
 Le professeur Taylor a cherché le poison. Il ne l'a pas trouvé. À vous de prouver qu'il y en a eu un.`,
 
+  /* LE RÔLE : première page du dossier. qui et pourquoi se lisent à l'écran ; archiviste s'affiche sur le téléphone du second joueur. */
+  role: { autorite: 'Le coroner de Rugeley', fonction: 'Enquêteur du coroner',
+    qui: 'Vous enquêtez pour le coroner, à Rugeley.',
+    pourquoi: 'Un jeune parieur est mort dans une chambre d’auberge, soigné par un ami couvert de dettes. Le jury vous attend ce soir, et personne n’a trouvé de poison.',
+    archiviste: 'Vous tenez les dépositions et les rapports du coroner.' },
+
   prologue: [
     { page: 'courses', titre: 'Polestar', texte: '13 novembre 1855. La jument de John Parsons Cook gagne à Shrewsbury. Il a vingt-huit ans, et les poches pleines.', duree: 9 },
     { page: 'mills', titre: 'Un ami dévoué', texte: 'Cook tombe malade. Son ami, le docteur Palmer, lui fait porter du café, du bouillon, des pilules. Chaque fois, il va plus mal.', duree: 9, solo: true },

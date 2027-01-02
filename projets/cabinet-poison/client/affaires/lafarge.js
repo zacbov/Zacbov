@@ -30,6 +30,12 @@ export const lafarge = {
 Sa veuve, vingt-quatre ans, est jugée à Tulle, et les chimistes se contredisent.
 On a rouvert la maison pour vous. Le jury se prononce dans quatre jours.`,
 
+  /* LE RÔLE : première page du dossier. qui et pourquoi se lisent à l'écran ; archiviste s'affiche sur le téléphone du second joueur. */
+  role: { autorite: 'Cour d’assises de Tulle', fonction: 'Enquêteur de la cour',
+    qui: 'Vous êtes l’enquêteur désigné par la cour d’assises de Tulle.',
+    pourquoi: 'Une veuve de vingt-quatre ans est jugée pour avoir empoisonné son mari, et les chimistes se contredisent. On a rouvert la maison pour vous.',
+    archiviste: 'Vous tenez les pièces du procès, au greffe de Tulle.' },
+
   prologue: [
     { page: 'notaire', titre: 'Un mariage arrangé', texte: 'Août 1839. Marie Capelle épouse un maître de forges que l’on dit riche. Il est criblé de dettes.', duree: 9 },
     { page: 'gateau', titre: 'Le gâteau', texte: 'Décembre. Charles est à Paris. Elle lui envoie son portrait et un gâteau. Il en mange, et tombe malade le jour même.', duree: 9, solo: true },

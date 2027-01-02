@@ -120,7 +120,7 @@ export function construireGlandier(renderer, { qualite = 'haute' } = {}) {
   reperes.fauteuil = poser(fauteuil(fab, { couleur: '#3c2430' }), .42, 0, -1.32, .15, true, 'fauteuil')
   const tableau = (g, l, h, x, y, z, ry) => { const o = pose('cadre', { contenu: 'portrait', graine: g, largeur: l, hauteur: h }, x, y, z, ry, false); o.traverse(m => { if (m.isMesh && m.material.map) { m.material = new THREE.MeshStandardMaterial({ map: paysage(g, 384, 512, .4), roughness: .42 }); const u = m.geometry.attributes.uv; let a = 9, b = -9, c = 9, d = -9; for (let i = 0; i < u.count; i++) { a = Math.min(a, u.getX(i)); b = Math.max(b, u.getX(i)); c = Math.min(c, u.getY(i)); d = Math.max(d, u.getY(i)) } for (let i = 0; i < u.count; i++) u.setXY(i, (u.getX(i) - a) / (b - a), (u.getY(i) - c) / (d - c)) } }) }
   tableau(5, .52, .66, S.x1 - .055, 1.72, -.72, -Math.PI / 2); tableau(12, .40, .52, S.x0 + .055, 1.70, -.72, Math.PI / 2); tableau(23, .44, .56, -.62, 1.62, S.z1 - .055, Math.PI)
-  pose('horloge', { heure: 7.4 }, 1.72, 0, S.z1 - .28, Math.PI, true)
+  reperes.horloge = pose('horloge', { heure: 7.4 }, 1.72, 0, S.z1 - .28, Math.PI, true)
 
   /* ---------- la chambre de Charles ---------- */
   reperes.lit = poser(litBaldaquin(fab, { couleur: '#4a2a2a' }), CH.x0 + 1.10, 0, -1.02, Math.PI / 2, true, 'lit_baldaquin')
@@ -172,6 +172,7 @@ export function construireGlandier(renderer, { qualite = 'haute' } = {}) {
   const gr = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), d = g.createRadialGradient(16, 16, 0, 16, 16, 16); d.addColorStop(0, '#fff'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 32, 32); return c })())
   const poussiere = new THREE.Points(pg, new THREE.PointsMaterial({ map: gr, color: '#fff0d8', size: .006, transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(poussiere)
 
+  anims.push(t => { const b = reperes.horloge?.userData.parties?.balancier; if (b) b.rotation.z = .12 * Math.sin(t * Math.PI) })   // un battement par seconde, comme le tic-tac
   anims.push((t, dt) => {
     cuite?.maj(t); poussiere.position.y = Math.sin(t * .12) * .05; reperes.bol.userData.cuve.tick(dt)
     // les rats : un frémissement, rien de plus — ils se portent bien, c'est tout le problème

@@ -157,3 +157,43 @@ export function reliureLivret(L, H) {
   const corps = new THREE.Group(); corps.add(plat(1).translateY(-.0040), placer(new THREE.Mesh(new RoundedBoxGeometry(L, .0074, H, 2, .0008), new THREE.MeshStandardMaterial({ map: T, roughness: 1 })), 0, .0006, 0)); const d = new THREE.CylinderGeometry(.0056, .0056, H + .010, 18, 1, false, Math.PI, Math.PI); d.rotateX(Math.PI / 2); d.scale(.8, 1, 1); corps.add(placer(new THREE.Mesh(d, uni), -L / 2 - .003, .0002, 0))
   return { corps, plat: plat(1) }
 }
+
+/**
+ * Une poudre mal dissoute, au fond d'un verre : une croûte inégale, des grumeaux, et la trace laissée sur la paroi.
+ * r : rayon du fond ; h : épaisseur de la croûte ; haut, rHaut : hauteur et rayon de la trace sur la paroi.
+ */
+export function poudreAuFond({ r = .036, h = .0042, haut = .016, rHaut = .0405, graine = 7, couleur = '#f4efe2' } = {}) {
+  const g = new THREE.Group(), R = alea(graine), P = Array.from({ length: 26 }, () => { const a = R() * 6.28, d = Math.sqrt(R()) * r * .9; return [Math.cos(a) * d, Math.sin(a) * d, r * (.10 + R() * .22), .25 + R() * .75] })
+  const ho = (x, z) => { const d = Math.hypot(x, z) / r; let y = .34 + .5 * d ** 5; for (const [a, b, l, k] of P) y += k * .62 * Math.exp(-((x - a) ** 2 + (z - b) ** 2) / (l * l)); return h * Math.min(1.5, y) + (R() - .5) * h * .13 }
+  const A = 72, N = 26, pos = [0, ho(0, 0), 0], col = [1, 1, 1], ix = []
+  for (let i = 1; i <= N; i++) for (let j = 0; j < A; j++) { const d = r * i / N, a = j / A * Math.PI * 2, x = Math.cos(a) * d, z = Math.sin(a) * d, y = ho(x, z), c = .74 + .26 * Math.min(1, y / h) + (R() - .5) * .07; pos.push(x, y, z); col.push(c, c * .985, c * .95) }
+  const id = (i, j) => i ? 1 + (i - 1) * A + (j % A) : 0
+  for (let j = 0; j < A; j++) { ix.push(0, id(1, j + 1), id(1, j)); for (let i = 1; i < N; i++) ix.push(id(i, j), id(i, j + 1), id(i + 1, j), id(i, j + 1), id(i + 1, j + 1), id(i + 1, j)) }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); G.setIndex(ix); G.computeVertexNormals()
+  const m = new THREE.MeshStandardMaterial({ color: couleur, roughness: 1, vertexColors: true, side: THREE.DoubleSide }); g.add(new THREE.Mesh(G, m))
+  // Les grumeaux
+  const gr = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: couleur, roughness: 1, flatShading: true }), 90), M = new THREE.Object3D()
+  for (let i = 0; i < 90; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * r * .95, x = Math.cos(a) * d, z = Math.sin(a) * d, t = .0004 + R() ** 3 * .0016; M.position.set(x, ho(x, z) + t * .4, z); M.rotation.set(R() * 6, R() * 6, R() * 6); M.scale.set(t, t * (.6 + R() * .5), t); M.updateMatrix(); gr.setMatrixAt(i, M.matrix) }
+  g.add(gr)
+  // La trace sur la paroi : un voile sec, plus dense en bas, avec des coulures
+  const T = new THREE.CanvasTexture(toile(512, 96, (x, W, H) => {
+    for (let i = 0; i < 2600; i++) { const Y = H * (1 - R() ** 2.1 * .96), q = .8 + R() * 2.4; x.fillStyle = `rgba(246,241,228,${.12 + R() * .5})`; x.beginPath(); x.arc(R() * W, Y, q, 0, 7); x.fill() }
+    for (let i = 0; i < 16; i++) { const X = R() * W, b = H * (.05 + R() * .5), d = x.createLinearGradient(0, b, 0, H); d.addColorStop(0, 'rgba(246,241,228,0)'); d.addColorStop(1, 'rgba(246,241,228,.55)'); x.fillStyle = d; x.fillRect(X, b, 2 + R() * 9, H - b) }
+  })); T.colorSpace = THREE.SRGBColorSpace; T.wrapS = THREE.RepeatWrapping
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(rHaut, r, haut, 48, 1, true), new THREE.MeshStandardMaterial({ map: T, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide })); b.position.y = haut / 2; g.add(b)
+  g.userData.sansCuisson = true; return g
+}
+
+/** Un éclat d'enduit : un morceau cassé, à facettes, face peinte au-dessus, et les miettes tombées autour. */
+export function eclatPlatre({ l = .017, graine = 11 } = {}) {
+  const g = new THREE.Group(), R = alea(graine), m = new THREE.MeshStandardMaterial({ color: '#e2dbc8', roughness: 1 })
+  const caillou = (sx, sy, sz, n, fin) => {
+    const P = Array.from({ length: n }, () => [new THREE.Vector3(R() - .5, R() - .5, R() - .5).normalize(), .62 + R() * .34]); P.push([new THREE.Vector3(.04, 1, .02).normalize(), .6], [new THREE.Vector3(0, -1, 0), .6])
+    const G = new THREE.IcosahedronGeometry(1, fin), q = G.attributes.position, v = new THREE.Vector3()
+    for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i).normalize(); let r = 1; for (const [k, h] of P) { const d = k.dot(v); if (d > .01) r = Math.min(r, h / d) } r *= 1 + .022 * Math.sin(v.x * 23 + v.z * 9) * Math.sin(v.y * 19 + v.x * 7) + .012 * Math.sin(v.z * 51 + v.y * 37); q.setXYZ(i, v.x * r * sx, v.y * r * sy, v.z * r * sz) }
+    G.computeVertexNormals(); return new THREE.Mesh(G, m)
+  }
+  const o = caillou(l, l * .42, l * .72, 15, 9); o.position.y = l * .25; o.rotation.y = .5; g.add(o)
+  for (let i = 0; i < 16; i++) { const a = R() * 6.28, d = l * (.8 + R() * .75), t = l * (.03 + R() ** 2 * .11), c = caillou(t, t * .7, t * .9, 7, 1); c.position.set(Math.cos(a) * d, t * .4, Math.sin(a) * d); c.rotation.y = R() * 6; g.add(c) }
+  return g
+}

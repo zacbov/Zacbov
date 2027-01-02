@@ -11,7 +11,7 @@ import { drape, lingePlie, matiereTissu } from './tissus.js'
 import { ETAPES } from './bruitages.js'
 import { bruiter } from './enregistrements.js'
 import * as effets from './effets.js'
-import { marmite as meubleMarmite, gomme, bigoudi, dessusTable, coffret, reliureLivret } from './accessoires.js'
+import { marmite as meubleMarmite, gomme, bigoudi, dessusTable, coffret, reliureLivret, poudreAuFond, eclatPlatre } from './accessoires.js'
 import { creerGuide, GUIDE } from './guide.js'
 import { creerFrottement } from './frottement.js'
 import { sons, tonMorse } from './son.js'
@@ -711,27 +711,32 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
         x.fillStyle = '#8d8266'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(96,24,22,.62)'; x.lineWidth = 7
         for (let i = 0; i <= 256; i += 42) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.moveTo(0, i); x.lineTo(w, i); x.stroke() }
       })), roughness: .4 }))
-      nappe.rotation.x = -Math.PI / 2; nappe.position.y = -.0125; g.add(nappe)
+      nappe.rotation.x = -Math.PI / 2; nappe.position.y = -.028; g.add(nappe)
+      // Un carré de drap noir, comme au laboratoire : sur la nappe claire, une poudre blanche ne se voyait pas.
+      const drap = new THREE.Mesh(new THREE.BoxGeometry(.40, .003, .25), new THREE.MeshStandardMaterial({ color: '#15151a', roughness: 1 })); drap.position.set(0, .0025, .01); g.add(drap)
       const verres = []
       for (const x of [-.085, .085]) {
-        const v = recipient('verre', { ml: 24, couleur: '#efe9d8', distance: .05, trouble: 5.5, depot: 170, couleurDepot: '#fffaf0', ambiant: .6, k: 1.5 })
-        v.position.set(x, .002, 0); g.add(v); verres.push(v); suivis.push(dt => { if (v.visible) v.userData.cuve.tick(dt) })
+        const v = recipient('verre', { ml: 24, couleur: '#efe9d8', distance: .05, trouble: 5.5, depot: 60, couleurDepot: '#fffaf0', ambiant: .6, k: 1.5 })
+        v.position.set(x, .0072, 0); v.add(poudreAuFond({ graine: x < 0 ? 7 : 31 })); g.add(v); verres.push(v); suivis.push(dt => { if (v.visible) v.userData.cuve.tick(dt) })
       }
       // Le même verre, vidé : il reste, collée au fond, la poudre qui n'a pas fondu.
-      const vide = recipient('verre', { ml: 0, couleur: '#efe9d8', distance: .05, k: 1.5 }); vide.visible = false; vide.position.set(0, .002, 0); g.add(vide)
-      const poudre = toile(256, 256, (x, w, h) => {
+      const vide = recipient('verre', { ml: 0, couleur: '#efe9d8', distance: .05, k: 1.5 }); vide.visible = false; vide.position.set(0, .0072, 0); g.add(vide)
+      const dessous = toile(256, 256, (x, w, h) => {
+        x.fillStyle = '#1d1f22'; x.fillRect(0, 0, w, h)
+        for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(235,230,215,${.05 + Math.random() * .25})`; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, .6 + Math.random() * 1.8, 0, 7); x.fill() }
+      }), poudre = toile(256, 256, (x, w, h) => {
         x.fillStyle = '#e9e3d1'; x.fillRect(0, 0, w, h)
         for (let i = 0; i < 1500; i++) { const k = 205 + Math.random() * 50 | 0; x.fillStyle = `rgba(${k},${k - 4},${k - 18},${.25 + Math.random() * .5})`; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 5, 0, 7); x.fill() }
         for (let i = 0; i < 90; i++) { x.fillStyle = 'rgba(150,138,110,.22)'; x.beginPath(); x.arc(Math.random() * w, Math.random() * h, 3 + Math.random() * 9, 0, 7); x.fill() }
       })
-      const fond = voile2(poudre, poudre, .064, .064, false, true)
-      fond.rotation.x = -Math.PI / 2; fond.position.set(0, .0062, 0); fond.visible = false; fond.renderOrder = 5; g.add(fond)
+      const fond = voile2(dessous, poudre, .070, .070, false, true, .0032)
+      fond.rotation.x = -Math.PI / 2; fond.position.set(0, .0086, 0); fond.visible = false; g.add(fond)
       return [
         { consigne: 'Inclinez les verres vers la lumière.',
           geste: () => tourner(g, { rx: 0, ry: 0, but: .8, marge: .3, dit: () => ui.dire('Au fond de chacun, une poudre blanche mal dissoute. Un troisième verre, propre, est resté dans l’égouttoir de la cuisine.') }) },
         { consigne: 'Ce verre-ci est vidé, vu d’en haut. Raclez la poudre collée au fond avec la spatule.', vue: [0, .37, .115, 0, .03, .006],
           geste: () => {
-            g.rotation.set(0, 0, 0); verres[0].visible = false; verres[1].position.set(.135, .002, -.06); vide.visible = true; fond.visible = true
+            g.rotation.set(0, 0, 0); verres[0].visible = false; verres[1].position.set(.135, .0072, -.06); vide.visible = true; fond.visible = true
             return frotter(fond, null, { seuil: .5, outil: 'spatule', dit: () => ui.dire('Une poudre fine, amère, qui ne sent rien. Il y en a dans les deux verres, et pas dans le troisième.') })
           } },
       ]
@@ -892,7 +897,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
       const F = [['vinaigre', 'Vinaigre', 'fort', '#d8b070'], ['fleur', 'Fleur', 'd’oranger', '#e8e0c4'], ['eau', 'Eau', 'claire', '#dfe8ea'], ['alcool', 'Esprit', 'de vin', '#e6e2cc']].map(([id, n, s2, c]) => { const o = flacon40({ image: etiquette(n, s2), couleur: c }); o.visible = false; g.add(o); return { id, nom: `${n} ${s2}`, image: vignette(o, 108, 160), o } })
       F[0].o.position.set(-.15, 0, -.06)
       // un éclat de l'enduit du plafond, pour comparer
-      const te = soucoupe({ R: .04 }); te.position.set(.13, 0, .02); te.visible = false; g.add(te); const ch = new THREE.Mesh(new THREE.DodecahedronGeometry(.011, 0), new THREE.MeshStandardMaterial({ color: '#e6e0d0', roughness: 1 })); ch.position.y = .012; te.add(ch); const ec = mousse(te, { y: .008, R: .019, h: .016, n: 120, r: .0024 })
+      const te = soucoupe({ R: .04 }); te.position.set(.13, 0, .02); te.visible = false; g.add(te); const ch = eclatPlatre(); ch.position.y = .0068; te.add(ch); const ec = mousse(te, { y: .008, R: .019, h: .016, n: 120, r: .0024 })
       return [
         { consigne: 'Remuez le lait de poule, en tournant.', geste: () => remuer(cuve, { course: 1100, dit: () => ui.dire('Des grains blancs se soulèvent et retombent aussitôt. Du sucre aurait fondu depuis longtemps.') }) },
         { consigne: 'Laissez reposer, puis videz doucement le bol.', vue: [0, .27, .23, 0, .03, 0], geste: () => { b.position.set(.02, .055, 0); return tirer(b, { axe: 'rz', de: 0, a: 1.0, dit: () => { b.userData.lait.visible = false; ui.dire('Le lait s’en va, la poudre reste : elle est lourde, et elle colle au fond.') } }) } },
@@ -1152,7 +1157,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
       const g = new THREE.Group(); S.add(g); C.position.set(0, .74, .56); C.lookAt(0, 0, .02); g.add(dessusTable(1.7, 1.0, { y: -0.001, ep: 0.03 }), placer(new THREE.Mesh(new THREE.BoxGeometry(.78, .004, .46), new THREE.MeshStandardMaterial({ color: '#26352a', roughness: .8 })), 0, .001, .08))
       const D = [['Mme Ann Palmer', '13 000 livres', 'PAYÉE', '#2f5a3a'], ['M. Walter Palmer', '14 000 livres', 'REFUSÉE', '#8a2b22'], ['M. George Bate', '10 000 livres', 'ÉCARTÉE', '#8a2b22']]
       const F = D.map(([n, m, t, c], i) => { const f = feuille(toile(480, 640, (x, w, h) => { papier(x, w, h, '#e6dcc0'); x.strokeStyle = '#2d2113'; x.lineWidth = 3; x.strokeRect(18, 18, w - 36, h - 36); x.fillStyle = '#2d2113'; x.textAlign = 'center'; x.font = '34px "IM Fell English SC", serif'; x.fillText('Assurance sur la vie', w / 2, 86); x.font = 'italic 22px "IM Fell English", serif'; x.fillText('au profit de M. William Palmer', w / 2, 122); x.fillStyle = '#26303f'; x.strokeStyle = '#26303f'; x.lineWidth = 1.4; x.font = '70px "Reenie Beanie", cursive'; x.fillText(n, w / 2, 262); x.strokeText(n, w / 2, 262); x.font = '78px "Reenie Beanie", cursive'; x.fillText(m, w / 2, 352); x.strokeText(m, w / 2, 352); x.translate(w / 2, 500); x.rotate(-.1); x.strokeStyle = x.fillStyle = c; x.lineWidth = 5; x.strokeRect(-130, -38, 260, 70); x.font = '46px "IM Fell English SC", serif'; x.fillText(t, 0, 13) }), .195, .26, { pli: 'quatre' }); f.position.set((i - 1) * .02, .004 + i * .013, .09); f.rotation.y = (i - 1) * .12; g.add(f); return f })
-      const deuil = [['Ann Palmer', '29 septembre 1854', 'dans sa 28e année'], ['Walter Palmer', '16 août 1855', 'dans sa 33e année']].map((l, i) => { const f = feuille(toile(360, 240, (x, w, h) => { papier(x, w, h, '#ece6d6'); x.strokeStyle = '#0e0c0b'; x.lineWidth = 24; x.strokeRect(12, 12, w - 24, h - 24); x.fillStyle = '#16120e'; x.textAlign = 'center'; x.font = '37px "IM Fell English SC", serif'; x.fillText(l[0], w / 2, 100); x.font = 'italic 25px "IM Fell English", serif'; x.fillText(l[1], w / 2, 146); if (!i) x.fillText(l[2], w / 2, 182) }), .15, .10, { pli: 'aucun', leve: .004 }); f.position.set(-.27 + i * .54, .010 + i * .001, .02); f.rotation.y = .2 - i * .4; f.visible = false; g.add(f); return f })
+      const deuil = [['Ann Palmer', '29 septembre 1854', 'dans sa 28e année'], ['Walter Palmer', '16 août 1855', 'dans sa 33e année']].map((l, i) => { const f = feuille(toile(360, 240, (x, w, h) => { papier(x, w, h, '#ece6d6'); x.strokeStyle = '#0e0c0b'; x.lineWidth = 24; x.strokeRect(12, 12, w - 24, h - 24); x.fillStyle = '#16120e'; x.textAlign = 'center'; x.font = '37px "IM Fell English SC", serif'; x.fillText(l[0], w / 2, 100); x.font = 'italic 25px "IM Fell English", serif'; x.fillText(l[1], w / 2, 146); if (!i) x.fillText(l[2], w / 2, 182) }), .15, .10, { pli: 'aucun', leve: .004 }); f.position.set(-.27 + i * .54, .026 + i * .001, .02); f.rotation.y = .2 - i * .4; f.visible = false; g.add(f); return f })
       // le coffret de fer, ses trois molettes, et ce qu'il garde
       const co = coffret(), cv = co.userData.parties.couvercle; co.position.set(0, .010, -.19); g.add(co)
       const mol = [0, 1].map(i => { const c = toile(400, 40, (x, w, h) => { x.fillStyle = '#c9a452'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c130a'; x.font = '32px "IM Fell English", serif'; x.textAlign = 'center'; for (let k = 0; k < 10; k++) x.fillText(String(k), 20 + k * 40, 31) }), m = new THREE.Mesh(new THREE.CylinderGeometry(.021, .021, .018, 40, 1, true), new THREE.MeshStandardMaterial({ map: texture(c), roughness: .35, metalness: .4 })), q = new THREE.Group(); q.add(m, new THREE.Mesh(new THREE.CylinderGeometry(.020, .020, .018, 30), laiton())); q.position.set(-.024 + i * .048, .046, .094); co.add(q); q.rotation.y = -(7 + i) * .628 - .314; return q }); let ouvre = 0
@@ -1160,7 +1165,7 @@ export function creerExamen(renderer, fab, ui, { basse = false } = {}) {
       const pratt = feuille(toile(480, 340, (x, w, h) => { papier(x, w, h, '#e8e0c8'); x.fillStyle = '#26303f'; x.font = '37px "Reenie Beanie", cursive'; ['Monsieur Palmer,', 'Il faut payer sous huit jours.', 'Sinon, je porte ces billets à votre', 'mère, dont voici la signature.', '                                  Th. Pratt'].forEach((t, i) => x.fillText(t, 26, 66 + i * 58)) }), .25, .177); pratt.position.set(0, .030, -.012); pratt.scale.setScalar(.92); co.add(pratt)
       return [
         { consigne: 'Étalez les trois polices.', geste: () => toucher(F.map((f, i) => ({ o: f, stop: i === 0, fait: () => { f.position.set((i - 1) * .225, .022, .11); f.rotation.y = 0; ui.dire(['Ann, sa femme : treize mille livres. Payée.', 'Walter, son frère : quatorze mille. La compagnie a refusé.', 'George Bate, un voisin fermier : dix mille. Écartée.'][i]) } })).reverse(), { dit: () => { F.forEach((f, i) => { f.position.set((i - 1) * .225, .004, .11); f.rotation.y = 0 }) } }) },
-        { consigne: 'Deux faire-part dépassent du sous-main. Prenez-les.', geste: () => { deuil.forEach(d => { d.visible = true }); return toucher(deuil.map((d, i) => ({ o: d, fait: () => { d.scale.setScalar(.76); d.position.set((i - 1) * .225, .012, -.008); d.rotation.y = 0; ui.dire(['Ann, le 29 septembre 1854. Une seule prime avait été versée.', 'Walter, le 16 août 1855. Trois mois avant Cook.'][i]) } })), { dit: () => {} }) } },
+        { consigne: 'Deux faire-part dépassent du sous-main. Prenez-les.', geste: () => { deuil.forEach(d => { d.visible = true }); return toucher(deuil.map((d, i) => ({ o: d, fait: () => { d.scale.setScalar(.76); d.position.set((i - 1) * .225, .022, -.008); d.rotation.y = 0; ui.dire(['Ann, le 29 septembre 1854. Une seule prime avait été versée.', 'Walter, le 16 août 1855. Trois mois avant Cook.'][i]) } })), { dit: () => {} }) } },
         { consigne: 'Le coffret s’ouvre sur un nombre de deux chiffres. Un joueur retient la seule police qu’on lui ait payée : combien de milliers ?', vue: haut2(.62, C.aspect < 1 ? -.01 : .06, -.04), decale: true, geste: () => choisir([['10', '10'], ['13', '13'], ['14', '14']].map(([id, nom]) => ({ id, nom, image: toile(264, 320, (x, w, h) => { papier(x, w, h, '#e6dcc0'); x.fillStyle = '#2d2113'; x.textAlign = 'center'; x.font = '140px "IM Fell English", serif'; x.fillText(nom, w / 2, 206) }) })), '13', { pause: 1700,
           faux: { 10: 'La police de Bate a été écartée. Elle n’a rien rapporté.', 14: 'La compagnie n’a pas payé pour Walter.' }, dit: () => { ouvre = 1; ui.dire('Treize. Le prix d’Ann.') } }) },
         { consigne: 'Soulevez le couvercle.', vue: [0, .60, .06, 0, .03, -.17], geste: () => tirer(cv, { axe: 'rx', de: 0, a: -1.8, dit: () => ui.dire('Une lettre de Pratt, le prêteur : payer sous huit jours, ou il montrera à la mère de Palmer les signatures qu’elle n’a jamais faites.') }) },

@@ -111,7 +111,7 @@ export function construireAuberge(renderer, { qualite = 'haute' } = {}) {
   poser(chaisePaille({}), .10, 0, -.44, Math.PI - .25, true, 'chaise')
   poser(bancHaut({ L: 1.0 }), 1.34, 0, S.z1 - .28, Math.PI, true, 'banc')
   cadre(estampe(0), .54, .39, -1.0, 1.52, S.z1 - .05, Math.PI); cadre(estampe(1), .48, .345, 1.62, 1.72, S.z1 - .05, Math.PI)
-  pose('horloge', { heure: 10.25 }, 1.62, 0, S.z0 + .25, 0, true)
+  reperes.horloge = pose('horloge', { heure: 10.25 }, 1.62, 0, S.z0 + .25, 0, true)
 
   /* ---------- la chambre dix ---------- */
   reperes.lit = poser(litBaldaquin(fab, { couleur: '#3a4a3a' }), CH.x0 + 1.10, 0, -1.02, Math.PI / 2, true, 'lit_baldaquin')
@@ -153,6 +153,7 @@ export function construireAuberge(renderer, { qualite = 'haute' } = {}) {
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pts, 3))
   const gr = new THREE.CanvasTexture((() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), d = g.createRadialGradient(16, 16, 0, 16, 16, 16); d.addColorStop(0, '#fff'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 32, 32); return c })())
   const poussiere = new THREE.Points(pg, new THREE.PointsMaterial({ map: gr, color: '#fff0d8', size: .006, transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(poussiere)
+  anims.push(t => { const b = reperes.horloge?.userData.parties?.balancier; if (b) b.rotation.z = .12 * Math.sin(t * Math.PI) })   // un battement par seconde, comme le tic-tac
   anims.push(t => { cuite?.maj(t); poussiere.position.y = Math.sin(t * .12) * .05 })
 
   const { libre, pieceDe, devant } = circulation(ZONES, PORTES, colliders)
@@ -172,8 +173,8 @@ export function construireAuberge(renderer, { qualite = 'haute' } = {}) {
           salle(CH, [lp('chambre'), { p: V3(CH.x0 + .1, F2.y + F2.h * .6, F2.z), c: SOURCES.ciel.couleur, i: 1.8 }]), salle(S, [lp('foyer', .05), lp('salon')]), salle(K, [lp('cabinet', .045), lp('cabinet2', .045)]), salle(LA, [lp('labo', .045), lp('labo2', .045)]),
         ], boites: [CH, S, K, LA].map((p, i) => ({ min: V3(p.x0, -.1, p.z0), max: V3(p.x1, H + .1, p.z1), salle: i })) })
         // Le balancier de laiton pend tout contre l'âtre : la lumière cuite le faisait briller comme une lampe.
-        // ECLAT_BALANCIER : 1 = lumière cuite telle quelle, .08 à .2 = laiton éclairé par le feu, 0 = noir.
-        const ECLAT_BALANCIER = .12
+        // ECLAT_BALANCIER : 1 = lumière cuite telle quelle, .4 à .6 = laiton éclairé par le feu, 0 = noir.
+        const ECLAT_BALANCIER = .5
         reperes.horloge?.userData.parties?.balancier?.traverse(o => { const l = o.geometry?.attributes.aL; if (!l) return; for (let i = 0; i < l.count; i++) for (let k = 0; k < 3; k++) l.array[i * 4 + k] *= ECLAT_BALANCIER; l.needsUpdate = true })
       } catch (e) {
         console.warn('Lumière cuite indisponible :', e.message); scene.environment = fab.environnement(renderer, 'atelier'); scene.environmentIntensity = .5; scene.add(new THREE.HemisphereLight('#aab4c4', '#584a38', 1.1))

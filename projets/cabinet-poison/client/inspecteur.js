@@ -11,7 +11,7 @@ import { relier } from './reseau.js'
 import { adresse, dessinerQR } from './qr.js'
 import { FOND } from './verrerie.js'
 import { creerCasque } from './casque.js'
-import { sons, ambiance, reveiller, basculerSon, estMuet, reglerFeu } from './son.js'
+import { sons, ambiance, reveiller, basculerSon, estMuet, reglerFeu, reglerHorloge } from './son.js'
 import { parler, seTaire, quelquunParle, installer, bruiter, NIVEAUX } from './enregistrements.js'
 import { lancerMusique, basculerMusique, baisserMusique, musiqueCoupee, etatMusique, MUSIQUE } from './musique.js'
 
@@ -129,7 +129,7 @@ function dire(qui, texte, duree) {
 
 let examen = null
 const creerLesExamens = () => examen = creerExamen(renderer, fab, {
-  consigne: t => { $('consigne').textContent = inse(t); casque?.consigne(inse(t)) },
+  consigne: t => { $('consigne').textContent = inse(t); hauteurConsigne(); casque?.consigne(inse(t)) },
   dire: t => dire('', t, 5200),
   jauge: k => { casque?.jauge(k); $('jauge').style.opacity = k ? 1 : 0; $('jauge').firstElementChild.style.transform = `scaleX(${k})` },
   choix: (l, fn) => {
@@ -571,6 +571,10 @@ function bouger(dt) {
   camera.rotation.set(tangage, lacet, Math.cos(pas) * .002)
 }
 
+/** Le sous-titre se pose au-dessus de la consigne, quelle que soit sa hauteur (voir --hc dans style.css). */
+function hauteurConsigne() { requestAnimationFrame(() => document.documentElement.style.setProperty('--hc', ($('consigne').offsetHeight || 0) + 'px')) }
+addEventListener('resize', hauteurConsigne)
+
 /* ============ boucle ============ */
 let avant = performance.now(), t = 0, tJeu = 0, pret = false, oreille = 0, foulee = 0
 renderer.setAnimationLoop(() => {
@@ -578,7 +582,9 @@ renderer.setAnimationLoop(() => {
   const n = performance.now(), ms = n - avant, dt = Math.min(.05, ms / 1000); avant = n; t += dt; tJeu = t
   baisserMusique(mode === 'examen' || mode === 'carnet' || mode === 'lecture' || quelquunParle())
   // le feu ne s'entend que près de l'âtre ; un pas tous les trois quarts de mètre
-  if ((oreille -= dt) < 0) { oreille = .3; const f = app.flammes?.find(x => x.id === 'foyer'); reglerFeu(f && partie ? 1 / (1 + ((f.p.x - pos.x) ** 2 + (f.p.z - pos.z) ** 2) * .3) : 0) }
+  if ((oreille -= dt) < 0) { oreille = .3; const f = app.flammes?.find(x => x.id === 'foyer'); reglerFeu(f && partie ? 1 / (1 + ((f.p.x - pos.x) ** 2 + (f.p.z - pos.z) ** 2) * .3) : 0)
+    // le tic-tac : tout contre l'horloge, dans sa pièce, et seulement quand on se promène
+    const h = app.reperes?.horloge?.position, ici = h && partie && mode === 'jeu' && app.pieceDe(pos.x, pos.z) === app.pieceDe(h.x, h.z); reglerHorloge(ici ? Math.hypot(h.x - pos.x, h.z - pos.z) : Infinity) }
   if (Math.floor(pas / Math.PI) !== foulee) { foulee = Math.floor(pas / Math.PI); bruiter(['cuisine', 'labo', 'cave'].includes(app.pieceDe(pos.x, pos.z)) ? 'pas_carrelage' : 'pas_bois', NIVEAUX.pas) }
   if (!examen.plein || renderer.xr.isPresenting) app.maj(t, dt)
   if (ouvrir && passage < 1) { passage = Math.min(1, passage + dt * .55); app.ouvrirPassage(passage) }

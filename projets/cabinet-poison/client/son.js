@@ -1,7 +1,10 @@
 // Son synthétisé. Feu et horloge en continu, bruitages. Un vrai enregistrement, s'il existe, remplace le son de même nom (voir enregistrements.js).
-import { bruiter, taire } from './enregistrements.js'
-/* RÉGLAGES (0 = muet ; conseillé entre 0,05 et 0,5) */
-export const VOLUMES = { general: .8, feu: .16, horloge: .05, violon: .07, bruitages: .5 }
+import { bruiter, taire, enregistre } from './enregistrements.js'
+/* RÉGLAGES (0 = muet ; conseillé entre 0,05 et 0,5)
+   horloge : le tic-tac, entendu tout près de l'horloge seulement ; feu : le feu, devant l'âtre */
+export const VOLUMES = { general: .8, feu: .16, horloge: .12, violon: .07, bruitages: .5 }
+/* PORTÉE DU TIC-TAC, en mètres : au-delà, silence complet (1 = il faut s'approcher ; 3 = presque toute la pièce) */
+export const PORTEE_HORLOGE = 2.2
 let c = null, bus = null, reverb = null, muet = false, parti = false
 try { muet = localStorage.getItem('sherlock.muet') === '1' } catch { /* stockage indisponible */ }
 taire(muet)
@@ -40,14 +43,24 @@ export function ambiance({ violon: avecViolon = true } = {}) {
   if (parti || !reveiller()) return
   parti = true
   // Le feu : des craquements seulement. Son souffle continu passait pour de la pluie. Il se tait loin d'un âtre (reglerFeu).
-  let k = 0; boucle(bruit(6, () => { if (Math.random() < .00016) k = 1; k *= .9965; return (Math.random() * 2 - 1) * (.006 + k * .994) }), 'lowpass', 2400, 0, g => { feu = g })
-  boucle(bruit(2, t => { const u = t % 1; return u < .012 ? (Math.random() * 2 - 1) * (1 - u / .012) : 0 }), 'bandpass', t2(), VOLUMES.horloge * 6)
+  let k = 0
+  feu = enBoucle('feu_cheminee') || boucle(bruit(6, () => { if (Math.random() < .00016) k = 1; k *= .9965; return (Math.random() * 2 - 1) * (.006 + k * .994) }), 'lowpass', 2400, 0)
+  // L'horloge : muette tant qu'on n'est pas à côté (reglerHorloge).
+  horloge = enBoucle('horloge') || boucle(bruit(2, t => { const u = t % 1; return u < .012 ? (Math.random() * 2 - 1) * (1 - u / .012) * (t < 1 ? 1 : .7) : 0 }), 'bandpass', 2100, 0)
   if (avecViolon) setTimeout(violon, 4000)
 }
-let feu = null
+let feu = null, horloge = null
+/** Un vrai enregistrement qui tourne en boucle, s'il a été déposé (feu_cheminee, horloge). Rend son réglage de force. */
+function enBoucle(nom) {
+  const url = enregistre(nom); if (!url) return null
+  const a = new Audio(url), g = c.createGain(); a.loop = true; g.gain.value = 0; c.createMediaElementSource(a).connect(g).connect(bus); a.play().catch(() => {}); g.enregistre = true
+  document.addEventListener('visibilitychange', () => document.hidden ? a.pause() : a.play().catch(() => {})); return g
+}
+// Un enregistrement est déjà à plein volume ; le son calculé, filtré, a besoin d'être poussé.
 /** k : de 0 (pas de feu, ou trop loin) à 1 (devant l'âtre). */
-export const reglerFeu = k => feu?.gain.setTargetAtTime(VOLUMES.feu * k, c.currentTime, .5)
-const t2 = () => 2100
+export const reglerFeu = k => feu?.gain.setTargetAtTime(VOLUMES.feu * k * (feu.enregistre ? 2.5 : 1), c.currentTime, .5)
+/** d : distance à l'horloge, en mètres (Infinity s'il n'y en a pas) ; k : 1 quand on marche, moins quand on lit ou qu'on examine. */
+export const reglerHorloge = (d, k = 1) => { const p = Math.max(0, 1 - d / PORTEE_HORLOGE); horloge?.gain.setTargetAtTime(VOLUMES.horloge * p * p * k * (horloge.enregistre ? 2 : 1), c.currentTime, .35) }
 export function note(freq, duree, type = 'sine', retard = 0, vol = .25, glisse = 1) {
   if (!c) return
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + retard

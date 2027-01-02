@@ -12,6 +12,8 @@ export function taire(oui) { muet = oui; if (oui) { seTaire(); for (const a of a
 
 /** Joue un bruitage enregistré ; faux s'il n'existe pas (l'appelant garde alors son bruit calculé). */
 export function bruiter(nom, volume = NIVEAUX.bruitages) { const u = BRUITS[nom]; if (!u) return false; jouer(Array.isArray(u) ? u[Math.random() * u.length | 0] : u, volume); return true }
+/** L'adresse d'un enregistrement, ou null s'il n'a pas été déposé. */
+export const enregistre = nom => [BRUITS[nom]].flat()[0] || null
 /** L'ambiance du lieu, en boucle : ambiance_girard, ambiance_palmer… */
 export function installer(affaire) { fond?.pause(); actifs.delete(fond); fond = null; const u = BRUITS['ambiance_' + affaire]; if (u) { fond = jouer([u].flat()[0], NIVEAUX.ambiance, true); if (muet) fond.pause() } }
 

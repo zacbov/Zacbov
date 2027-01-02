@@ -16,6 +16,10 @@ export const QUOI = {
     ambiance_girard: ['Appartement parisien, 1918 : rue lointaine, pas de cheval, une charrette, voix étouffées', 60, 'boucle ; aucun moteur moderne, pas de pluie'], ambiance_noziere: ['Immeuble ouvrier la nuit, 1933 : silence habité, tuyau qui claque, une porte dans l’escalier', 60, 'boucle ; pas de pluie'],
     ambiance_lafarge: ['Vieille maison de campagne, 1840 : vent sous les portes, poutres, grattement de rats au loin', 60, 'boucle'], ambiance_crippen: ['Maison de Londres, 1910 : rue calme, un tramway, un piano deux maisons plus loin', 60, 'boucle'], ambiance_palmer: ['Auberge anglaise, 1855 : salle vide, chope posée au loin, chevaux dans la cour', 60, 'boucle'],
   },
+  'Sons continus (nouveaux)': {
+    feu_cheminee: ['Un feu de bois dans une cheminée : craquements espacés, souffle léger', 30, 'boucle ; éviter le souffle continu, qui ressemble à de la pluie ; s’entend près de l’âtre (Girard, Lafarge, Palmer)'],
+    horloge: ['Le tic-tac d’une horloge comtoise, un battement par seconde', 10, 'boucle ; exactement dix battements ; s’entend seulement à côté de l’horloge (Girard, Lafarge, Palmer)'],
+  },
   'Le jeu en général': {
     survol: ['Tic discret : on vise un objet', .1, 'très court, très doux'], prendre: ['On prend ou on repose un petit objet', .4, 'bois sur bois'], bois: ['On se penche sur un meuble : bois qui travaille', .6, ''], page: ['Une page de carnet qu’on tourne', .6, 'faire 3 versions : page_1, page_2, page_3'],
     declic: ['Déclic net : réponse juste, loquet', .3, ''], indice: ['Un constat est noté : plume sur le papier, puis une petite cloche', 1.5, ''], erreur: ['Mauvaise réponse : note grave, étouffée', 1, 'pas agressif'], victoire: ['Dossier accepté : coup de tampon, puis accord clair', 3, ''],

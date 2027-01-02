@@ -158,7 +158,7 @@ export function construireAppartement(renderer, { qualite = 'haute', vr = false 
   reperes.secretaire = pose('bureau', { graine: 7 }, -2.75, 0, -2.72, 0)
   pose('chaise', { graine: 4 }, -2.75, 0, -1.95, Math.PI)
   reperes.fauteuil = pose('fauteuil', { couleur: '#3a190f', matiere: 'cuir' }, -1.5, 0, 1.25, -2.2)
-  pose('horloge', { heure: 10.2 }, -4.35, 0, 2.4, Math.PI / 2)
+  reperes.horloge = pose('horloge', { heure: 10.2 }, -4.35, 0, 2.4, Math.PI / 2)
   reperes.cadre = pose('cadre', { contenu: 'portrait', graine: 5, largeur: .55, hauteur: .72 }, -2.4, 1.78, S.z0 + .02, 0, false)
   pose('lampe_petrole', { allumee: true }, -2.3, .765, -2.76, 0, false)
   pose('livre', { pile: 3, graine: 11 }, -3.25, .765, -2.78, .5, false)

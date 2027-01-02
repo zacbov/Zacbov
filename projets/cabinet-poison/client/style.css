@@ -105,7 +105,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button
 @media (max-width:560px){#compteur{display:none}}
 
 /* pendant un examen, le commentaire se tient au-dessus de la consigne */
-#soustitre{pointer-events:none;z-index:4}#examen:not([hidden])~#soustitre{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 62px)}
+#soustitre{pointer-events:none;z-index:4}#examen:not([hidden])~#soustitre{bottom:calc(max(24px,env(safe-area-inset-bottom)) + max(62px,var(--hc,0px)))}
 @media (max-aspect-ratio:1/1){#examen:not([hidden]):has(#choix>*)~#soustitre{bottom:calc(max(92px,env(safe-area-inset-bottom) + 84px) + 150px)}}
 #consigne:not(:empty){padding:9px 34px;background:radial-gradient(closest-side,rgba(8,6,10,.74),rgba(8,6,10,.5) 72%,transparent)}
 #examen:not([hidden])~#soustitre.on{background:radial-gradient(closest-side,rgba(8,6,10,.78),rgba(8,6,10,.55) 72%,transparent)}
@@ -142,3 +142,6 @@ body.revue #soustitre{opacity:0}
 
 /* le pointeur de la manette */
 #curseur{position:fixed;left:-11px;top:-11px;width:22px;height:22px;border:2px solid #ffe2a8;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 14px rgba(255,200,110,.55);pointer-events:none;z-index:99}#curseur::after{content:'';position:absolute;inset:7px;border-radius:50%;background:#ffe2a8}#curseur.tient{background:rgba(255,214,140,.35)}
+
+/* Écran large mais bas : les vignettes sont à droite, le texte se resserre pour ne jamais passer dessous. */
+@media (min-aspect-ratio:1/1){#examen:has(#choix>*) #consigne,#examen:not([hidden]):has(#choix>*)~#soustitre{width:clamp(300px,calc(100vw - 2*(max(24px,5vw) + 206px)),720px)}}

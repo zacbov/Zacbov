@@ -236,6 +236,17 @@
     border:4px solid transparent;border-top-color:var(--warn)}
   .modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:50;padding:20px}
   .modal.on{display:grid}
+  .vidopts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 12px}
+  .vidopts[hidden]{display:none}
+  .vidopts label{display:grid;gap:4px;font-size:12px;color:var(--ink-dim)}
+  .vidopts select{width:100%;background:var(--panel-2);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:7px 8px;font:inherit}
+  .vidopts .vidchk,.vidopts .hint{grid-column:1/-1}
+  .vidopts .vidchk{display:flex;align-items:center;gap:8px}
+  .vidstage{position:fixed;inset:0;z-index:9999;background:#000;overflow:hidden}
+  .vidstage iframe{position:absolute;left:0;top:0;border:0;border-radius:0;transform-origin:0 0;max-width:none;pointer-events:none}
+  .vidbar{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;gap:14px;padding:0 12px;background:#15171a;color:#dfe3df;font-size:13px;white-space:nowrap}
+  .vidcode{display:flex;flex:none;background:#000} .vidcode i{width:12px;height:12px;background:#000}
+  .vidbar progress{flex:1;min-width:40px;accent-color:var(--accent)}
   .sheet{background:var(--panel);border:1px solid var(--line);border-radius:10px;
     width:min(560px,100%);max-height:86vh;overflow:auto}
   .sheet h2{margin:0;padding:16px 18px;border-bottom:1px solid var(--line);
@@ -362,6 +373,15 @@
         <div><b>Fichier HTML unique</b><span>Médias encodés dans le fichier. Un seul fichier à déposer n'importe où. Le poids augmente d'environ un tiers et la page charge tout avant de démarrer.</span></div></label>
       <label class="opt"><input type="radio" name="expmode" value="folder">
         <div><b>Archive ZIP</b><span>index.html et son dossier assets, arborescence conservée, dans une seule archive à déposer telle quelle sur Netlify Drop. Les vidéos se chargent progressivement au lieu d'être toutes téléchargées d'un coup.</span></div></label>
+      <label class="opt"><input type="radio" name="expmode" value="video">
+        <div><b>Vidéo MP4</b><span>Le récit défile tout seul, du premier au dernier chapitre. Le rythme s'adapte : chaque voix va jusqu'au bout et chaque texte a le temps d'être lu.</span></div></label>
+      <div class="vidopts" id="vidOpts" hidden>
+        <label>Format<select id="vidFormat"><option value="portrait">Portrait (9:16)</option><option value="paysage">Paysage (16:9)</option></select></label>
+        <label>Définition<select id="vidSize"><option value="1080">Full HD (1080)</option><option value="720">HD (720), plus rapide</option></select></label>
+        <label>Défilement<select id="vidPace"><option value="4.5">Posé</option><option value="3" selected>Normal</option><option value="2">Rapide</option></select></label>
+        <label class="vidchk"><input type="checkbox" id="vidButtons"> Montrer les boutons de choix</label>
+        <div class="hint">Le navigateur demandera de partager un onglet : choisissez <b>Récit</b> (« Cet onglet »), puis laissez-le affiché. Chrome ou Edge sur ordinateur.</div>
+      </div>
       <div class="hint" id="expWeight"></div>
     </div>
     <div class="foot">
@@ -869,7 +889,9 @@ const SHAPES = S.shapes || {};
 const root = document.getElementById('stack');
 const semantic = document.getElementById('texte');
 const spacer = document.getElementById('spacer');
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* tournage vidéo : l'éditeur pilote le temps et la position à la place du visiteur */
+const REC = window.__REC__ || null;
+const still = !REC && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NS = 'http://www.w3.org/2000/svg';
 const gl = new Map();
 let layers = [];
@@ -881,7 +903,7 @@ let placing = null;
 let SMALL = false, TOUCH = false, VH = innerHeight, probe = null;
 function readScreen() {
   SMALL = innerWidth <= 640 || (innerHeight <= 500 && innerWidth <= 950);
-  TOUCH = matchMedia('(hover: none)').matches || (parent !== window && innerWidth <= 430);
+  TOUCH = !!REC || matchMedia('(hover: none)').matches || (parent !== window && innerWidth <= 430);
   document.documentElement.classList.toggle('small', SMALL);
   document.documentElement.classList.toggle('touch', TOUCH);
   /* hauteur d'écran barre d'adresse déployée : elle ne varie pas quand la
@@ -1548,7 +1570,7 @@ function buildButtons(el, ch) {
    réel de son chapitre, proportionnellement à sa longueur. */
 let railFill = null, railDots = [], railTrack = null;
 function buildRail() {
-  if (S.chapters.length < 2) return;
+  if (REC || S.chapters.length < 2) return;
   document.documentElement.classList.add('has-rail');
   const nav = document.createElement('nav');
   nav.className = 'rail';
@@ -1635,7 +1657,7 @@ function goChapter(i) {
    demande moins d'animations, le défilement reste celui du navigateur. */
 let lenis = null, lenisLoading = false;
 async function syncSmooth() {
-  const want = !still && S.theme && S.theme.smooth !== false;
+  const want = !REC && !still && S.theme && S.theme.smooth !== false;
   if (!want) {
     if (lenis) { lenis.destroy(); lenis = null; document.documentElement.classList.remove('lenis'); }
     return;
@@ -1746,7 +1768,7 @@ function hasAudio() {
 }
 
 function buildGate() {
-  if (!hasAudio()) return;
+  if (REC || !hasAudio()) return;
   const g = document.createElement('button');
   g.className = 'gate';
   g.innerHTML = '<span class="gi"></span><span>Activer le son</span>';
@@ -2394,7 +2416,7 @@ async function ensure3D(el) {
     const THREE = await import('three');
     const canvas = el._media;
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(REC ? REC.ratio : Math.min(devicePixelRatio, 2));
     renderer.setSize(box.width, box.height, false);
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(38, box.width / box.height, 0.05, 500);
@@ -2755,7 +2777,7 @@ function frame(now) {
   ticking = false;
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now; clock += dt;
-  const vh = VH, y = scrollY;
+  const vh = VH, y = REC ? REC.y : scrollY;
   let acc = 0;
 
   if (railFill) {
@@ -2924,7 +2946,7 @@ function frame(now) {
       else el._media.style.transform = tr;
     }
 
-    if (a > 0.5 && parent !== window && Math.abs(q - (el._lastQ || -1)) > 0.004) {
+    if (a > 0.5 && !REC && parent !== window && Math.abs(q - (el._lastQ || -1)) > 0.004) {
       el._lastQ = q;
       parent.postMessage({ type: 'recit:at', chapter: ch.id, at: q }, '*');
     }
@@ -3047,7 +3069,7 @@ function frame(now) {
     }
   }
 }
-function request() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+function request() { if (REC) return; if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
 addEventListener('scroll', request, { passive: true });
 addEventListener('resize', () => { readScreen(); fitSoon(); request(); });
 
@@ -3059,7 +3081,7 @@ if (document.fonts) {
   document.fonts.ready.then(fitSoon);
   if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitSoon);
 }
-requestAnimationFrame(() => requestAnimationFrame(() => { last = performance.now(); frame(performance.now()); }));
+if (!REC) requestAnimationFrame(() => requestAnimationFrame(() => { last = performance.now(); frame(performance.now()); }));
 
 /* Une boucle permanente à 10 images par seconde consommait du courant même
    sur un chapitre immobile. On ne relance désormais que si une scène 3D est
@@ -3074,6 +3096,73 @@ function keepAlive() {
 }
 setInterval(keepAlive, 500);
 addEventListener('unhandledrejection', e => console.error('[Récit]', e.reason));
+
+/* ---------- tournage vidéo ----------
+   step(t, y) pose l'état exact du récit à l'instant t : défilement, animations
+   CSS, vidéos et 3D. Rien n'avance tout seul entre deux appels. */
+if (REC) {
+  HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
+  const born = new WeakMap(), over = new WeakSet();
+  const limit = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+  const anims = (t, fresh) => document.getAnimations().forEach(a => {
+    if (over.has(a)) return;
+    if (!born.has(a)) {
+      if (!fresh) return;
+      born.set(a, t); a.pause(); a.currentTime = 0; return;
+    }
+    const ms = (t - born.get(a)) * 1000, end = a.effect ? a.effect.getComputedTiming().endTime : 0;
+    if (ms >= end) { over.add(a); try { a.finish(); } catch (e) {} } else a.currentTime = ms;
+  });
+  const until = (v, ok, ev) => ok() ? null : limit(new Promise(r => {
+    const f = () => { if (ok()) { ev.forEach(n => v.removeEventListener(n, f)); r(); } };
+    ev.forEach(n => v.addEventListener(n, f));
+  }), 8000);
+  window.__recit = {
+    async prepare() {
+      await limit(Promise.all([...document.images].map(i => i.decode().catch(() => {}))), 20000);
+      await new Promise(r => setTimeout(r, 300));
+      if (document.fonts) await limit(document.fonts.ready, 15000);
+      readScreen();
+      if (SMALL) layers.forEach(fitLayer);
+      layers.forEach(el => buildOrns(el, el._ch));
+      wasSmall = SMALL;
+    },
+    async step(t, y, starts) {
+      anims(t, false);
+      REC.y = y * VH; last = t * 1000 - 1000 / 30;
+      frame(t * 1000);
+      let again = false;
+      for (const el of layers) {
+        if (el.dataset.on !== '1') continue;
+        if (el._ch.type === 'model' && gl.get(el) === 'pending') {
+          for (let k = 0; k < 600 && gl.get(el) === 'pending'; k++) await new Promise(r => setTimeout(r, 100));
+          again = true;
+        }
+        const v = el._media;
+        if (v && v.tagName === 'VIDEO' && v.src && v.readyState < 2 && !v.error) { await until(v, () => v.readyState >= 2 || v.error, ['loadeddata', 'error']); again = true; }
+      }
+      if (again) { last = t * 1000; frame(t * 1000); }
+      anims(t, true);
+      let media = false;
+      for (let i = 0; i < layers.length; i++) {
+        const el = layers[i], ch = el._ch;
+        if (el.dataset.on !== '1' || !(+el.style.opacity > 0)) continue;
+        if (ch.type === 'model') media = true;
+        const v = el._media;
+        if (!v || v.tagName !== 'VIDEO' || v.readyState < 1) continue;
+        media = true;
+        if (ch.playMode !== 'scrub' && ch.playMode !== 'pointer') {
+          if (v.duration === Infinity) { fixDuration(v); await until(v, () => isFinite(v.duration), ['durationchange']); }
+          /* la séquence démarre quand le chapitre apparaît, pas pendant qu'il se prépare */
+          const d = v.duration, s = Math.max(0, t - (i ? starts[i] : 0));
+          if (d > 0) { const c = loops(ch) ? s % d : Math.min(s, d - 0.05); if (Math.abs(v.currentTime - c) > 0.001) v.currentTime = c; }
+        }
+        if (v.seeking) await until(v, () => !v.seeking, ['seeked', 'error']);
+      }
+      return media;
+    }
+  };
+}
 `;
 
 /* ---------------------------------------------------------------
@@ -7188,6 +7277,308 @@ function download(blob,name){
 }
 
 /* ---------------------------------------------------------------
+   EXPORT VIDÉO
+   L'histoire se déroule comme si quelqu'un la faisait défiler, mais image
+   par image : chaque état est posé, affiché pour de vrai par le navigateur,
+   puis photographié par la capture de l'onglet. La durée du calcul n'a donc
+   aucun effet sur la fluidité, et le rendu est exactement celui de la page.
+   Le son est calculé à part, hors ligne, à partir du même calendrier.
+   --------------------------------------------------------------- */
+const VID={fps:30, lead:0.25, gap:0.35, head:0.6, tail:1.8};
+
+/* Calendrier : à quel instant se trouve-t-on à quel endroit du récit ?
+   On part d'un rythme régulier, puis on ralentit partout où c'est trop
+   court : une voix va au bout, un texte a le temps d'être lu, une courte
+   vidéo est vue en entier. Ralentir ne défait jamais une contrainte. */
+function videoPlan(chapters, pace, durOf){
+  const marks=[], need=[], voices=[], starts=[];
+  let x=0;
+  chapters.forEach((ch,ci)=>{
+    const len=Math.max(1,+ch.len||100), x0=x, x1=x+len; x=x1; starts.push(x0);
+    marks.push(x0,x1);
+    const hold=(ch.hold==null?12:ch.hold)/100;
+    const lastOn=ci===chapters.length-1?1:Math.max(.5,1-hold);
+    const isV=ch.type==='video'&&ch.asset, d=isV?durOf(ch.asset,'video'):0;
+    if(d>0&&d<=15) need.push([x0,x1,d]);
+    else if(isV) need.push([x0,x1,5]);
+    (ch.sfx||[]).forEach(f=>{ if(f.asset) marks.push(x0+len*Math.min(1,Math.max(0,f.at))); });
+    (ch.beats||[]).forEach(b=>{
+      if(!b.text&&!b.voice) return;
+      const a=Math.min(.97,Math.max(0,b.at));
+      let out=b.exit===false?lastOn:Math.min(lastOn,b.at+b.span);
+      if(out<a+.02) out=Math.min(1,a+.02);
+      const xa=x0+len*a, xb=x0+len*out;
+      marks.push(xa,xb);
+      const read=Math.min(40,1.4+String(b.text||'').length/17);
+      need.push([xa,xb,read]);
+      if(b.voice) voices.push({b,ci,xa,xb,dur:durOf(b.voice,'voice')});
+    });
+  });
+  const total=x;
+  voices.sort((p,q)=>p.xa-q.xa);
+  /* une seule voix à la fois : les suivantes attendent, et le défilement
+     attend avec elles */
+  for(let i=0;i<voices.length;i++){
+    let sum=0;
+    for(let k=i;k<voices.length;k++){
+      sum+=VID.lead+voices[k].dur+VID.gap;
+      need.push([voices[i].xa,voices[k].xb,sum]);
+      if(voices[k+1]&&voices[k+1].xa>voices[i].xa) need.push([voices[i].xa,voices[k+1].xa,sum]);
+      if(voices[k+1]&&voices[k+1].xa>=voices[k].xb) break;
+      if(k-i>30) break;
+    }
+  }
+  const X=[...new Set(marks.map(v=>+v.toFixed(3)))].sort((a,b)=>a-b);
+  const at=v=>{ v=+v.toFixed(3); let i=X.indexOf(v); return i<0?X.findIndex(q=>q>=v):i; };
+  const dt=X.slice(1).map((v,i)=>(v-X[i])/100*pace);
+  need.forEach(([a,b,d])=>{
+    const i=at(a), j=at(b); if(j<=i) return;
+    let s=0; for(let k=i;k<j;k++) s+=dt[k];
+    if(s<d) for(let k=i;k<j;k++) dt[k]*=d/s;
+  });
+  const T=[VID.head]; dt.forEach(d=>T.push(T[T.length-1]+d));
+  const timeAt=v=>T[at(v)];
+  /* courbe lisse et toujours croissante qui passe exactement par chaque
+     repère : les changements d'allure ne se sentent pas */
+  const n=X.length, sl=dt.map((d,i)=>(X[i+1]-X[i])/d), m=new Array(n).fill(0);
+  for(let i=1;i<n-1;i++) m[i]=2*sl[i-1]*sl[i]/(sl[i-1]+sl[i]);
+  let hint=0;
+  const posAt=t=>{
+    if(t<=T[0]) return X[0]; if(t>=T[n-1]) return X[n-1];
+    if(T[hint]>t) hint=0; while(T[hint+1]<t) hint++;
+    const i=hint, h=dt[i], u=(t-T[i])/h, u2=u*u, u3=u2*u;
+    return (2*u3-3*u2+1)*X[i]+(u3-2*u2+u)*h*m[i]+(-2*u3+3*u2)*X[i+1]+(u3-u2)*h*m[i+1];
+  };
+  let free=0;
+  voices.forEach(v=>{ v.t=Math.max(timeAt(v.xa)+VID.lead,free); free=v.t+v.dur+VID.gap; });
+  const end=Math.max(T[n-1],free)+VID.tail;
+  return {total,end,posAt,timeAt,voices,starts,
+          ends:chapters.map((c,i)=>i+1<starts.length?timeAt(starts[i+1]):end)};
+}
+
+/* Bande-son : mêmes règles que la page (musiques enchaînées en fondu,
+   baissées sous la voix), mais mixée d'avance, sans rien jouer. */
+async function videoSound(plan,chapters,buf){
+  const rate=48000, ac=new OfflineAudioContext(2,Math.ceil(plan.end*rate),rate);
+  const master=ac.createGain(); master.connect(ac.destination);
+  const lim=ac.createDynamicsCompressor(); lim.threshold.value=-3; lim.ratio.value=12; lim.attack.value=.003; lim.release.value=.15;
+  lim.connect(master);
+  master.gain.setValueAtTime(1,0);
+  let any=false;
+  const play=(b,t,out,loop,stop)=>{ const s=ac.createBufferSource(); s.buffer=b; s.loop=!!loop; s.connect(out); s.start(Math.max(0,t)); if(stop) s.stop(Math.min(plan.end,stop)); any=true; };
+  plan.voices.forEach(v=>{ const b=buf.get(v.b.voice); if(b) play(b,v.t,lim); });
+  /* musique */
+  const duck=ac.createGain(), M=story.music||{}, low=M.duck==null?.35:M.duck;
+  duck.connect(lim); duck.gain.setValueAtTime(1,0);
+  const talk=[]; plan.voices.forEach(v=>{ const l=talk[talk.length-1]; if(l&&v.t-l[1]<2) l[1]=v.t+v.dur; else talk.push([v.t,v.t+v.dur]); });
+  talk.forEach(([a,b])=>{ const a0=Math.max(0.01,a-.3); duck.gain.setValueAtTime(1,a0); duck.gain.linearRampToValueAtTime(low,a0+.6); duck.gain.setValueAtTime(low,Math.max(a0+.61,b)); duck.gain.linearRampToValueAtTime(1,Math.max(a0+.61,b)+1.2); });
+  const seg=[];
+  chapters.forEach((ch,i)=>{
+    const m=ch.music; let w=null;
+    if(m&&m.mode==='silence') w=null;
+    else if(m&&m.mode==='own'&&m.asset) w={k:m.asset,vol:m.volume,fade:m.fade};
+    else if(M.asset) w={k:M.asset,vol:M.volume,fade:M.fade};
+    const t0=i?plan.timeAt(plan.starts[i]):0, l=seg[seg.length-1];
+    if(l&&w&&l.k===w.k){ l.end=plan.ends[i]; l.vols.push([t0,w.vol]); }
+    else if(w) seg.push({k:w.k,t0,end:plan.ends[i],fade:w.fade||1.5,vols:[[t0,w.vol]]});
+    else seg.push({k:null,end:plan.ends[i]});
+  });
+  seg.forEach(s=>{
+    const b=s.k&&buf.get(s.k); if(!b) return;
+    const g=ac.createGain(); g.connect(duck); g.gain.setValueAtTime(0,s.t0);
+    let v=s.vols[0][1]==null?.35:s.vols[0][1];
+    g.gain.linearRampToValueAtTime(v,s.t0+Math.min(s.fade,(s.end-s.t0)*.5));
+    s.vols.slice(1).forEach(([t,q])=>{ if(q==null||q===v||t<s.t0+s.fade) return; g.gain.setValueAtTime(v,t); g.gain.linearRampToValueAtTime(q,t+.6); v=q; });
+    const last=s.end>=plan.end-.01;
+    if(!last){ g.gain.setValueAtTime(v,s.end); g.gain.linearRampToValueAtTime(0,s.end+s.fade); }
+    play(b,s.t0,g,true,last?plan.end:s.end+s.fade);
+  });
+  let x=0;
+  chapters.forEach((ch,i)=>{
+    const len=Math.max(1,+ch.len||100), t0=plan.timeAt(x), t1=plan.ends[i];
+    (ch.sfx||[]).forEach(f=>{ const b=f.asset&&buf.get(f.asset); if(!b) return;
+      const g=ac.createGain(); g.gain.value=f.volume==null?.8:f.volume; g.connect(lim);
+      play(b,plan.timeAt(x+len*Math.min(1,Math.max(0,f.at))),g); });
+    /* son propre de la vidéo */
+    const driven=ch.playMode==='scrub'||ch.playMode==='pointer', b=ch.type==='video'&&ch.mute===false&&!driven&&buf.get(ch.asset);
+    if(b){
+      const g=ac.createGain(), v=ch.volume==null?.9:ch.volume, f=Math.min(.6,(t1-t0)/3);
+      g.connect(lim); g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(v,t0+f); g.gain.setValueAtTime(v,t1-f); g.gain.linearRampToValueAtTime(0,t1);
+      play(b,t0,g,ch.playMode?ch.playMode==='loop':ch.loop!==false,t1);
+    }
+    x+=len;
+  });
+  if(!any) return null;
+  const quiet=Math.max(0.01,plan.end-1.4);
+  master.gain.setValueAtTime(1,quiet); master.gain.linearRampToValueAtTime(0,plan.end-.05);
+  return ac.startRendering();
+}
+
+const metaDuration=key=>new Promise(ok=>{
+  const v=document.createElement('video'); v.preload='metadata'; v.muted=true;
+  const end=d=>{ clearTimeout(to); v.removeAttribute('src'); v.load(); ok(isFinite(d)&&d>0?d:0); };
+  const to=setTimeout(()=>end(0),12000);
+  v.onerror=()=>end(0);
+  v.onloadedmetadata=()=>{ if(isFinite(v.duration)) end(v.duration); else { v.ondurationchange=()=>{ if(isFinite(v.duration)) end(v.duration); }; v.currentTime=1e101; } };
+  v.src=assetURL(key);
+});
+
+let videoBusy=false;
+async function exportVideo(opt){
+  if(videoBusy) return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia||!('MediaStreamTrackProcessor' in window)||!('VideoEncoder' in window))
+    throw new Error('l\u2019export vidéo demande Chrome ou Edge, sur ordinateur.');
+  videoBusy=true;
+  let stream=null, ov=null, stopped=false, lock=null, out=null;
+  const check=()=>{ if(stopped) throw Object.assign(new Error('Export vidéo arrêté.'),{calm:true}); };
+  const title0=document.title;
+  try{
+    /* demandée tout de suite : le navigateur l'exige dans la foulée du clic */
+    try{
+      stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:60},cursor:'never'},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude'});
+    }catch(e){ throw Object.assign(new Error('Export vidéo annulé : le partage de cet onglet est nécessaire pour filmer le récit.'),{calm:e.name==='NotAllowedError'}); }
+    const track=stream.getVideoTracks()[0];
+    track.addEventListener('ended',()=>{ stopped=true; });
+
+    /* ---- plateau ---- */
+    const port=opt.format==='portrait', big=+opt.size||1080;
+    const LW=port?405:1280, LH=720, W=port?big:Math.round(big*16/9), H=port?Math.round(big*16/9):big;
+    ov=document.createElement('div'); ov.className='vidstage';
+    ov.innerHTML='<iframe title="Tournage"></iframe><div class="vidbar"><div class="vidcode"></div><span class="vidmsg"></span><progress max="1" value="0"></progress><button class="btn">Arrêter</button></div>';
+    document.body.appendChild(ov);
+    const fr=ov.querySelector('iframe'), msg=ov.querySelector('.vidmsg'), prog=ov.querySelector('progress'), code=ov.querySelector('.vidcode');
+    const BITS=12, CELL=12;
+    for(let i=0;i<BITS+2;i++) code.appendChild(document.createElement('i'));
+    const pulse=document.createElement('i'); code.appendChild(pulse);
+    ov.querySelector('button').onclick=()=>{ stopped=true; };
+    const say=(t,p)=>{ msg.textContent=t; if(p!=null) prog.value=p; console.info('[Récit vidéo]',t); };
+    let view=null;
+    const place=()=>{
+      const aw=innerWidth, ah=innerHeight-ov.querySelector('.vidbar').offsetHeight, cap=H/LH/devicePixelRatio;
+      const s0=Math.min(aw/LW,ah/LH,cap), s1=Math.min(aw/LH,ah/LW,cap), rot=s1>s0*1.02, s=rot?s1:s0;
+      fr.style.width=LW+'px'; fr.style.height=LH+'px';
+      fr.style.transform=rot?'translate('+(LH*s)+'px,0) rotate(90deg) scale('+s+')':'scale('+s+')';
+      view={rot,w:(rot?LH:LW)*s,h:(rot?LW:LH)*s,iw:innerWidth,ih:innerHeight};
+    };
+    place();
+
+    /* ---- lecteur d'images : chaque état porte un numéro, écrit en noir et
+       blanc dans la barre. On ne garde que la photo qui porte le bon. ---- */
+    const sc=document.createElement('canvas'); sc.width=(BITS+2)*4; sc.height=4;
+    const sg=sc.getContext('2d',{willReadFrequently:true});
+    let want=null, seen=0;
+    const reader=new MediaStreamTrackProcessor({track,maxBufferSize:2}).readable.getReader();
+    const readCode=f=>{
+      const r=code.getBoundingClientRect(), k=f.displayWidth/innerWidth;
+      if(Math.abs(f.displayHeight/innerHeight/k-1)>.02) return -1;
+      sg.drawImage(f,r.left*k,(r.top+CELL*.3)*k,(BITS+2)*CELL*k,CELL*.4*k,0,0,sc.width,4);
+      const d=sg.getImageData(0,1,sc.width,1).data, L=i=>{ const o=(i*4+1)*4, q=o+4; return d[o]+d[o+1]+d[o+2]+d[q]+d[q+1]+d[q+2]; };
+      const hi=L(0), lo=L(1); if(hi-lo<700) return -1;
+      let v=0; for(let i=0;i<BITS;i++) if(L(i+2)>(hi+lo)/2) v|=1<<i;
+      return v;
+    };
+    (async()=>{ for(;;){ const {value:f,done}=await reader.read(); if(done) break; let keep=false;
+      if(want){ try{ if(readCode(f)===want.n){ keep=true; const w=want; want=null; w.ok(f); } }catch(e){} }
+      if(!keep) f.close(); } })().catch(()=>{});
+    const shoot=n=>new Promise((ok,ko)=>{
+      n&=(1<<BITS)-1; let idle=0;
+      const iv=setInterval(()=>{
+        if(stopped){ clearInterval(iv); want=null; return ko(Object.assign(new Error('Export vidéo arrêté.'),{calm:true})); }
+        /* onglet masqué : on attend simplement son retour */
+        if(!document.hidden&&++idle>100){ clearInterval(iv); want=null; return ko(new Error(seen?'la capture de l\u2019onglet s\u2019est interrompue.':'l\u2019onglet filmé n\u2019est pas celui de Récit. Recommencez et choisissez « Cet onglet ».')); }
+        pulse.style.background=idle%2?'#333':'#000';
+      },150);
+      want={n,ok:f=>{ clearInterval(iv); seen++; ok(f); }};
+      [...code.children].slice(0,BITS+2).forEach((c,i)=>{ c.style.background=i===0?'#fff':i===1?'#000':(n>>(i-2))&1?'#fff':'#000'; });
+    });
+    const raf=()=>new Promise(r=>{ let d=false; const f=()=>{ if(!d){ d=true; r(); } }; requestAnimationFrame(f); setTimeout(f,200); });
+
+    /* ---- sons et calendrier ---- */
+    say('Lecture des voix et des musiques\u2026');
+    const chapters=story.chapters, buf=new Map(), durs=new Map(), dec=new OfflineAudioContext(2,48000,48000);
+    const keys=new Map(), want1=(k,voice,name)=>{ if(k&&ASSETS.get(k)&&!keys.get(k)) keys.set(k,voice?name:null); };
+    chapters.forEach(ch=>{
+      (ch.beats||[]).forEach(b=>want1(b.voice,true,String(b.text||ch.name||'').slice(0,40)));
+      if(ch.music&&ch.music.mode==='own') want1(ch.music.asset);
+      (ch.sfx||[]).forEach(f=>want1(f.asset));
+      if(ch.type==='video'&&ch.mute===false) want1(ch.asset);
+    });
+    if(story.music) want1(story.music.asset);
+    for(const [k,voice] of keys){
+      check(); const a=ASSETS.get(k);
+      try{ buf.set(k,await dec.decodeAudioData(a.bytes.slice().buffer)); }
+      catch(e){ if(voice) throw new Error('la voix du texte « '+voice+' » est illisible. Regénérez-la ou retirez-la.'); console.warn('[Récit vidéo] sans son :',a.name); }
+    }
+    for(const ch of chapters) if(ch.type==='video'&&ch.asset&&!durs.has(ch.asset)) durs.set(ch.asset,ASSETS.get(ch.asset)?await metaDuration(ch.asset):0);
+    const plan=videoPlan(chapters,+opt.pace||3,(k,t)=>t==='video'?(durs.get(k)||0):(buf.get(k)?buf.get(k).duration:0));
+    const sound=await videoSound(plan,chapters,buf); buf.clear(); check();
+
+    /* ---- page filmée ---- */
+    say('Préparation du récit\u2026');
+    let html=buildHTML('preview'); const tag='<'+'script type="module">', cut=html.indexOf(tag);
+    html=html.slice(0,cut)+'<style>html{overflow:hidden!important;scrollbar-width:none}.zones,.gate,.rail{display:none!important}.layer,.kb{transition:none!important}</style>'+
+      '<'+'script>window.__REC__='+JSON.stringify({ratio:H/LH,y:0})+';window.__STORY__.chapters.forEach(c=>{c.zones=[];'+(opt.buttons?'':'c.buttons=[];')+'});<'+'/script>'+html.slice(cut);
+    await new Promise(ok=>{ fr.onload=ok; fr.srcdoc=html; });
+    const win=fr.contentWindow;
+    for(let i=0;!win.__recit;i++){ check(); if(i>150) throw new Error('le récit ne s\u2019est pas ouvert.'); await new Promise(r=>setTimeout(r,100)); }
+    await win.__recit.prepare(); check();
+
+    const MB=await import(MEDIABUNNY_URL), dim={width:W,height:H};
+    const vc=await MB.canEncodeVideo('avc',dim)?'avc':await MB.canEncodeVideo('vp9',dim)?'vp9':null;
+    if(!vc) throw new Error('ce navigateur ne sait pas encoder cette taille de vidéo. Essayez 720.');
+    const acodec=!sound?null:await MB.canEncodeAudio('aac',{numberOfChannels:2,sampleRate:48000})?'aac':await MB.canEncodeAudio('opus',{numberOfChannels:2,sampleRate:48000})?'opus':null;
+    if(sound&&!acodec) throw new Error('ce navigateur ne sait pas encoder le son.');
+    const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d',{alpha:false});
+    g.imageSmoothingQuality='high';
+    out=new MB.Output({format:new MB.Mp4OutputFormat({fastStart:'in-memory'}),target:new MB.BufferTarget()});
+    const vs=new MB.CanvasSource(cv,{codec:vc,quality:new MB.Quality('high'),keyFrameInterval:2});
+    out.addVideoTrack(vs,{frameRate:VID.fps});
+    const as=acodec?new MB.AudioBufferSource({codec:acodec,quality:new MB.Quality('high')}):null;
+    if(as) out.addAudioTrack(as);
+    await out.start();
+    let fed=0;
+    const feed=async upto=>{ /* le son suit l'image par tranches d'une seconde */
+      while(as&&fed<sound.length&&fed<upto*48000){
+        const n=Math.min(48000,sound.length-fed), b=new AudioBuffer({length:n,numberOfChannels:2,sampleRate:48000});
+        for(let c=0;c<2;c++) b.copyToChannel(sound.getChannelData(c).subarray(fed,fed+n),c);
+        await as.add(b); fed+=n;
+      }
+    };
+    try{ lock=await navigator.wakeLock.request('screen'); }catch(e){}
+    const N=Math.round(plan.end*VID.fps), t0=performance.now();
+    const clockTxt=s=>{ s=Math.max(0,Math.round(s)); return s<60?s+' s':Math.floor(s/60)+' min '+String(s%60).padStart(2,'0'); };
+    for(let f=0;f<N;f++){
+      check();
+      if(view.iw!==innerWidth||view.ih!==innerHeight) place();
+      const t=f/VID.fps;
+      const media=await win.__recit.step(t,plan.posAt(t)/100,plan.starts.map(s=>plan.timeAt(s)));
+      if(media){ await raf(); await raf(); }
+      const img=await shoot(f+1), k=img.displayWidth/innerWidth;
+      if(view.rot){ g.setTransform(0,-1,1,0,0,H); g.drawImage(img,0,0,view.w*k,view.h*k,0,0,H,W); g.setTransform(1,0,0,1,0,0); }
+      else g.drawImage(img,0,0,view.w*k,view.h*k,0,0,W,H);
+      img.close();
+      await vs.add(t,1/VID.fps); await feed(t+1);
+      if(f%15===0){
+        const p=(f+1)/N, left=(performance.now()-t0)/1000*(1-p)/p;
+        msg.textContent='Vidéo de '+clockTxt(plan.end)+' : '+Math.round(p*100)+' %'+(f>45?', encore '+clockTxt(left)+' environ':'')+'. Laissez cet onglet affiché'+(view.rot?' ; l\u2019image est couchée pendant le calcul, pas dans la vidéo.':'.');
+        prog.value=p; document.title=Math.round(p*100)+' % — vidéo';
+      }
+    }
+    await feed(1e9); say('Écriture du fichier\u2026',1);
+    await out.finalize();
+    const blob=new Blob([out.target.buffer],{type:'video/mp4'}); out=null;
+    download(blob,slug(story.title)+'-'+opt.format+'.mp4');
+    toast('Vidéo prête : '+clockTxt(plan.end)+', '+W+' × '+H+', '+fmtBytes(blob.size)+(vc!=='avc'||acodec==='opus'?'. Ce navigateur n\u2019a pas les codecs habituels du MP4 : vérifiez la lecture avant de publier.':''));
+  }finally{
+    videoBusy=false; document.title=title0;
+    if(out) try{ await out.cancel(); }catch(e){}
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    if(lock) try{ lock.release(); }catch(e){}
+    if(ov) ov.remove();
+  }
+}
+
+/* ---------------------------------------------------------------
    PRÉVISUALISATION ET EXPORT
    --------------------------------------------------------------- */
 document.getElementById('btnFull').addEventListener('click',()=>{
@@ -7215,13 +7606,19 @@ expModal.addEventListener('click',e=>{ if(e.target===expModal) expModal.classLis
 document.querySelectorAll('input[name=expmode]').forEach(r=>{
   r.addEventListener('change',()=>{
     document.querySelectorAll('.opt').forEach(o=>o.classList.toggle('sel',o.querySelector('input').checked));
+    const vid=document.querySelector('input[name=expmode]:checked').value==='video';
+    document.getElementById('vidOpts').hidden=!vid;
+    document.getElementById('expWeight').hidden=vid;
   });
 });
 document.getElementById('expGo').addEventListener('click',async()=>{
   const mode=document.querySelector('input[name=expmode]:checked').value;
   expModal.classList.remove('on');
   try{
-    if(mode==='single'){
+    if(mode==='video'){
+      const v=id=>document.getElementById(id);
+      await exportVideo({format:v('vidFormat').value,size:v('vidSize').value,pace:v('vidPace').value,buttons:v('vidButtons').checked});
+    }else if(mode==='single'){
       download(new Blob([buildHTML('single')],{type:'text/html'}),slug(story.title)+'.html');
       toast('Page exportée en un seul fichier');
     }else{
@@ -7238,7 +7635,7 @@ document.getElementById('expGo').addEventListener('click',async()=>{
             (compressed&&raw>zip.size?' (au lieu de '+fmtBytes(raw)+')':'')+
             '. Déposez-la telle quelle sur Netlify Drop.');
     }
-  }catch(e){ console.error(e); toast('Export impossible : '+e.message,'bad'); }
+  }catch(e){ if(e.calm){ toast(e.message); return; } console.error(e); toast('Export impossible : '+e.message,'bad'); }
 });
 
 /* ---------------------------------------------------------------

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Vaucourt 44</title>
-<meta name="claude:search" content="Jeu de tir à la première personne dans un village normand en juin 1944. On choisit un camp, une mission (conquête, attaque, défense ou mêlée) et une arme parmi douze, avec des bots alliés contre des bots ennemis. Village 3D réaliste en fin de journée, clavier-souris, manette ou tactile. FPS, conquête, percée, match à mort par équipe, Seconde Guerre mondiale.">
+<meta name="claude:search" content="Jeu de tir à la première personne dans un village normand en juin 1944. On choisit un camp, une mission (conquête, attaque, défense ou mêlée) et une arme parmi douze, avec des bots alliés contre des bots ennemis. Village 3D réaliste en fin de journée, sous la pluie ou l’orage, murs et toits destructibles, tranchées, touches modifiables, clavier-souris, manette ou tactile. FPS, conquête, percée, match à mort par équipe, Seconde Guerre mondiale.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>/* ------- couleurs et polices du jeu : tout se règle ici ------- */
@@ -58,6 +58,17 @@ dl{display:grid;grid-template-columns:5.5em 1fr;gap:5px 12px;margin:20px 0 24px;
 
 #appui{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);white-space:nowrap;font:500 15px var(--mono);color:var(--papier);text-shadow:0 1px 3px #000}#appui.pret{background:var(--ocre);color:var(--encre);padding:6px 12px;text-shadow:none}#appui.non{animation:non .35s}@keyframes non{25%{margin-left:-9px}75%{margin-left:9px}}@media(max-width:640px){#appui{white-space:normal;width:60vw;text-align:center;font-size:13px}}
 #tactile .t8{left:max(18px,env(safe-area-inset-left));bottom:200px}#tactile .t9{left:calc(max(18px,env(safe-area-inset-left)) + 70px);bottom:200px}
+
+fieldset:disabled{opacity:.35;pointer-events:none}
+
+/* soins, jauge, touches modifiables */
+#jauge{position:absolute;left:50%;bottom:calc(19% - 16px);width:190px;height:6px;margin-left:-95px;background:rgba(20,16,10,.55);opacity:0}#jauge u{display:block;height:100%;background:var(--papier);transform-origin:0 50%}#jauge.chaud u{background:#ff6b35}
+#etat{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:calc(max(24px,env(safe-area-inset-bottom)) + 18px);font:500 14px var(--mono);color:#ffb08f;text-shadow:0 1px 3px #000}#posture{position:absolute;left:calc(max(18px,env(safe-area-inset-left)) + 192px);bottom:calc(max(24px,env(safe-area-inset-bottom)) - 5px);font:500 13px var(--mono);color:var(--papier);text-shadow:0 1px 3px #000}
+#grenades i.m{width:6px;height:20px;border-radius:2px;border-top:9px solid var(--papier);background:#b08a5a;margin-top:-6px;outline:0}#grenades i.f{border-radius:2px;background:#a9b3b0;border-top:4px solid var(--ocre)}#grenades i.b{width:14px;border-radius:2px;background:linear-gradient(#b8402a,#b8402a) center/10px 3px no-repeat,linear-gradient(#b8402a,#b8402a) center/3px 10px no-repeat,var(--papier)}
+.blesse{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px;border-radius:50%;opacity:0;background:linear-gradient(#b8402a,#b8402a) center/14px 4px no-repeat,linear-gradient(#b8402a,#b8402a) center/4px 14px no-repeat,var(--papier)}
+#cmd h3{font:700 22px/1.2 var(--serif);margin:18px 0 6px}#touches div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid rgba(239,228,200,.16);font-size:14px;color:#cfc3a4}#touches button{flex:none;min-width:96px;min-height:36px;padding:6px 12px;font:600 14px var(--mono);color:var(--encre);background:var(--papier);border:0;border-bottom:3px solid #a8976d;cursor:pointer}#touches button.attend{background:var(--ocre)}#touches button:focus-visible{outline:3px solid var(--ocre);outline-offset:2px}
+#tactile .t10{right:200px;bottom:154px}#tactile .t11{left:max(18px,env(safe-area-inset-left));bottom:268px}#tactile .t12{right:162px;bottom:196px}.doigt #etat{bottom:auto;top:calc(max(14px,env(safe-area-inset-top)) + 120px)}.doigt #posture{display:none}
+#tactile .t11{left:calc(max(18px,env(safe-area-inset-left)) + 140px);bottom:200px}#tactile #tPause{left:auto;right:14px;bottom:auto;top:58px}#tactile .t7:not(#tPause){left:auto;top:auto;right:270px;bottom:60px;width:50px;height:50px}.doigt #bas{right:auto;left:34%;bottom:10px;text-align:left}.doigt #grenades{justify-content:flex-start}.doigt #etat{left:calc(max(18px,env(safe-area-inset-left)) + 140px);top:58px}
 </style></head><body>
 <canvas id="jeu"></canvas>
 <div id="hud" hidden>
@@ -66,29 +77,29 @@ dl{display:grid;grid-template-columns:5.5em 1fr;gap:5px 12px;margin:20px 0 24px;
   <div id="fil"></div><div id="annonce"></div><div id="capture"><span></span><i><u></u></i></div>
   <canvas id="plan" width="360" height="280"></canvas>
   <div id="bas"><div id="grenades"></div><div id="muns"><b id="mun">8</b><span id="mag">/ 8</span></div><div id="nomArme"></div><div id="autre"></div></div>
-  <div id="lunette"></div><div id="appui"></div>
+  <div id="lunette"></div><div id="appui"></div><div id="jauge"><u></u></div><div id="blesses"></div><div id="etat" role="status"></div><div id="posture"></div>
   <div id="sante"><u></u></div><div id="mortE"><p></p><span></span></div>
   <div id="tactile"><div id="manche"><div id="bouton-manche"></div></div>
-    <button data-a="tir" class="t1" aria-label="Tirer"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button><button data-a="vise" class="t2">Viser</button><button data-a="saut" class="t3">Saut</button><button data-a="acc" class="t4">Bas</button><button data-a="rech" class="t5">Rech.</button><button data-a="gren" class="t6">Gren.</button><button data-a="arme" class="t7">Arme</button><button data-a="pg" class="t8" aria-label="Se pencher à gauche">◣</button><button data-a="pd" class="t9" aria-label="Se pencher à droite">◢</button><button id="tPause" class="t7" aria-label="Pause">II</button></div>
+    <button data-a="tir" class="t1" aria-label="Tirer"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button><button data-a="vise" class="t2">Viser</button><button data-a="saut" class="t3">Saut</button><button data-a="acc" class="t4">Bas</button><button data-a="rech" class="t5">Rech.</button><button data-a="gren" class="t6">Gren.</button><button data-a="arme" class="t7">Arme</button><button data-a="fumi" class="t10">Fum.</button><button data-a="soin" class="t11">Soin</button><button data-a="act" class="t12">Action</button><button data-a="pg" class="t8" aria-label="Se pencher à gauche">◣</button><button data-a="pd" class="t9" aria-label="Se pencher à droite">◢</button><button id="tPause" class="t7" aria-label="Pause">II</button></div>
 </div>
 <div id="tableau" hidden></div>
 <div id="menu" class="voile"><div class="affiche">
   <p class="date">Bocage normand, 14 juin 1944, 20 h 40</p>
   <h1>Vaucourt</h1>
-  <p class="chapo">Un hameau, un moulin, une gare, et la grand-rue au milieu. Choisissez votre camp et votre mission.</p>
+  <p class="chapo">Un hameau, un moulin, une gare, une sucrerie, et des tranchées tout autour. Choisissez votre camp et votre mission.</p>
   <div id="charge"><i><u></u></i><span>Chargement</span></div>
   <form id="form" hidden>
     <fieldset class="camps"><legend>Votre camp</legend><label class="us"><input type="radio" name="camp" value="0" checked><span><b>Américains</b><small>29<sup>e</sup> division, par l’ouest</small></span></label><label class="de"><input type="radio" name="camp" value="1"><span><b>Allemands</b><small>352<sup>e</sup> division, par l’est</small></span></label></fieldset>
     <fieldset class="modes"><legend>Votre mission</legend><label><input type="radio" name="mode" value="conquete" checked><span><b>Conquête</b></span></label><label><input type="radio" name="mode" value="attaque"><span><b>Attaque</b></span></label><label><input type="radio" name="mode" value="defense"><span><b>Défense</b></span></label><label><input type="radio" name="mode" value="melee"><span><b>Mêlée</b></span></label></fieldset><p class="dit" id="dMode"></p>
     <fieldset class="duo"><legend>Votre arme</legend><label><input type="radio" name="classe" value="fusilier" checked><span><small>Fusilier</small><b id="a_fusilier"></b></span></label><label><input type="radio" name="classe" value="assaut"><span><small>Assaut</small><b id="a_assaut"></b></span></label><label><input type="radio" name="classe" value="voltigeur"><span><small>Voltigeur</small><b id="a_voltigeur"></b></span></label><label><input type="radio" name="classe" value="appui"><span><small>Mitrailleur</small><b id="a_appui"></b></span></label><label><input type="radio" name="classe" value="precision"><span><small>Tireur d’élite</small><b id="a_precision"></b></span></label></fieldset><p class="dit" id="dArme"></p>
-    <div class="ligne"><label>Difficulté<select name="difficulte"><option value="facile">Facile</option><option value="normal" selected>Normal</option><option value="difficile">Difficile</option><option value="extreme">Extrême</option></select></label><label>Effectif<select name="effectif"><option value="4">4 contre 4</option><option value="6">6 contre 6</option><option value="8" selected>8 contre 8</option><option value="12">12 contre 12</option><option value="16">16 contre 16</option><option value="24">24 contre 24</option><option value="32">32 contre 32</option></select></label></div>
+    <div class="ligne"><label>Difficulté<select name="difficulte"><option value="facile">Facile</option><option value="normal" selected>Normal</option><option value="difficile">Difficile</option><option value="extreme">Extrême</option></select></label><label>Effectif<select name="effectif"><option value="4">4 contre 4</option><option value="8" selected>8 contre 8</option><option value="12">12 contre 12</option><option value="16">16 contre 16</option><option value="24">24 contre 24</option><option value="32">32 contre 32</option><option value="50">50 contre 50</option></select></label><label>Armes<select name="regle"><option value="">Toutes</option><option value="fusil">Kar98k seul, une balle un mort</option></select></label><label>Temps<select name="temps"><option value="clair">Soir clair</option><option value="pluie">Pluie</option><option value="orage">Orage</option><option value="hasard">Au hasard</option></select></label></div>
     <button class="go" type="button" id="bGo">Monter en ligne</button><button type="button" class="lien" id="bReg">Réglages et commandes</button>
   </form></div></div>
 <div id="reglages" class="voile" hidden><div class="affiche etroite"><h2>Réglages</h2>
   <label class="cur">Sensibilité<input type="range" name="sens" min=".2" max="3" step=".05"></label><label class="cur">Champ de vision<input type="range" name="fov" min="60" max="95" step="1"></label><label class="cur">Volume<input type="range" name="vol" min="0" max="1" step=".05"></label>
   <label class="cur">Qualité d’image<select name="q"><option value="auto">Automatique</option><option value="bas">Basse</option><option value="moyen">Moyenne</option><option value="haut">Haute</option></select></label>
-  <label class="cas"><input type="checkbox" name="inverse">Inverser la visée verticale</label><label class="cas"><input type="checkbox" name="basculer">Viser en bascule (un clic pour viser, un clic pour baisser)</label>
-  <dl id="cmd"><dt>ZQSD</dt><dd>Avancer</dd><dt>Souris</dt><dd>Regarder, clic gauche pour tirer, clic droit pour viser</dd><dt>Maj</dt><dd>Courir</dd><dt>C</dt><dd>S’accroupir</dd><dt>Espace</dt><dd>Sauter</dd><dt>R</dt><dd>Recharger</dd><dt>A, E</dt><dd>Se pencher à gauche, à droite</dd><dt>1, 2, X</dt><dd>Fusil, pistolet, changer (ou la molette)</dd><dt>G</dt><dd>Grenade</dd><dt>F</dt><dd>Coup de crosse</dd><dt>Tab</dt><dd>Tableau des soldats</dd></dl>
+  <label class="cas"><input type="checkbox" name="inverse">Inverser la visée verticale</label><label class="cas"><input type="checkbox" name="basculer">Viser en bascule (un clic pour viser, un clic pour baisser)</label><label class="cas"><input type="checkbox" name="penche">Inverser le sens des touches pour se pencher</label>
+  <section id="cmd"><h3>Touches</h3><p class="dit">Cliquez sur une touche, puis appuyez sur la nouvelle. Souris : clic gauche pour tirer, clic droit pour viser. Tab : tableau des soldats.</p><div id="touches"></div><button type="button" class="lien" id="bDef">Remettre les touches d’origine</button></section>
   <details id="credits"><summary>Crédits</summary><p>Modèles 3D publiés sur Sketchfab sous licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, modifiés pour ce jeu :</p><ul><li><a href="https://sketchfab.com/3d-models/dcbe89cd5de243af8e4677b769a831c6" target="_blank" rel="noopener">WW2 US Army Ranger</a>, Tactical_Beard</li><li><a href="https://sketchfab.com/3d-models/cfaa6e4bae134662988ac7190b8b3e5d" target="_blank" rel="noopener">WW2 -Soldier</a>, stefan.lengyel1</li><li><a href="https://sketchfab.com/3d-models/d2306e219d214473b5cdc189a58c3ad7" target="_blank" rel="noopener">WW2 German Helmet</a>, mangel.jimenez</li><li><a href="https://sketchfab.com/3d-models/1be4bb0f8c05423abdccb50b779de6e6" target="_blank" rel="noopener">M1 Garand ( US Rifle, Caliber .30, M1)</a>, Sky_Hunter</li><li><a href="https://sketchfab.com/3d-models/d2e0c38707c742d88ed4bd85df4ec8bf" target="_blank" rel="noopener">Kar98k (Mauser Karabiner 98k) bolt action rifle</a>, rivetech</li><li><a href="https://sketchfab.com/3d-models/c206d286719e49fb8a0c1e90bb45e435" target="_blank" rel="noopener">Thompson M1A1 V2</a>, FJH</li><li><a href="https://sketchfab.com/3d-models/527929dafda34929a1e87031c8ddf689" target="_blank" rel="noopener">WW2 German MP40</a>, Tactical_Beard</li><li><a href="https://sketchfab.com/3d-models/76f4c7ae0b3e4cf9a57613ab991fad06" target="_blank" rel="noopener">Rigged Arms</a>, mrgyarmati</li><li><a href="https://sketchfab.com/3d-models/e80b230722904f9a9b44d50c647a7a9f" target="_blank" rel="noopener">FPS Arms</a>, Tactical_Beard</li><li><a href="https://sketchfab.com/3d-models/027745f8b9fd44d0aedcfe814c8f6bd1" target="_blank" rel="noopener">BAR</a>, Tactical_Beard</li><li><a href="https://sketchfab.com/3d-models/325abbe1c6614dd58480db5557c4c7a2" target="_blank" rel="noopener">MG42</a>, AlbertoGalindo3D</li><li><a href="https://sketchfab.com/3d-models/381b165320b84debbb12488ef08f5724" target="_blank" rel="noopener">M1 Carbine</a>, MaX3Dd</li><li><a href="https://sketchfab.com/3d-models/99e0c531259d43ada21e4a721ac8a0a7" target="_blank" rel="noopener">WWII Stg-44 German Rifle</a>, danscrivy</li><li><a href="https://sketchfab.com/3d-models/a5b4ea23042345149e9cd83f500125d9" target="_blank" rel="noopener">M1903 Springfield</a>, JohnInglis</li><li><a href="https://sketchfab.com/3d-models/37874b9b907f444e84a0451523192ed2" target="_blank" rel="noopener">Karabiner 98 Sniper Scope</a>, creationwasteland</li><li><a href="https://sketchfab.com/3d-models/80a0b8a6c4314da4a7b3a7cfe6cec1d4" target="_blank" rel="noopener">M1911 pistol</a>, egorbelous</li><li><a href="https://sketchfab.com/3d-models/365c3bfd19494dfea145fb4e5d15d0bc" target="_blank" rel="noopener">Luger - Game ready asset</a>, Burdock</li><li><a href="https://sketchfab.com/3d-models/14c74d148326448c8edb5fee81be3894" target="_blank" rel="noopener">Panzer IV Medium Tank - Toshueyi</a>, jonathanto99</li></ul><p>Textures et ciel : Poly Haven. Animations : Quaternius. Tirs : Free Firearm Sound Library. Pas : Fantozzi. Tous en CC0.</p></details>
   <button class="go" type="button" id="bRet">Retour</button></div></div>
 <div id="pause" class="voile" hidden><div class="affiche etroite"><h2>Pause</h2><button class="go" type="button" id="bRep">Reprendre</button><button type="button" class="lien" id="bReg2">Réglages et commandes</button><button type="button" class="lien" id="bQuit">Quitter la partie</button></div></div>
@@ -100,18 +111,28 @@ window.REGLAGES = {
   sons: true,           // true = joue les fichiers du dossier sons/ à la place des bruitages intégrés. false = les ignore
   jeu: {
     renforts: 120,      // conquête : réserve de chaque camp. 60 = partie courte, 200 = longue
-    assaut: 120,        // attaque et défense : réserve de l'attaquant. 80 = défense facile, 180 = attaque facile
-    prime: 30,          // attaque et défense : renforts gagnés à chaque secteur pris. 0 à 60
+    assaut: 165,        // attaque et défense : réserve de l'attaquant. 110 = défense facile, 230 = attaque facile
+    prime: 55,          // attaque et défense : renforts gagnés à chaque secteur pris. 0 à 90
     melee: 50,          // mêlée : pertes qui font perdre un camp. 25 à 150
     capture: 0.15,      // vitesse de prise d'un point. 0.08 = lent, 0.3 = très rapide
-    retour: 5           // secondes d'attente après la mort. 2 à 10
+    retour: 5,          // secondes d'attente après la mort. 2 à 10
+    bandages: 2,        // bandages par homme. 0 à 5
+    recup: 45,          // vie retrouvée sans bandage. 100 = guérison complète toute seule
+    aTerre: 14,         // secondes pendant lesquelles un blessé peut être relevé. 0 = mort immédiate, 30 = long
+    fumigenes: 1,       // grenades fumigènes par homme. 0 à 4
+    chute: 1.6,         // chute des balles avec la distance. 0 = tir droit, 1 = réelle, 3 = très forte
+    echauffe: 1,        // échauffement de la MG 42. 0 = jamais, 2 = très rapide
+    artillerie: 70      // secondes entre deux salves d'obus, qui percent murs et toits. 0 = jamais, 25 = déluge
   },
   ressenti: {
     marche: 3.7,        // vitesse de marche en m/s. 3 à 4.5
     course: 5.9,        // vitesse de course en m/s. 5 à 7.5
     saut: 4.6,          // force du saut. 4 à 6
+    couche: 0.85,       // vitesse en rampant. 0.5 à 1.5
+    souffle: 5,         // secondes de souffle retenu à la lunette. 2 à 10
     zoom: 1,            // resserrement de la vue en visant avec un fusil coup par coup. 0 = aucun, 2 = fort
     suppression: 1,     // flou quand les balles passent près de vous. 0 = aucun, 1.5 = très fort
+    lancer: 14.5,       // force du lancer de grenade. 10 à 19
     penche: 0.42,       // écart en mètres quand on se penche. 0.3 à 0.55
     recul: 1,           // force du recul. 0 = aucun, 1.5 = violent
     balancement: 1      // mouvement de la vue en marchant. 0 = aucun (utile contre le mal de mer)
@@ -144,7 +165,7 @@ window.REGLAGES = {
 <script>
 /* Chargement : les ressources sont rangées dans des fichiers .js à côté de cette page, le jeu démarre quand tout est là. */
 window.RES = {};
-(() => { const F = [['lumiere-1.js', 2236022], ['lumiere-2.js', 2744455], ['soldats-1.js', 2937259], ['soldats-2.js', 5826876], ['soldats-3.js', 15769], ['armes-1.js', 4359082], ['armes-2.js', 278174], ['bruitages.js', 285826], ['decor-1.js', 4485404], ['decor-2.js', 2713483], ['jeu.js', 1263529]], tot = F.reduce((a, f) => a + f[1], 0), u = document.querySelector('#charge u'), t = document.querySelector('#charge span'); let fait = 0;
+(() => { const F = [['lumiere-1.js', 1953370], ['lumiere-2.js', 4397004], ['lumiere-3.js', 971641], ['soldats-1.js', 3126455], ['soldats-2.js', 5826876], ['soldats-3.js', 15769], ['armes-1.js', 4359082], ['armes-2.js', 278174], ['bruitages.js', 285826], ['decor-1.js', 4485404], ['decor-2.js', 2713483], ['mixage.js', 5395], ['jeu.js', 1328790]], tot = F.reduce((a, f) => a + f[1], 0), u = document.querySelector('#charge u'), t = document.querySelector('#charge span'); let fait = 0;
   const lire = (f, essai = 0) => new Promise((ok, non) => { const s = document.createElement('script'); s.src = f[0]; s.onload = () => { fait += f[1]; u.style.transform = `scaleX(${fait / tot})`; t.textContent = `Chargement ${Math.round(fait / tot * 100)} %`; ok(); }; s.onerror = () => { s.remove(); if (essai < 2) setTimeout(() => lire(f, essai + 1).then(ok, non), 600); else non(f[0]); }; document.head.append(s); });
   Promise.all(F.slice(0, -1).map(f => lire(f))).then(() => lire(F[F.length - 1])).catch(f => { const e = document.getElementById('erreur'); e.hidden = false; e.textContent = `Il manque le fichier ${f}.\n\nGardez tous les fichiers .js dans le même dossier que index.html.`; }); })();
 </script></body></html>

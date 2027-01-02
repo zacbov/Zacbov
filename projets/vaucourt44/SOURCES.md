@@ -14,10 +14,16 @@ Vérifié pendant la session du 1er janvier 2027 : ressource téléchargée, lic
 | Fabrique (`claude/fabrique.js`) | bibliothèque de Tice | à Tice | Constructeur de formes, paquetage des soldats, squelette |
 | [Three.js](https://github.com/mrdoob/three.js) r188 | bibliothèque | MIT | Rendu 3D |
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | bibliothèque | MIT | Collisions, tirs, ligne de vue, cuisson de la lumière |
-| [esbuild](https://github.com/evanw/esbuild) | outil | MIT | Assemblage en un fichier |
+| [esbuild](https://github.com/evanw/esbuild) | outil | MIT | Assemblage |
 | Playfair Display, IBM Plex Mono (Google Fonts) | polices | OFL | Interface. Sans connexion, le jeu passe sur Georgia et une police à chasse fixe |
 
 La licence MIT demande de conserver la mention de copyright de Three.js et de three-mesh-bvh avec le jeu : ce fichier en tient lieu.
+
+## Sons personnels
+
+| Nom et lien | Type | Licence | Rôle dans le projet |
+|---|---|---|---|
+| Dossier `sons/` | fichiers générés par Tice | Licence à vérifier selon l'outil utilisé | Remplacent les bruitages intégrés |
 
 ## Modèles 3D importés
 
@@ -56,5 +62,5 @@ Poly Haven a une rubrique d'armes mais aucun soldat : d'où le choix de Sketchfa
 
 ## Modélisé pour ce jeu
 
-Village, paquetage des soldats, wagons, Traction, mobilier, végétation, interface, explosions et sons mécaniques.
+Village, tranchées, sucrerie, grenades, fumigène, brassard, accessoires des soldats (lunettes, moustaches, filets, feuillages, blouses camouflées), pluie, paquetage des soldats, wagons, Traction, mobilier, végétation, interface, explosions et sons mécaniques.
 Vaucourt-sur-Vire n'existe pas. Les 29e division américaine et 352e division allemande ont bien combattu dans ce secteur en juin 1944.

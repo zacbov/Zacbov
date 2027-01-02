@@ -6,6 +6,9 @@
 window.MIXAGE = {
   general: {
     egaliser: true,     // true = ramène tous vos fichiers au même niveau. false = les joue tels quels
+    distance: 1.8,      // baisse du son avec la distance. 1 = douce, 1.8 = nette, 2.5 = très forte
+    murs: 0.4,          // volume restant derrière un mur. 1 = les murs n'arrêtent rien, 0.15 = presque tout
+    foule: 2,           // quand tout tire en même temps, efface les sons lointains. 0 = jamais, 4 = beaucoup
     etouffer: 34,       // perte des aigus avec la distance. 15 = très étouffé, 80 = presque pas
     stereo: 0.85,       // écart gauche-droite. 0 = aucun, 1 = total
     vitesse: 340,       // vitesse du son en m/s : le tir lointain arrive en retard. 100000 = sans retard
@@ -13,19 +16,19 @@ window.MIXAGE = {
   },
   sons: {
     // Tirs : proche = distance jusqu'à laquelle le son reste à plein volume, portee = distance où il disparaît
-    tir_garand:             { volume: 1, proche: 9, portee: 70 },
-    tir_kar:                { volume: 1, proche: 9, portee: 70 },
-    tir_thompson:           { volume: 1, proche: 9, portee: 70 },
-    tir_mp40:               { volume: 1, proche: 9, portee: 70 },
-    tir_carabine:           { volume: 1, proche: 9, portee: 70 },
-    tir_stg44:              { volume: 1, proche: 9, portee: 70 },
-    tir_bar:                { volume: 1, proche: 9, portee: 70 },
-    tir_mg42:               { volume: 1, proche: 9, portee: 70 },
-    tir_springfield:        { volume: 1, proche: 9, portee: 70 },
-    tir_colt:               { volume: 1, proche: 9, portee: 70 },
-    tir_luger:              { volume: 1, proche: 9, portee: 70 },
-    tir_loin_fusil:         { volume: 1, proche: 22, portee: 160 },
-    tir_loin_rafale:        { volume: 1, proche: 22, portee: 160 },
+    tir_garand:             { volume: 1, proche: 8, portee: 70 },
+    tir_kar:                { volume: 1, proche: 8, portee: 70 },
+    tir_thompson:           { volume: 1, proche: 8, portee: 70 },
+    tir_mp40:               { volume: 1, proche: 8, portee: 70 },
+    tir_carabine:           { volume: 1, proche: 8, portee: 70 },
+    tir_stg44:              { volume: 1, proche: 8, portee: 70 },
+    tir_bar:                { volume: 1, proche: 8, portee: 70 },
+    tir_mg42:               { volume: 1, proche: 8, portee: 70 },
+    tir_springfield:        { volume: 1, proche: 8, portee: 70 },
+    tir_colt:               { volume: 1, proche: 8, portee: 70 },
+    tir_luger:              { volume: 1, proche: 8, portee: 70 },
+    tir_loin_fusil:         { volume: 1, proche: 13, portee: 130 },
+    tir_loin_rafale:        { volume: 1, proche: 13, portee: 130 },
     // Manipulation
     arme_verrou:            { volume: 1, proche: 3, portee: 18 },
     arme_culasse:           { volume: 1, proche: 3, portee: 18 },
@@ -39,18 +42,18 @@ window.MIXAGE = {
     grenade_goupille:       { volume: 1, proche: 3, portee: 12 },
     grenade_lancer:         { volume: 1, proche: 3, portee: 12 },
     grenade_rebond:         { volume: 1, proche: 3, portee: 22 },
-    grenade_explosion:      { volume: 1, proche: 14, portee: 200 },
+    grenade_explosion:      { volume: 1, proche: 12, portee: 180 },
     explosion_lointaine:    { volume: 1 },
     // Balles
     balle_siffle:           { volume: 1, proche: 5, portee: 20 },
-    impact_pierre:          { volume: 1, proche: 4, portee: 40 },
-    impact_bois:            { volume: 1, proche: 4, portee: 40 },
-    impact_terre:           { volume: 1, proche: 4, portee: 40 },
-    impact_metal:           { volume: 1, proche: 4, portee: 40 },
+    impact_pierre:          { volume: 1, proche: 3, portee: 28 },
+    impact_bois:            { volume: 1, proche: 3, portee: 28 },
+    impact_terre:           { volume: 1, proche: 3, portee: 28 },
+    impact_metal:           { volume: 1, proche: 3, portee: 28 },
     // Pas
-    pas_pierre:             { volume: 1, proche: 4, portee: 26 },
-    pas_terre:              { volume: 1, proche: 4, portee: 26 },
-    pas_bois:               { volume: 1, proche: 4, portee: 26 },
+    pas_pierre:             { volume: 1, proche: 3, portee: 20 },
+    pas_terre:              { volume: 1, proche: 3, portee: 20 },
+    pas_bois:               { volume: 1, proche: 3, portee: 20 },
     // Joueur (sans distance, sauf coup_recu entendu aussi sur les autres)
     coup_recu:              { volume: 1, proche: 4, portee: 30 },
     coup_porte:             { volume: 1 },
@@ -67,8 +70,8 @@ window.MIXAGE = {
     arme_mg42_canon:        { volume: 1, proche: 3, portee: 18 },
     souffle_retenu:         { volume: 1 },
     fumigene:               { volume: 1, proche: 5, portee: 45 },
-    obus_siffle:            { volume: 1, proche: 18, portee: 150 },
-    mur_ecroule:            { volume: 1, proche: 10, portee: 110 },
+    obus_siffle:            { volume: 1, proche: 12, portee: 100 },
+    mur_ecroule:            { volume: 1, proche: 8, portee: 90 },
     orage_tonnerre:         { volume: 1 },
     // Annonces
     point_pris:             { volume: 1 },
@@ -76,17 +79,17 @@ window.MIXAGE = {
     victoire:               { volume: 1 },
     defaite:                { volume: 1 },
     // Voix
-    voix_us_contact:        { volume: 1, proche: 7, portee: 40 },
-    voix_us_recharge:       { volume: 1, proche: 7, portee: 40 },
-    voix_us_grenade:        { volume: 1, proche: 7, portee: 40 },
-    voix_us_touche:         { volume: 1, proche: 7, portee: 40 },
-    voix_us_mort:           { volume: 1, proche: 7, portee: 40 },
-    voix_us_infirmier:      { volume: 1, proche: 7, portee: 40 },
-    voix_de_infirmier:      { volume: 1, proche: 7, portee: 40 },
-    voix_de_contact:        { volume: 1, proche: 7, portee: 40 },
-    voix_de_recharge:       { volume: 1, proche: 7, portee: 40 },
-    voix_de_grenade:        { volume: 1, proche: 7, portee: 40 },
-    voix_de_touche:         { volume: 1, proche: 7, portee: 40 },
-    voix_de_mort:           { volume: 1, proche: 7, portee: 40 }
+    voix_us_contact:        { volume: 1, proche: 5, portee: 32 },
+    voix_us_recharge:       { volume: 1, proche: 5, portee: 32 },
+    voix_us_grenade:        { volume: 1, proche: 5, portee: 32 },
+    voix_us_touche:         { volume: 1, proche: 5, portee: 32 },
+    voix_us_mort:           { volume: 1, proche: 5, portee: 32 },
+    voix_us_infirmier:      { volume: 1, proche: 5, portee: 32 },
+    voix_de_infirmier:      { volume: 1, proche: 5, portee: 32 },
+    voix_de_contact:        { volume: 1, proche: 5, portee: 32 },
+    voix_de_recharge:       { volume: 1, proche: 5, portee: 32 },
+    voix_de_grenade:        { volume: 1, proche: 5, portee: 32 },
+    voix_de_touche:         { volume: 1, proche: 5, portee: 32 },
+    voix_de_mort:           { volume: 1, proche: 5, portee: 32 }
   }
 };

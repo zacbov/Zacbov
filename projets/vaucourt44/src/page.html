@@ -27,7 +27,7 @@
     <fieldset class="camps"><legend>Votre camp</legend><label class="us"><input type="radio" name="camp" value="0" checked><span><b>Américains</b><small>29<sup>e</sup> division, par l’ouest</small></span></label><label class="de"><input type="radio" name="camp" value="1"><span><b>Allemands</b><small>352<sup>e</sup> division, par l’est</small></span></label></fieldset>
     <fieldset class="modes"><legend>Votre mission</legend><label><input type="radio" name="mode" value="conquete" checked><span><b>Conquête</b></span></label><label><input type="radio" name="mode" value="attaque"><span><b>Attaque</b></span></label><label><input type="radio" name="mode" value="defense"><span><b>Défense</b></span></label><label><input type="radio" name="mode" value="melee"><span><b>Mêlée</b></span></label></fieldset><p class="dit" id="dMode"></p>
     <fieldset class="duo"><legend>Votre arme</legend><label><input type="radio" name="classe" value="fusilier" checked><span><small>Fusilier</small><b id="a_fusilier"></b></span></label><label><input type="radio" name="classe" value="assaut"><span><small>Assaut</small><b id="a_assaut"></b></span></label><label><input type="radio" name="classe" value="voltigeur"><span><small>Voltigeur</small><b id="a_voltigeur"></b></span></label><label><input type="radio" name="classe" value="appui"><span><small>Mitrailleur</small><b id="a_appui"></b></span></label><label><input type="radio" name="classe" value="precision"><span><small>Tireur d’élite</small><b id="a_precision"></b></span></label></fieldset><p class="dit" id="dArme"></p>
-    <div class="ligne"><label>Difficulté<select name="difficulte"><option value="facile">Facile</option><option value="normal" selected>Normal</option><option value="difficile">Difficile</option><option value="extreme">Extrême</option></select></label><label>Effectif<select name="effectif"><option value="4">4 contre 4</option><option value="8" selected>8 contre 8</option><option value="12">12 contre 12</option><option value="16">16 contre 16</option><option value="24">24 contre 24</option><option value="32">32 contre 32</option><option value="50">50 contre 50</option></select></label><label>Armes<select name="regle"><option value="">Toutes</option><option value="fusil">Kar98k seul, une balle un mort</option></select></label><label>Temps<select name="temps"><option value="clair">Soir clair</option><option value="pluie">Pluie</option><option value="orage">Orage</option><option value="hasard">Au hasard</option></select></label></div>
+    <div class="ligne"><label>Difficulté<select name="difficulte"><option value="facile">Facile</option><option value="normal" selected>Normal</option><option value="difficile">Difficile</option><option value="extreme">Extrême</option></select></label><label>Effectif<select name="effectif"><option value="4">4 contre 4</option><option value="8" selected>8 contre 8</option><option value="12">12 contre 12</option><option value="16">16 contre 16</option><option value="24">24 contre 24</option><option value="32">32 contre 32</option><option value="50">50 contre 50</option></select></label><label>Armes<select name="regle"><option value="">Toutes</option><option value="fusil">Kar98k seul, une balle un mort</option></select></label><label>Front<select name="front"><option value="">Au hasard</option><option value="nord">Nord : bois, manoir, école</option><option value="sud">Sud : prés, moulin, granges</option><option value="carte">Toute la carte</option><option value="village">Village et grand-rue</option></select></label><label>Temps<select name="temps"><option value="clair">Soir clair</option><option value="pluie">Pluie</option><option value="orage">Orage</option><option value="hasard">Au hasard</option></select></label></div>
     <button class="go" type="button" id="bGo">Monter en ligne</button><button type="button" class="lien" id="bReg">Réglages et commandes</button>
   </form></div></div>
 <div id="reglages" class="voile" hidden><div class="affiche etroite"><h2>Réglages</h2>
@@ -46,8 +46,8 @@ window.REGLAGES = {
   sons: true,           // true = joue les fichiers du dossier sons/ à la place des bruitages intégrés. false = les ignore
   jeu: {
     renforts: 120,      // conquête : réserve de chaque camp. 60 = partie courte, 200 = longue
-    assaut: 165,        // attaque et défense : réserve de l'attaquant. 110 = défense facile, 230 = attaque facile
-    prime: 55,          // attaque et défense : renforts gagnés à chaque secteur pris. 0 à 90
+    assaut: 115,        // attaque et défense : réserve de l'attaquant. 80 = défense facile, 160 = attaque facile
+    prime: 34,          // attaque et défense : renforts gagnés à chaque point pris. 0 à 60
     melee: 50,          // mêlée : pertes qui font perdre un camp. 25 à 150
     capture: 0.15,      // vitesse de prise d'un point. 0.08 = lent, 0.3 = très rapide
     retour: 5,          // secondes d'attente après la mort. 2 à 10
@@ -57,6 +57,7 @@ window.REGLAGES = {
     fumigenes: 1,       // grenades fumigènes par homme. 0 à 4
     chute: 1.6,         // chute des balles avec la distance. 0 = tir droit, 1 = réelle, 3 = très forte
     echauffe: 1,        // échauffement de la MG 42. 0 = jamais, 2 = très rapide
+    recul: 12,          // attaque et défense : secondes laissées au défenseur pour reculer au point suivant. 0 à 30
     artillerie: 70      // secondes entre deux salves d'obus, qui percent murs et toits. 0 = jamais, 25 = déluge
   },
   ressenti: {

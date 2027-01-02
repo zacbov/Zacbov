@@ -46,13 +46,15 @@ void main(){ vec3 p = ( iV * vec4( vp( vU ), 1. ) ).xyz, d = p - cam; float L = 
     this.mFi = mk(`uniform sampler2D tC, tB, tL; uniform vec4 im; uniform float halo, sang, flash, flou;
 #define saturate( a ) clamp( a, 0., 1. )
 #include <tonemapping_pars_fragment>
-vec3 ech( vec2 u ){ return texture( tC, u ).rgb; }
+float gF = 0., gA = 0.; /* flou de suppression : disque de 12 lectures, plus large vers les bords, et vue légèrement dédoublée */
+vec3 ech( vec2 u ){ vec3 c = texture( tC, u ).rgb; return c; }
+vec3 trouble( vec2 u, vec3 net ){ if ( gF < .01 ) return net; vec3 s = net; float w = 1.; vec2 as = vec2( px.x / px.y, 1. ); for ( int i = 0; i < 12; i ++ ) { float r = sqrt( ( float( i ) + .5 ) / 12. ), a = gA + float( i ) * 2.39996; vec2 d = vec2( cos( a ), sin( a ) ) * as * r * gF * .013 + ( i % 2 == 0 ? 1. : -1. ) * vec2( gF * .005, 0. ); s += min( ech( u + d ), vec3( 12. ) ); w += 1.; } return mix( net, s / w, min( 1., gF * 2.5 ) ); }
 void main(){ vec2 q = vU - .5; float r2 = dot( q, q ); vec2 ca = q * r2 * .0042; vec3 c = vec3( ech( vU + ca ).r, ech( vU ).g, ech( vU - ca ).b );
   vec3 v = ( ech( vU + vec2( px.x, 0. ) ) + ech( vU - vec2( px.x, 0. ) ) + ech( vU + vec2( 0., px.y ) ) + ech( vU - vec2( 0., px.y ) ) ) * .25; c = max( vec3( 0. ), c + clamp( c - v, -.25 * c - .01, .25 * c + .01 ) * .55 );
-  c = mix( c, texture( tB, vU ).rgb, halo + flou * .5 ); float e = clamp( .235 / max( .01, texture( tL, vec2( .5 ) ).r ), .34, 2.7 ); c *= e * ( 1. - im.z * smoothstep( .08, .62, r2 ) ) * ( 1. + flash );
+  gF = flou * ( .45 + r2 * 2.2 ); gA = fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) * 6.283; c = trouble( vU, c ); c = mix( c, texture( tB, vU ).rgb, halo ); float e = clamp( .235 / max( .01, texture( tL, vec2( .5 ) ).r ), .34, 2.7 ); c *= e * ( 1. - im.z * smoothstep( .08, .62, r2 ) ) * ( 1. + flash );
   vec3 A = ACESFilmicToneMapping( c * 1.05 ), G = AgXToneMapping( c * 1.35 ); G = pow( max( G, 0. ), vec3( 1.12 ) ); c = mix( A, G, .42 );
   c = mix( vec3( 0. ), pow( c, vec3( 1. / 2.2 ) ), 1. ); float l = dot( c, vec3( .2126, .7152, .0722 ) ); c = mix( vec3( l ), c, im.x ); c = ( c - .5 ) * im.y + .5; c += mix( vec3( -.006, .004, .018 ), vec3( .018, .006, -.016 ), smoothstep( .1, .7, l ) ); c = mix( c, c * vec3( 1.02, 1., .97 ), 1. );
-  c = mix( c, vec3( l * .55, l * .1, l * .08 ), sang * smoothstep( .05, .5, r2 ) ); c = mix( c, vec3( l ), sang * .35 );
+  c = mix( c, vec3( l * .55, l * .1, l * .08 ), sang * smoothstep( .05, .5, r2 ) ); c = mix( c, vec3( l ), max( sang * .35, flou * .45 ) ); c *= 1. - flou * .55 * smoothstep( .06, .5, r2 );
   float g = fract( sin( dot( gl_FragCoord.xy + fract( t ) * 91., vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - .5; c += g * im.w * ( 1. - l * .7 ) + g / 255.; o = vec4( c, 1. ); }`);
     this.taille(innerWidth, innerHeight); }
   taille(w, h) { this.w = w; this.h = h; const d = Math.min(devicePixelRatio || 1, this.Q.dpr); this.r.setPixelRatio(d); this.r.setSize(w, h, false); const W = Math.max(2, Math.round(w * d * this.ech)), H = Math.max(2, Math.round(h * d * this.ech)); this.W = W; this.H = H; this.main.setSize(W, H); this.rComp.setSize(W, H); const a = Math.ceil(W / 2), b = Math.ceil(H / 2); this.rAo.setSize(a, b); this.rAo2.setSize(a, b); this.rVol.setSize(Math.ceil(W / 3), Math.ceil(H / 3)); this.rVol2.setSize(Math.ceil(W / 3), Math.ceil(H / 3)); this.bl.forEach((t, i) => t.setSize(Math.max(2, W >> i + 1), Math.max(2, H >> i + 1))); this.bu.forEach((t, i) => t.setSize(Math.max(2, W >> i + 1), Math.max(2, H >> i + 1))); }

@@ -36,6 +36,12 @@ const C = THREE.ShaderChunk;
 #endif
 ` + C.lights_fragment_begin.slice(b); }
 
+export const SOL = {
+  flaques: .22,               // flaques d'eau : 0 = sol sec, .22 = quelques-unes, 1 = terrain détrempé
+  humidite: .35               // pavés et boue assombris par la pluie : 0 à 1
+};
+Object.assign(SOL, globalThis.REGLAGES?.sol);
+
 export const U = { uT: { value: 0 }, uGiA: { value: null }, uGiB: { value: null }, uGiO: { value: new THREE.Vector3() }, uGiD: { value: new THREE.Vector3() }, uGiK: { value: LUMIERE.indirect }, uBruit: { value: null }, uCarteS: { value: null }, uCarteI: { value: null }, uCuit: { value: 0 }, uProjArme: { value: new THREE.Matrix4() }, uVent: { value: .035 } };
 export const GLSL_GI = `precision highp sampler3D; uniform sampler3D uGiA, uGiB; uniform vec3 uGiO, uGiD; uniform float uGiK;
 vec4 giA( vec3 p ){ vec4 a = texture( uGiA, ( p - uGiO ) * uGiD ); a.rgb = ( a.rgb * a.rgb * 4. + vec3( .125, .117, .108 ) * ( 1. - a.a ) ) * uGiK; return a; }
@@ -73,6 +79,8 @@ export const octets = b => { const s = atob(b), a = new Uint8Array(s.length); fo
 export async function charger(renderer, RES, Q, avance) {
   const T = {}, an = Math.min(Q.aniso, renderer.capabilities.getMaxAnisotropy()), noms = Object.keys(RES).filter(k => k.endsWith('.webp')); let n = 0;
   await Promise.all(noms.map(async k => { const ct = k.startsWith('carte_'), i = await img(RES[k], 'image/webp', ct && Q.carte < 4096 ? Q.carte / (k === 'carte_i.webp' ? 2 : 1) : 0), t = new THREE.Texture(i); if (k === 'carte_s.webp') t.format = THREE.RedFormat; t.flipY = !(i instanceof ImageBitmap); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = ct ? 2 : an; t.colorSpace = /_c\.webp$/.test(k) ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; T[k.slice(0, -5)] = t; RES[k] = null; avance(++n / noms.length); }));
+  // sol : quatre matières empilées dans deux textures en couches (une carte graphique n'accepte que 16 textures par matière)
+  { const L = ['pave', 'boue', 'herbe', 'gravats'], S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }), pile = (x, srgb) => { const a = new Uint8Array(S * S * 4 * L.length); L.forEach((k, i) => { const t = T[k + x]; g.setTransform(1, 0, 0, t.flipY ? -1 : 1, 0, t.flipY ? S : 0); g.drawImage(t.image, 0, 0, S, S); a.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); }); const t = new THREE.DataArrayTexture(a, S, S, L.length); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = an; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; }; T.solC = pile('_c', true); T.solN = pile('_n', false); }
   // sondes de lumière
   const c = JSON.parse(RES['cuisson.json']), g = c.gi, N = g.nx * g.ny * g.nz, B = RES['gi.bin']; RES['gi.bin'] = null;
   const vol = (o) => { const a = new Uint8Array(N * 4); for (let k = 0; k < g.nz; k++) for (let j = 0; j < g.ny; j++) a.set(B.subarray(o + (k * g.ny + j) * g.nx * 4, o + (k * g.ny + j) * g.nx * 4 + g.nx * 4), (k * g.ny + j) * g.nx * 4); const t = new THREE.Data3DTexture(a, g.nx, g.ny, g.nz); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
@@ -106,19 +114,19 @@ export function matieres(T, Q) {
 }
 
 export function matiereSol(T) {
-  const u = {}; for (const k of ['pave', 'boue', 'herbe', 'gravats']) { u['c_' + k] = { value: T[k + '_c'] }; u['n_' + k] = { value: T[k + '_n'] }; }
+  const u = { sC: { value: T.solC }, sN2: { value: T.solN }, uSol: { value: new THREE.Vector2(SOL.flaques, SOL.humidite) } };
   const m = new THREE.MeshStandardMaterial({ roughness: 1, color: 0xffffff });
-  return habiller(m, { u, sol: 1, cuit: 2, vsPars: 'attribute vec3 poids; varying vec3 vPo;', vsP: 'vPo = poids;', fsPars: `varying vec3 vPo; uniform sampler2D c_pave, n_pave, c_boue, n_boue, c_herbe, n_herbe, c_gravats, n_gravats; vec3 sN; float sR, sFl;`,
+  return habiller(m, { u, sol: 1, cuit: 2, vsPars: 'attribute vec3 poids; varying vec3 vPo;', vsP: 'vPo = poids;', fsPars: `varying vec3 vPo; precision highp sampler2DArray; uniform sampler2DArray sC, sN2; uniform vec2 uSol; vec3 sN; float sR, sFl;`,
     rep: [['#include <map_fragment>', `
   { vec2 p = vec2( vGP.x, -vGP.z ); float dist = length( vViewPosition ); vec4 A = br( p * .021 ), B = br( p * .17 );
-    vec3 cP = texture2D( c_pave, p / 1.6 ).rgb, cB = texture2D( c_boue, p / 2.6 ).rgb, cG = texture2D( c_gravats, p / 2. ).rgb, cH = mix( texture2D( c_herbe, p / 2.4 ).rgb, texture2D( c_herbe, p.yx / 5.3 ).rgb, .45 );
+    vec3 cP = texture( sC, vec3( p / 1.6, 0. ) ).rgb, cB = texture( sC, vec3( p / 2.6, 1. ) ).rgb, cG = texture( sC, vec3( p / 2., 3. ) ).rgb, cH = mix( texture( sC, vec3( p / 2.4, 2. ) ).rgb, texture( sC, vec3( p.yx / 5.3, 2. ) ).rgb, .45 );
     vec3 k = vec3( .2126, .7152, .0722 ); vec4 w = vec4( vPo, max( 0., 1. - vPo.x - vPo.y - vPo.z ) ); vec4 h = vec4( dot( cP, k ) * 1.5, dot( cB, k ) * 2.6, dot( cG, k ) * 2.4, dot( cH, k ) * 1.2 ); h = clamp( h, 0., 1. ) * .55 + w * 1.6; h *= step( .02, w ); float mx = max( max( h.x, h.y ), max( h.z, h.w ) ) - .22; h = max( h - mx, 0. ); h /= h.x + h.y + h.z + h.w;
-    vec2 q = p; vec3 nP = texture2D( n_pave, q / 1.6 ).xyz * 2. - 1., nB = texture2D( n_boue, q / 2.6 ).xyz * 2. - 1., nG = texture2D( n_gravats, q / 2. ).xyz * 2. - 1., nH = texture2D( n_herbe, q / 2.4 ).xyz * 2. - 1.;
-    cP *= mix( vec3( .74, .76, .8 ), vec3( .95, .9, .82 ), A.r ); cB = cB * vec3( 1.5, 1.35, 1.15 ); cG = cG * vec3( 2.1, 2.05, 2. ); cH *= mix( vec3( .36, .47, .2 ), vec3( .68, .66, .34 ), smoothstep( .35, .7, A.g ) );
+    vec2 q = p; vec3 nP = texture( sN2, vec3( q / 1.6, 0. ) ).xyz * 2. - 1., nB = texture( sN2, vec3( q / 2.6, 1. ) ).xyz * 2. - 1., nG = texture( sN2, vec3( q / 2., 3. ) ).xyz * 2. - 1., nH = texture( sN2, vec3( q / 2.4, 2. ) ).xyz * 2. - 1.;
+    cP *= mix( vec3( .84, .79, .72 ), vec3( .98, .91, .81 ), A.r ); cB = cB * vec3( 1.5, 1.35, 1.15 ); cG = cG * vec3( 2.1, 2.05, 2. ); cH *= mix( vec3( .36, .47, .2 ), vec3( .68, .66, .34 ), smoothstep( .35, .7, A.g ) );
     vec3 c = cP * h.x + cB * h.y + cG * h.z + cH * h.w; c *= .72 + .56 * ( A.b * .5 + B.r * .5 ); c = mix( c, c * vec3( .55, .5, .42 ), smoothstep( .5, .72, B.g ) * .5 * ( h.x + h.w ) );
     sN = normalize( vec3( ( nP * h.x * 1.25 + nB * h.y * 1.2 + nG * h.z * 1.3 + nH * h.w ).xy, 1. ) ); sR = .82 * h.x + .8 * h.y + .95 * h.z + .97 * h.w - dot( cP, k ) * .1;
-    float creux = 1. - clamp( h.x * dot( cP, k ) * 2.4 + h.y * dot( cB, k ) * 2., 0., 1. ); sFl = smoothstep( .635, .7, A.a * .55 + br( p * .075 + .4 ).r * .45 + creux * .07 ) * ( h.x + h.y ) * ( 1. - smoothstep( .1, .35, vGP.y ) ) * step( .9, vGN.y );
-    float hum = clamp( sFl * 1.2 + smoothstep( .46, .64, A.a * .55 + br( p * .075 + .4 ).r * .45 ) * .5 * ( h.x + h.y ), 0., 1. ); c *= mix( 1., .52, hum ); sR = mix( sR, .42, hum * .7 ); sR = mix( sR, .06, sFl ); sN = normalize( mix( sN, vec3( 0., 0., 1. ), sFl * .97 ) );
+    float creux = 1. - clamp( h.x * dot( cP, k ) * 2.4 + h.y * dot( cB, k ) * 2., 0., 1. ); float mouil = A.a * .55 + br( p * .075 + .4 ).r * .45; sFl = smoothstep( .8 - .165 * uSol.x, .85 - .15 * uSol.x, mouil + creux * .07 ) * step( .001, uSol.x ) * ( h.x + h.y ) * ( 1. - smoothstep( .1, .35, vGP.y ) ) * step( .9, vGN.y );
+    float hum = clamp( sFl * 1.2 + smoothstep( .46, .7, mouil ) * uSol.y * ( h.x + h.y ), 0., 1. ); c *= mix( 1., .6, hum ); sR = mix( sR, .62, hum * .7 ); sR = mix( sR, .12, sFl ); sN = normalize( mix( sN, vec3( 0., 0., 1. ), sFl * .97 ) );
     if ( max( abs( vGP.x ) - 49., abs( vGP.z ) - 39. ) > 0. ) { float d = length( vGP.xz ); vec2 ch = floor( vec2( p.x * .021 + .3 * sin( p.y * .013 ), p.y * .027 ) ); float v = fract( sin( dot( ch, vec2( 12.9, 78.2 ) ) ) * 43758.5 ); c = mix( c, mix( vec3( .1, .125, .035 ), vec3( .27, .22, .085 ), v ) * ( .7 + .6 * B.r ), smoothstep( 52., 80., d ) ); sN = normalize( mix( sN, vec3( 0., 0., 1. ), smoothstep( 40., 80., d ) ) ); }
     diffuseColor.rgb *= c; }`],
       ['#include <roughnessmap_fragment>', 'float roughnessFactor = sR;'],

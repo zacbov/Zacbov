@@ -49,3 +49,6 @@ dl{display:grid;grid-template-columns:5.5em 1fr;gap:5px 12px;margin:20px 0 24px;
 #tactile .t7{left:calc(100% - 290px);bottom:22px}
 @media (max-height:820px){.affiche h1{font-size:clamp(40px,9vh,72px);margin-bottom:.08em}.affiche .chapo{font-size:16px;margin-bottom:10px}.date{font-size:13px}fieldset b{font-size:18px}.affiche fieldset.camps{margin-bottom:8px}.camps small{display:none}.dit{margin-bottom:7px;font-size:12.5px}}
 @media (max-width:640px){fieldset.modes{grid-template-columns:1fr 1fr}fieldset.duo{grid-template-columns:1fr 1fr}}@media (max-height:480px){#form .dit{display:none}fieldset.modes,fieldset.duo{grid-column:1/-1;margin-bottom:8px}.modes span,.duo span{padding:6px 9px}}
+
+#appui{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);white-space:nowrap;font:500 15px var(--mono);color:var(--papier);text-shadow:0 1px 3px #000}#appui.pret{background:var(--ocre);color:var(--encre);padding:6px 12px;text-shadow:none}#appui.non{animation:non .35s}@keyframes non{25%{margin-left:-9px}75%{margin-left:9px}}@media(max-width:640px){#appui{white-space:normal;width:60vw;text-align:center;font-size:13px}}
+#tactile .t8{left:max(18px,env(safe-area-inset-left));bottom:200px}#tactile .t9{left:calc(max(18px,env(safe-area-inset-left)) + 70px);bottom:200px}

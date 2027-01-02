@@ -1,6 +1,7 @@
 // Soldats et armes : modèles importés (Objaverse, CC-BY) complétés par le paquetage de la Fabrique, un seul maillage par soldat.
 import * as THREE from 'three';
 import { habiller } from './matieres.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const PI = Math.PI, lis = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // types de surface : 0 uni, 1 bois, 2 étoffe, 3 peau, 4 cuir
 const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -50,4 +51,5 @@ export function soldat(FAB, camp, graine) { const fab = FAB.creer(THREE), d = CA
 
 /* ================================================ armes : origine à la poignée, canon vers +z, dessus +y, droite du tireur = −x */
 export function arme(FAB, nom, camp) { const d = CAT.armes[nom], mains = d.mains || nom, lame = d.lame || nom === 'garand' || nom === 'kar', etoffe = lin(camp === 'us' ? '#7d6f4c' : '#5c6457'), g = (n, f) => geoImport(nom + '_' + n, f).geo(), main = c => c[0] < .5 ? [etoffe, [.95, 0, 5, 0]] : [[1, 1, 1], [.6, 0, 5, 0]];
-  return { ...d, nom, lame, atlas: d.atlas || nom, corps: g('corps'), parts: { culasse: { geo: g('culasse'), p: d.culasse }, chargeur: { geo: g('chargeur', d.clipCouleur ? c => [c, [.38, .85, 0, .2]] : undefined), p: d.chargeur } }, tout: CAT.maillages[nom + '_tout'] ? g('tout') : null, mainG: geoImport(mains + '_main_g', main).geo(), mainD: geoImport(mains + '_main_d', main).geo(), mainP: lame ? geoImport((nom === 'garand' ? nom : 'kar') + '_main_p', main).geo() : null }; }
+  const entier = () => { const l = [g('corps'), g('culasse').translate(...d.culasse), g('chargeur').translate(...d.chargeur)]; return mergeGeometries(l); };   // pistolets : vus en main des soldats
+  return { ...d, nom, lame, atlas: d.atlas || nom, corps: g('corps'), parts: { culasse: { geo: g('culasse'), p: d.culasse }, chargeur: { geo: g('chargeur', d.clipCouleur ? c => [c, [.38, .85, 0, .2]] : undefined), p: d.chargeur } }, tout: CAT.maillages[nom + '_tout'] ? g('tout') : entier(), mainG: geoImport(mains + '_main_g', main).geo(), mainD: geoImport(mains + '_main_d', main).geo(), mainP: lame ? geoImport((nom === 'garand' ? nom : 'kar') + '_main_p', main).geo() : null }; }

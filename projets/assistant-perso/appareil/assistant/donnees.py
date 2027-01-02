@@ -175,6 +175,8 @@ def synchroniser(r, forcer=False):
         d.pop("tr", None)
     for nom, cle, f in sources:
         _essayer(d, erreurs, nom, cle, f)
+    if "tr" in d and "Trafic" not in erreurs:
+        d["tr_t"] = heure.hhmm(heure.local() % 86400 // 60)
     from . import extras
     for cle, nom, f in (("pl", "Plante", lambda: extras.plante(r, premier)), ("af", "Affiche", lambda: extras.affiche(r, premier))):
         if not r["PLANTES"]:
@@ -183,6 +185,9 @@ def synchroniser(r, forcer=False):
             _essayer(d, erreurs, nom, cle, f)
     # citation et photo : une fois par jour (la photo aussi sur appui KEY1) ; facultatives, sans erreur affichée
     for cle, f in (("ci", extras.citation), ("ph", extras.photo)):
+        if cle == "ph" and r["PHOTO_SOURCE"] == "tel":     # photo envoyée par le téléphone
+            d["ph"] = {"jour": premier}
+            continue
         if d.get(cle, {}).get("jour") != premier or (forcer and cle == "ph"):
             _essayer(d, {}, cle, cle, lambda: f(r, premier))
     if not r["ATELIERS"]:

@@ -25,12 +25,10 @@ def liste(c):
     """Pages disponibles : « Listes » n'apparaît que s'il y a quelque chose à y mettre."""
     d = c["d"]
     p = [("JOUR", _jour), ("SEMAINE", semaine)]
-    if "todo" in d or "gm" in d:
-        p.append(("LISTES" if "todo" in d else "FRIGO", listes))
+    if "gm" in d:
+        p.append(("FRIGO", listes))
     if "tr" in d:
         p.append(("TRAFIC", _plus("trafic")))
-    if "ci" in d:
-        p.append(("CITATION", _plus("citation")))
     if "ph" in d:
         p.append(("PHOTO", _plus("photo")))
     if "pl" in d:
@@ -43,6 +41,13 @@ def liste(c):
         p.append(("ATELIERS", _plus("ateliers")))
     p.append(("PIXEL", _pixel))
     p.append(("ÉTAT", appareil))
+    ordre = [x for x in c["r"]["PAGES"].split(",") if x]
+    if ordre:
+        d2 = dict(p)
+        for nom in ("JOUR", "ÉTAT"):                 # toujours présentes
+            if nom not in ordre:
+                ordre.insert(0 if nom == "JOUR" else len(ordre), nom)
+        p = [(nom, d2[nom]) for nom in ordre if nom in d2]
     return p
 
 
@@ -79,27 +84,30 @@ def dessiner(c, n):
     n %= len(p)
     e.fb.fill(e.BLANC)
     fonction = p[n][1]
+    if p[n][0] == "JOUR" and en_depart(c["r"], c["jour"], c["mn"]):
+        from . import widgets
+        widgets.depart(c)
+        return
     if n and c["r"]["THEME"] == "bento":
         from . import bento_pages
         fonction = bento_pages.PAGES.get(p[n][0], fonction)
     pied = fonction(c)
-    if p[n][0] not in ("AFFICHE", "PIXEL", "PHOTO") and (n or pied):
+    if p[n][0] not in ("AFFICHE", "PIXEL") and not (p[n][0] == "PHOTO" and c["r"]["PHOTO_MODE"] == "plein") and (n or pied):
         _pied(c, [x[0] for x in p], n)
 
 
 def _pied(c, noms, n):
+    from .icones import icone
     e.fb.fill_rect(0, PIED, e.W, 480 - PIED, e.BLANC)
     e.fb.fill_rect(0, PIED, e.W, 2, e.NOIR)
-    x = 10
-    court = {"SEMAINE": "SEM", "TRAFIC": "TRAF", "CITATION": "CIT", "AFFICHE": "AFF", "ATELIERS": "ATEL"}
+    x = 8
     for i, nom in enumerate(noms):
-        if len(noms) > 8 and i != n:
-            nom = court.get(nom, nom)
-        l = e.largeur(nom, "mono")
+        coul = e.NOIR
         if i == n:
-            e.fb.fill_rect(x - 6, PIED, l + 12, 480 - PIED, e.NOIR)
-        e.texte(x, PIED + 8, nom, "mono", e.BLANC if i == n else e.NOIR)
-        x += l + 14
+            e.fb.fill_rect(x, PIED, 40, 480 - PIED, e.NOIR)
+            coul = e.BLANC
+        icone(nom, x + 10, PIED + 7, coul, e.NOIR if i == n else e.BLANC)
+        x += 44
     fin, x = x, 786
     pct = c["bat"][1]
     if pct is not None:
@@ -324,15 +332,10 @@ def semaine(c):
 
 # ---------------- Listes ----------------
 def listes(c):
-    k = [x for x in ("todo", "gm") if x in c["d"]]
-    l = 760 if len(k) == 1 else 366
-    for i, cle in enumerate(k):
-        x = 20 + i * 394
-        e.texte(x, 12, "Tâches" if cle == "todo" else "Garde-manger", "titre")
-        _colonne(c, cle, x, x + l, 60, PIED - 6)
+    e.texte(20, 12, "Garde-manger", "titre")
+    _colonne(c, "gm", 20, 780, 70, 440)
 
 
-# ---------------- Appareil ----------------
 def appareil(c):
     from . import VERSION
     gc.collect()
@@ -361,3 +364,15 @@ def appareil(c):
         e.texte(414, y, a, "corps")
         e.texte(780, y, b, "corps", aligne="d")
         y += 32
+
+
+def minutes(h):
+    a, b = h.split(":")
+    return int(a) * 60 + int(b)
+
+
+def en_depart(r, jour, mn):
+    try:
+        return r["DEPART"] and r["MODE"] == "normal" and heure.jds(jour) < 5 and minutes(r["DEPART_DEBUT"]) <= mn < minutes(r["DEPART_FIN"])
+    except ValueError:
+        return False

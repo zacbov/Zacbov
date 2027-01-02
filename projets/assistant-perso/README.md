@@ -134,3 +134,19 @@ tests/                        tests sur PC, sans la carte
 ## Capteurs
 
 Retirés : l'ancien bus I²C utilisait GPIO4 et GPIO5, qui sont ici le signal « occupé » de l'écran et KEY3. Pour en rajouter un jour, il faudra d'autres broches.
+
+## Capteur SHT41 (3.5)
+
+Débrancher USB et batterie avant de câbler.
+
+| SHT41 | XIAO ESP32-S3 Plus |
+|---|---|
+| VIN | 3V3 |
+| GND | GND |
+| SDA | D6 (GPIO43) |
+| SCL | D12 (GPIO39) |
+
+```mermaid
+flowchart LR
+  S[SHT41] -->|I2C| X[XIAO] --> E[widget Pièce]
+```

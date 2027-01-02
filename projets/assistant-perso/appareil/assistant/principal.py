@@ -19,7 +19,7 @@ BATTERIE_VIDE_V = 3.35
 # q : changements fluides, im : fichier de l'image à l'écran
 etat = {"p": 0, "n": 0, "s": 0, "m": 0, "g": 0, "v": -1, "c": 0, "t": 0, "np": 0, "pa": -1, "px": -1, "q": 0, "im": None, "h": 0}
 TOUR_PAUSE_S = 10       # durée de chaque écran pendant le tour
-TOUR_PAGES = ("TRAFIC", "JOUR", "CITATION", "PHOTO")   # ordre du tour
+TOUR_PAGES = ("TRAFIC", "JOUR", "PHOTO")   # ordre du tour
 
 
 def _lire_etat():
@@ -105,7 +105,7 @@ def _dessiner(r, d, bat, n):
     l = [x[0] for x in pages.liste(c)]
     etat["np"] = len(l)
     etat["pa"] = l.index("AFFICHE") if "AFFICHE" in l else -1
-    etat["px"] = l.index("PIXEL")
+    etat["px"] = l.index("PIXEL") if "PIXEL" in l else -1
     pages.dessiner(c, n)
 
 
@@ -197,7 +197,7 @@ def _oublier(*noms):
 def mettre_a_jour(r, bat, forcer=False):
     from . import donnees, reseau
     if gc.mem_free() < ecran.ABONDANCE:
-        _oublier("pages", "pages_plus", "themes", "pixel", "bento_pages")
+        _oublier("pages", "pages_plus", "themes", "pixel", "bento_pages", "widgets")
     d, ok = donnees.synchroniser(r, forcer)
     jour = heure.local() // 86400
     if "Wi-Fi" not in d["err"] and (forcer or (r["MAJ_AUTO"] and etat["v"] != jour and not (bat[1] is not None and bat[1] < 20))):
@@ -311,13 +311,13 @@ def tour(r, d, bat):
     etat["h"] = heure.utc()
     depart = etat["p"]
     noms = [x[0] for x in pages.liste(contexte(r, d, bat))]
-    for nom in TOUR_PAGES:
+    for nom in r["TOUR_PAGES"].split(","):
         if nom not in noms:
             continue
         etat["p"] = noms.index(nom)
         afficher(r, d, bat, "rapide")
         t = time.ticks_ms()
-        while time.ticks_diff(time.ticks_ms(), t) < TOUR_PAUSE_S * 1000:
+        while time.ticks_diff(time.ticks_ms(), t) < max(5, min(60, r["TOUR_S"])) * 1000:
             a = boutons.lire()
             if a:
                 d = traiter(a, r, d, bat)
@@ -370,16 +370,31 @@ def demarrer():
         d = charger_donnees()
         l = heure.local()
         oublier_pages()
-        if synchro_due(r, heure.utc(), l % 86400 // 60):
+        from .pages import en_depart
+        cafe = en_depart(r, l // 86400, l % 86400 // 60)
+        if cafe:
+            etat["p"] = 0                              # l'écran de départ remplace l'accueil
+        if (cafe and heure.utc() - etat["s"] >= 290) or synchro_due(r, heure.utc(), l % 86400 // 60):
             d = mettre_a_jour(r, bat)
             afficher(r, d, bat, "rapide")
         else:
             nuit = r["AFFICHE_NUIT"] and r["MODE"] != "veille" and est_nuit(r, l % 86400 // 60)
             afficher(r, d, bat, "partiel" if r["HORLOGE"] and r["MODE"] == "normal" and not nuit else "complet" if nuit else "rapide", nuit)
-        if r["TOUR"] and r["MODE"] == "normal" and not est_nuit(r, l % 86400 // 60) and heure.utc() - etat["h"] >= 3600:
+        if not cafe and r["TOUR"] and r["MODE"] == "normal" and not est_nuit(r, l % 86400 // 60) and heure.utc() - etat["h"] >= 3600:
             d = tour(r, d, bat)
         if not r["HORLOGE"] or r["MODE"] != "normal":        # un appui au réveil sera immédiat
             for _ in range(2):
                 preparer(r, d, bat, (etat["p"] + 1, etat["p"] - 1))
     d = d or charger_donnees()
-    dormir(sommeil_s(r, d, heure.utc(), heure.local()))
+    s = sommeil_s(r, d, heure.utc(), heure.local())
+    if r["DEPART"] and r["MODE"] == "normal":          # réveil au début du créneau, puis toutes les 5 min
+        from .pages import en_depart, minutes
+        l = heure.local()
+        if en_depart(r, l // 86400, l % 86400 // 60):
+            s = min(s, 300)
+        else:
+            try:
+                s = min(s, max(5, (minutes(r["DEPART_DEBUT"]) * 60 - l % 86400) % 86400))
+            except ValueError:
+                pass
+    dormir(s)

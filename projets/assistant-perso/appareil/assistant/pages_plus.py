@@ -171,6 +171,7 @@ def _paragraphe(t, x, y, largeur, style, n):
 
 def trafic(c):
     e.texte(20, 12, "Vers le travail", "titre")
+    e.texte(780, 28, "info de " + c["d"].get("tr_t", "?"), "mono", aligne="d")
     y = 70
     for nom, trajet, ok, msg in c["d"]["tr"][:3]:
         e.fb.fill_rect(20, y, 760, 2, e.NOIR)
@@ -191,3 +192,25 @@ def citation(c):
 def photo(c):
     with open("photo.bin", "rb") as f:
         f.readinto(e.tampon)
+    if c["r"]["PHOTO_MODE"] != "carre":
+        return
+    # carré central de la photo (480 px) déplacé à droite : 100 octets par ligne
+    t = e.tampon
+    for r in range(480):
+        a = r * 100
+        t[a + 40:a + 100] = bytes(t[a + 20:a + 80])
+    e.fb.fill_rect(0, 0, 320, 480, e.BLANC)
+    choix = c["r"]["PHOTO_PANNEAU"]
+    if choix == "citation" and c["d"].get("ci"):
+        q = c["d"]["ci"]
+        y = _paragraphe(q["t"], 20, 40, 280, "corps", 10)
+        e.texte(20, y + 16, q["a"], "ital", maxi=280)
+    else:
+        _, m, j = heure.date(c["jour"])
+        e.texte(160, 40, heure.JOURS[heure.jds(c["jour"])], "ital", aligne="c")
+        e.texte(160, 90, "%d %s" % (j, heure.MOIS_C[m - 1]), "titre", aligne="c")
+        w = c["d"].get("meteo")
+        if choix == "meteo" and w:
+            e.texte(160, 200, "%d°" % w["temp"], "s_geant", aligne="c")
+        else:
+            e.texte(160, 200, heure.hhmm(c["mn"]), "s_geant", aligne="c")

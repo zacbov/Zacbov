@@ -35,3 +35,7 @@ Dépendances : aucune sur la carte (MicroPython seul). `pyserial` pour l'envoi U
 ## Boîtiers à imprimer, indiqués par Seeed (licences à vérifier)
 
 [Socle triangulaire](https://www.printables.com/model/1354873), [triangulaire protégé](https://www.printables.com/model/1361112-upgrated-triangular-prism-3d-enclosure-for-trmnl-7), [en L](https://www.printables.com/model/1354879)
+
+## Capteur (3.5)
+
+- [Wiki Seeed, broches XIAO ESP32-S3](https://wiki.seeedstudio.com/xiao_esp32s3_pin_multiplexing/) : documentation, licence à vérifier. Brochage D6 et D12.

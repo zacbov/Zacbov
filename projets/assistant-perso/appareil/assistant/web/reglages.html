@@ -52,6 +52,31 @@ ul{padding-left:20px}
 <select id="REFRESH_MINUTES"><option value="15">Toutes les 15 min</option><option value="30">Toutes les 30 min (conseillé)</option><option value="60">Toutes les heures</option><option value="120">Toutes les 2 heures</option></select>
 <div class="duo"><div><label for="NUIT_DEBUT">Pause la nuit dès</label><input id="NUIT_DEBUT" type="number" min="0" max="23"></div><div><label for="NUIT_FIN">jusqu'à</label><input id="NUIT_FIN" type="number" min="0" max="23"></div></div>
 <label for="TRAFIC_URL">Adresse du script trafic</label><input id="TRAFIC_URL" type="password" autocomplete="off">
+<details><summary>Design et mode</summary>
+<label for="THEME">Design</label><select id="THEME"><option value="editorial">Éditorial</option><option value="mission">Mission</option><option value="suisse">Suisse</option><option value="bento">Bento</option></select>
+<label for="MODE">Mode</label><select id="MODE"><option value="normal">Normal</option><option value="eco">Éco (toutes les 2 h)</option><option value="veille">Veille (une fois par jour)</option></select>
+</details>
+<h2>Page d'accueil (design bento)</h2>
+<label for="CASE1">1. Haut gauche</label><select id="CASE1"><option value="date">Date</option><option value="meteo">Météo</option><option value="soleil">Soleil</option><option value="pluie">Pluie</option><option value="frigo">Garde-manger</option><option value="taches">Tâches</option><option value="trafic">Trafic</option><option value="citation">Citation</option><option value="piece">Pièce</option><option value="vide">Vide</option></select>
+<label for="CASE2">2. Haut milieu</label><select id="CASE2"><option value="date">Date</option><option value="meteo">Météo</option><option value="soleil">Soleil</option><option value="pluie">Pluie</option><option value="frigo">Garde-manger</option><option value="taches">Tâches</option><option value="trafic">Trafic</option><option value="citation">Citation</option><option value="piece">Pièce</option><option value="vide">Vide</option></select>
+<label for="CASE3">3. Haut droite</label><select id="CASE3"><option value="date">Date</option><option value="meteo">Météo</option><option value="soleil">Soleil</option><option value="pluie">Pluie</option><option value="frigo">Garde-manger</option><option value="taches">Tâches</option><option value="trafic">Trafic</option><option value="citation">Citation</option><option value="piece">Pièce</option><option value="vide">Vide</option></select>
+<label for="CASE4">4. Grande case</label><select id="CASE4"><option value="agenda">Agenda</option><option value="taches">Tâches</option><option value="trafic">Trafic</option><option value="citation">Citation</option><option value="vide">Vide</option></select>
+<label for="CASE5">5. Droite milieu</label><select id="CASE5"><option value="date">Date</option><option value="meteo">Météo</option><option value="soleil">Soleil</option><option value="pluie">Pluie</option><option value="frigo">Garde-manger</option><option value="taches">Tâches</option><option value="trafic">Trafic</option><option value="citation">Citation</option><option value="piece">Pièce</option><option value="vide">Vide</option></select>
+<label for="CASE6">6. Droite bas</label><select id="CASE6"><option value="date">Date</option><option value="meteo">Météo</option><option value="soleil">Soleil</option><option value="pluie">Pluie</option><option value="frigo">Garde-manger</option><option value="taches">Tâches</option><option value="trafic">Trafic</option><option value="citation">Citation</option><option value="piece">Pièce</option><option value="vide">Vide</option></select>
+<button type="button" onclick="['date','meteo','soleil','agenda','frigo','pluie'].forEach((v,i)=>document.getElementById('CASE'+(i+1)).value=v)">Mise en page d'origine</button>
+<label for="GRILLE">Nombre de cases</label><select id="GRILLE"><option value="6">6</option><option value="4">4</option><option value="7">7</option></select>
+<label for="CASE7">7. Haut, 4e (grille de 7)</label><select id="CASE7"><option value="date">Date</option><option value="meteo">Météo</option><option value="soleil">Soleil</option><option value="pluie">Pluie</option><option value="frigo">Garde-manger</option><option value="taches">Tâches</option><option value="trafic">Trafic</option><option value="citation">Citation</option><option value="piece">Pièce</option><option value="vide">Vide</option></select>
+<h2>Départ au travail</h2>
+<label class="case"><input type="checkbox" id="DEPART">Écran « prêt à partir » en semaine</label>
+<label for="DEPART_DEBUT">De</label><input id="DEPART_DEBUT" type="time">
+<label for="DEPART_FIN">À</label><input id="DEPART_FIN" type="time">
+<details id="dp" ontoggle="pagesUI()"><summary>Pages et tour</summary><p>Afficher / dans le tour / monter</p><div id="lp"></div>
+<input type="hidden" id="PAGES"><input type="hidden" id="TOUR_PAGES"><label for="TOUR_S">Secondes par écran</label><input id="TOUR_S" type="number" min="5" max="60"></details>
+<label for="photo">Envoyer une photo</label><input type="file" accept="image/*" id="photo">
+<label for="PHOTO_SOURCE">Photo affichée</label><select id="PHOTO_SOURCE"><option value="github">Depuis GitHub</option><option value="tel">Depuis le téléphone</option></select>
+<h2>Photo</h2>
+<label for="PHOTO_MODE">Affichage</label><select id="PHOTO_MODE"><option value="plein">Plein écran</option><option value="carre">Carré avec panneau</option></select>
+<label for="PHOTO_PANNEAU">Panneau</label><select id="PHOTO_PANNEAU"><option value="heure">Heure</option><option value="meteo">Météo</option><option value="citation">Citation</option></select>
 <label class="case"><input type="checkbox" id="TOUR">Tour des écrans toutes les heures (consomme plus de batterie)</label>
 <label class="case"><input type="checkbox" id="HORLOGE">Afficher l'heure, à la minute (la batterie dure nettement moins longtemps)</label>
 <label class="case"><input type="checkbox" id="PLANTES">Plante du jour et affiche du jour</label>
@@ -70,6 +95,27 @@ ul{padding-left:20px}
 // ===== RÉGLAGE À AJUSTER =====
 const RYTHME_MS = 1500;   // fréquence du test des boutons, en ms (1000 = plus vif, 5000 = plus calme)
 const $=i=>document.getElementById(i);
+const NOMS=["JOUR","SEMAINE","FRIGO","TRAFIC","PHOTO","PLANTE","+","AFFICHE","ATELIERS","PIXEL","ÉTAT"];
+let LP=null;
+function pagesUI(){
+  if(!LP){const a=$("PAGES").value?$("PAGES").value.split(","):NOMS,t=$("TOUR_PAGES").value.split(",");
+    LP=[...a,...NOMS.filter(n=>!a.includes(n))].map(n=>({n,v:a.includes(n),t:t.includes(n)}))}
+  $("lp").replaceChildren(...LP.map((p,i)=>{const d=document.createElement("div");
+    for(const k of ["v","t"]){const c=document.createElement("input");c.type="checkbox";c.checked=p[k];c.onchange=()=>{p[k]=c.checked;noter()};d.append(c)}
+    const b=document.createElement("button");b.type="button";b.textContent="▲";b.onclick=()=>{if(i){LP.splice(i-1,2,p,LP[i-1]);noter();pagesUI()}};
+    d.append(" "+p.n+" ",b);return d}))}
+function noter(){$("PAGES").value=LP.filter(p=>p.v).map(p=>p.n).join();$("TOUR_PAGES").value=LP.filter(p=>p.t).map(p=>p.n).join()}
+document.addEventListener("change",async ev=>{
+  if(ev.target.id!=="photo"||!ev.target.files[0])return;
+  const im=await createImageBitmap(ev.target.files[0]),cv=document.createElement("canvas");cv.width=800;cv.height=480;
+  const x=cv.getContext("2d"),k=Math.max(800/im.width,480/im.height);
+  x.drawImage(im,(800-im.width*k)/2,(480-im.height*k)/2,im.width*k,im.height*k);
+  const d=x.getImageData(0,0,800,480).data,g=new Float32Array(384000),o=new Uint8Array(48000);
+  for(let i=0;i<384000;i++)g[i]=.3*d[4*i]+.59*d[4*i+1]+.11*d[4*i+2];
+  for(let i=0;i<384000;i++){const v=g[i]>127?255:0,e=g[i]-v;if(v)o[i>>3]|=128>>(i%8);   // Floyd-Steinberg, 1 = blanc
+    if(i%800<799)g[i+1]+=e*7/16;if(i%800)g[i+799]+=e*3/16;g[i+800]+=e*5/16;if(i%800<799)g[i+801]+=e/16}
+  try{await api("fichier?nom=photo.bin",{method:"POST",body:o});$("PHOTO_SOURCE").value="tel";dire("Photo reçue : enregistre pour l'afficher","ok")}
+  catch(err){dire(err.message)}});
 const SECRETS=["WIFI_PASSWORD","CERVEAU_JETON","CERVEAU_URL","GCAL_ICS_URL","GARDE_MANGER_URL","TRAFIC_URL"];
 let CODE=new URLSearchParams(location.search).get("c")||"",lieu=null,R={},minuteur;
 const api=async(p,o)=>{const r=await fetch("/api/"+p+(p.includes("?")?"&":"?")+"c="+encodeURIComponent(CODE),o);const j=await r.json();if(!r.ok)throw Error(j.erreur);return j};

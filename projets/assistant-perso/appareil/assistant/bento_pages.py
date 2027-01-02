@@ -34,7 +34,7 @@ def semaine(c):
 
 
 def listes(c):
-    cles = [k for k in ("todo", "gm") if k in c["d"]]
+    cles = ["gm"]
     l = 772 if len(cles) == 1 else 381
     for i, k in enumerate(cles):
         x = 14 + i * 391
@@ -51,7 +51,7 @@ def listes(c):
 
 
 def trafic(c):
-    _titre("Vers le travail")
+    _titre("Vers le travail, info de " + c["d"].get("tr_t", "?"))
     for i, (nom, trajet, ok, msg) in enumerate(c["d"]["tr"][:3]):
         y = 76 + 122 * i
         cadre(14, y, 772, 114, 18, N, B)

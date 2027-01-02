@@ -19,6 +19,18 @@ DEFAUTS = {
     "NUIT_DEBUT": 23,          # pas de Wi-Fi entre ces deux heures ; égales = pas de nuit
     "NUIT_FIN": 6,
     "TRAFIC_URL": "",          # Apps Script du trafic (.../exec) ; vide = pas de page
+    "CASE1": "date", "CASE2": "meteo", "CASE3": "soleil",    # accueil Bento : widget de chaque case
+    "CASE4": "agenda", "CASE5": "frigo", "CASE6": "pluie",
+    "PHOTO_MODE": "plein",     # plein ou carre (carré à droite, panneau à gauche)
+    "PHOTO_PANNEAU": "heure",  # heure, meteo ou citation
+    "GRILLE": "6",             # accueil Bento : 4, 6 ou 7 cases
+    "CASE7": "piece",          # 4e case du haut (grille 7)
+    "DEPART": True,            # écran « prêt à partir » en semaine
+    "DEPART_DEBUT": "07:30", "DEPART_FIN": "08:00",
+    "PAGES": "",               # pages affichées, dans l'ordre (vide = toutes)
+    "TOUR_PAGES": "TRAFIC,JOUR,PHOTO",
+    "TOUR_S": 10,              # secondes par écran pendant le tour (5 à 60)
+    "PHOTO_SOURCE": "github",  # github ou tel (envoyée depuis le téléphone)
     "TOUR": False,             # True : une fois par heure (hors nuit), fait défiler quelques écrans
     "PLANTES": True,           # pages « Plante » et « Affiche »
     "AFFICHE_NUIT": True,      # l'affiche s'installe seule pendant la nuit
@@ -33,7 +45,12 @@ DEFAUTS = {
     "RETOURNER": False,        # True : image tournée de 180 degrés
     "INVERSER": False,         # True : échange le noir et le blanc
 }
-CHOIX = {"MODE": ("normal", "eco", "veille"), "THEME": ("editorial", "mission", "suisse", "bento")}
+_PETITS = ("date", "meteo", "soleil", "pluie", "frigo", "taches", "trafic", "citation", "piece", "vide")
+CHOIX = {"GRILLE": ("4", "6", "7"), "PHOTO_SOURCE": ("github", "tel"), "CASE7": _PETITS,
+         "PHOTO_MODE": ("plein", "carre"), "PHOTO_PANNEAU": ("heure", "meteo", "citation"),
+         "CASE4": ("agenda", "taches", "trafic", "citation", "vide"),
+         "CASE1": _PETITS, "CASE2": _PETITS, "CASE3": _PETITS, "CASE5": _PETITS, "CASE6": _PETITS,
+         "MODE": ("normal", "eco", "veille"), "THEME": ("editorial", "mission", "suisse", "bento")}
 SECRETS = ("TEL", "WIFI_PASSWORD", "CERVEAU_JETON", "CERVEAU_URL", "GCAL_ICS_URL", "GARDE_MANGER_URL", "TRAFIC_URL")
 
 valeurs = {}

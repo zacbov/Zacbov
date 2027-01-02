@@ -21,3 +21,7 @@ ACTION, SUIV, PREC = 0, 1, 2     # rôle de chaque bouton, dans l'ordre ci-dessu
 BAT_ADC = 1
 BAT_EN = 6        # à mettre à 1 pendant la mesure seulement
 BAT_RAPPORT = 2.0 # pont diviseur de la carte
+
+# --- Capteur SHT41 (I2C logiciel) ---
+CAPTEUR_SDA = 43  # broche D6 du XIAO
+CAPTEUR_SCL = 39  # broche D12 du XIAO Plus
